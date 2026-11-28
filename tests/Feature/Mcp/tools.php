@@ -109,8 +109,8 @@ return [
     'manage-projects:update-member' => ['arguments' => fn (MatrixWorld $w) => ['project' => $w->web->identifier, 'user' => $w->target->id, 'input' => ['role' => 'viewer']]],
     'manage-projects:remove-member' => ['arguments' => fn (MatrixWorld $w) => ['project' => $w->web->identifier, 'user' => $w->target->id]],
     'manage-projects:toggle-favorite' => ['arguments' => fn (MatrixWorld $w) => ['input' => ['kind' => 'project', 'id' => $w->web->id]]],
-    'automations:list' => ['arguments' => fn (MatrixWorld $w) => ['project' => $w->web->identifier]],
-    'manage-automations:update' => ['arguments' => fn (MatrixWorld $w) => ['project' => $w->web->identifier, 'key' => 'close_parent', 'input' => ['enabled' => true]]],
+    'automations:list' => ['arguments' => fn (MatrixWorld $w) => []],
+    'manage-automations:update' => ['arguments' => fn (MatrixWorld $w) => ['key' => 'close_parent', 'input' => ['enabled' => true]]],
     'work-items:list' => ['arguments' => fn (MatrixWorld $w) => [
         'filter' => ['project' => $w->item('project_admin')->project->identifier, 'priority' => ['none', 'high']], 'sort' => '-due_date', 'lean' => 1, 'per_page' => 5,
     ]],

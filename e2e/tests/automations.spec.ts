@@ -41,8 +41,10 @@ async function move(page: Page, id: string, state: string): Promise<void> {
   expect(moved.status(), await moved.text()).toBe(200);
 }
 
-async function switchOn(page: Page, project: string, key: string, settings: Record<string, unknown> = {}): Promise<void> {
-  const saved = await api(page, 'PUT', `/api/v1/projects/${project}/automations/${key}`, { enabled: true, settings });
+// shortcut: switches the setting of the whole organisation (WEBU-73), which all four variants share; WEBU-76 moves the
+// specs to a way that switches nothing
+async function switchOn(page: Page, key: string, settings: Record<string, unknown> = {}): Promise<void> {
+  const saved = await api(page, 'PUT', `/api/v1/automations/${key}`, { enabled: true, settings });
   expect(saved.status(), await saved.text()).toBe(200);
 }
 
@@ -77,7 +79,7 @@ test('switches Assignee beim Start on with the keyboard; a person who starts an 
     // once: the toast is the answer of the one call
     await expect
       .poll(async () => {
-        const response = await api(page, 'GET', `/api/v1/projects/${project.id}/automations`);
+        const response = await api(page, 'GET', '/api/v1/automations');
         return ((await response.json()) as { data: { key: string; enabled: boolean }[] }).data.find((entry) => entry.key === 'assign_on_start')?.enabled;
       })
       .toBe(true);
@@ -133,7 +135,7 @@ test('relates an item it references, keyboard only', async ({ page }) => {
 test('Eltern schließen closes the epic when its last child is done', async ({ page }) => {
   const project = await createE2eProject(page, projectName('close parent'), { types: ['Task', 'Epic'] });
   try {
-    await switchOn(page, project.id, 'close_parent');
+    await switchOn(page, 'close_parent');
     const epic = await createItem(page, { project_id: project.id, type_id: await typeOf(page, 'Epic'), title: 'E2E Relaunch' });
     const first = await createItem(page, { project_id: project.id, title: 'E2E Startseite', parent_id: epic.id });
     const second = await createItem(page, { project_id: project.id, title: 'E2E Kontakt', parent_id: epic.id });
@@ -152,7 +154,7 @@ test('Eltern schließen closes the epic when its last child is done', async ({ p
 test('Auto-Archiv archives an item closed long ago', async ({ page }) => {
   const project = await createE2eProject(page, projectName('auto archive'), { types: ['Task'] });
   try {
-    await switchOn(page, project.id, 'auto_archive', { days: 30 });
+    await switchOn(page, 'auto_archive', { days: 30 });
     const done = await stateOf(page, 'Done');
     const old = await createItem(page, { project_id: project.id, title: 'E2E Alte Rechnung', state_id: done });
     const recent = await createItem(page, { project_id: project.id, title: 'E2E Neue Rechnung', state_id: done });

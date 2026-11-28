@@ -210,19 +210,19 @@ Projects, their members and your favorites. The admins of a project change it. (
 
 ### `automations`
 
-The five automations of a project with their settings; `link_references` is on without a stored row. (Needs `read`.)
+The five automations of the organisation with their settings, for every project; `link_references` is on without a stored row. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
-| `list` | The automations of a project. | `project` | `GET /projects/{project}/automations` |
+| `list` | The automations of the organisation (for every project). | – | `GET /automations` |
 
 ### `manage-automations`
 
-Switches an automation of a project and sets its settings; the admins of the project. (Needs `write`.)
+Switches an automation of the organisation and sets its settings; org admins. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
-| `update` | Switches an automation on or off and sets its settings. | `project`, `key`, `input` | `PUT /projects/{project}/automations/{key}` |
+| `update` | Switches an automation on or off and sets its settings. | `key`, `input` | `PUT /automations/{key}` |
 
 ### `work-items`
 

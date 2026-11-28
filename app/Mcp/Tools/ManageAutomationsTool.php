@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools;
 
 use App\Actions\Automations\SaveAutomation;
-use App\Actions\Projects\GetProject;
 use App\Http\Resources\AutomationResource;
 use App\Mcp\Support\McpAction;
 use App\Mcp\Support\McpArguments;
@@ -12,7 +11,6 @@ use App\Mcp\Support\ToolSchema;
 use App\Mcp\Support\WriteTool;
 use App\OpenApi\CatalogSchemas;
 use App\Support\Actor;
-use App\Support\References;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
@@ -38,17 +36,14 @@ final class ManageAutomationsTool extends WriteTool
             name: 'update',
             summary: 'Switches an automation on or off and sets its settings.',
             run: function (Actor $actor, McpArguments $args): McpResult {
-                GetProject::run($actor, References::project($args->reference('project')));
-
                 return McpResult::resource(new AutomationResource(SaveAutomation::run($actor, $args->reference('key'), $args->input())));
             },
             parameters: [
-                'project' => ToolSchema::reference('project'),
                 'key' => ToolSchema::reference('key'),
             ],
             input: CatalogSchemas::automation(),
-            required: ['project', 'key', 'input'],
-            twin: 'PUT projects/{project}/automations/{key}',
+            required: ['key', 'input'],
+            twin: 'PUT automations/{key}',
         )];
     }
 }

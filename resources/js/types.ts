@@ -574,9 +574,8 @@ export interface AutomationSettings {
 
 /** One switchable automation of a project (spec 4.13). */
 export interface Automation {
-  /** `null` while the key has no row yet: the browser identifies an automation by `project_id` and `key`. */
+  /** `null` while the key has no row yet: the browser identifies an automation by its `key` (one per organisation). */
   id: string | null;
-  project_id: string;
   key: AutomationKey;
   enabled: boolean;
   settings: AutomationSettings;

@@ -857,7 +857,7 @@ export function makeTemplateRun(overrides: Partial<TemplateRun> = {}): TemplateR
 }
 
 export function makeAutomation(overrides: Partial<Automation> = {}): Automation {
-  return { id: 'au_1', project_id: 'p_web', key: 'auto_archive', enabled: true, settings: { days: 30 }, ...overrides };
+  return { id: 'au_1', key: 'auto_archive', enabled: true, settings: { days: 30 }, ...overrides };
 }
 
 /* ------------------------------------------------------------------- webhooks */

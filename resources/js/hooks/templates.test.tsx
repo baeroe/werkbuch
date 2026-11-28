@@ -131,25 +131,24 @@ describe('templates', () => {
 });
 
 describe('automations', () => {
-  it('reads the four automations of a project and waits without one', async () => {
-    api = mockApi({ 'GET /api/v1/projects/p_web/automations': () => ({ body: { data: [makeAutomation()] } }) });
+  it('reads the automations of the organisation', async () => {
+    api = mockApi({ 'GET /api/v1/automations': () => ({ body: { data: [makeAutomation()] } }) });
 
-    const { result } = renderHook(() => ({ four: useAutomations('p_web'), idle: useAutomations(null) }), { wrapper });
+    const { result } = renderHook(() => useAutomations(), { wrapper });
 
-    await waitFor(() => expect(result.current.four.data?.items).toEqual([makeAutomation()]));
-    expect(result.current.idle.fetchStatus).toBe('idle');
+    await waitFor(() => expect(result.current.data?.items).toEqual([makeAutomation()]));
   });
 
-  it('saves one automation under the mutation key of its project and key, and makes the automations stale', async () => {
-    api = mockApi({ 'PUT /api/v1/projects/p_web/automations/auto_archive': () => ({ body: { data: makeAutomation({ enabled: false }) } }) });
-    queryClient.setQueryData(qk.automations.list({ project: 'p_web' }), { items: [] });
-    const { result } = renderHook(() => useSaveAutomation('p_web', 'auto_archive'), { wrapper });
+  it('saves one automation under the mutation key of its key, and makes the automations stale', async () => {
+    api = mockApi({ 'PUT /api/v1/automations/auto_archive': () => ({ body: { data: makeAutomation({ enabled: false }) } }) });
+    queryClient.setQueryData(qk.automations.list(), { items: [] });
+    const { result } = renderHook(() => useSaveAutomation('auto_archive'), { wrapper });
 
     await act(async () => void (await result.current.mutateAsync({ enabled: false, settings: { days: 30 } })));
 
     expect(api?.calls[0]?.body).toEqual({ enabled: false, settings: { days: 30 } });
-    expect(queryClient.getQueryState(qk.automations.list({ project: 'p_web' }))?.isInvalidated).toBe(true);
-    expect(qk.automations.save('p_web', 'auto_archive')).toEqual(['automations', 'save', 'p_web', 'auto_archive']);
-    expect(queryClient.getMutationCache().getAll()[0]?.options.mutationKey).toEqual(qk.automations.save('p_web', 'auto_archive'));
+    expect(queryClient.getQueryState(qk.automations.list())?.isInvalidated).toBe(true);
+    expect(qk.automations.save('auto_archive')).toEqual(['automations', 'save', 'auto_archive']);
+    expect(queryClient.getMutationCache().getAll()[0]?.options.mutationKey).toEqual(qk.automations.save('auto_archive'));
   });
 });

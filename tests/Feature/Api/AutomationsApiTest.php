@@ -8,8 +8,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /*
- * The automations of the organisation over REST (spec 4.13, A346, WEBU-73), still under a project the account sees
- * until the routes move (WEBU-75): `GET /api/v1/projects/{project}/automations` (always five, in the order of the keys)
+ * The automations of the organisation over REST (spec 4.13, A346, WEBU-73, WEBU-75): `GET /api/v1/automations` (always
+ * five, in the order of the keys)
  * and `PUT …/automations/{key}` (`{enabled, settings}`). WEB (public) with Mara, an org admin, as its admin and Tom as
  * a member.
  */
@@ -26,7 +26,7 @@ it('answers five automations in the order of the keys, the missing ones without 
     [$web, , $tom] = $world();
     $stored = Automation::factory()->key(AutomationKey::CloseParent)->enabled()->create();
 
-    $response = $this->actingAs($tom)->getJson('/api/v1/projects/web/automations')->assertOk();
+    $response = $this->actingAs($tom)->getJson('/api/v1/automations')->assertOk();
 
     expect($response->json())->toBe(['data' => [
         ['id' => null, 'key' => 'auto_archive', 'enabled' => false, 'settings' => ['days' => 30]],
@@ -44,7 +44,7 @@ it('asks the database as often for no stored automation as for four', function (
     $count = function () use ($tom): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $this->actingAs($tom)->getJson('/api/v1/projects/WEB/automations')->assertOk();
+        $this->actingAs($tom)->getJson('/api/v1/automations')->assertOk();
         DB::disableQueryLog();
 
         return count(DB::getQueryLog());
@@ -63,7 +63,7 @@ it('asks the database as often for no stored automation as for four', function (
 it('switches an automation and answers it', function () use ($world) {
     [, $mara] = $world();
 
-    $response = $this->actingAs($mara)->putJson('/api/v1/projects/WEB/automations/auto_close', ['enabled' => true, 'settings' => ['days' => 120]])
+    $response = $this->actingAs($mara)->putJson('/api/v1/automations/auto_close', ['enabled' => true, 'settings' => ['days' => 120]])
         ->assertOk();
 
     expect($response->json())->toBe(['data' => [
@@ -72,32 +72,36 @@ it('switches an automation and answers it', function () use ($world) {
     ]]);
 
     // the own answer again is no change
-    $this->actingAs($mara)->putJson('/api/v1/projects/WEB/automations/auto_close', $response->json('data'))->assertOk()
+    $this->actingAs($mara)->putJson('/api/v1/automations/auto_close', $response->json('data'))->assertOk()
         ->assertJsonPath('data.settings.days', 120);
 });
 
 it('refuses invalid settings at their field and a member with the sentence of the policy', function () use ($world) {
     [, $mara, $tom] = $world();
 
-    $days = $this->actingAs($mara)->putJson('/api/v1/projects/WEB/automations/auto_archive', ['enabled' => true, 'settings' => ['days' => 0]])
+    $days = $this->actingAs($mara)->putJson('/api/v1/automations/auto_archive', ['enabled' => true, 'settings' => ['days' => 0]])
         ->assertUnprocessable()->assertJsonPath('reason', 'validation_failed');
 
     expect($days->json('errors'))->toBe(['settings.days' => [__('field.settings.days', ['min' => 1, 'max' => 3650])]]);
     forgetApiAuth();
-    $this->actingAs($tom)->putJson('/api/v1/projects/WEB/automations/auto_archive', ['enabled' => true])
+    $this->actingAs($tom)->putJson('/api/v1/automations/auto_archive', ['enabled' => true])
         ->assertForbidden()
         ->assertJsonPath('detail', __('problem.detail.automations_admins_only'));
 });
 
-it('knows no other key, and hides a project the account does not see', function () use ($world) {
-    [, $mara, $tom] = $world();
-    Project::factory()->identifier('OPS')->private()->create();
+it('knows no other key', function () use ($world) {
+    [, $mara] = $world();
 
-    $this->actingAs($mara)->putJson('/api/v1/projects/WEB/automations/auto_nothing', ['enabled' => true])->assertNotFound();
-    $this->actingAs($mara)->putJson('/api/v1/projects/WEB/automations/Auto_Archive', ['enabled' => true])->assertNotFound();
-    forgetApiAuth();
-    $this->actingAs($tom)->getJson('/api/v1/projects/OPS/automations')->assertNotFound()->assertJsonMissingPath('detail');
-    $this->actingAs($tom)->putJson('/api/v1/projects/OPS/automations/auto_archive', ['enabled' => true])->assertNotFound();
+    $this->actingAs($mara)->putJson('/api/v1/automations/auto_nothing', ['enabled' => true])->assertNotFound();
+    $this->actingAs($mara)->putJson('/api/v1/automations/Auto_Archive', ['enabled' => true])->assertNotFound();
+});
+
+it('has left the routes under a project', function () use ($world) {
+    [, $mara] = $world();
+
+    $this->actingAs($mara)->getJson('/api/v1/projects/WEB/automations')->assertNotFound();
+    // the fallback route only takes GET
+    $this->actingAs($mara)->putJson('/api/v1/projects/WEB/automations/auto_archive', ['enabled' => true])->assertMethodNotAllowed();
 });
 
 it('lets a read token list and only a write token switch', function () use ($world) {
@@ -105,9 +109,9 @@ it('lets a read token list and only a write token switch', function () use ($wor
     $read = apiToken($mara, ['read']);
     $write = apiToken($mara, ['read', 'write']);
 
-    $this->withToken($read)->getJson('/api/v1/projects/WEB/automations')->assertOk();
-    $this->withToken($read)->putJson('/api/v1/projects/WEB/automations/assign_on_start', ['enabled' => true])->assertForbidden();
+    $this->withToken($read)->getJson('/api/v1/automations')->assertOk();
+    $this->withToken($read)->putJson('/api/v1/automations/assign_on_start', ['enabled' => true])->assertForbidden();
     forgetApiAuth();
-    $this->withToken($write)->putJson('/api/v1/projects/WEB/automations/assign_on_start', ['enabled' => true])->assertOk()
+    $this->withToken($write)->putJson('/api/v1/automations/assign_on_start', ['enabled' => true])->assertOk()
         ->assertJsonPath('data.enabled', true);
 });

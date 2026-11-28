@@ -171,7 +171,6 @@ $refusals = fn (): array => [
     'projects get' => ['projects', fn ($w, $hide) => ['action' => 'get', 'project' => $hide('OPS')]],
     'projects get by ULID' => ['projects', fn ($w, $hide) => ['action' => 'get', 'project' => $hide($w['ops']->id)]],
     'projects members' => ['projects', fn ($w, $hide) => ['action' => 'members', 'project' => $hide('OPS')]],
-    'automations' => ['automations', fn ($w, $hide) => ['project' => $hide('OPS')]],
     'organization state-usage' => ['organization', fn ($w, $hide) => ['action' => 'state-usage', 'project' => $hide('OPS')]],
     'people mentionable' => ['people', fn ($w, $hide) => ['action' => 'mentionable', 'project' => $hide('OPS'), 'q' => 'o']],
     'agents get-run' => ['agents', fn ($w, $hide) => ['action' => 'get-run', 'run' => $hide($w['opsRun']->id)]],
@@ -220,8 +219,6 @@ $refusals = fn (): array => [
     'manage-templates update' => ['manage-templates', fn ($w, $hide) => ['action' => 'update', 'template' => $hide($w['opsTemplate']->id), 'input' => ['name' => 'Umbenannt', 'payload' => ['title' => 'X'], 'schedule' => null]]],
     'manage-templates run' => ['manage-templates', fn ($w, $hide) => ['action' => 'run', 'template' => $hide($w['opsTemplate']->id)]],
     'manage-templates delete' => ['manage-templates', fn ($w, $hide) => ['action' => 'delete', 'template' => $hide(Template::factory()->create(['project_id' => $w['ops']->id, 'created_by' => $w['mara']->id])->id)]],
-    'manage-automations' => ['manage-automations', fn ($w, $hide) => ['project' => $hide('OPS'), 'key' => 'close_parent', 'input' => ['enabled' => true]],
-        'positive' => fn ($w) => ['admin', ['project' => 'OPS', 'key' => 'close_parent', 'input' => ['enabled' => true]]]],
     'manage-projects update' => ['manage-projects', fn ($w, $hide) => ['action' => 'update', 'project' => $hide('OPS'), 'input' => ['name' => 'Umbenannt']]],
     'manage-projects set-workflow' => ['manage-projects', fn ($w, $hide) => ['action' => 'set-workflow', 'project' => $hide('OPS'), 'input' => ['workflow_id' => Workflow::default()->id, 'mapping' => []]]],
     'manage-projects redistribute-ranks' => ['manage-projects', fn ($w, $hide) => ['action' => 'redistribute-ranks', 'project' => $hide('OPS')]],
@@ -280,9 +277,9 @@ it('answers an outsider on everything of a private project as on an unknown id',
     }
 
     expect(array_keys($tools))->toEqualCanonicalizing([
-        'work-items', 'relations', 'comments', 'attachments', 'pages', 'templates', 'projects', 'automations', 'organization', 'people',
+        'work-items', 'relations', 'comments', 'attachments', 'pages', 'templates', 'projects', 'organization', 'people',
         'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-attachments', 'manage-pages', 'manage-templates',
-        'manage-automations', 'manage-projects', 'manage-notifications', 'agents', 'manage-agents',
+        'manage-projects', 'manage-notifications', 'agents', 'manage-agents',
     ]);
 });
 
@@ -534,7 +531,8 @@ it('lets secrets and invitation links leave only where REST shows them', functio
 });
 
 it('probes every tool of the server', function () use ($world) {
-    // the tools the tests of this file call: the refusals (computed there) and the four tests above
+    // the tools the tests of this file call: the refusals (computed there) and the four tests above; the automations
+    // name no project since WEBU-73, their own tests cover them
     $probed = [
         'work-items', 'relations', 'comments', 'attachments', 'pages', 'templates', 'projects', 'automations', 'organization', 'people',
         'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-attachments', 'manage-pages', 'manage-templates',

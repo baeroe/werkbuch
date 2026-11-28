@@ -60,13 +60,13 @@ const releaseOne = () => act(() => held.shift()!());
 
 function fakeServer(workflow: Workflow, initial: Partial<Record<AutomationKey, Partial<Automation>>>): Record<string, MockRoute> {
   stored = Object.fromEntries(
-    KEYS.map((key) => [key, { id: initial[key] ? `au_${key}` : null, project_id: 'p_web', key, enabled: key === 'link_references', settings: DEFAULTS[key], ...initial[key] }]),
+    KEYS.map((key) => [key, { id: initial[key] ? `au_${key}` : null, key, enabled: key === 'link_references', settings: DEFAULTS[key], ...initial[key] }]),
   ) as Record<AutomationKey, Automation>;
   const routes: Record<string, MockRoute> = {
-    'GET /api/v1/projects/p_web/automations': () => ({ body: { data: KEYS.map((key) => stored[key]) } }),
+    'GET /api/v1/automations': () => ({ body: { data: KEYS.map((key) => stored[key]) } }),
   };
   for (const key of KEYS) {
-    routes[`PUT /api/v1/projects/p_web/automations/${key}`] = (body) => {
+    routes[`PUT /api/v1/automations/${key}`] = (body) => {
       const input = body as { enabled: boolean; settings: Automation['settings'] };
       const settings = { ...stored[key].settings, ...input.settings };
       if (settings.days !== undefined && (settings.days < 1 || settings.days > 3650)) {
@@ -110,7 +110,7 @@ function renderAutomations(
 
 const switchOf = (name: string) => screen.findByRole('switch', { name });
 const textbox = (name: string) => screen.findByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name}`) });
-const puts = (key: AutomationKey) => api!.calls.filter((call) => call.method === 'PUT' && call.url === `/api/v1/projects/p_web/automations/${key}`);
+const puts = (key: AutomationKey) => api!.calls.filter((call) => call.method === 'PUT' && call.url === `/api/v1/automations/${key}`);
 const toastTitles = () => currentToasts().map((entry) => entry.title);
 
 afterEach(() => {
@@ -313,7 +313,7 @@ describe('Automations', () => {
     const user = userEvent.setup();
     renderAutomations({
       initial: { auto_archive: { enabled: true, settings: { days: 30 } } },
-      overrides: { 'PUT /api/v1/projects/p_web/automations/auto_archive': () => problem(422, 'validation_failed', { errors: { 'settings.days': ['Zu viele Tage.'] } }) },
+      overrides: { 'PUT /api/v1/automations/auto_archive': () => problem(422, 'validation_failed', { errors: { 'settings.days': ['Zu viele Tage.'] } }) },
     });
     const days = await textbox('Tage nach dem Schließen');
 
@@ -334,8 +334,8 @@ describe('Automations', () => {
     const routes = fakeServer(standard, {});
     renderAutomations({
       overrides: {
-        'PUT /api/v1/projects/p_web/automations/close_parent': (body, url) =>
-          fail ? problem(503, 'service_unavailable', { detail: 'Der Server ist gerade nicht erreichbar.' }) : routes['PUT /api/v1/projects/p_web/automations/close_parent']!(body, url),
+        'PUT /api/v1/automations/close_parent': (body, url) =>
+          fail ? problem(503, 'service_unavailable', { detail: 'Der Server ist gerade nicht erreichbar.' }) : routes['PUT /api/v1/automations/close_parent']!(body, url),
       },
     });
 
@@ -353,7 +353,7 @@ describe('Automations', () => {
   it('says when switching Auto-Close on was refused, in the toast: the field is not there', async () => {
     const user = userEvent.setup();
     renderAutomations({
-      overrides: { 'PUT /api/v1/projects/p_web/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } }) },
+      overrides: { 'PUT /api/v1/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } }) },
     });
 
     const close = await switchOf('Auto-Close');
@@ -370,7 +370,7 @@ describe('Automations', () => {
       workflow: two,
       overrides: {
         'GET /api/v1/workflows': () => ({ body: list([two]) }),
-        'PUT /api/v1/projects/p_web/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } }),
+        'PUT /api/v1/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } }),
       },
       initial: { auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } },
     });
@@ -430,7 +430,7 @@ describe('Automations', () => {
     const routes = fakeServer(standard, {});
     renderAutomations({
       overrides: {
-        'GET /api/v1/projects/p_web/automations': (body, url) => (fail ? problem(503, 'service_unavailable') : routes['GET /api/v1/projects/p_web/automations']!(body, url)),
+        'GET /api/v1/automations': (body, url) => (fail ? problem(503, 'service_unavailable') : routes['GET /api/v1/automations']!(body, url)),
       },
     });
 

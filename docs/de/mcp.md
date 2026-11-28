@@ -210,19 +210,19 @@ Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine A
 
 ### `automations`
 
-Die fünf Automatisierungen eines Projekts mit ihren Einstellungen; `link_references` ist ohne gespeicherte Zeile an. (Braucht `read`.)
+Die fünf Automatisierungen der Organisation mit ihren Einstellungen, für jedes Projekt; `link_references` ist ohne gespeicherte Zeile an. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
-| `list` | Die Automatisierungen eines Projekts. | `project` | `GET /projects/{project}/automations` |
+| `list` | Die Automatisierungen der Organisation (für jedes Projekt). | – | `GET /automations` |
 
 ### `manage-automations`
 
-Schaltet eine Automatisierung eines Projekts und setzt ihre Einstellungen; die Admins des Projekts. (Braucht `write`.)
+Schaltet eine Automatisierung der Organisation und setzt ihre Einstellungen; Org-Admins. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
-| `update` | Schaltet eine Automatisierung an oder aus und setzt ihre Einstellungen. | `project`, `key`, `input` | `PUT /projects/{project}/automations/{key}` |
+| `update` | Schaltet eine Automatisierung an oder aus und setzt ihre Einstellungen. | `key`, `input` | `PUT /automations/{key}` |
 
 ### `work-items`
 

@@ -207,7 +207,7 @@ function useSlot(id: string, through: Pick<Slot, 'read' | 'send'>): Slot {
 /* ------------------------------------------------------------------- the screen */
 
 export function Automations({ project, canManage }: ProjectSectionProps) {
-  const automations = useAutomations(project.id);
+  const automations = useAutomations();
   const workflows = useWorkflows();
 
   if (automations.isPending || workflows.isPending) return <SettingsSkeleton rows={4} label={t('automations.loading')} />;
@@ -236,7 +236,7 @@ export function Automations({ project, canManage }: ProjectSectionProps) {
             projectId={project.id}
             workflow={workflow}
             canManage={canManage}
-            automation={automations.data.items.find((entry) => entry.key === key) ?? { id: null, project_id: project.id, key, enabled: false, settings: {} }}
+            automation={automations.data.items.find((entry) => entry.key === key) ?? { id: null, key, enabled: false, settings: {} }}
           />
         ))}
       </RuledList>
@@ -257,9 +257,9 @@ function AutomationRow({ projectId, workflow, canManage, automation }: RowProps)
   const client = useQueryClient();
   const { key } = automation;
   const title = t(TITLE[key]);
-  const save = useSaveAutomation(projectId, key);
-  const saving = useIsMutating({ mutationKey: qk.automations.save(projectId, key) }) > 0;
-  const listKey = qk.automations.list({ project: projectId });
+  const save = useSaveAutomation(key);
+  const saving = useIsMutating({ mutationKey: qk.automations.save(key) }) > 0;
+  const listKey = qk.automations.list();
 
   const canceled = cancelTargets(workflow);
   // Auto-Close cannot work, and so is shown off, in a workflow without a Canceled status

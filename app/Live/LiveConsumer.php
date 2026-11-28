@@ -20,12 +20,13 @@ use Illuminate\Broadcasting\PrivateChannel;
  *
  * | Event | Channel |
  * |---|---|
- * | `work_item.*` (not `subscribed`/`unsubscribed`), `project.*`, `page.*` (A318), `template.*`, `automation.updated` (A347) | `private-project.{project}` |
+ * | `work_item.*` (not `subscribed`/`unsubscribed`), `project.*`, `page.*` (A318), `template.*` | `private-project.{project}` |
  * | `comment.*` (also the reactions) | `private-work-item.{item}` |
  * | `work_item.subscribed`/`unsubscribed` | `presence-user.{actor}` |
  * | `project.member_added` | also `presence-user.{new member}` (K14: the person does not listen to the project yet) |
  * | `user.role_changed` | `presence-user.{account}` (K14) |
  * | `project.created`, `project.updated` that made it public | also `presence-user.{everyone who sees it}` (A451) |
+ * | `automation.updated` (no project, WEBU-73) | `presence-user.{every active person}` |
  *
  * Every other event (catalogs, views, tokens, favorites, accounts, the events of the migrations) has no live update
  * (A280). Whoever lost access through the event is disconnected afterwards (A281, Disconnect). Broadcasts never throw
@@ -82,7 +83,7 @@ final class LiveConsumer implements EventConsumer, RetriesConsumption
             $event->type === EventType::WorkItemSubscribed, $event->type === EventType::WorkItemUnsubscribed => $user($event->actor_id),
             $event->type === EventType::ProjectMemberAdded => [...$project, ...$user(data_get($event->changes, 'member.new.user_id'))],
             $event->type === EventType::UserRoleChanged => $user($event->subject_id),
-            in_array($event->type->group(), ['work_item', 'project', 'page', 'template', 'automation', 'agent_run'], true) => $project,
+            in_array($event->type->group(), ['work_item', 'project', 'page', 'template', 'agent_run'], true) => $project,
             $event->type->group() === 'comment' => [new PrivateChannel("work-item.{$event->subject_id}")],
             default => [],
         };
@@ -101,6 +102,11 @@ final class LiveConsumer implements EventConsumer, RetriesConsumption
      */
     private static function newcomers(Event $event): array
     {
+        // an automation holds for the whole organisation (WEBU-73): every active person hears it on their own channel
+        if ($event->type->group() === 'automation') {
+            return self::own(User::query()->where('type', AccountType::Person)->whereNull('disabled_at')->orderBy('id')->get()->all());
+        }
+
         $shown = $event->type === EventType::ProjectCreated
             || ($event->type === EventType::ProjectUpdated && data_get($event->changes, 'visibility.new') === ProjectVisibility::Public->value);
         $project = $shown ? Project::query()->find($event->subject_id) : null;
@@ -111,6 +117,15 @@ final class LiveConsumer implements EventConsumer, RetriesConsumption
         Visibility::forget();
         $people = User::query()->where('type', AccountType::Person)->whereNull('disabled_at')->orderBy('id')->get();
 
-        return array_map(fn (User $user) => new PresenceChannel("user.{$user->id}"), Visibility::seeing($project, $people));
+        return self::own(Visibility::seeing($project, $people));
+    }
+
+    /**
+     * @param  array<int, User>  $people
+     * @return list<PresenceChannel>
+     */
+    private static function own(array $people): array
+    {
+        return array_values(array_map(fn (User $user) => new PresenceChannel("user.{$user->id}"), $people));
     }
 }

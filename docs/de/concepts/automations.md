@@ -74,8 +74,8 @@ Jeder Schritt einer Automatisierung ist ein Eintrag des Standard-Bots „Automat
 
 ## Rechte
 
-- **Admins des Projekts** (und Org-Admins) schalten Automatisierungen und ändern ihre Einstellungen, auch in einem archivierten Projekt.
-- **Alle, die das Projekt sehen,** lesen sie; Member und Viewer sehen die Einstellungen schreibgeschützt.
+- **Org-Admins** schalten Automatisierungen und ändern ihre Einstellungen; eine Einstellung gilt für jedes Projekt.
+- **Alle anderen** lesen sie.
 
 ## REST
 
@@ -83,28 +83,27 @@ Lesen braucht ein Token mit `read`, Ändern eins mit `write`. Die Liste hat imme
 
 | Anfrage | Antwort |
 |---|---|
-| `GET /api/v1/projects/{project}/automations` | Die fünf Automatisierungen des Projekts. |
-| `PUT /api/v1/projects/{project}/automations/{key}` | `200` mit der Automatisierung; `enabled` (Pflicht) und `settings`. |
+| `GET /api/v1/automations` | Die fünf Automatisierungen der Organisation. |
+| `PUT /api/v1/automations/{key}` | `200` mit der Automatisierung; `enabled` (Pflicht) und `settings`. |
 
-Die Schlüssel heißen `assign_on_start`, `close_parent`, `auto_archive`, `auto_close` und `link_references` (ohne Einstellungen). `link_references` ohne gespeicherte Zeile einzuschalten ändert nichts, es auszuschalten speichert eine Zeile. `settings` hält `days` für Auto-Archiv und Auto-Close (eine ganze Zahl von 1 bis 3650, als JSON-Zahl) und `state_id` für Auto-Close (ein Canceled-Status des Workflows des Projekts, nötig zum Einschalten). Eine Einstellung, die du nicht schickst, behält ihren Wert; andere Schlüssel werden übergangen.
+Die Schlüssel heißen `assign_on_start`, `close_parent`, `auto_archive`, `auto_close` und `link_references` (ohne Einstellungen). `link_references` ohne gespeicherte Zeile einzuschalten ändert nichts, es auszuschalten speichert eine Zeile. `settings` hält `days` für Auto-Archiv und Auto-Close (eine ganze Zahl von 1 bis 3650, als JSON-Zahl); Auto-Close nimmt den ersten Canceled-Status des Workflows jedes Projekts. Eine Einstellung, die du nicht schickst, behält ihren Wert; andere Schlüssel werden übergangen.
 
 ```bash
-curl -X PUT https://werkbuch.example.com/api/v1/projects/APP/automations/auto_close \
+curl -X PUT https://werkbuch.example.com/api/v1/automations/auto_close \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"enabled": true, "settings": {"days": 60, "state_id": "01m6akx71bcm10xw328kxkw7cz"}}'
+  -d '{"enabled": true, "settings": {"days": 60}}'
 ```
 
 ```json
 {
   "data": {
     "id": "01m6d5k2h3j4k5n6m7n8p9q0rs",
-    "project_id": "01m6akx72yptw2aw6n30m5fg0a",
     "key": "auto_close",
     "enabled": true,
-    "settings": { "days": 60, "state_id": "01m6akx71bcm10xw328kxkw7cz" }
+    "settings": { "days": 60 }
   }
 }
 ```
 
-Ein unbekannter Schlüssel ist ein `404`; wer kein Admin des Projekts ist, bekommt `403` mit „Automatisierungen ändern nur Admins des Projekts.“; eine falsche Einstellung ist ein `422` an `settings.days` oder `settings.state_id`, und `settings` muss ein Objekt sein. Eine Änderung schreibt das Event `automation.updated`; dieselben Werte noch einmal gespeichert ändern nichts.
+Ein unbekannter Schlüssel ist ein `404`; wer kein Org-Admin ist, bekommt `403` mit „Automatisierungen ändern nur Org-Admins.“; eine falsche Einstellung ist ein `422` an `settings.days`, und `settings` muss ein Objekt sein. Eine Änderung schreibt das Event `automation.updated`; dieselben Werte noch einmal gespeichert ändern nichts.

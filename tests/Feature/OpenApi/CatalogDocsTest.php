@@ -48,7 +48,7 @@ $operations = [
     'GET /projects/{project}/members' => 200, 'POST /projects/{project}/members' => 201, 'POST /projects/{project}/join' => 201,
     'PATCH /projects/{project}/members/{user}' => 200, 'DELETE /projects/{project}/members/{user}' => 204,
     'GET /favorites' => 200, 'POST /favorites/toggle' => 200,
-    'GET /projects/{project}/automations' => 200, 'PUT /projects/{project}/automations/{key}' => 200,
+    'GET /automations' => 200, 'PUT /automations/{key}' => 200,
     'GET /workflows' => 200, 'POST /workflows' => 201, 'GET /workflows/{workflow}' => 200, 'PUT /workflows/{workflow}' => 200, 'DELETE /workflows/{workflow}' => 204,
     'GET /state-usage' => 200,
     'GET /work-item-types' => 200, 'POST /work-item-types' => 201, 'GET /work-item-types/{workItemType}' => 200, 'PUT /work-item-types/{workItemType}' => 200, 'DELETE /work-item-types/{workItemType}' => 200,
@@ -185,7 +185,7 @@ $bodies = [
     'POST /projects/{project}/members' => [AddMember::class, ['user_id', 'role'], ['project_id']],
     'PATCH /projects/{project}/members/{user}' => [UpdateMemberRole::class, ['role'], ['project_id', 'user_id']],
     'POST /favorites/toggle' => [ToggleFavorite::class, ['kind', 'id'], []],
-    'PUT /projects/{project}/automations/{key}' => [SaveAutomation::class, ['enabled'], ['id', 'key']],
+    'PUT /automations/{key}' => [SaveAutomation::class, ['enabled'], ['id', 'key']],
     'POST /workflows' => [SaveWorkflow::class, ['name', 'is_default', 'is_free', 'initial_state_id', 'states', 'transitions'], ['id']],
     'PUT /workflows/{workflow}' => [SaveWorkflow::class, ['name', 'is_default', 'is_free', 'initial_state_id', 'states', 'transitions'], ['id']],
     'POST /work-item-types' => [SaveWorkItemType::class, ['name', 'icon', 'tone', 'is_epic', 'properties'], ['id']],
@@ -235,7 +235,7 @@ it('takes the answer back for what the actions ignore', function () use ($body) 
     $resources = [
         'ProjectResource' => ['POST /projects', 'PATCH /projects/{project}'],
         'ProjectMemberResource' => ['POST /projects/{project}/members', 'PATCH /projects/{project}/members/{user}'],
-        'AutomationResource' => ['PUT /projects/{project}/automations/{key}'],
+        'AutomationResource' => ['PUT /automations/{key}'],
         'WorkflowResource' => ['POST /workflows', 'PUT /workflows/{workflow}'],
         'WorkItemTypeResource' => ['POST /work-item-types', 'PUT /work-item-types/{workItemType}'],
         'PropertyResource' => ['POST /properties', 'PUT /properties/{property}'],
@@ -331,13 +331,13 @@ it('lets a client send every key the document names', function () use ($bodies, 
         'workflow_id' => $workflow['id'], 'mapping' => new stdClass,
     ])->assertOk();
 
-    $this->putJson("/api/v1/projects/{$project['id']}/automations/auto_archive", [
+    $this->putJson('/api/v1/automations/auto_archive', [
         'enabled' => true, 'settings' => ['days' => 14],
     ])->assertOk();
-    $this->putJson("/api/v1/projects/{$project['id']}/automations/auto_close", [
+    $this->putJson('/api/v1/automations/auto_close', [
         'enabled' => false, 'settings' => ['days' => 30],
     ])->assertOk();
-    $this->putJson("/api/v1/projects/{$project['id']}/automations/close_parent", ['enabled' => true, 'settings' => new stdClass])->assertOk();
+    $this->putJson('/api/v1/automations/close_parent', ['enabled' => true, 'settings' => new stdClass])->assertOk();
 
     $this->postJson('/api/v1/favorites/toggle', ['kind' => 'project', 'id' => $project['id']])->assertOk();
     $this->getJson("/api/v1/state-usage?project={$project['id']}")->assertOk();

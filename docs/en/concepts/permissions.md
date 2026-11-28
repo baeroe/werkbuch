@@ -31,7 +31,7 @@ werkbuch has two kinds of roles. An **organization role** applies everywhere, a 
 
 In the [wiki](/en/concepts/wiki), viewers and people outside a public project read the pages and their versions; members and admins create, edit, move and delete pages and restore versions. In an archived project, the wiki is read-only for everyone.
 
-[Templates](/en/concepts/templates) are read by everyone who sees the project, logs included; members and admins create, change, delete and run them. [Automations](/en/concepts/automations) are switched by admins of the project only; everyone else who sees the project reads them.
+[Templates](/en/concepts/templates) are read by everyone who sees the project, logs included; members and admins create, change, delete and run them. [Automations](/en/concepts/automations) hold for the whole organisation and are switched by org admins only; everyone else reads them.
 
 ## Org admins are admins everywhere
 

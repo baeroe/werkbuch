@@ -115,7 +115,7 @@ export function Workflow({ project, canManage }: ProjectSectionProps) {
   const workflows = useWorkflows();
   const assign = useAssignWorkflow();
   // Auto-Close follows the switch: the question says where to (A345)
-  const autoClose = useAutomations(project.id).data?.items.find((entry) => entry.key === 'auto_close' && entry.enabled);
+  const autoClose = useAutomations().data?.items.find((entry) => entry.key === 'auto_close' && entry.enabled);
   // counted when the switch is asked, never before: the rows, the effects and the toast need the numbers of that moment
   const usage = useStateUsage({ project: project.id }, { enabled: false });
   const [counting, setCounting] = useState(false);

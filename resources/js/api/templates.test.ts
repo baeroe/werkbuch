@@ -123,18 +123,18 @@ describe('templates', () => {
 });
 
 describe('automations', () => {
-  it('lists the four automations of a project', async () => {
+  it('lists the automations of the organisation', async () => {
     const unsaved = makeAutomation({ id: null, key: 'close_parent', enabled: false, settings: {} });
-    api = mockApi({ 'GET /api/v1/projects/p_web/automations': () => ({ body: { data: [makeAutomation(), unsaved] } }) });
+    api = mockApi({ 'GET /api/v1/automations': () => ({ body: { data: [makeAutomation(), unsaved] } }) });
 
-    expect(await listAutomations('p_web')).toEqual({ items: [makeAutomation(), unsaved], next_cursor: null, total: 2 });
+    expect(await listAutomations()).toEqual({ items: [makeAutomation(), unsaved], next_cursor: null, total: 2 });
   });
 
-  it('switches one automation by its key and sends no key or project in the body', async () => {
+  it('switches one automation by its key and sends no key in the body', async () => {
     const saved = makeAutomation({ key: 'auto_close', settings: { days: 14, state_id: 'st_cancelled' } });
-    api = mockApi({ 'PUT /api/v1/projects/p_web/automations/auto_close': () => ({ body: { data: saved } }) });
+    api = mockApi({ 'PUT /api/v1/automations/auto_close': () => ({ body: { data: saved } }) });
 
-    expect(await saveAutomation({ project_id: 'p_web', key: 'auto_close', enabled: true, settings: { days: 14, state_id: 'st_cancelled' } })).toEqual(saved);
+    expect(await saveAutomation({ key: 'auto_close', enabled: true, settings: { days: 14, state_id: 'st_cancelled' } })).toEqual(saved);
     expect(api.calls[0]?.body).toEqual({ enabled: true, settings: { days: 14, state_id: 'st_cancelled' } });
   });
 });

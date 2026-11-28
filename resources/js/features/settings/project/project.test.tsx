@@ -61,7 +61,7 @@ const legacy: WorkItemType = { ...types[0]!, id: 't_legacy', name: 'Altlast', de
 
 /** The four automations of WEB as the server lists them, all off unless changed. */
 const automationsOf = (changes: Partial<Record<Automation['key'], Partial<Automation>>> = {}): Automation[] =>
-  (['auto_archive', 'auto_close', 'close_parent', 'assign_on_start'] as const).map((key) => ({ id: null, project_id: 'p_web', key, enabled: false, settings: {}, ...changes[key] }));
+  (['auto_archive', 'auto_close', 'close_parent', 'assign_on_start'] as const).map((key) => ({ id: null, key, enabled: false, settings: {}, ...changes[key] }));
 
 const problem = (status: number, reason: string, extra: Record<string, unknown> = {}) => ({ status, body: { type: 'about:blank', title: reason, status, reason, ...extra } });
 const unavailable = () => problem(503, 'service_unavailable', { detail: 'Der Server ist gerade nicht erreichbar.' });
@@ -83,7 +83,7 @@ function renderSettings(
     'GET /api/v1/workflows': () => ({ body: list([standard, agency]) }),
     'GET /api/v1/work-item-types': () => ({ body: list([...types, legacy]) }),
     'GET /api/v1/state-usage': () => ({ body: { data: [] } }),
-    'GET /api/v1/projects/p_web/automations': () => ({ body: { data: automationsOf() } }),
+    'GET /api/v1/automations': () => ({ body: { data: automationsOf() } }),
     ...overrides,
   });
   // after the fake API is in place and before anything asks it: a test can hold some of its answers
@@ -874,7 +874,7 @@ describe('Workflow', () => {
   });
 
   /** Auto-Close of WEB is on and moves into „Cancelled“ of the standard workflow. */
-  const autoCloseOn = { 'GET /api/v1/projects/p_web/automations': () => ({ body: { data: automationsOf({ auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } }) } }) };
+  const autoCloseOn = { 'GET /api/v1/automations': () => ({ body: { data: automationsOf({ auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } }) } }) };
   const autoCloseNote = (dialog: HTMLElement) => within(dialog).queryByText(/^Auto-Close (nimmt|wird)/);
 
   it('says in the switch that Auto-Close takes the first Canceled status of the new workflow', async () => {

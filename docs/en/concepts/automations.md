@@ -74,8 +74,8 @@ Every step of an automation is an entry of the default bot "Automation" with its
 
 ## Permissions
 
-- **Admins of the project** (and org admins) switch automations and change their settings, also in an archived project.
-- **Everyone who sees the project** reads them; members and viewers see the settings read-only.
+- **Org admins** switch automations and change their settings; one setting holds for every project.
+- **Everyone else** reads them.
 
 ## REST
 
@@ -83,28 +83,27 @@ Reading needs a token with `read`, changing one with `write`. The list always ha
 
 | Request | Answer |
 |---|---|
-| `GET /api/v1/projects/{project}/automations` | The five automations of the project. |
-| `PUT /api/v1/projects/{project}/automations/{key}` | `200` with the automation; `enabled` (required) and `settings`. |
+| `GET /api/v1/automations` | The five automations of the organisation. |
+| `PUT /api/v1/automations/{key}` | `200` with the automation; `enabled` (required) and `settings`. |
 
-The keys are `assign_on_start`, `close_parent`, `auto_archive`, `auto_close` and `link_references` (no settings). Switching `link_references` on when it has no stored row changes nothing; switching it off stores a row. `settings` holds `days` for auto-archive and auto-close (a whole number from 1 to 3650, as a JSON number) and `state_id` for auto-close (a Canceled state of the workflow of the project, needed to switch it on). A setting you do not send keeps its value; other keys are ignored.
+The keys are `assign_on_start`, `close_parent`, `auto_archive`, `auto_close` and `link_references` (no settings). Switching `link_references` on when it has no stored row changes nothing; switching it off stores a row. `settings` holds `days` for auto-archive and auto-close (a whole number from 1 to 3650, as a JSON number); auto-close takes the first Canceled state of the workflow of each project. A setting you do not send keeps its value; other keys are ignored.
 
 ```bash
-curl -X PUT https://werkbuch.example.com/api/v1/projects/APP/automations/auto_close \
+curl -X PUT https://werkbuch.example.com/api/v1/automations/auto_close \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"enabled": true, "settings": {"days": 60, "state_id": "01m6akx71bcm10xw328kxkw7cz"}}'
+  -d '{"enabled": true, "settings": {"days": 60}}'
 ```
 
 ```json
 {
   "data": {
     "id": "01m6d5k2h3j4k5n6m7n8p9q0rs",
-    "project_id": "01m6akx72yptw2aw6n30m5fg0a",
     "key": "auto_close",
     "enabled": true,
-    "settings": { "days": 60, "state_id": "01m6akx71bcm10xw328kxkw7cz" }
+    "settings": { "days": 60 }
   }
 }
 ```
 
-An unknown key is a `404`; someone who is no admin of the project gets `403` with "Only admins of the project change automations."; a wrong setting is a `422` at `settings.days` or `settings.state_id`, and `settings` must be an object. A change writes the event `automation.updated`; saving the same values again changes nothing.
+An unknown key is a `404`; someone who is no org admin gets `403` with "Only org admins change automations."; a wrong setting is a `422` at `settings.days`, and `settings` must be an object. A change writes the event `automation.updated`; saving the same values again changes nothing.
