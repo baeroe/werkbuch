@@ -154,6 +154,7 @@ describe('OrgSettings', () => {
       ['Allgemein', '/settings/general'],
       ['Personen', '/settings/people'],
       ['Bots', '/settings/bots'],
+      ['Automatisierungen', '/settings/automations'],
       ['Workflows', '/settings/workflows'],
       ['Typen', '/settings/types'],
       ['Properties', '/settings/properties'],
@@ -188,7 +189,7 @@ describe('OrgSettings', () => {
     renderSettings('people');
 
     expect(await screen.findByText('Nur für Admins')).toBeTruthy();
-    expect(screen.getByText(/Organisation, Personen, Bots und Webhooks verwalten nur Org-Admins\. .*„Personen“/)).toBeTruthy();
+    expect(screen.getByText(/Organisation, Personen, Bots, Automatisierungen und Webhooks verwalten nur Org-Admins\. .*„Personen“/)).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Einstellungen' });
     expect(within(nav).getByRole('link', { name: /Personen/ }).textContent).toContain('nur für Admins');
     expect(within(nav).getByRole('link', { name: 'Allgemein' }).textContent).not.toContain('nur für Admins');
@@ -344,7 +345,7 @@ describe('General', () => {
     await waitFor(() => expect(screen.getByRole('group', { name: 'Logo' }).querySelector('img')?.getAttribute('src')).toBe('/media/logo'));
     // language, zone and week start are values to read, as in the project settings (19a-M6): focusable, the value in
     // their name, the reason why in their description, nothing greyed out
-    const reason = 'Organisation, Personen, Bots und Webhooks verwalten nur Org-Admins.';
+    const reason = 'Organisation, Personen, Bots, Automatisierungen und Webhooks verwalten nur Org-Admins.';
     const described = (element: Element) =>
       (element.getAttribute('aria-describedby') ?? '')
         .split(' ')

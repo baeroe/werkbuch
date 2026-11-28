@@ -4,8 +4,7 @@
  * of the project are in (`StateMappingDialog`, counted by `useStateUsage` when the switch is asked, archived items
  * included; the button is pending meanwhile, a failed count is a toast with "Try again"); without items it
  * is a plain confirmation with an empty mapping. When items moved into another state meanwhile, the server's 422 at
- * `mapping.<id>` adds their rows to the open question. With Auto-Close on, the question says which Canceled status it
- * takes in the new workflow, or that it switches off there (A345, `autoCloseAfter`). The question also says what the
+ * `mapping.<id>` adds their rows to the open question. The question also says what the
  * switch means for the agents (spec 7.4): the steps belong to the workflow, so the project takes those of the new one,
  * and without all four of them agents are off there afterwards (`AgentsNote`).
  */
@@ -22,7 +21,6 @@ import { StatusIcon } from '@/components/ui/StatusIcon';
 import { toast } from '@/components/ui/toast';
 import { AGENT_STEPS, stepsComplete } from '@/domain/agents';
 import { statesInOrder } from '@/domain/workflow';
-import { useAutomations } from '@/hooks/automations';
 import { useStateUsage } from '@/hooks/workItems';
 import { useAssignWorkflow, useWorkflows } from '@/hooks/workflows';
 import { notifyError } from '@/lib/errors';
@@ -35,7 +33,6 @@ import { markedPaths, refusedStates, StateMappingDialog } from '../catalog/State
 import { noticeOf } from '../frame/form';
 import { SettingsCard, SettingsError, SettingsSkeleton } from '../frame/parts';
 import { STEP_NAMES } from '../org/workflows/AgentSteps';
-import { autoCloseAfter } from './automationRules';
 import type { ProjectSectionProps } from './sectionProps';
 
 const startOf = (workflow: WorkflowRecord) => workflow.states.find((state) => state.id === workflow.initial_state_id);
@@ -77,18 +74,6 @@ function WorkflowSummary({ workflow, headingRef }: { workflow: WorkflowRecord; h
   );
 }
 
-/** What Auto-Close does after the switch: the Canceled status it takes, or that it switches off. */
-function AutoCloseNote({ workflow, stateId, mapping }: { workflow: WorkflowRecord; stateId: string | null | undefined; mapping: Record<string, string> }) {
-  const state = autoCloseAfter(stateId, workflow, mapping);
-  return (
-    <Banner
-      role="status"
-      tone={state ? 'neutral' : 'danger'}
-      title={state ? t('settings.project.workflow.auto_close_follows', { state: state.name }) : t('settings.project.workflow.auto_close_off', { name: workflow.name })}
-    />
-  );
-}
-
 /**
  * What the switch means for the agents (spec 7.4): the new workflow's statuses per step, or, when the old one had all
  * four and the new one has not, that agents are off in the project afterwards. Nothing when neither had them.
@@ -114,8 +99,6 @@ export function AgentsNote({ from, to, project }: { from: WorkflowRecord; to: Wo
 export function Workflow({ project, canManage }: ProjectSectionProps) {
   const workflows = useWorkflows();
   const assign = useAssignWorkflow();
-  // Auto-Close follows the switch: the question says where to (A345)
-  const autoClose = useAutomations().data?.items.find((entry) => entry.key === 'auto_close' && entry.enabled);
   // counted when the switch is asked, never before: the rows, the effects and the toast need the numbers of that moment
   const usage = useStateUsage({ project: project.id }, { enabled: false });
   const [counting, setCounting] = useState(false);
@@ -274,12 +257,7 @@ export function Workflow({ project, canManage }: ProjectSectionProps) {
           notice={noticeOf(refusal, markedPaths(refusal, 'mapping'))}
           finalFocus={returnTo}
           onConfirm={(mapping) => void confirm(asking.to, mapping)}
-          aside={(mapping) => (
-            <>
-              <AgentsNote from={current} to={asking.to} project={project} />
-              {autoClose && <AutoCloseNote workflow={asking.to} stateId={autoClose.settings.state_id} mapping={mapping} />}
-            </>
-          )}
+          aside={() => <AgentsNote from={current} to={asking.to} project={project} />}
         />
       )}
     </>

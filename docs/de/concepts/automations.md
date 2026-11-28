@@ -1,10 +1,10 @@
 # Automatisierungen
 
-Automatisierungen erledigen kleine, wiederkehrende Schritte eines Projekts für dich. Jedes Projekt hat fünf. Vier sind am Anfang aus, „Erwähnte Items verknüpfen“ ist an. Admins des Projekts schalten sie in den Projekteinstellungen unter **Automatisierungen** (`/projects/WEB/settings/automations`); der Schalter wirkt sofort.
+Automatisierungen erledigen kleine, wiederkehrende Schritte in deinen Projekten für dich. Es gibt fünf, einmal für die ganze Organisation eingestellt: eine Einstellung gilt für jedes Projekt, auch für später angelegte, ohne Ausnahmen je Projekt. Vier sind am Anfang aus, „Erwähnte Items verknüpfen“ ist an. Org-Admins schalten sie in den Einstellungen der Organisation unter **Automatisierungen** (`/settings/automations`); der Schalter wirkt sofort. Mitglieder lesen sie dort.
 
 Sie handeln als Standard-Bot „Automation“, halten sich an die Übergänge, die der Workflow erlaubt, und stehen mit ihrem Grund in der History, etwa „Automatisierung: Auto-Archiv“.
 
-![Die Automatisierungen eines Projekts, drei der fünf eingeschaltet](/screenshots/de/automations.png)
+![Die Automatisierungen der Organisation, alle fünf eingeschaltet](/screenshots/de/automations.png)
 
 ## Die fünf Automatisierungen
 
@@ -33,23 +33,23 @@ Das Eltern-Item wechselt im selben Moment wie das Kind; die History zeigt beides
 
 ## Auto-Archiv
 
-Jede Nacht archiviert Auto-Archiv die Items des Projekts, die seit mindestens der eingestellten Zahl von Tagen (1 bis 3650) in einem Status der Kategorie Completed oder Canceled sind, gezählt ab dem Schließen. Archivierte Items bleiben lesbar und auffindbar; **Wiederherstellen** holt ein Item zurück.
+Jede Nacht archiviert Auto-Archiv die Items jedes Projekts, die seit mindestens der eingestellten Zahl von Tagen (1 bis 3650) in einem Status der Kategorie Completed oder Canceled sind, gezählt ab dem Schließen. Archivierte Items bleiben lesbar und auffindbar; **Wiederherstellen** holt ein Item zurück.
 
 ## Auto-Close
 
-Jede Nacht zieht Auto-Close die Items in Backlog oder Unstarted (Todo), an denen seit der eingestellten Zahl von Tagen (1 bis 3650) nichts passiert ist, in den gewählten Canceled-Status und schreibt als Standard-Bot einen Kommentar: „Automatisch geschlossen: seit 90 Tagen keine Aktivität.“ (in der Sprache der Organisation).
+Jede Nacht zieht Auto-Close die Items in Backlog oder Unstarted (Todo), an denen seit der eingestellten Zahl von Tagen (1 bis 3650) nichts passiert ist, in den ersten Canceled-Status des Workflows ihres Projekts (in der Reihenfolge des Workflows) und schreibt als Standard-Bot einen Kommentar: „Automatisch geschlossen: seit 90 Tagen keine Aktivität.“ (in der Sprache der Organisation).
 
 - **Aktivität** ist die letzte Änderung des Items oder sein letzter Kommentar, je nachdem, was später war. Ein Item mit laufender Diskussion wird nicht geschlossen.
-- **Der Übergang entscheidet.** Erlaubt der Workflow den Wechsel aus dem Status des Items in den gewählten Status nicht, überspringt Auto-Close das Item und schreibt keinen Kommentar. Die Einstellungen sagen, welche Status es überspringt.
-- **Ein Canceled-Status ist nötig.** In einem Workflow ohne Status der Kategorie Canceled lässt sich Auto-Close nicht einschalten; Org-Admins können einen anlegen.
+- **Der Übergang entscheidet.** Erlaubt der Workflow den Wechsel aus dem Status des Items in diesen Canceled-Status nicht, überspringt Auto-Close das Item und schreibt keinen Kommentar.
+- **Ein Canceled-Status ist nötig.** Projekte, deren Workflow keinen Status der Kategorie Canceled hat, werden übergangen; Org-Admins können dem Workflow einen anlegen. Wechselt ein Projekt den Workflow, braucht es sonst nichts: Auto-Close nimmt den ersten Canceled-Status des neuen.
 
 ## Erwähnte Items verknüpfen
 
-Nennt eine Beschreibung, ein Rich-Text-Feld oder ein Kommentar eines Items ein anderes Item neu per `#`, verknüpft werkbuch beide mit dem eingebauten Relationstyp „verwandt“ (er liest sich „verwandt mit“). Die Automatisierung ist **standardmäßig an**, in jedem Projekt, auch in schon bestehenden; in den Projekteinstellungen schaltest du sie aus, das gilt dann für das Projekt.
+Nennt eine Beschreibung, ein Rich-Text-Feld oder ein Kommentar eines Items ein anderes Item neu per `#`, verknüpft werkbuch beide mit dem eingebauten Relationstyp „verwandt“ (er liest sich „verwandt mit“). Die Automatisierung ist **standardmäßig an**, in jedem Projekt; in den Einstellungen der Organisation schaltest du sie für alle aus.
 
 - **Neu genannt** heißt: Bei der Beschreibung und den Rich-Text-Feldern stand der Verweis vorher in keinem von ihnen (sie zählen zusammen: Ein Verweis, den die Beschreibung schon hat, verknüpft nichts, wenn er in ein Rich-Text-Feld kommt); bei einem Kommentar stand er vorher nicht in diesem Kommentar. Denselben Text noch einmal zu speichern oder einen Text, der einen schon vorhandenen Verweis behält, verknüpft nichts. Sind zwei Items mit dem eingebauten Typ schon verknüpft, in einer der beiden Richtungen, entsteht keine zweite Relation. Eine Relation, die du von Hand entfernt hast, kommt durch erneutes Speichern des Texts nicht zurück.
 - **Was zählt:** die Beschreibung, die Rich-Text-Felder und die Kommentare (neue und bearbeitete) eines Items. Wiki-Seiten verknüpfen nichts, und ein Item verknüpft sich nie mit sich selbst.
-- **Wer verknüpft:** nur eine Person, die das Item mit dem Text ändern darf (das Recht, Items zu bearbeiten, dasselbe wie für eine Relation von Hand). Ein Viewer oder jemand außerhalb eines öffentlichen Projekts, der in einem Kommentar ein Item nennt, verknüpft nichts. Ein Kommentar eines Bots (etwa ein Agent, der ein Review oder ein Log zitiert) verknüpft nie. Das andere Item darf in einem anderen Projekt liegen, soweit die Person, die den Text schrieb, es sieht. Es entscheidet die Automatisierung des Projekts des Items, das den Text trägt.
+- **Wer verknüpft:** nur eine Person, die das Item mit dem Text ändern darf (das Recht, Items zu bearbeiten, dasselbe wie für eine Relation von Hand). Ein Viewer oder jemand außerhalb eines öffentlichen Projekts, der in einem Kommentar ein Item nennt, verknüpft nichts. Ein Kommentar eines Bots (etwa ein Agent, der ein Review oder ein Log zitiert) verknüpft nie. Das andere Item darf in einem anderen Projekt liegen, soweit die Person, die den Text schrieb, es sieht.
 - **Vorlagen:** Jeder Lauf einer Vorlage, deren Texte ein Item nennen, verknüpft das neue Item mit ihm. Ein Lauf von Hand prüft die Rechte der Person, die ihn startete, ein geplanter Lauf die des Standard-Bots „Automation“.
 - **Wird der Verweis entfernt, bleibt die Relation.** Die Relation selbst entfernst du bei den Relationen des Items.
 - **Ein archiviertes Item** darf das andere Ende sein. Ein archiviertes Item oder ein Item in einem archivierten Projekt verknüpft über seine eigenen Texte nichts.
@@ -63,10 +63,6 @@ Auto-Archiv und Auto-Close laufen jede Nacht um 03:00 in der Zeitzone der Organi
 - **Archivierte Projekte** und Projekte in Löschung bleiben außen vor.
 - **Niemand wird benachrichtigt.** Weder der Statuswechsel noch der Kommentar der Nacht schreiben eine Benachrichtigung, auch nicht ein Eltern-Item, das der Statuswechsel über „Eltern schließen“ schließt; die History des Items zeigt alles.
 - `php artisan app:run-automations --now` führt beide sofort aus, etwa nach einer Wartung; `--project=<ULID>` grenzt auf ein Projekt ein.
-
-## Wenn der Workflow wechselt
-
-Auto-Close folgt dem Workflow des Projekts. Wenn ein Admin [den Workflow wechselt](/de/concepts/workflows#der-workflow-eines-projekts), nimmt Auto-Close den Status, dem sein Canceled-Status zugeordnet wird, falls das ein Canceled-Status ist; sonst den ersten Canceled-Status des neuen Workflows; und hat der neue Workflow keinen, wird Auto-Close ausgeschaltet. Der Dialog **Workflow wechseln** sagt vorher, was passiert. Dasselbe gilt, wenn der Canceled-Status aus dem Workflow entfernt oder in eine andere Kategorie verschoben wird.
 
 ## In der History
 

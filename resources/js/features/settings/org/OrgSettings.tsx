@@ -19,6 +19,7 @@ import { NotForMembers, useOrgRight } from '../frame/access';
 import { FormSkeleton, SectionHeader } from '../frame/parts';
 import { SectionNav, SettingsFrame } from '../frame/SettingsFrame';
 import AgentRules from './agents/AgentRules';
+import Automations from './automations/Automations';
 import Bots from './Bots';
 import Labels from './catalogs/Labels';
 import RelationTypes from './catalogs/RelationTypes';
@@ -38,6 +39,7 @@ const COMPONENTS: Record<SectionSlug, ComponentType<SectionProps>> = {
   general: General,
   people: People,
   bots: Bots,
+  automations: Automations,
   workflows: Workflows,
   types: Types,
   properties: Properties,

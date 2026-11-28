@@ -1,8 +1,7 @@
 /*
- * Settings → Automations against a fake server that keeps the five automations of WEB and answers like
- * `SaveAutomation` (a Canceled state to switch Auto-Close on, days 1–3650); a key without a stored row reads as it starts:
- * off, but `link_references` on (A452). The main flows run in
- * e2e/tests/automations.spec.ts.
+ * Settings of the organisation → Automations against a fake server that keeps the five automations and answers like
+ * `SaveAutomation` (days 1–3650); a key without a stored row reads as it starts: off, but `link_references` on (A452).
+ * Mara is an org admin and changes them, Lene a member who reads. The main flows run in e2e/tests/automations.spec.ts.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,12 +11,12 @@ import type { ReactNode, Ref } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentToasts, resetToasts, runToastAction } from '@/components/ui/toast';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
-import { agency, ida, lene, list, organization, project, standard } from '@/test/fixtures';
-import type { Automation, AutomationKey, User, Workflow } from '@/types';
-import { ProjectSettings } from './ProjectSettings';
+import { lene, list, mara, organization } from '@/test/fixtures';
+import type { Automation, AutomationKey, User } from '@/types';
+import { OrgSettings } from '../OrgSettings';
 
-const inertia = vi.hoisted(() => ({ url: '/projects/WEB/settings/automations' }));
-let signedIn: User = ida;
+const inertia = vi.hoisted(() => ({ url: '/settings/automations' }));
+let signedIn: User = mara;
 
 vi.mock('@inertiajs/react', () => ({
   usePage: () => ({ props: { auth: { user: signedIn, permissions: [] }, organization }, url: inertia.url }),
@@ -31,21 +30,8 @@ vi.mock('@inertiajs/react', () => ({
 
 /* -------------------------------------------------------------------------- data */
 
-const web = project('WEB', 'admin', { id: 'p_web', name: 'Website-Relaunch', lead_id: 'u_ida' });
 const KEYS: AutomationKey[] = ['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references'];
-const DEFAULTS: Record<AutomationKey, Automation['settings']> = { auto_archive: { days: 30 }, auto_close: { days: 90, state_id: null }, close_parent: {}, assign_on_start: {}, link_references: {} };
-
-/** A workflow without a Canceled state. */
-const lean: Workflow = {
-  ...standard,
-  id: 'wf_lean',
-  name: 'Schlank',
-  is_default: false,
-  states: standard.states.filter((state) => state.category !== 'canceled'),
-};
-
-/** Only a started item may be cancelled: Auto-Close has to skip Backlog and Todo. */
-const strict: Workflow = { ...agency, id: 'wf_strict', name: 'Streng', transitions: agency.transitions.filter(([from, to]) => !(to === 'app_cancelled' && from !== 'app_progress')) };
+const DEFAULTS: Record<AutomationKey, Automation['settings']> = { auto_archive: { days: 30 }, auto_close: { days: 90 }, close_parent: {}, assign_on_start: {}, link_references: {} };
 
 const problem = (status: number, reason: string, extra: Record<string, unknown> = {}) => ({ status, body: { type: 'about:blank', title: reason, status, reason, ...extra } });
 
@@ -58,7 +44,7 @@ let holding = false;
 const held: (() => void)[] = [];
 const releaseOne = () => act(() => held.shift()!());
 
-function fakeServer(workflow: Workflow, initial: Partial<Record<AutomationKey, Partial<Automation>>>): Record<string, MockRoute> {
+function fakeServer(initial: Partial<Record<AutomationKey, Partial<Automation>>>): Record<string, MockRoute> {
   stored = Object.fromEntries(
     KEYS.map((key) => [key, { id: initial[key] ? `au_${key}` : null, key, enabled: key === 'link_references', settings: DEFAULTS[key], ...initial[key] }]),
   ) as Record<AutomationKey, Automation>;
@@ -72,9 +58,6 @@ function fakeServer(workflow: Workflow, initial: Partial<Record<AutomationKey, P
       if (settings.days !== undefined && (settings.days < 1 || settings.days > 3650)) {
         return problem(422, 'validation_failed', { errors: { 'settings.days': ['Die Tage sind eine ganze Zahl von 1 bis 3650.'] } });
       }
-      if (key === 'auto_close' && input.enabled && !workflow.states.some((state) => state.id === settings.state_id && state.category === 'canceled')) {
-        return problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } });
-      }
       stored[key] = { ...stored[key], id: `au_${key}`, enabled: input.enabled, settings };
       return { body: { data: stored[key] } };
     };
@@ -82,14 +65,11 @@ function fakeServer(workflow: Workflow, initial: Partial<Record<AutomationKey, P
   return routes;
 }
 
-function renderAutomations(
-  { workflow = standard, initial = {}, shown = web, overrides = {} }: { workflow?: Workflow; initial?: Partial<Record<AutomationKey, Partial<Automation>>>; shown?: typeof web; overrides?: Record<string, MockRoute> } = {},
-) {
+function renderAutomations({ initial = {}, overrides = {} }: { initial?: Partial<Record<AutomationKey, Partial<Automation>>>; overrides?: Record<string, MockRoute> } = {}) {
   api = mockApi({
-    'GET /api/v1/projects/WEB': () => ({ body: { data: { ...shown, workflow_id: workflow.id } } }),
-    'GET /api/v1/projects': () => ({ body: list([{ ...shown, workflow_id: workflow.id }]) }),
-    'GET /api/v1/workflows': () => ({ body: list([standard, agency, lean, strict]) }),
-    ...fakeServer(workflow, initial),
+    // the rights read the projects
+    'GET /api/v1/projects': () => ({ body: list([]) }),
+    ...fakeServer(initial),
     ...overrides,
   });
   // the answers of the PUTs wait while `holding` is set (the server has the call already)
@@ -101,7 +81,7 @@ function renderAutomations(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
     <QueryClientProvider client={client}>
-      <ProjectSettings identifier="WEB" section="automations" />
+      <OrgSettings section="automations" />
     </QueryClientProvider>
   );
   const view = render(tree());
@@ -118,7 +98,7 @@ afterEach(() => {
   api = undefined;
   holding = false;
   held.length = 0;
-  signedIn = ida;
+  signedIn = mara;
   act(() => resetToasts());
 });
 
@@ -128,7 +108,6 @@ describe('Automations', () => {
   it('shows the five automations with what they do, and the days of the ones that are on', async () => {
     renderAutomations({ initial: { auto_archive: { enabled: true, settings: { days: 30 } }, assign_on_start: { enabled: true } } });
 
-    expect(screen.getByText('Projekteinstellungen werden geladen …')).toBeTruthy();
     const archive = await switchOf('Auto-Archiv');
     expect(archive.getAttribute('aria-checked')).toBe('true');
     expect((await switchOf('Auto-Close')).getAttribute('aria-checked')).toBe('false');
@@ -141,7 +120,9 @@ describe('Automations', () => {
     expect(screen.getByText(/Auto-Archiv und Auto-Close laufen jede Nacht um 3 Uhr/)).toBeTruthy();
     expect((await textbox('Tage nach dem Schließen')).value).toBe('30');
     expect(screen.queryByRole('textbox', { name: /Tage ohne Aktivität/ })).toBeNull();
-    expect(document.title).toBe('Automatisierungen – Einstellungen WEB – werkbuch');
+    expect(document.title).toBe('Automatisierungen – Einstellungen – werkbuch');
+    // they hold for every project
+    expect(screen.getByText(/Sie gelten für alle Projekte der Organisation\./)).toBeTruthy();
   });
 
   it('turns an automation on at once and saves it once', async () => {
@@ -212,33 +193,18 @@ describe('Automations', () => {
     expect(parent.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('turns Auto-Close on with the first Canceled status and the days it waits', async () => {
+  it('turns Auto-Close on with the days it waits; it takes the first Canceled status of each workflow', async () => {
     const user = userEvent.setup();
     renderAutomations();
 
     await user.click(await switchOf('Auto-Close'));
 
     expect((await textbox('Tage ohne Aktivität')).value).toBe('90');
-    expect(screen.getByRole('combobox', { name: /^Canceled-Status/ }).textContent).toContain('Cancelled');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByText(/in den ersten Canceled-Status des Workflows ihres Projekts.*Projekte ohne einen werden übergangen\./)).toBeTruthy();
     await waitFor(() => expect(puts('auto_close')).toHaveLength(1));
-    expect(puts('auto_close')[0]!.body).toEqual({ enabled: true, settings: { days: 90, state_id: 'std_cancelled' } });
+    expect(puts('auto_close')[0]!.body).toEqual({ enabled: true, settings: { days: 90 } });
     await waitFor(() => expect(toastTitles()).toContain('Auto-Close eingeschaltet'));
-  });
-
-  it('saves another Canceled status', async () => {
-    const user = userEvent.setup();
-    const two: Workflow = { ...standard, states: [...standard.states, { id: 'std_dropped', name: 'Dropped', icon: 'cross', category: 'canceled', position: 6 }] };
-    renderAutomations({
-      workflow: two,
-      overrides: { 'GET /api/v1/workflows': () => ({ body: list([two]) }) },
-      initial: { auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } },
-    });
-
-    await user.click(await screen.findByRole('combobox', { name: /^Canceled-Status/ }));
-    await user.click(await screen.findByRole('option', { name: 'Dropped' }));
-
-    await waitFor(() => expect(toastTitles()).toContain('Auto-Close gespeichert'));
-    expect(puts('auto_close')[0]!.body).toEqual({ enabled: true, settings: { days: 90, state_id: 'std_dropped' } });
   });
 
   it('saves the days once when the blur follows Enter before the first save has come back', async () => {
@@ -331,7 +297,7 @@ describe('Automations', () => {
   it('says when a switch was not saved, with "Erneut versuchen", and shows it as it is', async () => {
     const user = userEvent.setup();
     let fail = true;
-    const routes = fakeServer(standard, {});
+    const routes = fakeServer({});
     renderAutomations({
       overrides: {
         'PUT /api/v1/automations/close_parent': (body, url) =>
@@ -353,81 +319,36 @@ describe('Automations', () => {
   it('says when switching Auto-Close on was refused, in the toast: the field is not there', async () => {
     const user = userEvent.setup();
     renderAutomations({
-      overrides: { 'PUT /api/v1/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } }) },
+      overrides: { 'PUT /api/v1/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.days': ['Die Tage sind eine ganze Zahl von 1 bis 3650.'] } }) },
     });
 
     const close = await switchOf('Auto-Close');
     await user.click(close);
     await waitFor(() => expect(toastTitles()).toContain('Auto-Close nicht gespeichert'));
-    expect(currentToasts().find((entry) => entry.title === 'Auto-Close nicht gespeichert')!.description).toBe('Wähle einen Status der Kategorie Canceled.');
+    expect(currentToasts().find((entry) => entry.title === 'Auto-Close nicht gespeichert')!.description).toBe('Die Tage sind eine ganze Zahl von 1 bis 3650.');
     await waitFor(() => expect(close.getAttribute('aria-checked')).toBe('false'));
   });
 
-  it('puts a refused Canceled status at its field', async () => {
-    const user = userEvent.setup();
-    const two: Workflow = { ...standard, states: [...standard.states, { id: 'std_dropped', name: 'Dropped', icon: 'cross', category: 'canceled', position: 6 }] };
-    renderAutomations({
-      workflow: two,
-      overrides: {
-        'GET /api/v1/workflows': () => ({ body: list([two]) }),
-        'PUT /api/v1/automations/auto_close': () => problem(422, 'validation_failed', { errors: { 'settings.state_id': ['Wähle einen Status der Kategorie Canceled.'] } }),
-      },
-      initial: { auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } },
-    });
-
-    await user.click(await screen.findByRole('combobox', { name: /^Canceled-Status/ }));
-    await user.click(await screen.findByRole('option', { name: 'Dropped' }));
-
-    expect(await screen.findByText('Wähle einen Status der Kategorie Canceled.')).toBeTruthy();
-    expect(toastTitles()).toEqual([]);
-  });
-
-  it('keeps Auto-Close off with the reason in a workflow without a Canceled status', async () => {
-    renderAutomations({ workflow: lean, initial: { auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } } });
-
-    const close = await switchOf('Auto-Close');
-    expect(close.hasAttribute('data-disabled')).toBe(true);
-    expect(close.getAttribute('aria-checked')).toBe('false');
-    const reason = 'Der Workflow „Schlank“ hat keinen Status der Kategorie Canceled. Org-Admins können einen ergänzen; bis dahin bleibt Auto-Close aus.';
-    expect(screen.getByText(reason)).toBeTruthy();
-    const described = close.getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent);
-    expect(described).toContain(reason);
-    expect(screen.queryByRole('textbox', { name: /Tage ohne Aktivität/ })).toBeNull();
-  });
-
-  it('names the states Auto-Close skips because the workflow forbids the move to the Canceled status', async () => {
-    renderAutomations({ workflow: strict, initial: { auto_close: { enabled: true, settings: { days: 90, state_id: 'app_cancelled' } } } });
-
-    const banner = await screen.findByText('Auto-Close überspringt Items in Backlog und Todo.');
-    expect(banner.closest('[role="status"]')).toBeTruthy();
-    expect(screen.getByText('„Streng“ erlaubt von dort keinen Übergang nach „Cancelled“. Wähle einen anderen Status oder erlaube den Übergang im Workflow.')).toBeTruthy();
-  });
-
-  it('lets somebody who does not manage the project read the automations, unchangeable', async () => {
+  it('lets a member of the organisation read the automations, unchangeable', async () => {
     signedIn = lene;
-    renderAutomations({
-      shown: { ...web, my_role: 'member' },
-      initial: { auto_archive: { enabled: true, settings: { days: 30 } }, auto_close: { enabled: true, settings: { days: 90, state_id: 'std_cancelled' } } },
-    });
+    renderAutomations({ initial: { auto_archive: { enabled: true, settings: { days: 30 } }, auto_close: { enabled: true, settings: { days: 90 } } } });
 
     const archive = await switchOf('Auto-Archiv');
     expect(archive.getAttribute('aria-checked')).toBe('true');
     expect(archive.hasAttribute('data-disabled')).toBe(true);
-    expect(screen.getByText('Du kannst das nur lesen')).toBeTruthy();
-    expect(screen.getByText('Projekteinstellungen ändern dürfen nur Admins des Projekts WEB.')).toBeTruthy();
+    expect(screen.getByText('Nur lesen')).toBeTruthy();
+    expect(screen.getByText('Organisation, Personen, Bots, Automatisierungen und Webhooks verwalten nur Org-Admins.')).toBeTruthy();
     const days = await textbox('Tage nach dem Schließen');
     expect(days.readOnly).toBe(true);
     fireEvent.keyDown(days, { key: 'Enter' });
     fireEvent.blur(days);
-    const state = screen.getByRole('combobox', { name: /^Canceled-Status/ });
-    expect(state.getAttribute('aria-readonly') ?? state.getAttribute('data-readonly')).not.toBeNull();
     expect(api!.calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
   });
 
   it('says when the automations could not be loaded and loads them again on request', async () => {
     const user = userEvent.setup();
     let fail = true;
-    const routes = fakeServer(standard, {});
+    const routes = fakeServer({});
     renderAutomations({
       overrides: {
         'GET /api/v1/automations': (body, url) => (fail ? problem(503, 'service_unavailable') : routes['GET /api/v1/automations']!(body, url)),

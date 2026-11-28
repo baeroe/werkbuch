@@ -1,10 +1,10 @@
 # Automations
 
-Automations do small, recurring steps of a project for you. Every project has five. Four are off at the start, "Link referenced items" is on. Admins of the project switch them in the project settings under **Automations** (`/projects/WEB/settings/automations`); the switch acts at once.
+Automations do small, recurring steps in your projects for you. There are five, set once for the whole organization: a setting holds for every project, also for projects created later, with no exceptions per project. Four are off at the start, "Link referenced items" is on. Org admins switch them in the settings of the organization under **Automations** (`/settings/automations`); the switch acts at once. Members read them there.
 
 They act as the default bot "Automation", keep to the transitions the workflow allows and appear in the history with their reason, such as "Automation: auto-archive".
 
-![The automations of a project, three of the five switched on](/screenshots/en/automations.png)
+![The automations of the organization, all five switched on](/screenshots/en/automations.png)
 
 ## The five automations
 
@@ -33,23 +33,23 @@ The parent moves in the same moment as the child; the history shows both. An arc
 
 ## Auto-archive
 
-Every night, auto-archive archives the items of the project that have been in a Completed or Canceled state for at least the set number of days (1 to 3650), counted from the moment they were closed. Archived items stay readable and searchable; **Restore** brings an item back.
+Every night, auto-archive archives the items of every project that have been in a Completed or Canceled state for at least the set number of days (1 to 3650), counted from the moment they were closed. Archived items stay readable and searchable; **Restore** brings an item back.
 
 ## Auto-close
 
-Every night, auto-close moves the items in Backlog or Unstarted (Todo) that nothing has happened to for the set number of days (1 to 3650) into the Canceled state you choose, and adds a comment as the default bot: "Closed automatically: no activity for 90 days." (in the language of the organization).
+Every night, auto-close moves the items in Backlog or Unstarted (Todo) that nothing has happened to for the set number of days (1 to 3650) into the first Canceled state of the workflow of their project (in the order of the workflow), and adds a comment as the default bot: "Closed automatically: no activity for 90 days." (in the language of the organization).
 
 - **Activity** is the last change of the item or its last comment, whichever is later. An item with an ongoing discussion is not closed.
-- **The transition decides.** When the workflow does not allow the move from the item's state to the chosen state, auto-close skips the item and leaves no comment. The settings say which states it skips.
-- **A Canceled state is needed.** In a workflow without a state of the category Canceled, auto-close cannot be switched on; org admins can add one.
+- **The transition decides.** When the workflow does not allow the move from the item's state to that Canceled state, auto-close skips the item and leaves no comment.
+- **A Canceled state is needed.** Projects whose workflow has no state of the category Canceled are skipped; org admins can add one to the workflow. Switching a project to another workflow needs nothing else: auto-close takes the first Canceled state of the new one.
 
 ## Link referenced items
 
-When a description, a rich text property or a comment of an item newly references another item with `#`, werkbuch relates both with the built-in relation type "related" (it reads "relates to"). The automation is **on by default**, in every project, also in those that existed before; switch it off in the project settings and the setting is saved for the project.
+When a description, a rich text property or a comment of an item newly references another item with `#`, werkbuch relates both with the built-in relation type "related" (it reads "relates to"). The automation is **on by default**, in every project; switching it off in the settings of the organization switches it off for all of them.
 
 - **Newly references** means: for the description and the rich text properties, the reference was in none of them before (they count together: a reference the description has already relates nothing when it comes into a rich text property); for a comment, it was not in that comment before. Saving the same text again, or a text that keeps a reference it already had, relates nothing. An item that is already related to the other one with the built-in type, in either direction, gets no second relation. A relation you removed by hand does not come back from saving the text again.
 - **What counts:** the description, the rich text properties and the comments (new and edited) of an item. Wiki pages relate nothing, and an item never relates to itself.
-- **Who relates:** only a person who may change the item that carries the text (the right to edit items, the same a relation by hand needs). A viewer, or somebody outside a public project, who references an item in a comment relates nothing. A comment of a bot (an agent quoting a review or a log, say) never relates. The other item may lie in another project, as far as the person who wrote the text sees it. The automation of the project of the item that carries the text decides.
+- **Who relates:** only a person who may change the item that carries the text (the right to edit items, the same a relation by hand needs). A viewer, or somebody outside a public project, who references an item in a comment relates nothing. A comment of a bot (an agent quoting a review or a log, say) never relates. The other item may lie in another project, as far as the person who wrote the text sees it.
 - **Templates:** every run of a template whose texts reference an item relates the new item to it. A run by hand checks the rights of the person who started it, a scheduled run those of the default bot "Automation".
 - **Removing the reference keeps the relation.** Remove the relation itself in the item's relations.
 - **An archived item** may be the other end. An archived item, or an item in an archived project, relates nothing through its own texts.
@@ -63,10 +63,6 @@ Auto-archive and auto-close run every night at 03:00 in the time zone of the org
 - **Archived projects** and projects being deleted are left out.
 - **Nobody is notified.** Neither the move nor the comment of the night writes a notification, and neither does a parent the move closes through "close parent"; the history of the item shows all of it.
 - `php artisan app:run-automations --now` runs both at once, for example after maintenance; `--project=<ULID>` narrows it to one project.
-
-## When the workflow changes
-
-Auto-close follows the workflow of the project. When an admin [changes the workflow](/en/concepts/workflows#the-workflow-of-a-project), auto-close takes the state its Canceled state is mapped to, when that is a Canceled state; otherwise the first Canceled state of the new workflow; and when the new workflow has none, auto-close is switched off. The dialog **Change workflow** says beforehand what will happen. The same applies when the Canceled state is removed from the workflow or moved into another category.
 
 ## In the history
 

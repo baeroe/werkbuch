@@ -3,15 +3,15 @@
  * screens: `/settings/{section}`. Phase 2 brings General, People and Bots (group "Organisation"), Phase 3 the catalogs
  * (workflows, types, properties, labels, relation types and resolutions), Phase 8 the system page in the group
  * "Betrieb", Phase 11 the webhooks before it, WEBU-27 the runners and GitHub between them, WEBU-32 the working rules of the agents ("Agenten") before System: org
- * admins with the catalogs change them, members read them. Members read the catalogs, admins change them.
+ * admins with the catalogs change them, members read them. WEBU-76 the automations of every project after the bots (org admins change them, members read). Members read the catalogs, admins change them.
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { BadgeCheck, BookText, Bot, Building2, Cpu, GitBranch, Link2, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow } from 'lucide-react';
+import { BadgeCheck, BookText, Bot, Zap, Building2, Cpu, GitBranch, Link2, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow } from 'lucide-react';
 import { t, type TranslationKey } from '@/lib/i18n';
 import type { OrgPermission } from '../frame/access';
 
-export type SectionSlug = 'general' | 'people' | 'bots' | 'workflows' | 'types' | 'properties' | 'labels' | 'relation-types' | 'resolutions' | 'webhooks' | 'runners' | 'github' | 'agents' | 'system';
+export type SectionSlug = 'general' | 'people' | 'bots' | 'automations' | 'workflows' | 'types' | 'properties' | 'labels' | 'relation-types' | 'resolutions' | 'webhooks' | 'runners' | 'github' | 'agents' | 'system';
 
 export type SectionGroup = 'organization' | 'catalogs' | 'operations';
 
@@ -37,6 +37,7 @@ export const SECTIONS: readonly SectionDef[] = [
   { slug: 'general', labelKey: 'settings.org.section.general', icon: Building2, group: 'organization', permission: 'org.manage', members: 'read' },
   { slug: 'people', labelKey: 'settings.org.section.people', icon: Users, group: 'organization', permission: 'org.manage', members: 'blocked' },
   { slug: 'bots', labelKey: 'settings.org.section.bots', icon: Bot, group: 'organization', permission: 'org.manage', members: 'blocked' },
+  { slug: 'automations', labelKey: 'settings.org.section.automations', icon: Zap, group: 'organization', permission: 'org.manage', members: 'read' },
   { slug: 'workflows', labelKey: 'settings.org.section.workflows', icon: Workflow, group: 'catalogs', permission: 'org.manage_catalog', members: 'read' },
   { slug: 'types', labelKey: 'settings.org.section.types', icon: Shapes, group: 'catalogs', permission: 'org.manage_catalog', members: 'read' },
   { slug: 'properties', labelKey: 'settings.org.section.properties', icon: SlidersHorizontal, group: 'catalogs', permission: 'org.manage_catalog', members: 'read' },

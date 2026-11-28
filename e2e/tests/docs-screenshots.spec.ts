@@ -252,10 +252,10 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    // the automations of WEB, the demo's switched on
+    // the automations of the organisation, the demo's switched on
     name: 'automations',
     open: async (page, locale) => {
-      await page.goto('/projects/WEB/settings/automations');
+      await page.goto('/settings/automations');
       await expect(page.getByRole('switch', { name: tr(locale, 'automations.auto_archive.title') })).toBeChecked();
     },
   },

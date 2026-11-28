@@ -6,7 +6,7 @@ werkbuch kennt zwei Arten von Rollen. Eine **Organisationsrolle** gilt überall,
 
 | Recht | Admin | Member |
 |---|---|---|
-| Organisation, Personen, Bots und Webhooks verwalten | ✓ | – |
+| Organisation, Personen, Bots, Automatisierungen und Webhooks verwalten | ✓ | – |
 | Workflows, Typen, Properties, Labels, Relationstypen und Resolutions verwalten | ✓ | – |
 | Alle Projekte sehen und verwalten, auch private | ✓ | – |
 | Öffentliche Projekte sehen und beitreten | ✓ | ✓ |
@@ -24,7 +24,7 @@ werkbuch kennt zwei Arten von Rollen. Eine **Organisationsrolle** gilt überall,
 | Items anlegen, ändern und archivieren | ✓ | ✓ | – |
 | Wiki bearbeiten, Vorlagen und Zeitpläne verwalten | ✓ | ✓ | – |
 | Items löschen | ✓ | – | – |
-| Projekteinstellungen, Mitglieder, Workflow, Typen, Automatisierungen | ✓ | – | – |
+| Projekteinstellungen, Mitglieder, Workflow, Typen | ✓ | – | – |
 | Projekt archivieren und löschen | ✓ | – | – |
 
 [Webhooks](/de/webhooks) lesen und verwalten nur Org-Admins, samt Zustellprotokoll und Test-Ping; ein Token des Standard-Bots darf es auch, denn der Standard-Bot ist Org-Admin. Ein Member bekommt `403`, nicht `404`: den Bereich der Einstellungen gibt es für jeden.

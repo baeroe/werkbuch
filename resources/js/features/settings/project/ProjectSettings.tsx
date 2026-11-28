@@ -1,6 +1,7 @@
 /*
- * The settings of a project (spec 5.2) in the shared settings frame: General, Members, Workflow, Types and Automations,
- * one address each (`/projects/{identifier}/settings/{section?}`, General without a section). The header and its place
+ * The settings of a project (spec 5.2) in the shared settings frame: General, Members, Workflow, Types and Agents,
+ * one address each (`/projects/{identifier}/settings/{section?}`, General without a section); the automations hold
+ * for the whole organisation (WEBU-73), the server leads their old address there. The header and its place
  * are those of the other parts of the project (`ProjectHeader`, WEBU-13): badge › project › "Einstellungen", the tabs
  * below, the frame at the left edge.
  * Project admins and org admins change them; everybody else reads, with the reason from `usePermissions` (spec 4.3).
@@ -26,13 +27,12 @@ import { NotFound } from '@/shell/PageStates';
 import { ReadOnlyBanner, SettingsError, SettingsSkeleton } from '../frame/parts';
 import { SectionNav, SectionNavSkeleton, SettingsFrame } from '../frame/SettingsFrame';
 import { Agents } from './Agents';
-import { Automations } from './Automations';
 import { General } from './General';
 import { Members } from './Members';
 import { Types } from './Types';
 import { Workflow } from './Workflow';
 
-const SECTIONS = ['general', 'members', 'workflow', 'types', 'automations', 'agents'] as const;
+const SECTIONS = ['general', 'members', 'workflow', 'types', 'agents'] as const;
 type Section = (typeof SECTIONS)[number];
 
 const isSection = (slug: string): slug is Section => (SECTIONS as readonly string[]).includes(slug);
@@ -136,7 +136,6 @@ export function ProjectSettings({ identifier, section }: { identifier: string; s
             {current === 'members' && <Members {...props} />}
             {current === 'workflow' && <Workflow {...props} />}
             {current === 'types' && <Types {...props} />}
-            {current === 'automations' && <Automations {...props} />}
             {current === 'agents' && <Agents {...props} />}
           </Fragment>
         </>
