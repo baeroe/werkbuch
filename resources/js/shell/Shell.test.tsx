@@ -183,7 +183,19 @@ describe('Shell', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).toBeNull());
   });
 
-  it('shows nothing when the visit flashed nothing', () => {
+  it('keeps the sidebar inert behind the preview, full or as a rail, also when toggled while it is open', () => {
+  render(<Shell>Inhalt</Shell>);
+  expect(sidebar().hasAttribute('inert')).toBe(false);
+  act(() => useUiStore.getState().toggleSidebar());
+  act(() => useUiStore.setState({ peekItemId: 'web47' }));
+  expect(sidebar().hasAttribute('inert')).toBe(true);
+  act(() => useUiStore.getState().toggleSidebar());
+  expect(sidebar().hasAttribute('inert')).toBe(true);
+  act(() => useUiStore.setState({ peekItemId: null }));
+  expect(sidebar().hasAttribute('inert')).toBe(false);
+});
+
+it('shows nothing when the visit flashed nothing', () => {
     render(<Shell>Inhalt</Shell>);
 
     expect(screen.getByText('Inhalt')).toBeTruthy();
