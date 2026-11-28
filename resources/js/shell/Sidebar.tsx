@@ -137,11 +137,11 @@ function RailLink({ href, label, icon: Icon, end = false, also = [], shortcut, n
 }
 
 /** The collapsed sidebar: a rail of icons with tooltips. */
-function SidebarRail() {
+function SidebarRail({ inert }: { inert: boolean }) {
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const inbox = useInboxName();
   return (
-    <nav aria-label={t('shell.sidebar.label')} className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)] md:flex">
+    <nav data-shell-chrome="" inert={inert} aria-label={t('shell.sidebar.label')} className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)] md:flex">
       <IconButton icon={PanelLeftOpen} label={t('shell.sidebar.expand')} onClick={toggleSidebar} className="md:size-9" />
       <SearchButton variant="rail" />
       <span className="my-1 h-px w-6 bg-edge" aria-hidden="true" />
@@ -161,10 +161,13 @@ function SidebarRail() {
 export function Sidebar() {
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
-  if (collapsed) return <SidebarRail />;
+  // behind the preview modal; set here too, so a sidebar toggled while it is open is inert as well
+  const inert = useUiStore((state) => state.peekItemId !== null);
+  if (collapsed) return <SidebarRail inert={inert} />;
   return (
     <nav
       data-shell-chrome=""
+      inert={inert}
       aria-label={t('shell.sidebar.label')}
       className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-[var(--side-w)] flex-col gap-4 rounded-card p-2 [--glass-shadow:var(--elev-1)] md:flex"
     >

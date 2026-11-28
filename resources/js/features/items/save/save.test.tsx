@@ -17,6 +17,7 @@ import { useUiStore } from '@/store/ui';
 import type { Condition, Display, View, ViewDisplay, ViewInput } from '@/types';
 import { DisplayMenu, fieldLabel } from '../display/DisplayMenu';
 import { ItemsScreen, type ItemsScreenProps } from '../ItemsScreen';
+import { layoutKey } from '../layoutMemory';
 
 /* --------------------------------------------------------------------- fake Inertia */
 
@@ -387,6 +388,22 @@ describe('save as a new view', () => {
     // a field whose property is gone stays out (the server would refuse it)
     expect(posted()[0]).toMatchObject({ name: 'Nach Priorität', icon: 'layers', display: { group_by: 'priority', fields: ['key'] } });
     expect(posted()[0]!.filter.conditions).toEqual([{ field: 'project', op: 'is', value: 'p_web' }]);
+  });
+
+  it('takes the layout of the list along to a new view, which keeps none itself (A798)', async () => {
+    const user = userEvent.setup();
+    inertia.go('/projects/WEB?layout=board');
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Anzeige' }));
+    const menu = await screen.findByRole('dialog', { name: 'Anzeige' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Als neue View speichern …' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Anzeige' })).toBeNull());
+    const name = within(dialog()).getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'Als Board');
+    fireEvent.click(within(dialog()).getByRole('button', { name: /View anlegen/ }));
+    await waitFor(() => expect(window.localStorage.getItem(layoutKey(lene.id, 'view:v_new'))).toBe('board'));
+    expect(posted()[0]!.display).not.toHaveProperty('layout');
   });
 
   it('picks an emoji as the icon of the new view', async () => {

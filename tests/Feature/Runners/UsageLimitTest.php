@@ -22,7 +22,7 @@ use Tests\Support\AgentWorld;
 $claim = fn (string $token, array $report = []) => test()->postJson('/api/runner/claim', $report, AgentWorld::headers($token));
 $system = fn () => Actor::system(User::defaultBot(), 'test');
 $usage = fn (?float $session, ?float $week) => ['usage' => [
-    'session' => $session === null ? null : ['percent' => $session, 'resets_at' => '2026-11-27T19:00:00.5+01:00'],
+    'session' => $session === null ? null : ['percent' => $session, 'resets_at' => '2036-11-27T19:00:00.5+01:00'],
     'week' => $week === null ? null : ['percent' => $week, 'resets_at' => null],
 ]];
 
@@ -36,7 +36,7 @@ it('keeps the usage of a report, in UTC, and a part left out keeps the last one'
 
     $claim($token, $usage(42.5, 65))->assertOk();
     expect($runner->refresh()->usage)->toBe([
-        'session' => ['percent' => 42.5, 'resets_at' => '2026-11-27T18:00:00.500000Z'],
+        'session' => ['percent' => 42.5, 'resets_at' => '2036-11-27T18:00:00.500000Z'],
         'week' => ['percent' => 65, 'resets_at' => null],
     ]);
 
@@ -67,6 +67,17 @@ it('sets and clears the limit of a runner over REST and shows whether it holds',
     }
     $this->patchJson("/api/v1/runners/{$runner->id}", ['usage_limit' => null])->assertOk()->assertJsonPath('data.usage_limit', null);
     expect(eventsOf(EventType::RunnerUpdated, $runner)->count())->toBe(2);
+});
+
+it('holds back no run on a window that has reset since the reading', function () {
+    [$runner] = AgentWorld::runner(['usage_limit' => 80, 'usage' => [
+        'session' => ['percent' => 95, 'resets_at' => now()->subMinute()->toIso8601String()],
+        'week' => ['percent' => 30, 'resets_at' => now()->addDays(2)->toIso8601String()],
+    ]]);
+    expect($runner->overUsageLimit())->toBeFalse();
+
+    $runner->update(['usage' => ['session' => ['percent' => 95, 'resets_at' => now()->addMinute()->toIso8601String()], 'week' => null]]);
+    expect($runner->fresh()->overUsageLimit())->toBeTrue();
 });
 
 it('hands no claude run to a runner at its limit, lets the run wait with usage_limit and hands it again below', function () use ($claim, $system, $usage) {

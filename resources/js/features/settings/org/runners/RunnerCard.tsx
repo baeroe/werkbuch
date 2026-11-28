@@ -116,7 +116,7 @@ function Usage({ runner }: { runner: Runner }) {
   const zone = useOrgZone();
   const { usage, usage_limit: limit } = runner;
   const known = usage !== null && (usage.session !== null || usage.week !== null);
-  const window = (label: string, entry: { percent: number; resets_at: string | null } | null) => (
+  const meter = (label: string, entry: { percent: number; resets_at: string | null } | null) => (
     <Meter
       label={label}
       share={entry === null ? null : entry.percent / 100}
@@ -134,8 +134,8 @@ function Usage({ runner }: { runner: Runner }) {
     <span className="flex flex-col gap-1">
       {known ? (
         <span className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-          {window(t('settings.runners.usage.session'), usage.session)}
-          {window(t('settings.runners.usage.week'), usage.week)}
+          {meter(t('settings.runners.usage.session'), usage.session)}
+          {meter(t('settings.runners.usage.week'), usage.week)}
         </span>
       ) : (
         <span className="text-muted">{t('settings.runners.usage.none')}</span>

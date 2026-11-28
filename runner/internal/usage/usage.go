@@ -69,6 +69,9 @@ func (r *Reader) Current(ctx context.Context) *protocol.Subscription {
 }
 
 func (r *Reader) fetch(ctx context.Context) (*protocol.Subscription, error) {
+	// one bound for the keychain (security may wait for a prompt) and the request: the report waits on it
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	token, err := r.token(ctx)
 	if err != nil {
 		return nil, err
@@ -77,8 +80,6 @@ func (r *Reader) fetch(ctx context.Context) (*protocol.Subscription, error) {
 	if url == "" {
 		url = URL
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err

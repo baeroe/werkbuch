@@ -156,7 +156,10 @@ final class Runner extends Model
 
         foreach (['session', 'week'] as $window) {
             $percent = $this->usage[$window]['percent'] ?? null;
-            if (is_numeric($percent) && $percent >= $this->usage_limit) {
+            $resets = $this->usage[$window]['resets_at'] ?? null;
+            // a window that has reset since the reading is unknown until the next one (at most 5 minutes)
+            $stale = is_string($resets) && Carbon::parse($resets)->isPast();
+            if (! $stale && is_numeric($percent) && $percent >= $this->usage_limit) {
                 return true;
             }
         }
