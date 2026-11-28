@@ -10,7 +10,6 @@ use App\Jobs\DeliverWebhook;
 use App\Jobs\RunTemplateJob;
 use App\Live\LiveConsumer;
 use App\Models\Attachment;
-use App\Models\Automation;
 use App\Models\Event;
 use App\Models\Notification;
 use App\Models\Project;
@@ -193,11 +192,7 @@ it('closes the old items of 20 projects in one night', function () use ($within)
     // stands still, so the count and every project share one cutoff; Budget measures with hrtime, untouched by it.
     $this->freezeTime();
     $days = AutomationKey::AutoClose->defaults()['days'];
-    foreach (Project::query()->orderBy('identifier')->get() as $project) {
-        $canceled = WorkflowState::query()->where('workflow_id', $project->workflow_id)
-            ->where('category', StateCategory::Canceled)->orderBy('position')->orderBy('id')->value('id');
-        Automation::factory()->for($project)->key(AutomationKey::AutoClose)->enabled(['days' => $days, 'state_id' => $canceled])->create();
-    }
+    automation(AutomationKey::AutoClose, true, ['days' => $days]);
 
     // the candidates as the night reads them: open (Backlog, Unstarted), not archived, no activity for `$days` days
     $candidates = WorkItem::query()->whereNull('archived_at')

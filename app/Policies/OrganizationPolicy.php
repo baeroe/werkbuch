@@ -36,6 +36,14 @@ final class OrganizationPolicy
             : Response::deny(__('problem.detail.webhooks_admins_only'));
     }
 
+    /** The automations of the organisation (spec 4.13, WEBU-73): accounts with `org.manage`. */
+    public function manageAutomations(User $user): Response
+    {
+        return Visibility::can($user, Permission::OrgManage)
+            ? Response::allow()
+            : Response::deny(__('problem.detail.automations_admins_only'));
+    }
+
     /** The runners of the organization (spec 10.1): like webhooks, accounts with `org.manage`. */
     public function manageRunners(User $user): Response
     {

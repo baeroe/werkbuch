@@ -284,7 +284,7 @@ it('sends template and automation events to the project channel with ids only, a
 
     $template = SaveTemplate::run(actor($w['mara']), $w['web'], ['name' => 'Wartung', 'payload' => ['title' => 'Wartung KW {week}'], 'schedule' => null]);
     SaveTemplate::run(actor($w['mara']), $w['web'], ['name' => 'Wöchentliche Wartung', 'payload' => ['title' => 'Wartung KW {week}'], 'schedule' => null], $template);
-    $automation = Automation::factory()->for($w['web'])->create();
+    $automation = Automation::factory()->create();
     DB::transaction(fn () => EventRecorder::record(EventType::AutomationUpdated, actor($w['tom']), $automation, $w['web'], ['enabled' => ['old' => false, 'new' => true]]));
     DeleteTemplate::run(actor($w['mara']), $template);
 

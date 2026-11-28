@@ -5,11 +5,12 @@ use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Access\Visibility;
 use App\Exceptions\Problem;
+use App\Models\Organization;
 use App\Models\Template;
 use App\Models\User;
 use Tests\Feature\Access\MatrixWorld;
 
-// The rights at the templates and automations of a project for each column of the rights matrix (spec 4.3): the
+// The rights at the templates of a project and the automations of the organisation for each column of the rights matrix (spec 4.3): the
 // public project WEB, the private project OPS for the outsider of the private project.
 
 beforeEach(function () {
@@ -18,14 +19,14 @@ beforeEach(function () {
 
 /**
  * The outcome of the ability for the account: 'allowed', 404 or the sentence of the 403. On the project: the list
- * (`viewAny`), a new template (`create`) or the automations (`manageAutomations`); otherwise a template of the project
+ * (`viewAny`) or a new template (`create`); the automations of the organisation (`manageAutomations`); otherwise a template of the project
  * of the column.
  */
 $outcome = function (string $column, string $ability, bool $onProject = false, ?User $user = null): string|int {
     $world = $this->world;
     $project = $world->project($column);
     $argument = match (true) {
-        $ability === 'manageAutomations' => [$project],
+        $ability === 'manageAutomations' => [Organization::class],
         $onProject => [Template::class, $project],
         default => [$world->template($column)],
     };
@@ -59,14 +60,13 @@ it('lets members and admins manage templates', function (string $column, bool $a
     ['outsider_public', false], ['outsider_private', false], ['default_bot', true],
 ]);
 
-it('lets only admins of the project change its automations', function (string $column, bool $allowed) use ($outcome) {
+it('lets only org admins change the automations (WEBU-73)', function (string $column, bool $allowed) use ($outcome) {
     $refusal = __('problem.detail.automations_admins_only');
-    $expected = $allowed ? 'allowed' : ($column === 'outsider_private' ? 404 : $refusal);
 
-    expect($outcome->call($this, $column, 'manageAutomations', true))->toBe($expected)
-        ->and($refusal)->toBe('Only admins of the project change automations.');
+    expect($outcome->call($this, $column, 'manageAutomations'))->toBe($allowed ? 'allowed' : $refusal)
+        ->and($refusal)->toBe('Only org admins change automations.');
 })->with([
-    ['org_admin', true], ['project_admin', true], ['project_member', false], ['project_viewer', false],
+    ['org_admin', true], ['project_admin', false], ['project_member', false], ['project_viewer', false],
     ['outsider_public', false], ['outsider_private', false], ['default_bot', true],
 ]);
 
@@ -84,14 +84,13 @@ it('lets a bot manage templates as a member', function () use ($outcome) {
         ->and($outcome->call($this, 'project_admin', 'update', false, $bot))->toBe('allowed');
 });
 
-it('hides the templates and automations of a project being deleted from everybody', function (string $column) use ($outcome) {
+it('hides the templates of a project being deleted from everybody', function (string $column) use ($outcome) {
     $template = $this->world->template($column);
     $this->world->project($column)->update(['deleting_at' => now()]);
     Visibility::forget();
 
     expect($outcome->call($this, $column, 'viewAny', true))->toBe(404)
         ->and($outcome->call($this, $column, 'create', true))->toBe(404)
-        ->and($outcome->call($this, $column, 'manageAutomations', true))->toBe(404)
         ->and(refusal($this->world->account($column), 'view', $template->fresh())->status)->toBe(404)
         ->and(refusal($this->world->account($column), 'update', $template->fresh())->status)->toBe(404);
 })->with(['org_admin', 'project_admin', 'project_viewer']);

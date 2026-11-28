@@ -272,7 +272,7 @@ it('purges a project with templates, runs, automations and items made from them'
         'project_id' => $web->id, 'attachable_type' => $template->getMorphClass(), 'attachable_id' => $template->id, 'uploaded_by' => $admin->id,
     ]);
     $file = (string) $picture->getFirstMedia('file')?->getPathRelativeToRoot();
-    Automation::factory()->for($web)->key(AutomationKey::AutoArchive)->enabled()->create();
+    automation(AutomationKey::AutoArchive);
     $web->update(['deleting_at' => now()]);
 
     PurgeProjectAction::run(actor(User::defaultBot()), $web);
@@ -280,7 +280,8 @@ it('purges a project with templates, runs, automations and items made from them'
     expect(Project::query()->find($web->id))->toBeNull()
         ->and(Template::query()->pluck('id')->all())->toBe([$other->id])
         ->and(TemplateRun::query()->count())->toBe(0)
-        ->and(Automation::query()->count())->toBe(0)
+        // the automations hold for the organisation (WEBU-73): they stay
+        ->and(Automation::query()->count())->toBe(1)
         ->and(WorkItem::query()->where('project_id', $web->id)->count())->toBe(0)
         ->and(Attachment::query()->count())->toBe(0)
         ->and(Storage::disk('local')->exists($file))->toBeFalse();

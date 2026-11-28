@@ -245,7 +245,7 @@ it('keeps the relation when the reference goes', function () use ($world, $descr
 
 it('relates nothing when the automation is off', function () use ($world, $describe) {
     $w = $world();
-    $automation = Automation::factory()->for($w['web'])->key(AutomationKey::LinkReferences)->create(['enabled' => false]);
+    $automation = Automation::factory()->key(AutomationKey::LinkReferences)->create(['enabled' => false]);
     Queue::fake([LinkReferencesJob::class]);
 
     $describe($w['mara'], $w['a'], $w['b']);

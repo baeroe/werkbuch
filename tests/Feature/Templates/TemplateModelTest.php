@@ -33,19 +33,19 @@ it('keeps one run per template and term, and any number of manual runs', functio
     TemplateRun::factory()->create(['template_id' => $template->id, 'scheduled_for' => '2026-11-02 08:00:00']);
 })->throws(UniqueConstraintViolationException::class);
 
-it('takes templates, runs and automations with the project', function () {
+it('takes templates and runs with the project, never the automations of the organisation', function () {
     $project = Project::factory()->create();
     $other = Template::factory()->create();
     $template = Template::factory()->create(['project_id' => $project->id]);
     $item = WorkItem::factory()->create(['project_id' => $project->id, 'template_id' => $template->id]);
     TemplateRun::factory()->create(['template_id' => $template->id, 'work_item_id' => $item->id]);
-    Automation::factory()->for($project)->key(AutomationKey::CloseParent)->enabled()->create();
+    automation(AutomationKey::CloseParent);
 
     $project->delete();
 
     expect(Template::query()->pluck('id')->all())->toBe([$other->id])
         ->and(TemplateRun::query()->count())->toBe(0)
-        ->and(Automation::query()->count())->toBe(0)
+        ->and(Automation::query()->count())->toBe(1)
         ->and(WorkItem::query()->find($item->id))->toBeNull();
 });
 
@@ -62,28 +62,24 @@ it('keeps the item when its template goes, and the run when its item goes', func
         ->and($run->fresh()?->work_item_id)->toBeNull();
 });
 
-it('keeps one automation per project and key', function () {
-    $project = Project::factory()->create();
-    Automation::factory()->for($project)->key(AutomationKey::AutoArchive)->create();
-    Automation::factory()->for($project)->key(AutomationKey::AutoClose)->create();
-    Automation::factory()->for(Project::factory())->key(AutomationKey::AutoArchive)->create();
+it('keeps one automation per key (WEBU-73)', function () {
+    Automation::factory()->key(AutomationKey::AutoArchive)->create();
+    Automation::factory()->key(AutomationKey::AutoClose)->create();
 
-    expect(Automation::query()->count())->toBe(3);
+    expect(Automation::query()->count())->toBe(2);
 
-    Automation::factory()->for($project)->key(AutomationKey::AutoArchive)->create();
+    Automation::factory()->key(AutomationKey::AutoArchive)->create();
 })->throws(UniqueConstraintViolationException::class);
 
 it('starts an automation off with the settings of its key, and on with others merged in', function () {
-    $project = Project::factory()->create();
-    $off = Automation::factory()->for($project)->key(AutomationKey::AutoClose)->create();
-    $on = Automation::factory()->for($project)->key('auto_archive')->enabled(['days' => 7])->create()->fresh();
+    $off = Automation::factory()->key(AutomationKey::AutoClose)->create();
+    $on = Automation::factory()->key('auto_archive')->enabled(['days' => 7])->create()->fresh();
 
     expect($off->enabled)->toBeFalse()
-        ->and($off->settings)->toBe(['days' => 90, 'state_id' => null])
+        ->and($off->settings)->toBe(['days' => 90])
         ->and($on?->key)->toBe(AutomationKey::AutoArchive)
         ->and($on?->enabled)->toBeTrue()
         ->and($on?->settings)->toBe(['days' => 7])
-        ->and($on?->project->is($project))->toBeTrue()
         ->and(Automation::factory()->make()->key)->toBe(AutomationKey::AutoArchive);
 });
 

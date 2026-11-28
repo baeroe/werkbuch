@@ -29,7 +29,7 @@ $world = function (bool $on = true): array {
     $mara = User::factory()->create(['name' => 'Mara']);
     $erik = User::factory()->create(['name' => 'Erik']);
     $web = Project::factory()->identifier('WEB')->member($mara, ProjectRole::Admin)->member($erik, ProjectRole::Member)->create(['lead_id' => $mara->id]);
-    Automation::factory()->for($web)->key(AutomationKey::AssignOnStart)->create(['enabled' => $on]);
+    Automation::factory()->key(AutomationKey::AssignOnStart)->create(['enabled' => $on]);
 
     return [$web, $mara, $erik];
 };

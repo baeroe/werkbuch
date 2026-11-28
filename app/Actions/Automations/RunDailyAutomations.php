@@ -31,14 +31,15 @@ use Throwable;
 
 /**
  * The nightly automations (spec 4.13, A343, A344; reads rows only, no nightly key starts on without one, A452): the hourly RunDailyAutomationsJob acts in the hour 03:00–03:59 in the
- * zone of the organisation (NightlyRun) and in no other, unless forced (`app:run-automations --now`). In every project
- * that is neither archived nor being deleted, with the automation switched on (`$projectId` names one project, e2e, K9):
+ * zone of the organisation (NightlyRun) and in no other, unless forced (`app:run-automations --now`). With the automation
+ * of the organisation switched on (WEBU-73), in every project that is neither archived nor being deleted (`$projectId`
+ * names one project, e2e, K9):
  *
  * - Auto-Archiv: the default bot archives the items in a Completed or Canceled state that closed at least `days` days
  *   ago (ArchiveWorkItem::apply, reason `auto_archive`).
  * - Auto-Close: the default bot moves the items in Backlog or Unstarted whose last activity, the later of `updated_at`
  *   and their last comment (A344, K11: an item without a comment counts its `updated_at`), lies at least `days` days
- *   back into the Canceled state of its settings, with the transitions of the workflow (TransitionWorkItem::move,
+ *   back into the first Canceled state of the workflow of the project, with the transitions of the workflow (TransitionWorkItem::move,
  *   reason `auto_close`), then comments why in the language of the organisation as the same actor. Both are quiet
  *   (A357, `meta.quiet`): nobody is told, not of a parent the move closes (`close_parent`) either. A move the workflow
  *   does not allow (409 `transition_not_allowed`, or a 422 of the move) skips the item and writes nothing. A state that
@@ -78,21 +79,28 @@ final class RunDailyAutomations
         $automations = Automation::query()
             ->where('enabled', true)
             ->whereIn('key', [AutomationKey::AutoArchive, AutomationKey::AutoClose])
-            ->when($projectId !== null, fn (Builder $query) => $query->where('project_id', $projectId))
-            ->whereHas('project', fn (Builder $query) => $query->whereNull('archived_at')->whereNull('deleting_at'))
-            ->with('project')
-            ->orderBy('project_id')->orderBy('key')
+            ->orderBy('key')
             ->get();
 
-        foreach ($automations as $automation) {
-            $days = self::days($automation);
+        if ($automations->isEmpty()) {
+            return $counts;
+        }
 
-            if ($automation->key === AutomationKey::AutoArchive) {
-                $counts['archived'] += self::archive($automation->project, $days);
-            } else {
-                ['closed' => $closed, 'skipped' => $skipped] = self::close($automation->project, $days, $automation->settings['state_id'] ?? null, $organization->locale->value);
-                $counts['closed'] += $closed;
-                $counts['skipped'] += $skipped;
+        $projects = Project::query()->whereNull('archived_at')->whereNull('deleting_at')
+            ->when($projectId !== null, fn (Builder $query) => $query->whereKey($projectId))
+            ->orderBy('id')->get();
+
+        foreach ($projects as $project) {
+            foreach ($automations as $automation) {
+                $days = self::days($automation);
+
+                if ($automation->key === AutomationKey::AutoArchive) {
+                    $counts['archived'] += self::archive($project, $days);
+                } else {
+                    ['closed' => $closed, 'skipped' => $skipped] = self::close($project, $days, $organization->locale->value);
+                    $counts['closed'] += $closed;
+                    $counts['skipped'] += $skipped;
+                }
             }
         }
 
@@ -126,14 +134,13 @@ final class RunDailyAutomations
     /**
      * @return array{closed: int, skipped: int}
      */
-    private static function close(Project $project, int $days, mixed $stateId, string $locale): array
+    private static function close(Project $project, int $days, string $locale): array
     {
         $counts = ['closed' => 0, 'skipped' => 0];
-        $target = is_string($stateId) ? WorkflowState::query()->whereKey($stateId)->where('workflow_id', $project->workflow_id)
-            ->where('category', StateCategory::Canceled)->first() : null;
+        // the first Canceled state of the workflow of the project (WEBU-73); a workflow without one passes the project over
+        $target = WorkflowState::query()->where('workflow_id', $project->workflow_id)->where('category', StateCategory::Canceled)
+            ->orderBy('position')->orderBy('id')->first();
         if ($target === null) {
-            report(new RuntimeException("Auto-Close of project {$project->identifier} names no Canceled state of its workflow; the project was passed over."));
-
             return $counts;
         }
 

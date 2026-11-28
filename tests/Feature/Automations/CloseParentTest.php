@@ -40,7 +40,7 @@ $world = function (bool $on = true, ?Workflow $workflow = null, string $open = '
     $erik = User::factory()->create(['name' => 'Erik']);
     $web = Project::factory()->identifier('WEB')->member($mara, ProjectRole::Admin)->member($erik, ProjectRole::Member)
         ->create(['lead_id' => $mara->id] + ($workflow === null ? [] : ['workflow_id' => $workflow->id]));
-    Automation::factory()->for($web)->key(AutomationKey::CloseParent)->create(['enabled' => $on]);
+    Automation::factory()->key(AutomationKey::CloseParent)->create(['enabled' => $on]);
     $epic = WorkItem::factory()->for($web)->epic()->inState('Backlog')->create(['created_by' => $mara->id]);
     [$first, $second] = WorkItem::factory()->childOf($epic)->inState($open)->count(2)->create(['created_by' => $mara->id]);
 

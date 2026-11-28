@@ -3,11 +3,13 @@
 use App\Access\Authorize;
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
+use App\Domain\Automations\AutomationKey;
 use App\Enums\Locale;
 use App\Events\EventConsumer;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Jobs\LinkReferencesJob;
+use App\Models\Automation;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\Project;
@@ -411,6 +413,17 @@ function eventsOf(EventType $type, ?Model $subject = null): Collection
 function withoutReferenceLinks(): void
 {
     Queue::fake([LinkReferencesJob::class]);
+}
+
+/**
+ * Sets the automation of the organisation of this key (WEBU-73: one row per key), on or off, with these settings over
+ * the defaults of its key; a second call for the same key changes the row.
+ *
+ * @param  array<string, mixed>  $settings
+ */
+function automation(AutomationKey $key, bool $on = true, array $settings = []): Automation
+{
+    return Automation::query()->updateOrCreate(['key' => $key], ['enabled' => $on, 'settings' => [...$key->defaults(), ...$settings]]);
 }
 
 /**

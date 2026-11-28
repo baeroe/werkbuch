@@ -11,7 +11,7 @@ use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemRelation;
 use App\Support\Actor;
-use App\Support\ProjectAutomations;
+use App\Support\Automations;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -19,7 +19,7 @@ use RuntimeException;
 /**
  * The automation `link_references` (A452, A453): relates an item to the items a change of its texts named anew, with the
  * built-in type `relates`, after the commit of that change (LinkReferencesJob). A system action: the item afresh (gone:
- * nothing) with the automation still on in its project. The writer (the account that wrote, or the person a bot wrote
+ * nothing) with the automation still on. The writer (the account that wrote, or the person a bot wrote
  * for: who pressed „Jetzt ausführen“ on a template; a scheduled run is the default bot on purpose, it acts for nobody)
  * must still be allowed to change the item (`item.edit`, the same right a relation by hand needs: a viewer who may
  * comment relates nothing), and each target is related only while the writer still sees it. Then AddRelation in a
@@ -45,7 +45,7 @@ final class LinkReferences
     public function handle(Actor $actor, string $itemId, array $targetIds, string $writerId): int
     {
         $source = WorkItem::query()->with('project')->find($itemId);
-        if ($source === null || ProjectAutomations::enabled($source->project_id, AutomationKey::LinkReferences) === null) {
+        if ($source === null || Automations::enabled(AutomationKey::LinkReferences) === null) {
             return 0;
         }
 

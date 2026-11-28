@@ -8,7 +8,6 @@ use App\Domain\Automations\AutomationKey;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Jobs\RunDailyAutomationsJob;
-use App\Models\Automation;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\Project;
@@ -35,9 +34,8 @@ $run = fn (string $hourUtc, bool $force = false, ?string $project = null): array
 /** A project with Auto-Archiv and Auto-Close on, an item closed 40 days ago and one in the backlog untouched for 100. */
 $world = function (): array {
     $project = Project::factory()->create();
-    Automation::factory()->for($project)->key(AutomationKey::AutoArchive)->enabled()->create();
-    $canceled = (string) $project->workflow()->firstOrFail()->states()->where('name', 'Cancelled')->value('id');
-    Automation::factory()->for($project)->key(AutomationKey::AutoClose)->enabled(['state_id' => $canceled])->create();
+    automation(AutomationKey::AutoArchive);
+    automation(AutomationKey::AutoClose);
     $closed = WorkItem::factory()->for($project)->closed()->create(['closed_at' => now()->subDays(40)]);
     $stale = WorkItem::factory()->for($project)->inState('Backlog')->create(['updated_at' => now()->subDays(100)]);
 
@@ -160,8 +158,7 @@ it('reports a 404 of the work after the lock, counts the item as skipped and lea
     Exceptions::fake();
     $this->travelTo(CarbonImmutable::parse('2026-11-10 02:00', 'UTC'));
     $project = Project::factory()->private()->create();
-    $canceled = (string) $project->workflow()->firstOrFail()->states()->where('name', 'Cancelled')->value('id');
-    Automation::factory()->for($project)->key(AutomationKey::AutoClose)->enabled(['state_id' => $canceled])->create();
+    automation(AutomationKey::AutoClose);
     $stale = WorkItem::factory()->for($project)->inState('Backlog')->create(['updated_at' => now()->subDays(100)]);
     // a broken invariant: the default bot no longer sees the private project, so the comment after the move is a 404
     app(RoleAssignments::class)->setOrgRole(User::defaultBot(), OrgRole::Member);
@@ -199,11 +196,11 @@ it('reports an item that fails with anything but a refusal, counts it as skipped
     $this->travelTo(CarbonImmutable::parse('2026-11-10 02:00', 'UTC'));
     $project = Project::factory()->create();
     $canceled = (string) $project->workflow()->firstOrFail()->states()->where('name', 'Cancelled')->value('id');
-    Automation::factory()->for($project)->key(AutomationKey::AutoClose)->enabled(['state_id' => $canceled])->create();
+    automation(AutomationKey::AutoClose);
     [$first, $second] = WorkItem::factory()->for($project)->inState('Backlog')->count(2)->create(['updated_at' => now()->subDays(100)])
         ->sortBy('id')->values()->all();
     $later = Project::factory()->create();
-    Automation::factory()->for($later)->key(AutomationKey::AutoArchive)->enabled()->create();
+    automation(AutomationKey::AutoArchive);
     $closed = WorkItem::factory()->for($later)->closed()->create(['closed_at' => now()->subDays(40)]);
     // the lock of the first item fails as a lock wait timeout would after its three attempts
     DB::listen(function (QueryExecuted $query) use ($first): void {

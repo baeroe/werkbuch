@@ -3,7 +3,7 @@
 namespace App\Domain\Automations;
 
 /**
- * The five automations of a project (spec 4.16): what each one is called and starts with.
+ * The five automations of the organisation (spec 4.16, WEBU-73): what each one is called and starts with.
  */
 enum AutomationKey: string
 {
@@ -21,19 +21,19 @@ enum AutomationKey: string
     /**
      * The settings a new automation starts with.
      *
-     * @return array<string, int|string|null>
+     * @return array<string, int>
      */
     public function defaults(): array
     {
         return match ($this) {
             self::AutoArchive => ['days' => 30],
-            self::AutoClose => ['days' => 90, 'state_id' => null],
+            self::AutoClose => ['days' => 90],
             self::CloseParent, self::AssignOnStart, self::LinkReferences => [],
         };
     }
 
     /**
-     * Whether a project that never saved this automation has it on (A452). Only link_references starts on; no nightly
+     * Whether an automation never saved is on (A452). Only link_references starts on; no nightly
      * key may (RunDailyAutomations reads rows only, a key on by default would never run without one).
      */
     public function enabledByDefault(): bool

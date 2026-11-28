@@ -1,7 +1,6 @@
 <?php
 
 use App\Domain\Automations\AutomationKey;
-use App\Models\Automation;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\WorkItem;
@@ -17,7 +16,7 @@ beforeEach(function () {
 /** A project with Auto-Archiv on and an item closed 40 days ago. */
 $closedIn = function (): WorkItem {
     $project = Project::factory()->create();
-    Automation::factory()->for($project)->key(AutomationKey::AutoArchive)->enabled()->create();
+    automation(AutomationKey::AutoArchive);
 
     return WorkItem::factory()->for($project)->closed()->create(['closed_at' => now()->subDays(40)]);
 };

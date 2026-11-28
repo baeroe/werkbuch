@@ -182,7 +182,7 @@ it('refuses a member who changes a project or an automation', function () {
 });
 
 it('lists the five automations and switches one by its key', function () {
-    $admin = User::factory()->create();
+    $admin = User::factory()->admin()->create();
     Project::factory()->identifier('WEB')->member($admin, ProjectRole::Admin)->create();
     $mcp = McpClient::for($this, apiToken($admin, ['read', 'write', 'mcp']));
 

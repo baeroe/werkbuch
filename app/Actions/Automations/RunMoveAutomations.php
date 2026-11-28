@@ -14,7 +14,7 @@ use App\Models\Workflow;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Support\Actor;
-use App\Support\ProjectAutomations;
+use App\Support\Automations;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -60,7 +60,7 @@ final class RunMoveAutomations
     {
         $person = $actor->user;
         if (! AssignOnStartRule::applies($person->isPerson(), $locked->assignee_id, $from->category, $to->category)
-            || ProjectAutomations::enabled($locked->project_id, AutomationKey::AssignOnStart) === null
+            || Automations::enabled(AutomationKey::AssignOnStart) === null
             || ! Assignable::check($person, $locked->project)) {
             return;
         }
@@ -78,7 +78,7 @@ final class RunMoveAutomations
     private static function closeParent(Actor $actor, WorkItem $locked, WorkflowState $to, int $chain): void
     {
         if (! $to->category->isClosed() || $locked->parent_id === null || $chain >= CloseParentRule::MAX_CHAIN
-            || ProjectAutomations::enabled($locked->project_id, AutomationKey::CloseParent) === null) {
+            || Automations::enabled(AutomationKey::CloseParent) === null) {
             return;
         }
 

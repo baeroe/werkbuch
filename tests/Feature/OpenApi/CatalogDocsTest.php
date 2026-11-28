@@ -100,7 +100,7 @@ it('says what the resources hold that Scramble cannot read', function () {
         ->and($settings['x-werkbuch-open'])->toBeTrue()
         ->and(array_keys($settings['properties']))->toBe(['decimals', 'multiple'])
         ->and(array_column($schemas['PropertyResource']['properties']['default_value']['anyOf'], 'type'))->toContain('string', 'number', 'boolean', 'null', 'array')
-        ->and($schemas['AutomationResource']['properties']['settings']['properties'])->toHaveKeys(['days', 'state_id'])
+        ->and($schemas['AutomationResource']['properties']['settings']['properties'])->toHaveKeys(['days'])
         ->and($schemas['AutomationResource']['properties']['settings']['x-werkbuch-open'])->toBeTrue();
 });
 
@@ -185,7 +185,7 @@ $bodies = [
     'POST /projects/{project}/members' => [AddMember::class, ['user_id', 'role'], ['project_id']],
     'PATCH /projects/{project}/members/{user}' => [UpdateMemberRole::class, ['role'], ['project_id', 'user_id']],
     'POST /favorites/toggle' => [ToggleFavorite::class, ['kind', 'id'], []],
-    'PUT /projects/{project}/automations/{key}' => [SaveAutomation::class, ['enabled'], ['id', 'project_id', 'key']],
+    'PUT /projects/{project}/automations/{key}' => [SaveAutomation::class, ['enabled'], ['id', 'key']],
     'POST /workflows' => [SaveWorkflow::class, ['name', 'is_default', 'is_free', 'initial_state_id', 'states', 'transitions'], ['id']],
     'PUT /workflows/{workflow}' => [SaveWorkflow::class, ['name', 'is_default', 'is_free', 'initial_state_id', 'states', 'transitions'], ['id']],
     'POST /work-item-types' => [SaveWorkItemType::class, ['name', 'icon', 'tone', 'is_epic', 'properties'], ['id']],
@@ -331,12 +331,11 @@ it('lets a client send every key the document names', function () use ($bodies, 
         'workflow_id' => $workflow['id'], 'mapping' => new stdClass,
     ])->assertOk();
 
-    $closed = collect($workflow['states'])->firstWhere('category', 'canceled')['id'] ?? null;
     $this->putJson("/api/v1/projects/{$project['id']}/automations/auto_archive", [
         'enabled' => true, 'settings' => ['days' => 14],
     ])->assertOk();
     $this->putJson("/api/v1/projects/{$project['id']}/automations/auto_close", [
-        'enabled' => false, 'settings' => ['days' => 30, 'state_id' => $closed],
+        'enabled' => false, 'settings' => ['days' => 30],
     ])->assertOk();
     $this->putJson("/api/v1/projects/{$project['id']}/automations/close_parent", ['enabled' => true, 'settings' => new stdClass])->assertOk();
 
