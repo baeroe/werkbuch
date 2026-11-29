@@ -359,7 +359,7 @@ test('Flow 8 (WEBU-18): connect a runner, set up the agent, assign an item to th
   // start it again: the new attempt's line takes the focus
   await tabTo(page, run.getByRole('button', { name: 'Erneut starten' }));
   await page.keyboard.press('Enter');
-  const again = page.getByRole('article', { name: 'Auftrag „Umsetzen“ von Kira' }).last();
+  const again = page.getByRole('article', { name: 'Auftrag „Umsetzen“ von Kira' }).first();
   await expect(again.getByText('Versuch')).toBeVisible({ timeout: 15_000 });
   await expect(again).toBeFocused();
 });
