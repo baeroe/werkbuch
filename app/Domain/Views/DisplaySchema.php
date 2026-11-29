@@ -7,12 +7,13 @@ use App\Domain\Filter\InvalidInput;
 use App\Domain\Filter\PropertyCatalog;
 
 /**
- * The schema of a display, `{group_by, sort, fields, show_sub_items}`, all four required: `parse` checks input
+ * The schema of a display, `{group_by, sort, fields, show_sub_items}`, all four required, and the optional
+ * `hide_empty` (a board leaves out its empty columns; missing reads as `false`, WEBU-79): `parse` checks input
  * strictly, `read` reads a stored display without ever refusing it. A `layout` of an older client is passed over, of
  * any value (WEBU-68: the layout belongs to each list in the browser, no view stores one, A75).
  *
  * Codes, at paths relative to the display: `shape` (no object, or a key it does not know; at `''`), `invalid` (at
- * `group_by`, `sort`, `fields`, `fields.<n>`, `show_sub_items`: missing or of the wrong form), `too_many`
+ * `group_by`, `sort`, `fields`, `fields.<n>`, `show_sub_items`, `hide_empty`: missing or of the wrong form), `too_many`
  * (more than `MAX_FIELDS` fields, at `fields`). A field is one of `FIELDS` or `property:<key>` of any property of the
  * catalog; doubles are dropped, the order stays.
  */
@@ -26,7 +27,7 @@ final class DisplaySchema
     /** The fields a list shows when a stored display has none to read (`DEFAULT_FIELDS` of `viewState.ts`, a test compares them, T2-M1). */
     public const DEFAULT_FIELDS = ['key', 'state', 'priority', 'labels', 'due_date', 'assignee'];
 
-    private const KEYS = ['layout', 'group_by', 'sort', 'fields', 'show_sub_items'];
+    private const KEYS = ['layout', 'group_by', 'sort', 'fields', 'show_sub_items', 'hide_empty'];
 
     /**
      * @throws InvalidInput
@@ -69,11 +70,16 @@ final class DisplaySchema
             $errors['show_sub_items'] = 'invalid';
         }
 
-        if ($errors !== [] || $groupBy === null || $sort === null || ! is_array($fields) || ! is_bool($showSubItems)) {
+        $hideEmpty = $raw['hide_empty'] ?? false;
+        if (! is_bool($hideEmpty)) {
+            $errors['hide_empty'] = 'invalid';
+        }
+
+        if ($errors !== [] || $groupBy === null || $sort === null || ! is_array($fields) || ! is_bool($showSubItems) || ! is_bool($hideEmpty)) {
             throw new InvalidInput($errors);
         }
 
-        return new Display($groupBy, $sort, self::fields($fields, $catalog), $showSubItems);
+        return new Display($groupBy, $sort, self::fields($fields, $catalog), $showSubItems, $hideEmpty);
     }
 
     /**
@@ -90,7 +96,7 @@ final class DisplaySchema
         $fields = is_array($stored['fields'] ?? null) && array_is_list($stored['fields']) ? self::fields($stored['fields'], $catalog) : self::DEFAULT_FIELDS;
         $showSubItems = $stored['show_sub_items'] ?? null;
 
-        return new Display($groupBy ?? GroupBy::None, $sort, $fields, is_bool($showSubItems) ? $showSubItems : true);
+        return new Display($groupBy ?? GroupBy::None, $sort, $fields, is_bool($showSubItems) ? $showSubItems : true, ($stored['hide_empty'] ?? false) === true);
     }
 
     /**

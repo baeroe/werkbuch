@@ -55,6 +55,18 @@ it('passes over a layout of an older client, of any value (WEBU-68)', function (
     }
 });
 
+it('takes hide_empty, reads a display without it as false and writes it only when set (WEBU-79)', function () use ($board) {
+    $catalog = new FixedPropertyCatalog;
+
+    expect(DisplaySchema::parse($board(), $catalog)->hideEmpty)->toBeFalse()
+        ->and(DisplaySchema::parse([...$board(), 'hide_empty' => false], $catalog)->toArray())->toBe($board())
+        ->and(DisplaySchema::parse([...$board(), 'hide_empty' => true], $catalog)->hideEmpty)->toBeTrue()
+        ->and(DisplaySchema::parse([...$board(), 'hide_empty' => true], $catalog)->toArray())->toBe([...$board(), 'hide_empty' => true])
+        ->and(DisplaySchema::read($board(), $catalog)->hideEmpty)->toBeFalse()
+        ->and(DisplaySchema::read([...$board(), 'hide_empty' => 'yes'], $catalog)->hideEmpty)->toBeFalse()
+        ->and(DisplaySchema::read([...$board(), 'hide_empty' => true], $catalog)->hideEmpty)->toBeTrue();
+});
+
 it('refuses an unknown grouping or field and too many fields', function (array $change, array $errors) use ($board, $refusal) {
     expect($refusal([...$board(), ...$change]))->toBe($errors);
 })->with([
@@ -67,6 +79,7 @@ it('refuses an unknown grouping or field and too many fields', function (array $
     'fields no list' => [['fields' => ['a' => 'key']], ['fields' => 'invalid']],
     'too many fields' => [['fields' => array_fill(0, 31, 'key')], ['fields' => 'too_many']],
     'sub items as text' => [['show_sub_items' => 'yes'], ['show_sub_items' => 'invalid']],
+    'hide_empty as a number' => [['hide_empty' => 1], ['hide_empty' => 'invalid']],
     'everything at once' => [
         ['group_by' => 'milestone', 'sort' => 'rank', 'fields' => ['estimate'], 'show_sub_items' => 1],
         ['group_by' => 'invalid', 'sort' => 'invalid', 'fields.0' => 'invalid', 'show_sub_items' => 'invalid'],
