@@ -258,6 +258,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('items.peek.label') }).locator('[data-item-title]')).toBeVisible();
     },
   }),
+  // the preview of a child names its epic in its head (WEBU-83): in all four projects, light and dark, 1440 and 390 px
+  {
+    name: 'item preview of a child',
+    page: 'Projects/Show',
+    path: () => `/projects/WEB?filter=${encodeURIComponent(JSON.stringify([{ field: 'parent', op: 'is_not_empty' }]))}`,
+    state: async (page) => {
+      await onList(page, 'j', ' ');
+      await expect(page.getByRole('dialog', { name: en('items.peek.label') }).locator('[data-peek-epic]')).toBeVisible();
+    },
+  },
   state({
     name: 'create dialog',
     page: 'Projects/Show',

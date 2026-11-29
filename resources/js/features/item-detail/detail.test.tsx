@@ -870,6 +870,28 @@ describe('ItemPeek', () => {
     expect(useUiStore.getState().peekItemId).toBeNull();
   });
 
+  it('names the epic of a child and opens it in the preview, a modifier click left to the browser', async () => {
+    const user = userEvent.setup();
+    act(() => useUiStore.getState().openPeek('wi_web_48'));
+    renderWith(<ItemPeek itemId="wi_web_48" />);
+    const epic = await screen.findByRole('link', { name: 'Teil von WEB-30 Relaunch Phase 1' });
+    expect(epic.getAttribute('href')).toBe('/items/WEB-30');
+    expect(within(epic).getByText('Relaunch Phase 1')).toBeTruthy();
+
+    // with a modifier the browser opens the page in a new tab; jsdom does not navigate
+    fireEvent.click(epic, { ctrlKey: true });
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_48');
+
+    await user.click(epic);
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_30');
+  });
+
+  it('names no epic for an item without a parent', async () => {
+    renderWith(<ItemPeek itemId="wi_web_47" />);
+    await screen.findByRole('heading', { level: 2, name: 'Kontaktformular sendet doppelt' });
+    expect(document.querySelector('[data-peek-epic]')).toBeNull();
+  });
+
   it('shows a gone item as gone, also when it was loaded before, and an error on 5xx', async () => {
     const user = userEvent.setup();
     let answer: () => { status?: number; body?: unknown } = () => problem(500, 'server_error', 'Kaputt.');
