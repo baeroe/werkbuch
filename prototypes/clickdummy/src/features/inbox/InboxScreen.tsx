@@ -572,7 +572,6 @@ export function InboxScreen() {
   /* the screen */
 
   // beside the open preview the list gives up the room the panel takes
-  const previewMargin = previewId !== null && 'md:mr-[calc(var(--panel-w)+0.5rem)]';
   const filterValue: FilterValue[] = [...(unreadOnly ? (['unread'] as const) : []), ...(mentionsOnly ? (['mentions'] as const) : [])];
 
   let content;
@@ -682,7 +681,7 @@ export function InboxScreen() {
   }
 
   return (
-    <div className={cx('max-w-3xl', previewMargin)}>
+    <div className="max-w-3xl">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-h-8 min-w-0 items-baseline gap-3">
           <h1 className="font-display text-lg font-bold tracking-title text-ink">Inbox</h1>

@@ -109,7 +109,7 @@ describe('item commands', () => {
       </>,
     );
     act(() => useUiStore.setState({ peekItemId: 'wi_app_11' }));
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     await waitFor(() => expect(listShortcuts().find((shortcut) => shortcut.id === 'item.parent')?.scope).toBe('detail'));
     // with the focus outside, the commands act on the list's cursor (WEB-42) and have loaded what it needs
     await waitFor(() => expect(command('item.parent')?.when?.()).toBe(true));

@@ -642,13 +642,12 @@ function ItemsList({ preset, project, view }: ItemsListProps) {
   const title = view?.name ?? project?.name ?? MY_TABS.find((tab) => tab.preset === preset)?.title ?? 'Items';
   useDocumentTitle(title);
   const selected = items.filter((item) => selection.includes(item.id));
-  const peekOpen = useUiStore((ui) => ui.peekItemId !== null);
   const myGroup = preset === 'my' || preset === 'created' || preset === 'subscribed';
   const screen = useRef<HTMLDivElement>(null);
   useFocusRescue(screen);
 
   return (
-    <div ref={screen} className={cx('min-w-0', peekOpen && 'lg:pr-[calc(var(--panel-w)+0.5rem)]')}>
+    <div ref={screen} className={'min-w-0'}>
       {project && <ProjectCreateKey project={project} onCreate={create} />}
       <div role="status" aria-label="Mitteilungen der Liste" className="sr-only">
         {announcement}

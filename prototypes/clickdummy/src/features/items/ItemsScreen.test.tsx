@@ -146,32 +146,25 @@ describe('the item list screen', () => {
     router.dispose();
   });
 
-  it('with the preview open, e edits the title of the previewed item: from its row, from inside the preview and from the row’s title link', async () => {
+  it('with the preview open, e edits the title of the previewed item, which has the focus (WEBU-67)', async () => {
     const user = userEvent.setup();
     const router = renderAt('/projects/WEB', { preview: true });
     const row = await screen.findByRole('group', { name: /^WEB-47 / });
     act(() => row.focus());
-    // the space bar on the row opens its preview beside the list; the focus stays on the row
+    // the space bar on the row opens its preview, a modal over the list that takes the focus
     await user.keyboard(' ');
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     await within(panel).findByRole('button', { name: 'Kontaktformular sendet doppelt' });
     await waitFor(() => expect(listShortcuts().some((shortcut) => shortcut.id === 'detail.title.peek')).toBe(true));
-    expect(document.activeElement).toBe(row);
+    expect(document.activeElement).toBe(panel);
 
     await user.keyboard('e');
     await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
 
-    // Escape leaves the field for the title in the preview; with the focus inside the preview e edits as well
+    // Escape leaves the field for the title in the preview; e edits again from there
     await user.keyboard('{Escape}');
     await waitFor(() => expect(within(panel).queryByRole('textbox', { name: 'Titel' })).toBeNull());
     expect(panel.contains(document.activeElement)).toBe(true);
-    await user.keyboard('e');
-    await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
-
-    // a click on the row's title focuses its link; e edits from there too
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(within(panel).queryByRole('textbox', { name: 'Titel' })).toBeNull());
-    act(() => row.querySelector<HTMLElement>('[data-item-link]')!.focus());
     await user.keyboard('e');
     await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
     router.dispose();

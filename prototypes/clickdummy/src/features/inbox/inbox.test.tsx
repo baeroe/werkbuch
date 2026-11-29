@@ -410,7 +410,7 @@ describe('the keys', () => {
     // j and Enter: the item of the first notification opens beside the list and the notification is read; the focus
     // stays on the row
     await user.keyboard('j{Enter}');
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     await within(panel).findByRole('button', { name: 'Startseite: Hero und Teaser bauen' });
     // the preview's own e ("Titel bearbeiten") is registered by now
     await waitFor(() => expect(listShortcuts().some((shortcut) => shortcut.id === 'detail.title.peek')).toBe(true));
@@ -544,7 +544,7 @@ describe('the keys', () => {
     await waitFor(async () => expect(await unreadIds()).toEqual(['n_01', 'n_04', 'n_03']));
   });
 
-  it('in the unread list, opening the last unread notification leaves the focus in the main area, not on the page', async () => {
+  it('in the unread list, opening the last unread notification gives the focus to the preview, a modal (WEBU-67)', async () => {
     // only n_01 is unread
     const db = getDb();
     for (const notification of db.notifications) if (notification.id !== 'n_01') notification.read_at ??= notification.created_at;
@@ -556,12 +556,11 @@ describe('the keys', () => {
     await user.keyboard('j{Enter}');
 
     expect(await screen.findByText('Alles gelesen', { selector: 'p.font-display' })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('main'));
-    // the keys of the list go on from there
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Vorschau' }));
     expect(useUiStore.getState().peekItemId).toBe('wi_web_42');
   });
 
-  it('in the unread list, opening moves the cursor and the focus on to the next row; the preview stays open', async () => {
+  it('in the unread list, opening moves the cursor on to the next row; the preview has the focus (WEBU-67)', async () => {
     const user = userEvent.setup();
     renderInbox('/inbox?unread=1', { preview: true });
     await loaded();
@@ -572,11 +571,10 @@ describe('the keys', () => {
     // the opened row leaves the list; the focus is on the row that took its place
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(rows().includes(first)).toBe(false);
-    expect(document.activeElement).toBe(second);
     expect(second.getAttribute('aria-current')).toBe('true');
     // the preview still shows the opened item
     expect(useUiStore.getState().peekItemId).toBe('wi_web_42');
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     expect(await within(panel).findByRole('button', { name: 'Startseite: Hero und Teaser bauen' })).toBeTruthy();
     await waitFor(async () => expect(await unreadIds()).toEqual(['n_04', 'n_03']));
   });
@@ -754,13 +752,12 @@ describe('the preview beside the inbox', () => {
     await loaded();
     const main = screen.getByRole('main');
 
-    // Enter on the first notification: its item opens beside the list, the focus stays on the row
+    // Enter on the first notification: its item opens in the modal preview, which has the focus (WEBU-67)
     await user.keyboard('j{Enter}');
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     await within(panel).findByRole('button', { name: /Kommentar schreiben/ });
     await waitFor(() => expect(listShortcuts().some((shortcut) => shortcut.id === 'detail.comment.peek')).toBe(true));
-    const row = within(main).getAllByRole('link').find((link) => link.hasAttribute('data-item-link'))!;
-    expect(document.activeElement).toBe(row);
+    expect(document.activeElement).toBe(panel);
 
     await user.keyboard('m');
 
