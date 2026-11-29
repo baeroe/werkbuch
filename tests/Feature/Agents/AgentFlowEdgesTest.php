@@ -102,6 +102,11 @@ it('works an item of a project without a repo to „Gemergt“ with its summary 
         ->and($thread->fresh()->status)->toBe(AgentThread::MERGED)
         ->and(Comment::query()->where('author_id', $this->kira->id)->sole()->body_text)->toBe('Wrote the letter.');
 
+    // the full text of a newer runner wins over the summary (WEBU-89)
+    $texted = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]);
+    expect(HandleRunResult::run($this->system, $ended($texted, RunType::Task, RunStatus::Succeeded, ['result' => ['summary' => 'Wrote…', 'text' => 'Wrote the whole letter.']])))->toBe('done')
+        ->and(Comment::query()->where('work_item_id', $texted->work_item_id)->sole()->body_text)->toBe('Wrote the whole letter.');
+
     // no summary: „Erledigt“
     $other = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]);
     expect(HandleRunResult::run($this->system, $ended($other, RunType::Task, RunStatus::Succeeded)))->toBe('done')

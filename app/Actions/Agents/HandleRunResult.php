@@ -28,7 +28,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   correction. A review of a commit the PR has left behind changes nothing.
  * - `task`, `correction`, `conflict`: with a repo the item goes to „In Review“ once the strand has its PR (a task waits
  *   for it, SweepAgentThreads); a child of an epic hands over to the next child, the last makes the PR ready. Without a
- *   repo the summary becomes a comment and the item „Gemergt“ (spec 7.1). A run at a PR that pushed nothing merges
+ *   repo the summary becomes a comment and the item „Gemergt“ (spec 7.1; the full `text` when the runner sends it, WEBU-89). A run at a PR that pushed nothing merges
  *   nothing: findings that waited meanwhile make a correction, else the strand pauses for a person (A606, A607).
  * - `failed`, `timed_out`, `lost`: a comment with the reason, the item to „Korrektur“, no new attempt (spec 7.2).
  * - `canceled`: nothing.
@@ -128,6 +128,14 @@ final class HandleRunResult
         }
 
         return 'answered';
+    }
+
+    /** The full answer of a code run; a runner before WEBU-89 sends only the summary, cut at 2 000 characters. */
+    private static function report(AgentRun $run): ?string
+    {
+        $text = $run->result['text'] ?? $run->result['summary'] ?? null;
+
+        return $text === null ? null : (string) $text;
     }
 
     private static function review(Actor $actor, AgentRun $run): string
@@ -250,7 +258,7 @@ final class HandleRunResult
      */
     private static function blocked(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
     {
-        $text = isset($run->result['summary']) ? (string) $run->result['summary'] : null;
+        $text = self::report($run);
 
         if ($thread->work_item_id === $item->id) {
             PauseThread::run($actor, $thread, 'needs_person', $text, $run->id);
@@ -312,7 +320,7 @@ final class HandleRunResult
                 return 'ready_epic';
             }
 
-            PauseThread::run($actor, $locked, 'no_change', isset($run->result['summary']) ? (string) $run->result['summary'] : null, $run->id);
+            PauseThread::run($actor, $locked, 'no_change', self::report($run), $run->id);
 
             return 'no_change';
         }, 3);
@@ -333,7 +341,7 @@ final class HandleRunResult
         $mine = fn (WorkItem $of): bool => in_array($of->fresh()?->assignee_id, [$run->bot_id, null], true);
 
         if ($thread->repository_github_id === null) {
-            AgentFlow::comment($run->bot, $item, (string) ($run->result['summary'] ?? __('agents.comment.done', [], AgentFlow::locale())), $run->id);
+            AgentFlow::comment($run->bot, $item, self::report($run) ?? __('agents.comment.done', [], AgentFlow::locale()), $run->id);
             if ($thread->work_item_id === $item->id) {
                 CompleteThread::run($actor, $thread, 'merged');
 
