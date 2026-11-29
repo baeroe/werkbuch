@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * The end of a strand whose item a person closed (WEBU-90, A803): an open or paused strand of an item in Completed or
+ * The end of a strand whose item a person closed (WEBU-90, A804): an open or paused strand of an item in Completed or
  * Canceled, or archived, ends (`closed`) when it has no open PR; what of it waits or runs is canceled, the item stays as
  * the person set it. A strand with an open PR stays (A595). Everything is read again under the locks. Answers whether
  * it ended the strand.

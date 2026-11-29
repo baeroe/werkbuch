@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A803); an epic on its own branch with no child at work goes on (AdvanceEpic, WEBU-71); a strand whose task ended two minutes ago without a PR never got one (a comment and
+ * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work goes on (AdvanceEpic, WEBU-71); a strand whose task ended two minutes ago without a PR never got one (a comment and
  * „Korrektur“), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose workflow runs or
  * commit statuses still waited when GitHub was last asked (A608). Looks back a day at most, the oldest first. Answers how
@@ -33,7 +33,7 @@ final class SweepAgentThreads
         $settled = now()->subMinutes(AgentFlow::SETTLE_MINUTES);
         $count = 0;
 
-        // a strand without an open PR whose item a person closed or archived (WEBU-90, A803): it ends; also the ones of before
+        // a strand without an open PR whose item a person closed or archived (WEBU-90, A804): it ends; also the ones of before
         foreach (AgentThread::query()->whereIn('status', [AgentThread::OPEN, AgentThread::PAUSED])
             ->whereExists(fn ($item) => $item->selectRaw('1')->from('work_items')->join('workflow_states', 'workflow_states.id', '=', 'work_items.state_id')
                 ->whereColumn('work_items.id', 'agent_threads.work_item_id')

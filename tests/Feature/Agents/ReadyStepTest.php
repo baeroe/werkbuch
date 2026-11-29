@@ -153,7 +153,7 @@ it('begins a child of an epic on its own branch in a strand of its own, one chil
     $move($this, $second, 'Todo');
     expect(AgentRun::query()->where('work_item_id', $second->id)->exists())->toBeFalse();
 
-    // a person cancels the first: its strand without a PR ends (A803), the epic goes on with the second in a strand of its own
+    // a person cancels the first: its strand without a PR ends (A804), the epic goes on with the second in a strand of its own
     $move($this, $first, 'Cancelled');
     $next = AgentThread::query()->where('work_item_id', $second->id)->sole();
     expect($strand->fresh()->status)->toBe(AgentThread::CLOSED)->and($next->parent_thread_id)->toBe($epicStrand->id)
