@@ -96,9 +96,9 @@ Der Build für Reviews läuft als claude.ai-Artifact, also als eine statische Se
 | `/projects`, `/projects/:identifier` | alle Projekte, die Items eines Projekts (`WEB`, `APP`, `OPS`); `?layout=board`, `table`, `timeline` |
 | `/projects/:identifier/wiki/:pageId?` | Wiki, z. B. `/projects/WEB/wiki/pg_web_structure` |
 | `/projects/:identifier/templates/:templateId?` | Vorlagen, z. B. `/projects/APP/templates/tpl_app_report` |
-| `/projects/:identifier/settings/:section?` | Projekt: `general`, `members`, `workflow`, `types`, `automations`, `agents` |
+| `/projects/:identifier/settings/:section?` | Projekt: `general`, `members`, `workflow`, `types`, `agents` (`automations` führt zu den Automatisierungen der Organisation) |
 | `/items/:key` | ein Item als Seite, z. B. `/items/WEB-47` |
-| `/settings/:section?` | Organisation: `general`, `people`, `bots` (`?agent=u_kira`: der Bot als Agent), `workflows` (`?workflow=wf_agency`), `types`, `properties`, `labels`, `relation-types`, `resolutions`, `webhooks`, `runners`, `github`, `agents`, `system` |
+| `/settings/:section?` | Organisation: `general`, `people`, `bots` (`?agent=u_kira`: der Bot als Agent), `automations`, `workflows` (`?workflow=wf_agency`), `types`, `properties`, `labels`, `relation-types`, `resolutions`, `webhooks`, `runners`, `github`, `agents`, `system` |
 | `/me/:section?` | Persönlich: `profile`, `security`, `notifications`, `api` |
 | `/login`, `/forgot-password`, `/invitations/:token` | Bildschirme vor der Anmeldung |
 | `/_components` | Komponenten-Galerie |
@@ -123,7 +123,7 @@ Eine unbekannte Route zeigt „Diese Seite gibt es nicht“ in der Shell. Im Rev
 | `d`, ⇧D, ⇧P, `r` | Due-Date, Start-Date, Eltern-Item, Relation |
 | `e`, `m` | Titel bearbeiten, Kommentar schreiben |
 | `f` | Filterbedingung hinzufügen |
-| `1`–`4` | Liste, Board, Tabelle, Timeline |
+| `1`–`4` | Board, Liste, Tabelle, Timeline |
 | ⌘⏎ | speichern bzw. absenden |
 | ⌘⌫ | archivieren bzw. löschen, mit Rückgängig (eine Wiki-Seite erst nach Rückfrage) |
 | ⌘Z | letzte Aktion zurücknehmen, solange ihr Toast steht |
@@ -237,6 +237,20 @@ Der Klickdummy ist eingefroren; dieser Teil erweitert ihn bewusst, damit Rafael 
 - Arbeitsregeln speichert das Formular als Ganzes mit dem Rest des Abschnitts; „Standard wiederherstellen“ gilt nach dem Speichern.
 - Die Agenten-Demo (Otto, die Modell-Labels, das Vorgehen je Typ und die Zustände von WEB-44, -49, -51, -53, -54, -55) liegt in `src/api/seed/agents.ts` und wird beim Erzeugen auf den Grund-Seed gelegt. `people.ts`, `config.ts` und `items.ts` bleiben wie vorher: die Demo-Seeder der App vergleichen sich mit ihnen.
 - Ein eigenmächtiger Merge kommt nur über den Knopf „Nur im Klickdummy“: er schreibt am Item des Auftrags einen Kommentar von Automation und benachrichtigt die Org-Admins (Spec 11.3); kam der Push aus keinem laufenden Auftrag, entfallen Kommentar und Benachrichtigung. Der Zustand überlebt einen Wechsel von Repo oder Basis-Branch (nur Bestätigen hebt ihn auf); „GitHub trennen“ hebt ihn auf, die Stränge warten dann wie nach jedem Trennen auf GitHub. Ist beim Bestätigen kein Repo mehr gewählt, warten die pausierten Stränge ebenso auf GitHub; was während der Pause einem Agenten zugewiesen wurde, startet wie ohne Repo in einem Ordner.
+
+## Abgleich mit der App (WEBU-87, 2026-11-29)
+
+Der Klickdummy ist auf dem Stand der App vom 2026-11-29 (`main` nach v0.4.1, PR #135) für Listen, Item und Automatisierungen; die Agenten-Oberfläche bleibt auf dem Stand von WEBU-18 (2026-11-23). Für diesen Abgleich war das Einfrieren aufgehoben; danach gilt es wieder.
+
+Nachgezogen:
+- **Listen:** Board steht im Schalter zuerst (Taste 1, Liste 2) und ist der Standard von „Meine Items → Zugewiesen“ (WEBU-47). Jede Liste merkt sich ihr Layout je Person (`localStorage['werkbuch:layout:<person>.<liste>']`), es steht nicht in der Adresse; ein geteiltes `?layout=board` gewinnt. Views haben kein eigenes Layout mehr: kein Feld „Darstellung“ im Dialog, kein Chip in der Übersicht, ein anderes Layout ist keine ungespeicherte Änderung (WEBU-68). „Leere Spalten ausblenden“ unter „Anzeige“ im Board (`?empty=0`, WEBU-79). „Nicht zugewiesen“, „Ohne Label“, „Ohne Eltern-Item“ und „Kein Wert“ stehen als erster Wert in der Werteliste eines Filters (`none`, WEBU-43). Die Vorschau ist ein Modal in jeder Breite (WEBU-67).
+- **Item:** Aktivität neueste zuerst mit dem Kommentarfeld oben (WEBU-37), der zuletzt gewählte Filter gilt für alle Items (`localStorage['werkbuch:activity:<person>']`, ein `?activity=` der Seite gewinnt für den Besuch, WEBU-81). Ein Klick auf den Reiter einer Karte oder der Vorschau kopiert den Key (WEBU-41). Kind, Relation und Blocker öffnen auch auf der Item-Seite die Vorschau (WEBU-82). Die Vorschau eines Kinds nennt sein Epic im Kopf (WEBU-83).
+- **Einstellungen:** Die Automatisierungen gelten für die Organisation (Organisation → Automatisierungen, `/settings/automations`, Org-Admins ändern, Mitglieder lesen), fünf Schalter samt „Erwähnte Items verknüpfen“, Auto-Close ohne Wahl des Status (der erste Canceled-Status jedes Workflows), Tage 1 bis 3650 (WEBU-73/76). Der Seed der Projekte (`projectAutomations` in `config.ts`) bleibt für die Demo-Seeder der App; die Demo leitet daraus die Schalter der Organisation ab wie die Migration der App.
+
+Bewusst nicht nachgezogen (die App ist dort die Referenz; ein eigenes Ticket, falls Rafael es im Klickdummy sehen will):
+- **Agenten am Item:** Warten auf die CI mit Fortschritt (WEBU-78), Schritt „Blockiert“ und `Outcome: blocked` (WEBU-50), Schritt „Bereit“ (WEBU-44), „arbeitet am Kind“ und Epic-Branch (WEBU-71). Das sind Zustände des Ablaufs, die sich im Klickdummy nur als feste Seed-Zustände zeigen ließen.
+- **Einstellungen der Agenten:** Effort je Auftragstyp (WEBU-66), Usage und Limit je Runner (WEBU-65), mehrere GitHub-Apps (WEBU-35), Modelle und Effort je Auftragstyp am Bot (WEBU-32 nach WEBU-18).
+- **Editor:** Verweise als anklickbare Links im bearbeitbaren Text (WEBU-38), ein Verhalten des Editors ohne neues Muster.
 
 ## Wo die echte API andockt
 
