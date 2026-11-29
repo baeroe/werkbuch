@@ -24,6 +24,7 @@ use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\ApproveAndMerge;
 use App\Actions\Agents\CheckThreadMergeability;
 use App\Actions\Agents\CompleteThread;
+use App\Actions\Agents\EndClosedThread;
 use App\Actions\Agents\EnsureEpicBranch;
 use App\Actions\Agents\FollowEvent;
 use App\Actions\Agents\GetAgentConfig;
@@ -1776,6 +1777,11 @@ return [
     'CompleteThread' => [
         'action' => CompleteThread::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => CompleteThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::MERGED]), 'merged'),
+        'system' => true,
+    ],
+    'EndClosedThread' => [
+        'action' => EndClosedThread::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => EndClosedThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin', 'closed')->id, 'status' => AgentThread::PAUSED])),
         'system' => true,
     ],
     'ReadyEpic' => [

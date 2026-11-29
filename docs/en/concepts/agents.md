@@ -78,6 +78,7 @@ A run that fails, times out or is lost twice leaves a comment with the reason, a
 - **Assign it to the bot again:** with an open or paused strand a correction with the comments since the last run as findings, and the brakes start from zero; without a strand a new implement run. A strand paused by an [unauthorized merge](/en/github#unauthorized-merge) goes on only with **Confirm and continue**, one paused by **Disconnect GitHub** only with **Resume**; assigning again does not wake it.
 - **Move it back to Backlog or Unstarted** while the pull request of the bot is open: a correction as well.
 - **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Correction** with a comment.
+- **Set the item to Done or Canceled, or archive it** while the strand has no open pull request: the strand ends and its runs are canceled; the item stays as you set it. A later assignment to the bot begins a new strand. With an open pull request a canceled item pauses the strand instead (a later merge leaves the item canceled).
 - **Cancel** a run at the item; whoever may edit the item may.
 - **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back or assign it again.
 

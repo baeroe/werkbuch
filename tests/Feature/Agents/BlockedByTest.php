@@ -67,7 +67,7 @@ it('skips a blocked child of an epic and takes the next one', function () {
     expect(AgentRun::query()->sole()->work_item_id)->toBe($free->id);
 });
 
-it('pauses the strand of a blocker a person cancels, and still frees what it blocked', function () {
+it('ends the strand without a PR of a blocker a person cancels, and still frees what it blocked', function () {
     UpdateWorkItem::run(actor($this->mara), $this->blocker, ['assignee_id' => $this->kira->id]);
     $thread = AgentThread::query()->sole();
     UpdateWorkItem::run(actor($this->mara), $this->item, ['assignee_id' => $this->kira->id]);
@@ -76,7 +76,7 @@ it('pauses the strand of a blocker a person cancels, and still frees what it blo
     $canceled = Workflow::default()->states->first(fn ($s) => $s->category === StateCategory::Canceled);
     UpdateWorkItem::run(actor($this->mara), $this->blocker, ['state_id' => $canceled->id]);
 
-    expect($thread->fresh()->status)->toBe(AgentThread::PAUSED)
+    expect($thread->fresh()->status)->toBe(AgentThread::CLOSED)
         ->and(AgentRun::query()->where('work_item_id', $this->item->id)->count())->toBe(1);
 });
 

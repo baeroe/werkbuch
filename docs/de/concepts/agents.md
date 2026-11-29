@@ -78,6 +78,7 @@ Ein Auftrag, der scheitert, sein Zeitlimit reißt oder zweimal verloren geht, hi
 - **Es wieder dem Bot zuweisen:** Mit offenem oder pausiertem Strang eine Korrektur mit den Kommentaren seit dem letzten Auftrag als Befund, und die Bremsen beginnen von vorn; ohne Strang ein neuer Auftrag Umsetzen. Ein Strang, den ein [eigenmächtiger Merge](/de/github#eigenmachtiger-merge) pausiert hat, geht nur mit **Bestätigen und fortsetzen** weiter, einer, den **GitHub trennen** pausiert hat, nur mit **Weitermachen**; Wiederzuweisen weckt ihn nicht.
 - **Auf Backlog oder Unstarted zurückstellen**, solange der Pull Request des Bots offen ist: ebenfalls eine Korrektur.
 - **Den Pull Request selbst auf GitHub mergen:** werkbuch behandelt das wie den eigenen Merge; das Item geht auf **Gemergt**. Schließt du ihn ohne Merge, endet der Strang, und das Item geht mit einem Kommentar auf **Korrektur**.
+- **Das Item auf Done oder Canceled setzen oder archivieren**, solange der Strang keinen offenen Pull Request hat: Der Strang endet, seine Aufträge werden abgebrochen; das Item bleibt, wie du es gesetzt hast. Eine spätere Zuweisung an den Bot beginnt einen neuen Strang. Mit offenem Pull Request pausiert ein storniertes Item den Strang stattdessen (ein späterer Merge lässt das Item storniert).
 - **Abbrechen** eines Auftrags am Item; das darf, wer das Item bearbeiten darf.
 - **Fragen:** den Bot in einem Kommentar erwähnen (siehe [Erwähnungen](#erwahnungen)). Eine Frage ändert nie Code; wer eine Änderung will, stellt das Item zurück oder weist es wieder zu.
 
