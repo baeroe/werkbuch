@@ -7,6 +7,8 @@ import { allEntries, api, artisan, artisanEval, createE2eProject, createItem, pr
 // by hand for that one project (`app:run-automations --now --project=<ULID>`, K9): the DDEV scheduler shares the database.
 // The setting holds for every project and all four variants share it: a test that switches one puts it back in
 // `finally` to what the E2eSeeder left (`restoring`); e2e runs with one worker, so no other test runs meanwhile.
+// A run killed mid-test skips `finally` and leaves the organisation switched (the DDEV scheduler would then archive
+// across every project at 03:00); the next run's E2eSeeder sets every key back.
 
 const projectName = (what: string) => `E2E ${what} ${variant()} ${runId()}`;
 

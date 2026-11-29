@@ -7,7 +7,7 @@
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { BadgeCheck, BookText, Bot, Zap, Building2, Cpu, GitBranch, Link2, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow } from 'lucide-react';
+import { BadgeCheck, BookText, Bot, Building2, Cpu, GitBranch, Link2, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow, Zap } from 'lucide-react';
 import { t, type TranslationKey } from '@/lib/i18n';
 import type { OrgPermission } from '../frame/access';
 
