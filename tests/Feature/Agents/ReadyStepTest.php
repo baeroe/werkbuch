@@ -134,3 +134,28 @@ it('takes up a child of an epic in Reopened and does not wait for a child that i
         ->and(StartTask::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeFalse();
     expect($started->fresh()->state_id)->toBe($this->states['In Progress']);
 });
+
+it('begins a child of an epic on its own branch in a strand of its own, one child at a time (WEBU-77)', function () use ($move) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
+    $first = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Backlog']]);
+    $second = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Backlog']]);
+    UpdateWorkItem::run(actor($this->mara), $epic, ['assignee_id' => $this->kira->id]);
+    $epicStrand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
+    expect($epicStrand->per_child)->toBeTrue()->and(AgentRun::query()->count())->toBe(0);
+
+    // a child without assignee goes to Todo: its own strand from the branch of the epic, no run in the epic strand
+    $move($this, $first, 'Todo');
+    $strand = AgentThread::query()->where('work_item_id', $first->id)->sole();
+    expect($strand->parent_thread_id)->toBe($epicStrand->id)->and($strand->base_branch)->toBe($epicStrand->branch)
+        ->and(AgentRun::query()->sole()->thread_id)->toBe($strand->id);
+
+    // the second waits while the first is open
+    $move($this, $second, 'Todo');
+    expect(AgentRun::query()->where('work_item_id', $second->id)->exists())->toBeFalse();
+
+    // a person cancels the first: its strand pauses, the epic goes on with the second in a strand of its own
+    $move($this, $first, 'Cancelled');
+    $next = AgentThread::query()->where('work_item_id', $second->id)->sole();
+    expect($strand->fresh()->status)->toBe(AgentThread::PAUSED)->and($next->parent_thread_id)->toBe($epicStrand->id)
+        ->and(AgentRun::query()->where('thread_id', $epicStrand->id)->exists())->toBeFalse();
+});

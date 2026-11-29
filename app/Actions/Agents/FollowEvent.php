@@ -222,7 +222,7 @@ final class FollowEvent
 
         $epic = self::epicOf($item);
 
-        return $epic !== null && ($item->assignee_id === null || $item->assignee_id === $epic->bot_id) && HandleRunResult::continueEpic($actor, $epic) === 'next_child' ? 'task' : 'ignored';
+        return $epic !== null && ($item->assignee_id === null || $item->assignee_id === $epic->bot_id) && in_array(HandleRunResult::continueEpic($actor, $epic), ['next_child', 'advance_epic'], true) ? 'task' : 'ignored';
     }
 
     /**
