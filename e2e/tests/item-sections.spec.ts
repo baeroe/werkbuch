@@ -71,6 +71,22 @@ test('shows the first 100 children of an epic and loads the rest', async ({ page
   await expect(section.getByRole('link', { name: /E2E Teil 101\b/ })).toBeFocused();
 });
 
+test('opens a child of the page in the preview with Enter, and Escape gives the focus back (WEBU-82)', async ({ page }) => {
+  const { epic } = big!;
+  await page.goto(`/items/${epic.key}`);
+  const section = page.getByRole('region', { name: tr('en', 'items.detail.children.title') });
+  const child = section.getByRole('link', { name: /E2E Teil 1\b/ });
+  await child.focus();
+  await page.keyboard.press('Enter');
+  // the preview over the page, the page itself stays
+  const preview = page.getByRole('dialog', { name: tr('en', 'items.peek.label') });
+  await expect(preview.getByRole('heading', { name: 'E2E Teil 1' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/items/${epic.key}$`));
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(child).toBeFocused();
+});
+
 test('relates two items with r and removes the relation again', async ({ page }) => {
   const { id, identifier } = await createE2eProject(page, name('relations'), { types: ['Task'] });
   try {
