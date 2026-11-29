@@ -35,6 +35,15 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.4.1
+
+- **Preview:** after you change the status of an item in the preview (picker or `s`), the preview stays on that item, also when the item moves to another group or column or leaves the list through its filter. The preview only follows the cursor when you move it (`j`/`k`, arrows, click, space); list, board, table and timeline alike.
+- **Activity:** the filter of the activity (All, Comments, Changes, Runs) you chose last holds for every item, on the page and in the preview, remembered per person in the browser. A link with `?activity=` wins for that visit without changing what is remembered ([History](https://werkbuch.dev/en/concepts/work-items#history)).
+- **Item page:** a click or `enter` on a child, a relation or a blocker opens that item in the preview over the page instead of leaving it; with `ctrl` or `cmd` it opens in a new tab, `escape` closes the preview and returns to the link ([Parent and children](https://werkbuch.dev/en/concepts/work-items#parent-and-children)).
+- **Preview of a child:** the head of the preview names the epic the item belongs to, after the project (on a phone its key); a click opens the epic in the preview.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.4.1` for `linux/amd64` and `linux/arm64`.
+
 ### 0.4.0
 
 - **Agents:** a bot can work on items by itself. Assign it an item, and a runner implements it, opens a pull request, lets CI and an independent review run, fixes what they find, and werkbuch merges once CI is green and the review has no findings. Conflicts with the base branch get a run of their own, brakes (3 corrections, 2 conflicts) pause a strand before it burns tokens without end, an epic is worked on a branch of its own with a pull request per child, and a bot mentioned in a comment answers from the wiki, the items and the code. Agents need the four steps of the agents in the workflow of the project (In progress, In review, Correction, Merged) to work on items; answering a mention needs none of them. When a bot set up as an agent cannot answer a mention (agent off, no responsible person, deactivated, may not edit items of the project), the default bot says why in a comment at the item, with who changes it ([Mentions](https://werkbuch.dev/en/concepts/agents#mentions)). See [Agents](https://werkbuch.dev/en/concepts/agents).

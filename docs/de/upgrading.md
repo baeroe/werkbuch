@@ -35,6 +35,15 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.4.1
+
+- **Vorschau:** Nachdem du in der Vorschau den Status eines Items änderst (Picker oder `s`), bleibt die Vorschau bei diesem Item, auch wenn es dadurch in eine andere Gruppe oder Spalte wandert oder über seinen Filter aus der Liste fällt. Die Vorschau folgt dem Cursor nur, wenn du ihn bewegst (`j`/`k`, Pfeile, Klick, Leertaste); in Liste, Board, Tabelle und Timeline gleich.
+- **Aktivität:** Der zuletzt gewählte Filter der Aktivität (Alles, Kommentare, Änderungen, Aufträge) gilt für jedes Item, auf der Seite und in der Vorschau, gemerkt je Person im Browser. Ein Link mit `?activity=` gewinnt für diesen Besuch, ohne das Gemerkte zu ändern ([History](https://werkbuch.dev/de/concepts/work-items#history)).
+- **Item-Seite:** Ein Klick oder `enter` auf ein Kind, eine Relation oder einen Blocker öffnet dieses Item in der Vorschau über der Seite, statt sie zu verlassen; mit `strg` oder `cmd` in einem neuen Tab, `escape` schließt die Vorschau und kehrt zum Link zurück ([Eltern und Kinder](https://werkbuch.dev/de/concepts/work-items#eltern-und-kinder)).
+- **Vorschau eines Kinds:** Der Kopf der Vorschau nennt nach dem Projekt das Epic, zu dem das Item gehört (am Handy seinen Key); ein Klick öffnet das Epic in der Vorschau.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.4.1` für `linux/amd64` und `linux/arm64`.
+
 ### 0.4.0
 
 - **Agenten:** Ein Bot kann Items selbst bearbeiten. Weist du ihm ein Item zu, setzt ein Runner es um, öffnet einen Pull Request, lässt CI und ein unabhängiges Review laufen, behebt, was sie finden, und werkbuch merged, sobald die CI grün ist und das Review keine Befunde hat. Konflikte mit dem Basis-Branch bekommen einen eigenen Auftrag, Bremsen (3 Korrekturen, 2 Konflikte) pausieren einen Strang, bevor er endlos Tokens verbraucht, ein Epic wird auf einem eigenen Branch mit einem Pull Request je Kind bearbeitet, und ein in einem Kommentar erwähnter Bot antwortet aus Wiki, Items und Code. Um Items zu bearbeiten, brauchen Agenten die vier Schritte der Agenten im Workflow des Projekts (In Arbeit, In Review, Korrektur, Gemergt); eine Antwort auf eine Erwähnung braucht keinen davon. Kann ein als Agent eingerichteter Bot auf eine Erwähnung nicht antworten (Agent aus, keine verantwortliche Person, deaktiviert, darf die Items des Projekts nicht ändern), sagt der Standard-Bot in einem Kommentar am Item, warum, und wer es ändert ([Erwähnungen](https://werkbuch.dev/de/concepts/agents#erwahnungen)). Siehe [Agenten](https://werkbuch.dev/de/concepts/agents).
