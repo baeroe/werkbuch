@@ -49,7 +49,7 @@ describe('PeekHost', () => {
     screenWidth(true);
     renderHost();
     act(() => useUiStore.getState().openPeek('wi_web_47'));
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     const filter = screen.getByRole('textbox', { name: 'Filter' });
     filter.focus();
 
@@ -62,13 +62,13 @@ describe('PeekHost', () => {
     expect(useUiStore.getState().peekItemId).toBeNull();
   });
 
-  it('below md the preview is modal: the page behind it is inert and the panel has the focus', async () => {
+  it('below md the preview is modal as well: the page behind it is inert and the panel has the focus', async () => {
     screenWidth(false);
     renderHost();
     const main = document.getElementById('main')!;
 
     act(() => useUiStore.getState().openPeek('wi_web_47'));
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     expect(main.hasAttribute('inert')).toBe(true);
     expect(document.activeElement).toBe(panel);
 
@@ -76,17 +76,18 @@ describe('PeekHost', () => {
     expect(main.hasAttribute('inert')).toBe(false);
   });
 
-  it('from md on the list beside the preview stays usable and keeps the focus', async () => {
+  it('is modal at every width as well (WEBU-67): the page waits, the panel has the focus, the backdrop closes it', async () => {
     screenWidth(true);
     renderHost();
-    const filter = screen.getByRole('textbox', { name: 'Filter' });
-    filter.focus();
+    screen.getByRole('textbox', { name: 'Filter' }).focus();
 
     act(() => useUiStore.getState().openPeek('wi_web_47'));
-    await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
+    expect(document.getElementById('main')!.hasAttribute('inert')).toBe(true);
+    expect(document.activeElement).toBe(panel);
 
-    expect(document.getElementById('main')!.hasAttribute('inert')).toBe(false);
-    expect(document.activeElement).toBe(filter);
+    act(() => (document.querySelector('[data-peek-backdrop]') as HTMLElement).click());
+    expect(useUiStore.getState().peekItemId).toBeNull();
   });
 });
 

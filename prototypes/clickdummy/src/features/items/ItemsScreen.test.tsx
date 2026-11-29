@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter } from 'react-router';
@@ -16,6 +16,8 @@ import { useUiStore } from '@/store/ui';
 import { resetApi } from '@/test/api';
 import type { WorkItem } from '@/types';
 import ItemsRoute from './routes';
+
+let client: QueryClient;
 
 /** A list route; with `preview` as in the shell: in the main area, with the preview panel beside it. */
 function renderAt(path: string, { preview = false } = {}) {
@@ -36,7 +38,7 @@ function renderAt(path: string, { preview = false } = {}) {
     ],
     { initialEntries: [path] },
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -80,6 +82,26 @@ describe('the item list screen', () => {
     expect(router.state.location.search).toBe('');
     expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
     router.dispose();
+  });
+
+  it('remembers the layout of each list and keeps it out of the address (WEBU-68)', async () => {
+    const router = renderAt('/projects/WEB');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Website-Relaunch' })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Board/ })[0]!);
+    await waitFor(() => expect(document.querySelector('[data-board-list]')).not.toBeNull());
+    expect(router.state.location.search).toBe('');
+    router.dispose();
+    cleanup();
+
+    // back on the list: it opens as the board it was left as; another list keeps its own
+    const again = renderAt('/projects/WEB');
+    await waitFor(() => expect(document.querySelector('[data-board-list]')).not.toBeNull());
+    again.dispose();
+    cleanup();
+    const other = renderAt('/projects/APP');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kunden-App' })).toBeTruthy();
+    expect(document.querySelector('[data-board-list]')).toBeNull();
+    other.dispose();
   });
 
   it('names a project that does not exist instead of showing an empty list', async () => {
@@ -126,34 +148,45 @@ describe('the item list screen', () => {
     router.dispose();
   });
 
-  it('with the preview open, e edits the title of the previewed item: from its row, from inside the preview and from the row’s title link', async () => {
+  it('with the preview open, e edits the title of the previewed item, which has the focus (WEBU-67)', async () => {
     const user = userEvent.setup();
     const router = renderAt('/projects/WEB', { preview: true });
     const row = await screen.findByRole('group', { name: /^WEB-47 / });
     act(() => row.focus());
-    // the space bar on the row opens its preview beside the list; the focus stays on the row
+    // the space bar on the row opens its preview, a modal over the list that takes the focus
     await user.keyboard(' ');
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     await within(panel).findByRole('button', { name: 'Kontaktformular sendet doppelt' });
     await waitFor(() => expect(listShortcuts().some((shortcut) => shortcut.id === 'detail.title.peek')).toBe(true));
-    expect(document.activeElement).toBe(row);
+    expect(document.activeElement).toBe(panel);
 
     await user.keyboard('e');
     await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
 
-    // Escape leaves the field for the title in the preview; with the focus inside the preview e edits as well
+    // Escape leaves the field for the title in the preview; e edits again from there
     await user.keyboard('{Escape}');
     await waitFor(() => expect(within(panel).queryByRole('textbox', { name: 'Titel' })).toBeNull());
     expect(panel.contains(document.activeElement)).toBe(true);
     await user.keyboard('e');
     await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
+    router.dispose();
+  });
 
-    // a click on the row's title focuses its link; e edits from there too
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(within(panel).queryByRole('textbox', { name: 'Titel' })).toBeNull());
-    act(() => row.querySelector<HTMLElement>('[data-item-link]')!.focus());
-    await user.keyboard('e');
-    await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
+  it('keeps the preview on its item when the item leaves the list and the cursor takes the row at its place (WEBU-80)', async () => {
+    const user = userEvent.setup();
+    const router = renderAt(`/projects/WEB?group=none&filter=${filterOf([{ field: 'priority', op: 'in', value: ['urgent', 'high'] }])}`, { preview: true });
+    const row = await screen.findByRole('group', { name: /^WEB-47 / });
+    act(() => row.focus());
+    await user.keyboard(' ');
+    await screen.findByRole('dialog', { name: 'Vorschau' });
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_47');
+
+    // its priority changed in the preview: the filter leaves it out, the preview stays with it
+    getDb().items.find((item) => item.key === 'WEB-47')!.priority = 'low';
+    saveDb();
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^WEB-47 / })).toBeNull());
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_47');
     router.dispose();
   });
 

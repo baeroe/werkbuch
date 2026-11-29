@@ -3,10 +3,9 @@
  * a former identifier (`id` below stands for any of them).
  */
 
-import { statesInOrder } from '@/domain/workflow';
-import type { Automation, Project, ProjectMember, ProjectRole, User, Workflow } from '@/types';
+import type { Project, ProjectMember, ProjectRole, User } from '@/types';
 import { canSeeProject, isOrgAdmin, requireRole, visibleProjects } from './access';
-import { conflict, FieldErrors, invalid, newId, notFound, paginate, read, sameJson, write, type Page, type PageArgs } from './client';
+import { conflict, FieldErrors, invalid, notFound, paginate, read, sameJson, write, type Page, type PageArgs } from './client';
 import type { Db } from './db';
 import { recordEvent } from './events';
 import { findProject } from './lookup';
@@ -27,17 +26,6 @@ function identifierTaken(db: Db, identifier: string, projectId: string | null): 
     db.projects.some((project) => project.identifier === identifier && project.id !== projectId) ||
     db.project_aliases.some((alias) => alias.identifier === identifier && alias.project_id !== projectId)
   );
-}
-
-/** A switched-off automation per kind, the way a new project has them (spec 4.13: all off). */
-function defaultAutomations(projectId: string, workflow: Workflow): Automation[] {
-  const canceled = statesInOrder(workflow).find((state) => state.category === 'canceled');
-  return [
-    { id: newId('au'), project_id: projectId, key: 'auto_archive', enabled: false, settings: { days: 30 } },
-    { id: newId('au'), project_id: projectId, key: 'auto_close', enabled: false, settings: { days: 90, ...(canceled ? { state_id: canceled.id } : {}) } },
-    { id: newId('au'), project_id: projectId, key: 'close_parent', enabled: false, settings: {} },
-    { id: newId('au'), project_id: projectId, key: 'assign_on_start', enabled: false, settings: {} },
-  ];
 }
 
 export interface ListProjectsArgs extends PageArgs {
@@ -116,7 +104,6 @@ export function createProject(input: CreateProjectInput): Promise<Project> {
     db.counters[project.id] = 0;
     db.project_members.push({ project_id: project.id, user_id: me.id, role: 'admin' });
     if (leadId !== me.id) db.project_members.push({ project_id: project.id, user_id: leadId, role: 'member' });
-    db.automations.push(...defaultAutomations(project.id, workflow!));
     recordEvent(ctx, {
       type: 'project.created',
       actor_id: me.id,
@@ -239,7 +226,6 @@ export function deleteProject(id: string): Promise<void> {
     db.page_versions = db.page_versions.filter((version) => !pageIds.has(version.page_id));
     db.templates = db.templates.filter((template) => !templateIds.has(template.id));
     db.template_runs = db.template_runs.filter((run) => !templateIds.has(run.template_id));
-    db.automations = db.automations.filter((automation) => automation.project_id !== project.id);
     db.project_members = db.project_members.filter((member) => member.project_id !== project.id);
     db.project_aliases = db.project_aliases.filter((alias) => alias.project_id !== project.id);
     db.favorites = db.favorites.filter((favorite) => !(favorite.kind === 'project' && favorite.id === project.id));

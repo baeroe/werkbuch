@@ -301,7 +301,7 @@ export function createItem(ctx: Ctx, actor: User, input: CreateWorkItemInput): W
 function assignOnStart(ctx: Ctx, actor: User, item: WorkItemRecord): void {
   const { db } = ctx;
   if (actor.type !== 'person' || item.assignee_id !== null) return;
-  const enabled = db.automations.some((entry) => entry.project_id === item.project_id && entry.key === 'assign_on_start' && entry.enabled);
+  const enabled = db.automations.some((entry) => entry.key === 'assign_on_start' && entry.enabled);
   if (!enabled) return;
 
   item.assignee_id = actor.id;
@@ -324,7 +324,7 @@ function closeParent(ctx: Ctx, child: WorkItemRecord, depth: number): void {
   if (depth >= MAX_PARENT_CHAIN || child.parent_id === null) return;
   const parent = db.items.find((entry) => entry.id === child.parent_id);
   if (!parent || parent.archived_at !== null) return;
-  const enabled = db.automations.some((entry) => entry.project_id === parent.project_id && entry.key === 'close_parent' && entry.enabled);
+  const enabled = db.automations.some((entry) => entry.key === 'close_parent' && entry.enabled);
   if (!enabled) return;
 
   const workflow = workflowOf(db, projectOf(db, parent));

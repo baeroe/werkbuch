@@ -155,7 +155,7 @@ test('Flow 4: a comment with @ma, Enter and mod+enter mentions Mara', async ({ p
   await page.keyboard.press('ControlOrMeta+Enter');
 
   await expect(page.getByRole('status').filter({ hasText: 'Kommentar gesendet' })).toBeVisible();
-  const comment = page.getByRole('region', { name: 'Aktivität' }).getByRole('article', { name: 'Kommentar von Mara Lindqvist' }).last();
+  const comment = page.getByRole('region', { name: 'Aktivität' }).getByRole('article', { name: 'Kommentar von Mara Lindqvist' }).first();
   await expect(comment).toContainText('Bitte noch einmal prüfen, @mara');
   await expect(comment.locator('[data-type="mention"]')).toHaveText('@mara');
 });
@@ -359,7 +359,7 @@ test('Flow 8 (WEBU-18): connect a runner, set up the agent, assign an item to th
   // start it again: the new attempt's line takes the focus
   await tabTo(page, run.getByRole('button', { name: 'Erneut starten' }));
   await page.keyboard.press('Enter');
-  const again = page.getByRole('article', { name: 'Auftrag „Umsetzen“ von Kira' }).last();
+  const again = page.getByRole('article', { name: 'Auftrag „Umsetzen“ von Kira' }).first();
   await expect(again.getByText('Versuch')).toBeVisible({ timeout: 15_000 });
   await expect(again).toBeFocused();
 });

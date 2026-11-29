@@ -339,6 +339,8 @@ export interface Display {
   sort: SortSpec;
   fields: string[];
   show_sub_items: boolean;
+  /** A board leaves out its empty columns (WEBU-79); missing is `false`. */
+  hide_empty?: boolean;
 }
 
 export interface View {
@@ -447,20 +449,17 @@ export interface TemplateRun {
 
 /* ------------------------------------------------------------ further resources */
 
-export type AutomationKey = 'auto_archive' | 'auto_close' | 'close_parent' | 'assign_on_start';
+export type AutomationKey = 'auto_archive' | 'auto_close' | 'close_parent' | 'assign_on_start' | 'link_references';
 
 /** Parameters of an automation; which ones apply depends on its key. */
 export interface AutomationSettings {
   /** `auto_archive`, `auto_close`: after how many days. */
   days?: number;
-  /** `auto_close`: the Canceled status the item moves to. */
-  state_id?: string;
 }
 
-/** One switchable automation of a project (spec 4.13). */
+/** One switchable automation of the organization (spec 4.13, WEBU-73: no longer per project). */
 export interface Automation {
   id: string;
-  project_id: string;
   key: AutomationKey;
   enabled: boolean;
   settings: AutomationSettings;

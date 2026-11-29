@@ -50,12 +50,18 @@ describe('the view state in the URL', () => {
     const base = viewStateOf(nordlicht);
     expect(encodeViewState(base, base)).toBe('');
 
-    const search = new URLSearchParams(encodeViewState({ filter: base.filter, display: { ...base.display, layout: 'list' } }, base));
+    const search = new URLSearchParams(encodeViewState({ filter: base.filter, display: { ...base.display, layout: 'board' } }, base));
     expect([...search.keys()]).toEqual(['layout']);
 
     const emptied = new URLSearchParams(encodeViewState({ filter: { version: 1, conditions: [] }, display: base.display }, base));
     expect(emptied.get('filter')).toBe('[]');
     expect(applyViewState(base, decodeViewState(emptied.toString())).filter.conditions).toEqual([]);
+  });
+
+  it('reads and writes the hidden empty columns of a board as ?empty=0 (WEBU-79)', () => {
+    const base = viewStateOf(nordlicht);
+    expect(encodeViewState({ display: { ...base.display, hide_empty: true } }, base)).toBe('empty=0');
+    expect(decodeViewState('?empty=0')).toEqual({ display: { hide_empty: true } });
   });
 
   it('leaves out what it cannot read instead of failing', () => {
@@ -81,9 +87,10 @@ describe('unsaved changes', () => {
     expect(hasUnsavedChanges(saved, applyViewState(saved, decodeViewState('')))).toBe(false);
   });
 
-  it('a changed display is an unsaved change as well', () => {
+  it('a changed display is an unsaved change as well, but never the layout (WEBU-68)', () => {
     const saved = viewStateOf(nordlicht);
-    expect(hasUnsavedChanges(saved, { ...saved, display: { ...saved.display, layout: 'list' } })).toBe(true);
+    expect(hasUnsavedChanges(saved, { ...saved, display: { ...saved.display, layout: 'board' } })).toBe(false);
+    expect(hasUnsavedChanges(saved, { ...saved, display: { ...saved.display, hide_empty: true } })).toBe(true);
     expect(hasUnsavedChanges(saved, { ...saved, display: { ...saved.display, fields: ['title', 'key', 'state'] } })).toBe(true);
   });
 
@@ -103,7 +110,8 @@ describe('unsaved changes', () => {
   it('a view does not change by being shown: the base of a view is its saved state', () => {
     const base = viewStateOf(nordlicht);
     expect(base.filter).toEqual(nordlicht.filter);
-    expect(base.display).toEqual(nordlicht.display);
+    // a view has no layout of its own: it opens as a list until the list remembers another (WEBU-68)
+    expect(base.display).toEqual({ ...nordlicht.display, layout: 'list' });
     // a copy: changing what is shown never touches the cached view
     expect(base.filter).not.toBe(nordlicht.filter);
   });

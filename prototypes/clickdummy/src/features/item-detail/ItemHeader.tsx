@@ -15,6 +15,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type 
 import { Link, useNavigate } from 'react-router';
 import { ApiError, type Page } from '@/api/client';
 import { useEditReason } from '@/components/fields/itemData';
+import { cardEpic, partOf } from '@/components/items/ItemCard';
 import { ItemKey } from '@/components/items/ItemKey';
 import { cx } from '@/components/ui/cx';
 import { IconButton } from '@/components/ui/IconButton';
@@ -448,6 +449,7 @@ export function ItemHeader({ detail, surface, onClose }: ItemHeaderProps) {
   const projects = useProjects({ include_archived: true }).data?.items;
   const item = detail?.item;
   const project = item ? projects?.find((entry) => entry.id === item.project_id) : undefined;
+  const epic = item ? cardEpic(item) : null;
 
   const actions = detail && item && (
     <>
@@ -498,6 +500,29 @@ export function ItemHeader({ detail, surface, onClose }: ItemHeaderProps) {
             </span>
           ) : (
             <Skeleton className="h-4 w-28" />
+          )}
+          {/* the epic of a child, as the board's cards name it before their tab (WEBU-83); a plain click opens it here */}
+          {epic && (
+            <>
+              <ChevronRight className="size-3.5 shrink-0 text-muted max-md:hidden" aria-hidden="true" />
+              <Link
+                to={`/items/${epic.key}`}
+                data-peek-epic=""
+                aria-label={partOf(epic)}
+                title={`${epic.key} ${epic.title}`}
+                onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  useUiStore.getState().openPeek(epic.id);
+                }}
+                className="flex min-h-11 min-w-0 items-center rounded-chip text-sm text-muted hover:text-ink max-md:shrink-0 md:min-h-6"
+              >
+                <span translate="no" className="whitespace-nowrap tabular-nums md:hidden">
+                  {epic.key}
+                </span>
+                <span className="hidden min-w-0 truncate md:inline">{epic.title}</span>
+              </Link>
+            </>
           )}
         </>
       ) : (

@@ -781,16 +781,10 @@ describe('seed: the moodboard demo content', () => {
       'Pflicht-Property Umgebung fehlt',
     );
 
-    const auto = (project: string) =>
-      db.automations.filter((a) => a.project_id === project && a.enabled).map((a) => a.key).sort();
-    expect(auto('p_web')).toEqual(['assign_on_start', 'auto_archive']);
-    expect(auto('p_app')).toEqual(['auto_close', 'close_parent']);
-    expect(auto('p_ops')).toEqual([]);
-    expect(db.automations.find((a) => a.project_id === 'p_web' && a.key === 'auto_archive')?.settings.days).toBe(30);
-    expect(db.automations.find((a) => a.project_id === 'p_app' && a.key === 'auto_close')?.settings).toEqual({
-      days: 90,
-      state_id: 'app_cancelled',
-    });
+    // one switch each for the organization (WEBU-73): on where a project had it on, the most days of them
+    expect(db.automations.filter((a) => a.enabled).map((a) => a.key).sort()).toEqual(['assign_on_start', 'auto_archive', 'auto_close', 'close_parent', 'link_references']);
+    expect(db.automations.find((a) => a.key === 'auto_archive')?.settings).toEqual({ days: 30 });
+    expect(db.automations.find((a) => a.key === 'auto_close')?.settings).toEqual({ days: 90 });
 
     const notifications = (await listNotifications()).items;
     expect(notifications).toHaveLength(14);

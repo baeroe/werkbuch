@@ -111,6 +111,17 @@ describe('matchesFilter', () => {
       expect(matchesFilter(makeWorkItem({ created_by: 'u_mara' }), f({ field: 'created_by', op: 'is', value: 'me' }), ctx)).toBe(true);
     });
 
+    it('takes "none" for no value (WEBU-43): nobody, no label, and the priority "none"', () => {
+      expect(matchesFilter(unassigned, f({ field: 'assignee', op: 'is', value: 'none' }), ctx)).toBe(true);
+      expect(matchesFilter(mine, f({ field: 'assignee', op: 'is', value: 'none' }), ctx)).toBe(false);
+      expect(matchesFilter(unassigned, f({ field: 'assignee', op: 'in', value: ['none', 'me'] }), ctx)).toBe(true);
+      expect(matchesFilter(mine, f({ field: 'assignee', op: 'in', value: ['none', 'me'] }), ctx)).toBe(true);
+      expect(matchesFilter(mine, f({ field: 'assignee', op: 'not_in', value: ['none'] }), ctx)).toBe(true);
+      expect(matchesFilter(makeWorkItem({ label_ids: [] }), f({ field: 'label', op: 'in', value: ['none'] }), ctx)).toBe(true);
+      expect(matchesFilter(makeWorkItem({ label_ids: ['lb_forms'] }), f({ field: 'label', op: 'in', value: ['none'] }), ctx)).toBe(false);
+      expect(matchesFilter(makeWorkItem({ priority: 'none' }), f({ field: 'priority', op: 'in', value: ['none'] }), ctx)).toBe(true);
+    });
+
     it('is_not and not_in include unassigned items', () => {
       expect(matchesFilter(unassigned, f({ field: 'assignee', op: 'is_not', value: 'me' }), ctx)).toBe(true);
       expect(matchesFilter(unassigned, f({ field: 'assignee', op: 'not_in', value: ['u_jonas'] }), ctx)).toBe(true);

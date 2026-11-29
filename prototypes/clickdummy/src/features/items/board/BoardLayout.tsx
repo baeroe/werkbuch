@@ -213,7 +213,10 @@ export function BoardLayout({ items, groups, display, ctx, selection, onSelect, 
   }, [base, placements, itemById]);
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  const columns = drag?.columns ?? placed;
+  // "Leere Spalten ausblenden" (WEBU-79) leaves out the columns without cards, except while a card is dragged
+  const shown = useMemo(() => (display.hide_empty ? placed.filter((column) => column.ids.length > 0) : placed), [display.hide_empty, placed]);
+  const hidden = placed.length - shown.length;
+  const columns = drag?.columns ?? shown;
   const columnsRef = useRef(columns);
   useLayoutEffect(() => {
     columnsRef.current = columns;
@@ -877,6 +880,7 @@ export function BoardLayout({ items, groups, display, ctx, selection, onSelect, 
         </p>
         <div role="status" aria-label="Mitteilungen des Boards" className="sr-only">
           {announcement}
+          {hidden > 0 && <span> {hidden === 1 ? '1 leere Spalte ausgeblendet' : `${hidden} leere Spalten ausgeblendet`}</span>}
         </div>
         {!ready ? (
           <div role="status" className="flex h-full w-max gap-3">

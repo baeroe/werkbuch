@@ -53,7 +53,7 @@ describe('creating an item in a later state', () => {
 
   it('closes the parent when the new child is its last open one', async () => {
     const db = getDb();
-    db.automations.find((entry) => entry.project_id === 'p_web' && entry.key === 'close_parent')!.enabled = true;
+    db.automations.find((entry) => entry.key === 'close_parent')!.enabled = true;
     saveDb();
     const epic = await createWorkItem({ project_id: 'p_web', type_id: 't_epic', title: 'Kleines Epic' });
 

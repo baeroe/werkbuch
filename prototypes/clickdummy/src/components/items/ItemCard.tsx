@@ -23,6 +23,7 @@ import { useWorkItemMeta } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import type { ItemRef, WorkItem } from '@/types';
 import { BlockedHint } from './BlockedHint';
+import { CopyKey } from './CopyKey';
 import { ItemLink, linkFocusRing } from './ItemLink';
 
 type ItemCardProps = Omit<ComponentProps<'article'>, 'children'> & {
@@ -67,6 +68,12 @@ export function ItemCard({ item, compact = false, onOpen, selected = false, lift
       tone={type?.tone ?? 'slate'}
       icon={type?.icon ?? 'square-check'}
       tabLabel={item.key}
+      // the tab copies the key (WEBU-41); the card keeps its one tab stop, so the button is for the pointer
+      wrapTab={(tab) => (
+        <CopyKey itemKey={item.key} tabIndex={-1} className="shrink-0">
+          {tab}
+        </CopyKey>
+      )}
       tabPrefix={
         epic && (
           <span data-parent-crumb="" aria-hidden="true" title={`${epic.key} ${epic.title}`} className="flex min-w-0 items-center gap-0.5 pr-1 text-sm text-muted">

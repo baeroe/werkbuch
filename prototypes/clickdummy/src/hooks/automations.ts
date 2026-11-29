@@ -3,8 +3,9 @@ import { listAutomations, saveAutomation } from '@/api/automations';
 import { qk } from './keys';
 import { useApiMutation } from './mutation';
 
-export function useAutomations(projectId: string | null | undefined) {
-  return useQuery({ queryKey: qk.automations.list({ project: projectId }), queryFn: () => listAutomations(projectId!), enabled: !!projectId });
+/** The automations of the organization (WEBU-73). */
+export function useAutomations() {
+  return useQuery({ queryKey: qk.automations.list(), queryFn: () => listAutomations() });
 }
 
 export function useSaveAutomation() {

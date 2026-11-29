@@ -122,11 +122,6 @@ export function saveWorkflow(spec: WorkflowInput, options: { state_mapping?: Rec
         const next = projectIds.has(item.project_id) ? mapping[item.state_id] : undefined;
         if (next && removed.some((state) => state.id === item.state_id)) rewriteState(ctx, item, existing, saved, next, 'Status gelöscht');
       }
-      for (const automation of db.automations) {
-        if (projectIds.has(automation.project_id) && automation.settings.state_id && !states.some((s) => s.id === automation.settings.state_id)) {
-          automation.settings = { ...automation.settings, state_id: states.find((s) => s.category === 'canceled')?.id };
-        }
-      }
     }
 
     if (saved.is_default) db.workflows.forEach((other) => (other.is_default = other.id === saved.id));
@@ -204,12 +199,6 @@ export function assignWorkflow(project_id: string, workflow_id: string, mapping:
     }
 
     for (const item of items) rewriteState(ctx, item, previous, next, mapping[item.state_id], 'Workflow gewechselt');
-    // the agents' steps come with the new workflow (spec 7.4): without them, agents are off in the project
-    for (const automation of db.automations.filter((entry) => entry.project_id === project.id)) {
-      if (automation.settings.state_id) {
-        automation.settings = { ...automation.settings, state_id: next.states.find((state) => state.category === 'canceled')?.id };
-      }
-    }
     recordEvent(ctx, {
       type: 'project.updated',
       actor_id: me.id,

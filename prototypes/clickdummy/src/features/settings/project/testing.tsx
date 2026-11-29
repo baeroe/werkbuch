@@ -33,6 +33,7 @@ export function renderSettings(path: string, userId = 'u_mara') {
     [
       { path: '/projects/:identifier/settings/:section?', element: <ProjectSettings /> },
       { path: '/projects', element: <p>Alle Projekte</p> },
+      { path: '/settings/:section', element: <p>Einstellungen der Organisation</p> },
     ],
     { initialEntries: [path] },
   );

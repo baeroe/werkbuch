@@ -18,6 +18,7 @@ import { useCommand } from '@/lib/commands';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { NotForMembers, useOrgRight } from './access';
 import AgentRules from './AgentRules';
+import Automations from './Automations';
 import Bots from './Bots';
 import Github from './Github';
 import General from './General';
@@ -38,6 +39,7 @@ const COMPONENTS: Record<SectionSlug, ComponentType<SectionProps>> = {
   general: General,
   people: People,
   bots: Bots,
+  automations: Automations,
   workflows: Workflows,
   types: Types,
   properties: Properties,

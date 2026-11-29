@@ -474,7 +474,7 @@ describe('item commands', () => {
       </MemoryRouter>,
     );
     act(() => useUiStore.setState({ selection: ['wi_web_50'], peekItemId: 'wi_web_47' }));
-    const panel = await screen.findByRole('complementary', { name: 'Vorschau' });
+    const panel = await screen.findByRole('dialog', { name: 'Vorschau' });
     // the preview mounts the commands itself (detail scope)
     await waitFor(() => expect(listShortcuts().find((shortcut) => shortcut.id === 'item.assign_me')?.scope).toBe('detail'));
     await waitFor(() => expect(listCommands().find((command) => command.id === 'item.assign_me')?.when?.()).toBe(true));

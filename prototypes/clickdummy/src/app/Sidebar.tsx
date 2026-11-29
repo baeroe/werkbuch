@@ -386,7 +386,7 @@ function RailUnread() {
 function SidebarRail() {
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   return (
-    <nav aria-label="Seitenleiste" className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)] md:flex">
+    <nav data-shell-chrome="" aria-label="Seitenleiste" className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)] md:flex">
       <IconButton icon={PanelLeftOpen} label="Seitenleiste ausklappen" onClick={toggleSidebar} className="md:size-9" />
       <IconButton icon={Search} label="Suchen" shortcut="mod+k" onClick={() => useUiStore.getState().setPaletteOpen(true)} className="md:size-9" />
       <span className="my-1 h-px w-6 bg-edge" aria-hidden="true" />
@@ -409,6 +409,7 @@ export function Sidebar() {
   if (collapsed) return <SidebarRail />;
   return (
     <nav
+      data-shell-chrome=""
       aria-label="Seitenleiste"
       className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-[var(--side-w)] flex-col gap-4 rounded-card p-2 [--glass-shadow:var(--elev-1)] md:flex"
     >

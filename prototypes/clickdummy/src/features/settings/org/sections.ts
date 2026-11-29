@@ -4,13 +4,14 @@
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { BadgeCheck, Bot, BookText, Building2, Cpu, GitBranch, Link2, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow } from 'lucide-react';
+import { BadgeCheck, Bot, Zap, BookText, Building2, Cpu, GitBranch, Link2, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow } from 'lucide-react';
 import type { OrgPermission } from './access';
 
 export type SectionSlug =
   | 'general'
   | 'people'
   | 'bots'
+  | 'automations'
   | 'workflows'
   | 'types'
   | 'properties'
@@ -48,6 +49,7 @@ export const SECTIONS: readonly SectionDef[] = [
   { slug: 'general', label: 'Allgemein', icon: Building2, group: 'organization', permission: 'org.manage', members: 'read', keywords: ['name', 'logo', 'sprache', 'zeitzone', 'wochenbeginn', 'organisation'] },
   { slug: 'people', label: 'Personen', icon: Users, group: 'organization', permission: 'org.manage', members: 'blocked', keywords: ['einladen', 'rollen', 'konten', 'deaktivieren', 'admin'] },
   { slug: 'bots', label: 'Bots', icon: Bot, group: 'organization', permission: 'org.manage', members: 'blocked', keywords: ['agent', 'token', 'automation', 'api'] },
+  { slug: 'automations', label: 'Automatisierungen', icon: Zap, group: 'organization', permission: 'org.manage', members: 'read', keywords: ['auto-archiv', 'auto-close', 'eltern schließen', 'assignee', 'verknüpfen'] },
   { slug: 'workflows', label: 'Workflows', icon: Workflow, group: 'catalogs', permission: 'org.manage_catalog', members: 'read', keywords: ['status', 'übergänge', 'matrix', 'startstatus'] },
   { slug: 'types', label: 'Typen', icon: Shapes, group: 'catalogs', permission: 'org.manage_catalog', members: 'read', keywords: ['work item', 'epic', 'task', 'bug', 'icon'] },
   { slug: 'properties', label: 'Properties', icon: SlidersHorizontal, group: 'catalogs', permission: 'org.manage_catalog', members: 'read', keywords: ['felder', 'eigenschaften', 'dropdown', 'schlüssel'] },

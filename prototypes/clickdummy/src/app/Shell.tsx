@@ -42,7 +42,7 @@ function MobileBar() {
   useEffect(() => setOpen(false), [pathname]);
 
   return (
-    <header className="tracing sticky top-0 z-30 flex h-14 items-center gap-1 rounded-none border-x-0 border-t-0 px-2 [--glass-shadow:var(--elev-1)] md:hidden">
+    <header data-shell-chrome="" className="tracing sticky top-0 z-30 flex h-14 items-center gap-1 rounded-none border-x-0 border-t-0 px-2 [--glass-shadow:var(--elev-1)] md:hidden">
       <BaseDialog.Root open={open} onOpenChange={setOpen}>
         <BaseDialog.Trigger render={<IconButton icon={Menu} label="Navigation öffnen" tooltip={false} />} />
         <BaseDialog.Portal>

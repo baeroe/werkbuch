@@ -66,8 +66,9 @@ export const DB_KEY = 'werkbuch:db';
  * 11: working rules per kind of run in the organization, guidance per item type, project info; no bot instruction.
  * 12: one GitHub app instead of two; repos say whether a ruleset protects the base branch; the merge guard.
  * 13: the merge guard remembers the items assigned while it held the project (`held_item_ids`).
+ * 14: automations of the organization (no `project_id`, no `state_id`), `link_references` (WEBU-73/76).
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** An earlier identifier of a project: keys like `OLD-12` keep resolving after a rename. */
 export interface ProjectAlias {

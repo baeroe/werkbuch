@@ -133,6 +133,11 @@ function useValueOptions(def: FieldDef, project?: Project): { options: PickerOpt
         .map((option) => ({ value: option.id, label: option.label, hint: option.archived_at ? 'archiviert' : undefined, icon: <ToneDot tone={option.color} className="size-2" /> }));
       break;
   }
+  // "no value" is a choice of its own, first in the list (WEBU-43), so nobody has to find it in the operator menu
+  if (def.nullable && (def.kind === 'enum' || def.kind === 'list')) {
+    const label = def.field === 'assignee' ? 'Nicht zugewiesen' : def.field === 'label' ? 'Ohne Label' : def.field === 'parent' ? 'Ohne Eltern-Item' : 'Kein Wert';
+    options = [{ value: 'none', label }, ...options];
+  }
   return { options, loading, error, retry };
 }
 

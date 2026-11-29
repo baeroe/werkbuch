@@ -10,7 +10,7 @@
 import type { Db } from '../db';
 import { attachments, comments, events, watchers } from './activity';
 import { agentComments, agentConfigs, agentEvents, agentRuns, agentThreads, agentRules, applyAgentItems, github, projectAgents, pullRequests, runners, withAgentGuidance, withAgentLabels, withAgentMembers, withAgentUsers } from './agents';
-import { labels, projectAutomations, properties, relationTypes, resolutions, types, workflows } from './config';
+import { labels, organizationAutomations, projectAutomations, properties, relationTypes, resolutions, types, workflows } from './config';
 import { notifications, system, webhookDeliveries, webhooks } from './inbox';
 import { buildItems, relations } from './items';
 import { pages, pageVersions } from './pages';
@@ -51,7 +51,7 @@ export function createSeed(): Omit<Db, 'schema_version'> {
     favorites,
     templates,
     template_runs: templateRuns,
-    automations: projectAutomations,
+    automations: organizationAutomations(projectAutomations),
     pages,
     page_versions: pageVersions,
     notifications,
