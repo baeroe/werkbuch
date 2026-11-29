@@ -96,7 +96,7 @@ it('leaves reading the item to the job in every standard of the rules', function
     $rules = AgentRules::standard($type, $locale);
 
     // one way to read the item: the calls of the job, never calls of their own (A770; `get` has no `lean`)
-    expect($rules)->toMatch('/[„“]Before any work[“”]/u')
+    expect($rules)->toMatch($locale === Locale::De ? '/„Vor jeder Arbeit“/u' : '/“Before any work”/u')
         ->and($rules)->not->toContain('lean')->not->toContain('werkbuch-run')->not->toContain('action `get`');
     expect($prompt(WorkItem::factory()->for($this->project)->create(), $type, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->toContain('Before any work, read the item');
 })->with(RunType::cases())->with(Locale::cases());

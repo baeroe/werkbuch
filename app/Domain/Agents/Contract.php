@@ -59,13 +59,19 @@ final class Contract
             .'Antworte in Markdown und nenne deine Quellen (Keys von Items, Titel von Seiten, Pfade von Dateien).',
     ];
 
+    // Every kind but `comment` (that answers in the language of the question) writes in the language of the organization (WEBU-88, A805).
+    private const LANGUAGE = 'Write in English: your answer, comments, the proof (`resolution_proof`) and the title and body of pull requests. '
+        .'Keep the fixed words werkbuch reads word for word (`Verdict:`, `Outcome:`, `What I need`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`).';
+
+    private const DE_LANGUAGE = 'Schreib auf Deutsch: deine Antwort, Kommentare, den Nachweis (`resolution_proof`) und Titel und Beschreibung von Pull Requests. '
+        .'Die festen Wörter, die werkbuch liest, bleiben wörtlich (`Verdict:`, `Outcome:`, `What I need`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`).';
+
     /** The contract of a kind of run: the rules of every run, then what this kind is for and how it answers. */
     public static function for(RunType $type, string $locale = 'en'): string
     {
-        if ($locale === 'de') {
-            return self::DE_SHARED."\n\n".self::DE_PER_TYPE[$type->value];
-        }
+        $de = $locale === 'de';
+        $contract = $de ? self::DE_SHARED."\n\n".self::DE_PER_TYPE[$type->value] : self::SHARED."\n\n".self::PER_TYPE[$type->value];
 
-        return self::SHARED."\n\n".self::PER_TYPE[$type->value];
+        return $type === RunType::Comment ? $contract : $contract."\n\n".($de ? self::DE_LANGUAGE : self::LANGUAGE);
     }
 }
