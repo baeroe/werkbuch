@@ -191,7 +191,7 @@ Archivierte Items bleiben aus jeder Liste draußen, außer eine Bedingung auf `a
 
 ## Zustand in der Adresse
 
-Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus) und in der Timeline `zoom`. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. **Verwerfen** kehrt zum gespeicherten Stand zurück.
+Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus) und in der Timeline `zoom`. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. Meine Items, Erstellt, Beobachtet und jedes Projekt merken sich auch den Rest ihrer Anzeige, für dich und in diesem Browser: Gruppierung, Sortierung, Felder, Kind-Items und leere Spalten, die du dort änderst, bleiben, wenn du wiederkommst, und verlassen die Adresse; nur der Filter steht dann noch darin. Eine View nicht: sie zeigt, was sie gespeichert hat, und eine Änderung bleibt ungespeichert, bis du speicherst oder verwirfst. **Verwerfen** kehrt zum gespeicherten Stand zurück.
 
 ## Tastatur
 

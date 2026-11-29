@@ -191,7 +191,7 @@ Archived items stay out of every list, unless a condition on `archived` asks for
 
 ## State in the address
 
-Everything you change in a list stands in its address, as far as it differs from the saved view or the built-in list: `filter` (the conditions as JSON), `group`, `sort` (`due_date:desc`), `fields` (comma-separated), `sub` (`0` hides child items), `empty` (`0` hides the empty columns of the board) and, in the timeline, `zoom`. A link shows the same list to someone else, and reloading the page keeps it. The layout is remembered instead (see Layouts); a `layout` in a link you open is read and wins. **Discard** goes back to the saved state.
+Everything you change in a list stands in its address, as far as it differs from the saved view or the built-in list: `filter` (the conditions as JSON), `group`, `sort` (`due_date:desc`), `fields` (comma-separated), `sub` (`0` hides child items), `empty` (`0` hides the empty columns of the board) and, in the timeline, `zoom`. A link shows the same list to someone else, and reloading the page keeps it. The layout is remembered instead (see Layouts); a `layout` in a link you open is read and wins. My items, Created, Subscribed and every project also remember the rest of their display, for you and in this browser: grouping, sort, fields, child items and empty columns you change there stay when you come back, and leave the address; only the filter stays in it. A view does not: it shows what it saved, and a change stays unsaved until you save or discard it. **Discard** goes back to the saved state.
 
 ## Keyboard
 

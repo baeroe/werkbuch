@@ -13,6 +13,9 @@
  *
  * The layout is the list's own (WEBU-68): remembered per person and list (`layoutMemory.ts`) and part of the base, never
  * of the address. A `?layout=` in the address wins (a shared link); a switch remembers the new one and drops it.
+ *
+ * A built-in list and a project remember the rest of their display too (WEBU-92): it is part of the base, a change of it
+ * is remembered and leaves the address. A view does not: it shows what it saved, a change stays unsaved in the address.
  */
 
 import { router, usePage } from '@inertiajs/react';
@@ -24,6 +27,7 @@ import {
   encodeViewState,
   hasUnsavedChanges,
   presetState,
+  sameDisplay,
   sameFilter,
   VIEW_STATE_PARAMS,
   viewStateOf,
@@ -31,7 +35,7 @@ import {
   type ViewState,
 } from '@/domain/viewState';
 import type { Project, View } from '@/types';
-import { layoutKey, useRememberedLayout, writeLayout } from './layoutMemory';
+import { displayKey, layoutKey, useRememberedDisplay, useRememberedLayout, writeDisplay, writeLayout } from './layoutMemory';
 
 export interface ListState {
   /** What the list shows without changes. */
@@ -58,12 +62,15 @@ export function useListState({ preset, project, view }: { preset: ItemsPreset; p
   const list = listOf(preset, project, view);
   const key = me && list ? layoutKey(me.id, list) : null;
   const remembered = useRememberedLayout(key);
+  // a view keeps the display it saved
+  const shownKey = me && list && !view ? displayKey(me.id, list) : null;
+  const shown = useRememberedDisplay(shownKey);
   const base = useMemo<ViewState>(() => {
     // the screen shows a view list once its view is there; without it there is no base to invent
     if (!view && preset === 'view') throw new Error('A view list needs its view.');
     const own = view ? viewStateOf(view) : presetState(preset as Exclude<ItemsPreset, 'view'>);
-    return remembered ? { ...own, display: { ...own.display, layout: remembered } } : own;
-  }, [view, preset, remembered]);
+    return { ...own, display: { ...own.display, ...shown, layout: remembered ?? own.display.layout } };
+  }, [view, preset, remembered, shown]);
 
   // the change on its way to the server; it shows until the server answers (its address is the state then) or the visit
   // fails
@@ -106,12 +113,16 @@ export function useListState({ preset, project, view }: { preset: ItemsPreset; p
         if (key) writeLayout(key, next.display.layout);
         else params.set('layout', next.display.layout);
       }
-      new URLSearchParams(encodeViewState(next, base)).forEach((value, name) => params.set(name, value));
-      // a switch alone that leaves the address as it is needs no visit
-      if (switched && params.toString() === new URLSearchParams(search).toString()) return;
+      // a list that remembers its display takes a new one as its base: it leaves the address (one a link brought stays
+      // until the display is changed)
+      const remembers = shownKey !== null && !sameDisplay(next.display, state.display);
+      if (remembers) writeDisplay(shownKey, next.display);
+      new URLSearchParams(encodeViewState(next, remembers ? { ...base, display: next.display } : base)).forEach((value, name) => params.set(name, value));
+      // a switch or a remembered display that leaves the address as it is needs no visit
+      if ((switched || remembers) && params.toString() === new URLSearchParams(search).toString()) return;
       visit(params);
     },
-    [base, key, search, state.display.layout, visit, withoutState],
+    [base, key, search, shownKey, state.display, visit, withoutState],
   );
 
   const clearChanges = useCallback(() => visit(withoutState()), [visit, withoutState]);
