@@ -159,3 +159,16 @@ it('begins a child of an epic on its own branch in a strand of its own, one chil
     expect($strand->fresh()->status)->toBe(AgentThread::CLOSED)->and($next->parent_thread_id)->toBe($epicStrand->id)
         ->and(AgentRun::query()->where('thread_id', $epicStrand->id)->exists())->toBeFalse();
 });
+
+it('says it waits for Todo only before the start, never at an item done or at work without a strand (WEBU-91)', function () {
+    $done = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Done'], 'assignee_id' => $this->kira->id]);
+    AgentThread::query()->create([
+        'work_item_id' => $done->id, 'bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'status' => AgentThread::MERGED,
+    ]);
+    $working = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
+    $backlog = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Backlog'], 'assignee_id' => $this->kira->id]);
+
+    expect(ItemAgentState::of($done->fresh())['ready_state'])->toBeNull()
+        ->and(ItemAgentState::of($working->fresh())['ready_state'])->toBeNull()
+        ->and(ItemAgentState::of($backlog->fresh())['ready_state'])->toBe('Todo');
+});

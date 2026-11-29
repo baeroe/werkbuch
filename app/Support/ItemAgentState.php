@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Domain\Workflow\AgentStep;
+use App\Domain\Workflow\StateCategory;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -41,6 +42,9 @@ final class ItemAgentState
         $repository = ProjectRepository::query()->where('project_id', $item->project_id)->first();
 
         $refusal = $assignee !== null && $assignee->isBot() ? AgentFlow::refusal($assignee, $item->project) : null;
+        // the hints of a bot that waits (Todo, blockers) only before the start: done, canceled or at work it waits for nothing (WEBU-91)
+        $waits = $assignee !== null && $assignee->isBot() && $refusal === null && $thread === null && $item->archived_at === null
+            && in_array($item->state->category, [StateCategory::Backlog, StateCategory::Unstarted], true);
 
         return [
             'thread' => $thread === null ? null : [
@@ -57,9 +61,9 @@ final class ItemAgentState
             ],
             'runs' => AgentRun::query()->where('work_item_id', $item->id)->count(),
             'refusal' => $refusal,
-            'ready_state' => $assignee !== null && $assignee->isBot() && $refusal === null && $thread === null && $item->archived_at === null && ! AgentFlow::readyToBegin($item)
+            'ready_state' => $waits && ! AgentFlow::readyToBegin($item)
                 ? WorkflowState::query()->whereKey(Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Ready))->value('name') : null,
-            'blocked_by' => $assignee !== null && $assignee->isBot() && $refusal === null && $thread === null && $item->archived_at === null ? AgentFlow::blockers($item) : [],
+            'blocked_by' => $waits ? AgentFlow::blockers($item) : [],
             'brakes' => ['max_corrections' => $settings->max_corrections, 'max_conflicts' => $settings->max_conflicts],
             'repository' => $repository !== null,
             'guard' => $repository === null || ! $repository->guarded() ? null : [
