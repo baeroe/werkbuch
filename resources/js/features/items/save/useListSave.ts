@@ -12,11 +12,13 @@
 
 import type { ViewState } from '@/domain/viewState';
 import { useProperties } from '@/hooks/properties';
+import { useCurrentUser } from '@/hooks/users';
 import { useSaveView } from '@/hooks/views';
 import { t } from '@/lib/i18n';
 import type { Condition, Filter, View } from '@/types';
 import { savableDisplay } from '../display/options';
 import { fieldDef, isComplete, PROPERTY_PREFIX } from '../filter/fieldOps';
+import { layoutKey, writeLayout } from '../layoutMemory';
 
 export interface ListSave {
   /** The view (a view list only) with what the list shows; answers the saved view. */
@@ -31,6 +33,7 @@ export interface ListSave {
 
 export function useListSave({ view, state, scope }: { view?: View; state: ViewState; scope: Condition[] }): ListSave {
   const loaded = useProperties();
+  const me = useCurrentUser();
   const properties = loaded.data?.items;
   const update = useSaveView();
   const create = useSaveView();
@@ -48,7 +51,11 @@ export function useListSave({ view, state, scope }: { view?: View; state: ViewSt
     saving: update.isPending,
     saveAs: (name, icon) => {
       const filter: Filter = { version: 1, conditions: [...scope, ...conditions] };
-      return create.mutateAsync({ name, icon, filter, display });
+      // the layout is the list's own (A798), not saved with the view: the new view starts as the list shown
+      return create.mutateAsync({ name, icon, filter, display }).then((saved) => {
+        if (me) writeLayout(layoutKey(me.id, `view:${saved.id}`), state.display.layout);
+        return saved;
+      });
     },
     creating: create.isPending,
     blocked: gone ? t('items.save.field_gone') : waiting ? t('items.save.properties_loading') : null,
