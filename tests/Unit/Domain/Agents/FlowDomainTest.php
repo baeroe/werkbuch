@@ -94,6 +94,21 @@ it('gives the contract in German with the machine readable words unchanged', fun
         ->not->toContain('Never change')->not->toBe(Contract::for($type));
 })->with(RunType::cases());
 
+it('names the language of every answer but a comment in both languages', function (RunType $type) {
+    $en = Contract::for($type);
+    $de = Contract::for($type, 'de');
+
+    if ($type === RunType::Comment) {
+        expect($en)->not->toContain('Write in English')->and($de)->not->toContain('Schreib auf Deutsch');
+
+        return;
+    }
+    expect($en)->toContain('Write in English: your answer, comments, the proof (`resolution_proof`) and the title and body of pull requests.')
+        ->toContain('`Verdict:`, `Outcome:`, `What I need`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`')
+        ->and($de)->toContain('Schreib auf Deutsch: deine Antwort, Kommentare, den Nachweis (`resolution_proof`) und Titel und Beschreibung von Pull Requests.')
+        ->toContain('`Verdict:`, `Outcome:`, `What I need`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`');
+})->with(RunType::cases());
+
 it('keeps the verdict line of a review in German', function () {
     expect(Contract::for(RunType::Review, 'de'))->toContain('`Verdict: approve`')->toContain('`Verdict: changes`')->toContain('`Critical`, `Important`, `Minor`')
         ->and(Contract::for(RunType::Task, 'de'))->toContain('`Fixes <KEY>`');

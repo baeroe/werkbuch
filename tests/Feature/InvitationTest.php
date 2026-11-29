@@ -88,6 +88,7 @@ it('keeps the language of the request for the new account', function (string $co
 })->with([['de', Locale::De], ['en', Locale::En]]);
 
 it('expires after seven days', function () {
+    $this->freezeSecond(); // expires_at has no microseconds: a second passing between invite() and now() made it flaky
     $invitation = invite();
 
     $this->travelTo(now()->addDays(7)->subSecond());
