@@ -474,6 +474,33 @@ describe('the item list screen', () => {
     expect(window.localStorage.getItem(layoutKey(lene.id, 'project:p_web'))).toBe('list');
   });
 
+  it('shows a project again with the display last chosen there, each list its own (WEBU-92)', async () => {
+    const user = userEvent.setup();
+    const first = renderScreen();
+    await screen.findByText('Kontaktformular sendet doppelt');
+    fireEvent.click(await screen.findByRole('button', { name: 'Anzeige' }));
+    const menu = await screen.findByRole('dialog', { name: 'Anzeige' });
+    await user.click(within(menu).getByRole('combobox', { name: /^Gruppierung/ }));
+    await user.click(await screen.findByRole('option', { name: 'Priorität' }));
+    // remembered, not written into the address
+    expect(inertia.url).toBe('/projects/WEB');
+    await waitFor(() => expect(groupBodies().at(-1)).toMatchObject({ group_by: 'priority' }));
+    first.unmount();
+
+    // another list keeps its own display
+    inertia.go('/created');
+    const other = renderScreen({ preset: 'created' });
+    await waitFor(() => expect(groupBodies().at(-1)).toMatchObject({ group_by: 'category' }));
+    other.unmount();
+
+    // back to the project: the display as chosen
+    inertia.go('/projects/WEB');
+    renderScreen();
+    await screen.findByText('Kontaktformular sendet doppelt');
+    expect(groupBodies().at(-1)).toMatchObject({ group_by: 'priority' });
+    expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
+  });
+
   it('gives the focus back to the list when what had it goes away', async () => {
     renderScreen();
     await screen.findByText('Kontaktformular sendet doppelt');

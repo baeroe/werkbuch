@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drafts } from '@/lib/drafts';
-import { layoutKey, readLayout, useRememberedLayout, writeLayout } from './layoutMemory';
+import type { Display } from '@/types';
+import { displayKey, layoutKey, readDisplay, readLayout, useRememberedDisplay, useRememberedLayout, writeDisplay, writeLayout } from './layoutMemory';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -50,5 +51,39 @@ describe('the remembered layout of a list (WEBU-68)', () => {
     act(() => writeLayout(key, 'timeline'));
     expect(result.current).toBe('timeline');
     expect(renderHook(() => useRememberedLayout(null)).result.current).toBeNull();
+  });
+});
+
+describe('the remembered display of a list (WEBU-92)', () => {
+  const shown: Display = { layout: 'board', group_by: 'priority', sort: { field: 'due_date', direction: 'desc' }, fields: ['key', 'state'], show_sub_items: false, hide_empty: true };
+
+  it('keeps the display but the layout per person and list, in the form of the address', () => {
+    const key = displayKey('u_lene', 'project:p_web');
+    expect(key).toBe('werkbuch.display.u_lene.project:p_web');
+    expect(readDisplay(key)).toBeNull();
+
+    writeDisplay(key, shown);
+    expect(window.localStorage.getItem(key)).toBe('group=priority&sort=due_date%3Adesc&fields=key%2Cstate&sub=0&empty=0');
+    const { layout: _layout, ...rest } = shown;
+    expect(readDisplay(key)).toEqual(rest);
+    expect(readDisplay(displayKey('u_mara', 'project:p_web'))).toBeNull();
+  });
+
+  it('leaves out what it cannot read', () => {
+    window.localStorage.setItem(displayKey('u_lene', 'my'), 'group=nonsense&sub=1');
+    expect(readDisplay(displayKey('u_lene', 'my'))).toEqual({ show_sub_items: true });
+  });
+
+  it('tells a list when its display changes, and forgets it with the person', () => {
+    const key = displayKey('u_lene', 'created');
+    const { result } = renderHook(() => useRememberedDisplay(key));
+    expect(result.current).toBeNull();
+    act(() => writeDisplay(key, shown));
+    expect(result.current).toMatchObject({ group_by: 'priority', hide_empty: true });
+    // the module store forgets; what is stored belongs to the person of its key
+    window.localStorage.clear();
+    act(() => drafts.clear());
+    expect(result.current).toBeNull();
+    expect(renderHook(() => useRememberedDisplay(null)).result.current).toBeNull();
   });
 });

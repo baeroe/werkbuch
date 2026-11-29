@@ -17,7 +17,7 @@ import { useUiStore } from '@/store/ui';
 import type { Condition, Display, View, ViewDisplay, ViewInput } from '@/types';
 import { DisplayMenu, fieldLabel } from '../display/DisplayMenu';
 import { ItemsScreen, type ItemsScreenProps } from '../ItemsScreen';
-import { layoutKey } from '../layoutMemory';
+import { displayKey, layoutKey } from '../layoutMemory';
 
 /* --------------------------------------------------------------------- fake Inertia */
 
@@ -380,7 +380,9 @@ describe('save as a new view', () => {
     const menu = await screen.findByRole('dialog', { name: 'Anzeige' });
     await user.click(within(menu).getByRole('combobox', { name: /^Gruppierung/ }));
     await user.click(await screen.findByRole('option', { name: 'Priorität' }));
-    expect(inertia.url).toBe('/projects/WEB?group=priority&fields=key%2Cproperty%3Agone');
+    // a built-in list remembers its display (WEBU-92): it leaves the address
+    expect(inertia.url).toBe('/projects/WEB');
+    expect(window.localStorage.getItem(displayKey(lene.id, 'project:p_web'))).toContain('group=priority');
     // no unsaved change: the display is how one looks at a built-in list (P28)
     expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
     fireEvent.click(within(menu).getByRole('button', { name: 'Als neue View speichern …' }));
