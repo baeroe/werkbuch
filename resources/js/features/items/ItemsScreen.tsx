@@ -175,11 +175,11 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
     if (selection.some((id) => !shown.has(id))) setSelection(selection.filter((id) => shown.has(id)));
   }, [data.current, data.items, selection, setSelection]);
 
-  const onCursor = useCallback((id: string | null) => {
+  const onCursor = useCallback((id: string | null, rescued = false) => {
     setCursorId(id);
-    // an open preview follows the cursor
+    // an open preview follows a cursor the person moves, never one the list moved because its item left (WEBU-80)
     const ui = useUiStore.getState();
-    if (id && ui.peekItemId && ui.peekItemId !== id) ui.openPeek(id);
+    if (!rescued && id && ui.peekItemId && ui.peekItemId !== id) ui.openPeek(id);
   }, []);
   const onPeek = useCallback((id: string) => {
     setCursorId(id);

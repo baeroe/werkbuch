@@ -702,6 +702,24 @@ describe('the item list screen', () => {
     expect(inertia.visit).toHaveBeenCalledWith('/items/WEB-3');
   });
 
+  it('keeps the preview on its item when the list moves the cursor away from it (WEBU-80)', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(await screen.findByRole('link', { name: /Kontaktformular sendet doppelt/ }));
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+
+    // its state changed and a filter (here: the server) leaves it out: the cursor takes the row at its place, the
+    // preview stays with the item
+    items = items.filter((entry) => entry.id !== 'wi_web_1');
+    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+    await waitFor(() => expect(rowOf(1)).toBeNull());
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+
+    // j goes on from the row that took its place
+    press('j');
+    await waitFor(() => expect(useUiStore.getState().peekItemId).toBe('wi_web_3'));
+  });
+
   it('selects every item with mod+a, and drops the selection of items that leave the list', async () => {
     renderScreen();
     await screen.findByText('Kontaktformular sendet doppelt');
