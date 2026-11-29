@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { currentToasts, resetToasts } from '@/components/ui/toast';
 import type { BoardReason } from '@/domain/boardRules';
 import { listCommands } from '@/lib/commands';
+import { qk } from '@/hooks/keys';
 import { useUiStore } from '@/store/ui';
 import {
   announced,
@@ -229,6 +230,30 @@ describe('the board', () => {
 
     fireEvent.click(within(cardIn('Todo', 'APP-17')).getByRole('link'));
     expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
+  });
+
+  it('keeps the preview on its card when the card changes its column or leaves the board (WEBU-80)', async () => {
+    const { client } = renderBoard('/projects/APP?layout=board');
+    fireEvent.click(within(await waitFor(() => cardIn('Todo', 'APP-17'))).getByRole('link'));
+    expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
+    // the focus is in the preview (a modal: the board behind it is inert)
+    const inPreview = document.body.appendChild(document.createElement('button'));
+    act(() => inPreview.focus());
+    try {
+      // another status (from the preview, live): the card goes to another column, the preview stays with it
+      board.items = board.items.map((entry) => (entry.id === 'wi_app_17' ? { ...entry, state_id: 'app_progress' } : entry));
+      await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+      await waitFor(() => cardIn('In Progress', 'APP-17'));
+      expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
+
+      // it leaves the board: the cursor takes the card at its place, the preview stays
+      board.items = board.items.filter((entry) => entry.id !== 'wi_app_17');
+      await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+      await waitFor(() => expect(within(column('In Progress')).queryByRole('article', { name: /^APP-17 / })).toBeNull());
+      expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
+    } finally {
+      inPreview.remove();
+    }
   });
 
   it('says why at the edge of the board when ⇧← finds no column', async () => {

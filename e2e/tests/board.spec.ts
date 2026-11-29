@@ -50,6 +50,37 @@ test('moves a card with shift+arrow to the next allowed column', async ({ page }
   }
 });
 
+test('keeps the preview on its item when a status from the preview takes the card off a filtered board (WEBU-80)', async ({ page }) => {
+  await page.goto('/my-items');
+  const { identifier, key } = await boardProject(page, 'preview', ['Signup form']);
+  try {
+    const todoOnly = encodeURIComponent(JSON.stringify([{ field: 'state_category', op: 'in', value: ['unstarted'] }]));
+    await page.goto(`/projects/${identifier}?layout=board&filter=${todoOnly}`);
+    await expect(card(page, 'Todo', key)).toBeVisible();
+    await tabTo(page, card(page, 'Todo', key), { max: 80 });
+    await page.keyboard.press(' ');
+    const preview = page.getByRole('dialog', { name: tr('en', 'items.peek.label') });
+    await expect(preview.getByRole('heading', { name: 'Login form' })).toBeVisible();
+
+    // s in the preview: In Progress leaves the filter, the card leaves the board, the preview stays with its item
+    await page.keyboard.press('s');
+    const palette = page.getByRole('dialog', { name: tr('en', 'palette.title') });
+    await expect(palette.getByRole('combobox', { name: tr('en', 'shortcuts.item.state') })).toBeFocused();
+    await page.keyboard.type('In Progress');
+    await expect(palette.getByRole('option', { name: /^In Progress/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(palette).toBeHidden();
+
+    await expect(card(page, 'Todo', key)).toHaveCount(0);
+    await expect(card(page, 'Todo', `${identifier}-2`)).toBeVisible();
+    await expect(preview.getByRole('heading', { name: 'Login form' })).toBeVisible();
+    await expect(preview.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.picker.name', { label: tr('en', 'items.fields.state.label'), value: 'In Progress' })}`) })).toBeVisible();
+  } finally {
+    await page.goto('/my-items');
+    await removeE2eProject(page, identifier);
+  }
+});
+
 test('hides the empty columns from the display menu with the keyboard (WEBU-79)', async ({ page }) => {
   await page.goto('/my-items');
   const { identifier, key } = await boardProject(page, 'hide empty');

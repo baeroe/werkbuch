@@ -215,9 +215,9 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
     all,
     onSelectAll,
     cursorId,
-    onCursor: (id) => {
+    onCursor: (id, rescued) => {
       setEditing(null);
-      onCursor(id);
+      onCursor(id, rescued);
     },
     selection,
     onSelect,

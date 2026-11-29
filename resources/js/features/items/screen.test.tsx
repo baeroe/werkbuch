@@ -702,6 +702,48 @@ describe('the item list screen', () => {
     expect(inertia.visit).toHaveBeenCalledWith('/items/WEB-3');
   });
 
+  it('keeps the preview on its item when the list moves the cursor away from it (WEBU-80)', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(await screen.findByRole('link', { name: /Kontaktformular sendet doppelt/ }));
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+
+    // its state changed and a filter (here: the server) leaves it out: the cursor takes the row at its place, the
+    // preview stays with the item
+    items = items.filter((entry) => entry.id !== 'wi_web_1');
+    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+    await waitFor(() => expect(rowOf(1)).toBeNull());
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+
+    // j goes on from the row that took its place
+    press('j');
+    await waitFor(() => expect(useUiStore.getState().peekItemId).toBe('wi_web_3'));
+  });
+
+  it('keeps the preview on its item when its state moves it to another group and then out of the filter (WEBU-80)', async () => {
+    const user = userEvent.setup();
+    // grouped by status, only items not done
+    inertia.go(`/projects/WEB?group=state&filter=${filterOf([{ field: 'state_category', op: 'in', value: ['unstarted', 'started'] }])}`);
+    renderScreen();
+    await user.click(await screen.findByRole('link', { name: /Kontaktformular sendet doppelt/ }));
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+    const restate = async (state_id: string) => {
+      items = items.map((entry) => (entry.id === 'wi_web_1' ? { ...entry, state_id } : entry));
+      await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+    };
+
+    // Todo → In Progress: the row goes to the group In Progress, the preview stays with it
+    await restate('std_progress');
+    await waitFor(() => expect(groupBodies().at(-1)).toMatchObject({ group_by: 'state' }));
+    await waitFor(() => expect(queryBodies().some((body) => body.group === 'std_progress')).toBe(true));
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+
+    // → Done: the filter leaves it out, the cursor takes the row at its place, the preview stays
+    await restate('std_done');
+    await waitFor(() => expect(rowOf(1)).toBeNull());
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_1');
+  });
+
   it('selects every item with mod+a, and drops the selection of items that leave the list', async () => {
     renderScreen();
     await screen.findByText('Kontaktformular sendet doppelt');

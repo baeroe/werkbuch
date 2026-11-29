@@ -19,8 +19,8 @@
  *   screen shows `ListEmpty` for the other layouts.
  * - `selection` / `onSelect(ids)`: the selected ids. `onSelectAll()` (⌘A) selects every item of the list, also those of
  *   pages not loaded yet; pass it on to `useSelection`.
- * - `cursorId` / `onCursor(id)`: the item under the keyboard cursor; the item commands of the list act on it. Report
- *   every change (keys, click, focus).
+ * - `cursorId` / `onCursor(id, rescued?)`: the item under the keyboard cursor; the item commands of the list act on it.
+ *   Report every change (keys, click, focus); `rescued` says the list moved it (its item left), not the person.
  * - `onOpen(id)`: the item's page (Enter on the cursor). `onPeek(id)`: the preview (a click on the title, space).
  *
  * What a layout does:
@@ -87,7 +87,7 @@ export interface LayoutProps {
   onOpen(id: string): void;
   onPeek(id: string): void;
   cursorId: string | null;
-  onCursor(id: string | null): void;
+  onCursor(id: string | null, rescued?: boolean): void;
 }
 
 /** A chunk of a layout that did not load: the one error `LayoutBoundary` takes on (T18-M5). */
