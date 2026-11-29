@@ -13,9 +13,9 @@
  * - an epic on its own branch: the child whose strand is at work now.
  */
 
-import { Bot, CircleDot, Hourglass, OctagonPause, Play, RotateCw, TriangleAlert, UserRound } from 'lucide-react';
+import { Bot, CircleDot, CircleX, ExternalLink, Hourglass, OctagonPause, Play, RotateCw, TriangleAlert, UserRound } from 'lucide-react';
 import { Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditReason, useUserMap } from '@/components/fields/itemData';
 import { Banner } from '@/components/ui/Banner';
 import { Button, buttonClass } from '@/components/ui/Button';
@@ -30,7 +30,8 @@ import { focusWhenLost } from '@/lib/focusOrigin';
 import { t, tn } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
-import type { AgentRefusal, AgentRun, ItemAgentState, WorkItem } from '@/types';
+import type { AgentRefusal, AgentRun, ItemAgentState, WorkItem, WorkItemLink } from '@/types';
+import { checksUrl, ciProgress } from './PullRequests';
 import { canRetry, isActive, waitingText } from './runParts';
 import { focusNewRun, runIds, showRun } from './runFocus';
 import { useGiveBack, useRetry } from './RunLine';
@@ -40,8 +41,8 @@ export const TAKEOVER_MINUTES = 30;
 
 const linkClass = 'font-medium text-accent-text underline-offset-2 hover:underline';
 
-/** `runs` oldest first; `agent` as `include=agent` answered it. */
-export function AgentNotice({ item, runs, agent }: { item: WorkItem; runs: readonly AgentRun[]; agent: ItemAgentState | null | undefined }) {
+/** `runs` oldest first; `agent` as `include=agent` answered it; `links` the pull requests of the item. */
+export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs: readonly AgentRun[]; agent: ItemAgentState | null | undefined; links: readonly WorkItemLink[] }) {
   const users = useUserMap();
   const zone = useOrganization().data.timezone;
   const project = useProjectsWith(item.project_id).data?.items.find((entry) => entry.id === item.project_id);
@@ -58,6 +59,9 @@ export function AgentNotice({ item, runs, agent }: { item: WorkItem; runs: reado
   // the clock moves on while a run waits for its runner: past the takeover the notice says so
   const at = useNow(active?.status === 'waiting' && active.waiting_reason === 'runner_offline');
   const identifier = project?.identifier ?? t('items.agents.this_project');
+  // the open PR of an open strand, while no run of it is at work: its CI decides what comes next (WEBU-78)
+  const ciPr = thread?.status === 'open' && !active ? links.find((link) => link.thread_id === thread.id && link.state === 'open' && !link.draft) : undefined;
+  const said = useCiChange(ciPr);
 
   function runResume() {
     const before = runIds();
@@ -111,6 +115,29 @@ export function AgentNotice({ item, runs, agent }: { item: WorkItem; runs: reado
           {thread.child.key}
         </Link>
       </p>,
+    );
+  }
+
+  if (ciPr && (ciPr.ci === 'pending' || ciPr.ci === 'failure')) {
+    const pending = ciPr.ci === 'pending';
+    const { done, total } = ciProgress(ciPr);
+    parts.push(
+      <Banner
+        key="ci"
+        data-agent-ci=""
+        tone={pending ? 'info' : 'danger'}
+        icon={pending ? Hourglass : CircleX}
+        title={pending ? (total > 0 ? t('items.agents.ci.pending', { number: ciPr.number, done, total }) : t('items.agents.ci.pending_empty', { number: ciPr.number })) : t('items.agents.ci.failure', { number: ciPr.number })}
+        action={
+          <a href={checksUrl(ciPr)} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
+            {t('items.agents.ci.checks')}
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="sr-only">{t('items.prs.opens_github')}</span>
+          </a>
+        }
+      >
+        <span className="block max-w-[65ch]">{pending ? t('items.agents.ci.pending_text') : t('items.agents.ci.failure_text')}</span>
+      </Banner>,
     );
   }
 
@@ -285,12 +312,34 @@ export function AgentNotice({ item, runs, agent }: { item: WorkItem; runs: reado
     );
   }
 
-  if (parts.length === 0) return null;
+  // the region stays mounted: it says the turn of the CI to green or red once, never a single check
+  const region = (
+    <p role="status" className="sr-only" data-agent-ci-status="">
+      {said}
+    </p>
+  );
+  if (parts.length === 0) return region;
   return (
     <div data-agent-notice="" className="mt-3 flex flex-col gap-2">
       {parts}
+      {region}
     </div>
   );
+}
+
+/** What the live region says: the CI of the PR turned from pending to green or red while the item was open. */
+function useCiChange(pr: WorkItemLink | undefined): string {
+  const [said, setSaid] = useState('');
+  const before = useRef<string | undefined>(undefined);
+  const ci = pr ? `${pr.id}:${pr.ci}` : undefined;
+  useEffect(() => {
+    const was = before.current;
+    before.current = ci;
+    if (!pr || was !== `${pr.id}:pending`) return;
+    if (pr.ci === 'success') setSaid(t('items.agents.ci.green', { number: pr.number }));
+    if (pr.ci === 'failure') setSaid(t('items.agents.ci.failure', { number: pr.number }));
+  }, [ci, pr]);
+  return said;
 }
 
 const REFUSAL_TEXT = {

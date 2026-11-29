@@ -46,6 +46,12 @@ function checkOf(check: LinkCheck): Look {
   return { label: word ? t(word) : t('items.prs.check.failure'), icon: CircleX, className: 'text-danger' };
 }
 
+/** Where GitHub shows the checks of a pull request. */
+export const checksUrl = (pr: WorkItemLink) => `${pr.url}/checks`;
+
+/** Done and all checks of the head commit. */
+export const ciProgress = (pr: WorkItemLink) => ({ done: pr.checks.filter((check) => check.status === 'completed').length, total: pr.checks.length });
+
 const CI: Record<WorkItemLink['ci'], { label: TranslationKey; tone: 'neutral' | 'danger' | 'quiet' | 'accent' }> = {
   none: { label: 'items.prs.ci.none', tone: 'quiet' },
   pending: { label: 'items.prs.ci.pending', tone: 'accent' },
@@ -75,7 +81,15 @@ function PullRequestRow({ pr, botId }: { pr: WorkItemLink; botId: string | null 
         </a>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <Badge tone={active ? 'accent' : 'quiet'}>{state.label}</Badge>
-          {active && <Badge tone={ci.tone}>{t(ci.label)}</Badge>}
+          {active && (
+            <a href={checksUrl(pr)} target="_blank" rel="noreferrer" className="rounded-chip no-underline hover:underline">
+              <Badge tone={ci.tone}>
+                {t(ci.label)}
+                {pr.ci === 'pending' && pr.checks.length > 0 && <span className="font-normal tabular-nums">{t('items.prs.ci.progress', ciProgress(pr))}</span>}
+              </Badge>
+              <span className="sr-only">{t('items.prs.opens_github')}</span>
+            </a>
+          )}
           {pr.review === 'approve' && <Badge icon={CircleCheck}>{agent ? t('items.prs.review.clean') : t('items.prs.review.approve')}</Badge>}
           {pr.review === 'changes' && <Badge tone="danger">{t('items.prs.review.changes')}</Badge>}
           <span className="text-muted">{t('items.prs.by', { author })}</span>
@@ -91,12 +105,23 @@ function PullRequestRow({ pr, botId }: { pr: WorkItemLink; botId: string | null 
           <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label={t('items.prs.checks', { number: pr.number })}>
             {pr.checks.map((check, index) => {
               const look = checkOf(check);
+              const running = look.icon === CircleDot;
+              const name = (
+                <span className="text-ink" translate="no">
+                  {check.name}
+                </span>
+              );
               return (
                 <li key={`${check.name}:${index}`} className="inline-flex items-center gap-1">
-                  <look.icon className={cx('size-3.5 shrink-0', look.className)} aria-hidden="true" />
-                  <span className="text-ink" translate="no">
-                    {check.name}
-                  </span>
+                  <look.icon className={cx('size-3.5 shrink-0', look.className, running && 'animate-pulse motion-reduce:animate-none')} aria-hidden="true" />
+                  {check.url ? (
+                    <a href={check.url} target="_blank" rel="noreferrer" className="no-underline hover:underline">
+                      {name}
+                      <span className="sr-only">{t('items.prs.opens_github')}</span>
+                    </a>
+                  ) : (
+                    name
+                  )}
                   <span className="sr-only">{look.label}</span>
                 </li>
               );

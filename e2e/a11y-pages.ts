@@ -116,13 +116,14 @@ async function removeA11yRunners(page: Page): Promise<void> {
  * (a failed run, given back from its line) with a merged pull request; one assigned to a bot that is no agent here, with
  * a run that waits for its offline runner. The runner is `E2E … a11y agents`; `removeA11yRunners` takes everything away.
  */
-async function a11yAgentItems(page: Page): Promise<{ running: string; braked: string; refused: string }> {
+async function a11yAgentItems(page: Page): Promise<{ running: string; braked: string; refused: string; ci: string }> {
   const project = await createE2eProject(page, e2eName());
   const running = await createItem(page, { project_id: project.id, title: 'E2E a11y running' });
   const braked = await createItem(page, { project_id: project.id, title: 'E2E a11y braked' });
   const refused = await createItem(page, { project_id: project.id, title: 'E2E a11y refused' });
+  const ci = await createItem(page, { project_id: project.id, title: 'E2E a11y CI' });
   const runner = createE2eRunnerRow('a11y agents');
-  const ids = JSON.stringify({ running: running.id, braked: braked.id, refused: refused.id, runner: runner.id, email: PEOPLE.e2e.email });
+  const ids = JSON.stringify({ running: running.id, braked: braked.id, refused: refused.id, ci: ci.id, runner: runner.id, email: PEOPLE.e2e.email });
   artisanEval(
     [
       `$p = json_decode('${ids}', true);`,
@@ -146,10 +147,14 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
       // a bot that is no agent here, a run waiting for its offline runner
       "$c = $item($p['refused']); App\\Models\\WorkItem::query()->whereKey($c->id)->update(['assignee_id' => $kira->id]);",
       "$run($c, null, ['type' => 'correction', 'status' => 'waiting', 'waiting_reason' => 'runner_offline', 'started_at' => null, 'finished_at' => null]);",
-      "echo json_encode([$a->key, $b->key, $c->key]), PHP_EOL;",
+      // the open PR of an open strand waits for its CI: one check done, one running (WEBU-78)
+      "$d = $item($p['ci']); App\\Models\\WorkItem::query()->whereKey($d->id)->update(['assignee_id' => $kira->id]); $td = $thread($d, ['pr_number' => 9]); $run($d, $td, []);",
+      "$wait = $link($d, ['number' => 9, 'thread_id' => $td->id, 'author' => 'werkbuch[bot]']);",
+      "foreach ([['tests', 'completed', 'success'], ['e2e', 'in_progress', null]] as $n => [$name, $status, $conclusion]) DB::table('work_item_link_checks')->insert(['id' => strtolower((string) Str::ulid()), 'work_item_link_id' => $wait->id, 'kind' => 'check', 'check_run_id' => 10 + $n, 'name' => $name, 'app' => 'github-actions', 'status' => $status, 'conclusion' => $conclusion, 'url' => 'https://github.com/example/site/runs/'.(10 + $n), 'head_sha' => str_repeat('a', 40), 'created_at' => now(), 'updated_at' => now()]);",
+      "echo json_encode([$a->key, $b->key, $c->key, $d->key]), PHP_EOL;",
     ].join('\n'),
   );
-  return { running: running.key, braked: braked.key, refused: refused.key };
+  return { running: running.key, braked: braked.key, refused: refused.key, ci: ci.key };
 }
 
 /**
@@ -281,13 +286,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     page: 'Items/Show',
     path: () => '/items/WEB-47',
     // the brake with a failed run given back from its line and a merged pull request; a bot that is no agent here with a
-    // run that waits for its offline runner (WEBU-28)
+    // run that waits for its offline runner (WEBU-28); the CI of the PR of a strand at work (WEBU-78)
     state: async (page) => {
-      const { braked, refused } = await a11yAgentItems(page);
+      const { braked, refused, ci } = await a11yAgentItems(page);
       await page.goto(`/items/${braked}`);
       await expect(page.getByText(en('items.agents.paused.brake_title', { bot: 'Kira', after: en('items.agents.paused.after_corrections.other', { count: 3 }) }))).toBeVisible();
       await page.goto(`/items/${refused}`);
       await expect(page.getByText(en('items.agents.refusal.title', { bot: 'Kira' }))).toBeVisible();
+      // last, so axe reads it
+      await page.goto(`/items/${ci}`);
+      await expect(page.getByText(en('items.agents.ci.pending', { number: 9, done: 1, total: 2 }))).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
   }),
