@@ -20,7 +20,9 @@ import { ItemDetailProvider } from '../ItemBody';
 import type { DetailSurface } from '../shared';
 import { Activity, SHOWN_LINES } from './Activity';
 import { buildTimeline, GROUP_WINDOW_MS, type ActivityFilter } from './timeline';
+import { activityFilterKey, readActivityFilter, writeActivityFilter } from './filterMemory';
 import { formatWhen } from './when';
+import { drafts } from '@/lib/drafts';
 
 let url = '/items/WEB-48';
 let org: Organization = organization;
@@ -690,5 +692,78 @@ describe('Activity', () => {
     await screen.findByText('Noch keine Aktivität.');
     await user.click(within(screen.getByRole('group', { name: 'Aktivität filtern' })).getByRole('button', { name: 'Änderungen' }));
     expect(replace).toHaveBeenLastCalledWith({ url: '/items/WEB-48?activity=changes', preserveState: true, preserveScroll: true });
+  });
+
+  describe('the filter chosen last (WEBU-81)', () => {
+    const key = activityFilterKey(lene.id);
+    const pressed = () =>
+      within(screen.getByRole('group', { name: 'Aktivität filtern' }))
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.textContent);
+
+    it('opens every item, page and preview, with the filter chosen at another', async () => {
+      const first = renderActivity(() => historyPage([]));
+      const user = userEvent.setup();
+      await screen.findByText('Noch keine Aktivität.');
+      await user.click(within(screen.getByRole('group', { name: 'Aktivität filtern' })).getByRole('button', { name: 'Kommentare' }));
+      await screen.findByText('Noch keine Kommentare.');
+      expect(window.localStorage.getItem(key)).toBe('comments');
+      first.unmount();
+
+      // the page of another item: the remembered filter, and a clean address
+      renderActivity(() => historyPage([]), { surface: 'page' });
+      await screen.findByText('Noch keine Kommentare.');
+      expect(pressed()).toEqual(['Kommentare']);
+      await user.click(within(screen.getByRole('group', { name: 'Aktivität filtern' })).getByRole('button', { name: 'Änderungen' }));
+      await screen.findByText('Noch keine Änderungen.');
+      expect(replace).not.toHaveBeenCalled();
+      expect(readActivityFilter(key)).toBe('changes');
+    });
+
+    it('lets a link win for its visit without remembering it', async () => {
+      writeActivityFilter(key, 'changes');
+      url = '/items/WEB-48?activity=comments';
+      renderActivity(() => historyPage([]), { surface: 'page' });
+
+      await screen.findByText('Noch keine Kommentare.');
+      expect(readActivityFilter(key)).toBe('changes');
+      url = '/items/WEB-48';
+    });
+
+    it('shows everything where "Aufträge" is remembered but there are no runs', async () => {
+      writeActivityFilter(key, 'runs');
+      renderActivity(() => historyPage([]));
+
+      await screen.findByText('Noch keine Aktivität.');
+      expect(pressed()).toEqual(['Alles']);
+      expect(readActivityFilter(key)).toBe('runs');
+    });
+
+    it('keeps it per person and forgets the module store when the person changes', () => {
+      writeActivityFilter(key, 'comments');
+      expect(readActivityFilter(activityFilterKey(mara.id))).toBe('all');
+      window.localStorage.removeItem(key);
+      expect(readActivityFilter(key)).toBe('comments');
+      drafts.clear();
+      expect(readActivityFilter(key)).toBe('all');
+    });
+
+    it('reads a stored value it does not know as everything and survives a storage that fails', () => {
+      window.localStorage.setItem(key, 'other');
+      expect(readActivityFilter(key)).toBe('all');
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('full');
+      });
+      const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('private');
+      });
+      writeActivityFilter(key, 'changes');
+      expect(readActivityFilter(key)).toBe('changes');
+      drafts.clear();
+      expect(readActivityFilter(key)).toBe('all');
+      set.mockRestore();
+      get.mockRestore();
+    });
   });
 });
