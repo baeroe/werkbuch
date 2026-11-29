@@ -163,6 +163,25 @@ describe('ItemPeek', () => {
     ]);
   });
 
+  it('shows the activity newest first under the comment box, with the filter chosen last for every item (WEBU-37, WEBU-81)', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithData(<ItemPeek itemId="WEB-47" />);
+    const activity = await screen.findByRole('region', { name: 'Aktivität' });
+    const history = await within(activity).findByRole('list', { name: 'Verlauf' });
+    // the comment box comes before the timeline
+    const box = within(activity).getByRole('button', { name: /^Kommentar schreiben/ });
+    expect(box.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const times = [...history.querySelectorAll('time')].map((time) => time.getAttribute('datetime') ?? '').filter(Boolean);
+    expect(times.length).toBeGreaterThan(1);
+    expect([...times].sort().reverse()).toEqual(times);
+
+    await user.click(within(activity).getByRole('button', { name: 'Kommentare' }));
+    unmount();
+    renderWithData(<ItemPeek itemId="WEB-42" />);
+    const other = await screen.findByRole('region', { name: 'Aktivität' });
+    expect(within(other).getByRole('button', { name: 'Kommentare' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('a save on a stale description version shows the conflict: "Meine Fassung übernehmen" saves this text over the other', async () => {
     const user = userEvent.setup();
     const before = (await getWorkItem('WEB-47')).item;

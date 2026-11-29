@@ -19,8 +19,7 @@ import { useAssignWorkflow } from '@/hooks/workflows';
 import { notifyError } from '@/lib/errors';
 import { useShortcut } from '@/lib/shortcuts/useShortcut';
 import { AGENT_STEPS, mappingComplete, STEP_NAMES } from '@/domain/agents';
-import type { Automation, Project, State, Workflow } from '@/types';
-import { cancelTargets } from './automationRules';
+import type { Project, State, Workflow } from '@/types';
 import { fieldErrors } from './form';
 import { mappingEffects, suggestMapping } from './mapping';
 
@@ -30,8 +29,6 @@ export interface MappingPlan {
   to: Workflow;
   /** Items per state of the old workflow. */
   counts: ReadonlyMap<string, number>;
-  /** The Auto-Close automation of the project, if it is switched on: it follows to the new workflow. */
-  autoClose: Automation | undefined;
 }
 
 type Props = {
@@ -80,7 +77,7 @@ function AgentsAfter({ from, to, identifier }: { from: Workflow; to: Workflow; i
 }
 
 export function StateMappingDialog({ open, onOpenChange, project, plan, finalFocus, onSwitched }: Props) {
-  const { from, to, counts, autoClose } = plan;
+  const { from, to, counts } = plan;
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const assign = useAssignWorkflow();
@@ -101,7 +98,6 @@ export function StateMappingDialog({ open, onOpenChange, project, plan, finalFoc
   const used = statesInOrder(from).filter((state) => (counts.get(state.id) ?? 0) > 0);
   const targets = statesInOrder(to);
   const effects = mappingEffects(from, to, mapping, counts);
-  const nextCancel = cancelTargets(to)[0];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -186,11 +182,6 @@ export function StateMappingDialog({ open, onOpenChange, project, plan, finalFoc
           </Banner>
         )}
         <AgentsAfter from={from} to={to} identifier={project.identifier} />
-        {autoClose?.enabled && (
-          <Banner role="status" tone={nextCancel ? 'neutral' : 'danger'} title="Auto-Close">
-            {nextCancel ? `Auto-Close setzt Items danach auf „${nextCancel.name}“.` : `„${to.name}“ hat keinen Status der Kategorie Canceled. Auto-Close lässt sich dort nicht nutzen.`}
-          </Banner>
-        )}
       </form>
     </Dialog>
   );

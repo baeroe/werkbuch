@@ -1,20 +1,11 @@
 /*
- * What the overview and the dialog "Neue View" know about the make-up of a view (spec 4.11): the four layouts with
- * their German names and icons, the icons a view can get, and the display a new view starts with.
+ * What the overview and the dialog "Neue View" know about the make-up of a view (spec 4.11): the icons a view can get
+ * and the display a new view starts with. A view has no layout of its own (WEBU-68): each list remembers the one it was
+ * last shown in.
  */
 
-import { ChartGantt, List, SquareKanban, Table2, type LucideIcon } from 'lucide-react';
 import type { ViewInput } from '@/api/views';
-import type { Display, GroupBy } from '@/types';
-
-export const LAYOUTS: Record<Display['layout'], { label: string; icon: LucideIcon }> = {
-  list: { label: 'Liste', icon: List },
-  board: { label: 'Board', icon: SquareKanban },
-  table: { label: 'Tabelle', icon: Table2 },
-  timeline: { label: 'Timeline', icon: ChartGantt },
-};
-
-export const LAYOUT_ORDER: readonly Display['layout'][] = ['list', 'board', 'table', 'timeline'];
+import type { GroupBy } from '@/types';
 
 const GROUPS: Record<Exclude<GroupBy, 'none'>, string> = {
   state: 'Status',
@@ -51,17 +42,17 @@ export const ICON_OPTIONS: { value: string; label: string }[] = [
 /** The fields every list shows by default; a timeline needs only the title. */
 const FIELDS = ['key', 'title', 'state', 'assignee', 'priority', 'due_date'];
 
-/** A new view shows all items, grouped the way its layout suits (a timeline by project), in the manual order. */
-export function newView(name: string, icon: string, layout: Display['layout']): ViewInput {
+/** A new view shows all items by status in the manual order. */
+export function newView(name: string, icon: string): ViewInput {
   return {
     name,
     icon,
     filter: { version: 1, conditions: [] },
     display: {
-      layout,
-      group_by: layout === 'timeline' ? 'project' : 'state',
+      layout: 'list',
+      group_by: 'state',
       sort: { field: 'rank', direction: 'asc' },
-      fields: layout === 'timeline' ? ['key', 'title'] : [...FIELDS],
+      fields: [...FIELDS],
       show_sub_items: true,
     },
   };

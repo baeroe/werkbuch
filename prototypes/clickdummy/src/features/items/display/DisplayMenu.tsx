@@ -99,6 +99,7 @@ export function DisplayMenu({ display, onChange, fellBack }: DisplayMenuProps) {
             />
           </div>
           <Switch label="Kind-Items zeigen" checked={display.show_sub_items} onCheckedChange={(show_sub_items) => set({ show_sub_items })} />
+          {display.layout === 'board' && <Switch label="Leere Spalten ausblenden" checked={display.hide_empty === true} onCheckedChange={(hide_empty) => set({ hide_empty })} />}
           <fieldset aria-describedby={`${fieldsId}-hint`}>
             <legend className={labelClass}>Felder</legend>
             <p id={`${fieldsId}-hint`} className="mt-0.5 text-sm text-muted">

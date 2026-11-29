@@ -74,8 +74,8 @@ export const layouts: Record<Display['layout'], ComponentType<LayoutProps>> = {
 
 /** The layouts by name and key, for the switcher and the shortcuts. */
 export const LAYOUT_OPTIONS: { value: Display['layout']; label: string; shortcut: string }[] = [
-  { value: 'list', label: 'Liste', shortcut: '1' },
-  { value: 'board', label: 'Board', shortcut: '2' },
+  { value: 'board', label: 'Board', shortcut: '1' },
+  { value: 'list', label: 'Liste', shortcut: '2' },
   { value: 'table', label: 'Tabelle', shortcut: '3' },
   { value: 'timeline', label: 'Timeline', shortcut: '4' },
 ];

@@ -67,7 +67,7 @@ export const DB_KEY = 'werkbuch:db';
  * 12: one GitHub app instead of two; repos say whether a ruleset protects the base branch; the merge guard.
  * 13: the merge guard remembers the items assigned while it held the project (`held_item_ids`).
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** An earlier identifier of a project: keys like `OLD-12` keep resolving after a rename. */
 export interface ProjectAlias {

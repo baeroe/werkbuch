@@ -1,6 +1,6 @@
 /*
- * The activity of an item (spec 4.10): comments and history in one timeline, oldest first, filtered to everything,
- * comments or changes.
+ * The activity of an item (spec 4.10): comments and history in one timeline, newest first under the comment box
+ * (WEBU-37), filtered to everything, comments or changes; the filter chosen last holds for every item (WEBU-81).
  * - Changes by the same account within five minutes read as one line ("Ida Brenner hat die Priorität … geändert und
  *   das Due-Date … verschoben."); a comment in between starts a new line.
  * - Bots are recognisable (square avatar, "Bot"), and an automation's reason stands under its line.
@@ -36,6 +36,7 @@ import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { useSettle } from '@/hooks/mutation';
 import { notifyError } from '@/lib/errors';
 import { usePermissions } from '@/lib/permissions';
+import { remember, useRemembered } from '@/lib/remembered';
 import { runWithUndo } from '@/lib/undo';
 import { useSession } from '@/store/session';
 import type { ActivityEntry, Attachment, Comment, ItemEvent, Priority, Property, PropertyValue, RelationChange, RichText, User, WorkItem, WorkItemDetail } from '@/types';
@@ -631,19 +632,23 @@ export function Activity({ detail }: { detail: WorkItemDetail }) {
   const properties = useProperties().data?.items;
   const remove = useDeleteComment();
   const { surface } = useDetail();
-  // on the page the filter is part of the address (?activity=comments), so it can be linked; the preview keeps it
+  // the filter chosen last holds for every item, page and preview (WEBU-81); a linked ?activity=comments of the page
+  // wins for the visit, and a choice there takes the link out of the address
+  const me = useSession((state) => state.userId);
+  const memoryKey = `werkbuch:activity:${me}`;
+  const remembered = useRemembered(memoryKey);
   const [params, setParams] = useSearchParams();
-  const [ownFilter, setOwnFilter] = useState<ActivityFilter>('all');
-  const linked = params.get('activity');
-  const chosen: ActivityFilter = surface === 'page' ? (FILTERS.some((entry) => entry.value === linked) ? (linked as ActivityFilter) : 'all') : ownFilter;
+  const linked = surface === 'page' ? params.get('activity') : null;
+  const isFilter = (value: string | null): value is ActivityFilter => FILTERS.some((entry) => entry.value === value);
+  const chosen: ActivityFilter = isFilter(linked) ? linked : isFilter(remembered) ? remembered : 'all';
   const filter: ActivityFilter = filters.some((entry) => entry.value === chosen) ? chosen : 'all';
   const setFilter = (next: ActivityFilter) => {
-    if (surface !== 'page') return setOwnFilter(next);
+    remember(memoryKey, next);
+    if (linked === null) return;
     setParams(
       (current) => {
         const updated = new URLSearchParams(current);
-        if (next === 'all') updated.delete('activity');
-        else updated.set('activity', next);
+        updated.delete('activity');
         return updated;
       },
       { replace: true },
@@ -693,7 +698,8 @@ export function Activity({ detail }: { detail: WorkItemDetail }) {
   }
 
   const entries = (activity.data?.items ?? []).filter((entry) => !(entry.kind === 'comment' && gone.includes(entry.id)));
-  const lines = withRuns(buildTimeline(entries, filter === 'runs' ? 'all' : filter), runs, filter);
+  // newest first (WEBU-37): the timeline is built oldest first, then turned
+  const lines = withRuns(buildTimeline(entries, filter === 'runs' ? 'all' : filter), runs, filter).reverse();
 
   return (
     <Section
@@ -701,6 +707,7 @@ export function Activity({ detail }: { detail: WorkItemDetail }) {
       actions={<SegmentedControl label="Aktivität filtern" size="sm" value={filter} onValueChange={setFilter} options={filters} />}
     >
       <div ref={timeline}>
+        <CommentComposer item={item} />
         {activity.isError ? (
           <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 rounded-ctl bg-danger-soft px-3 py-2 text-ui text-ink">
             <p className="min-w-0 flex-1 text-pretty">Die Aktivität ließ sich nicht laden: {activity.error.message}</p>
@@ -735,7 +742,6 @@ export function Activity({ detail }: { detail: WorkItemDetail }) {
             )}
           </ol>
         )}
-        <CommentComposer item={item} />
       </div>
     </Section>
   );

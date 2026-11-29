@@ -1,5 +1,5 @@
 /*
- * The settings of a project (spec 5.2): General, Members, Workflow, Types, Automations and Agents (WEBU-18), one address each
+ * The settings of a project (spec 5.2): General, Members, Workflow, Types and Agents (WEBU-18), one address each
  * (`/projects/:identifier/settings/:section?`, General without a section). Project admins and org admins change them;
  * everybody else reads, with the reason from `usePermissions` (spec 4.3).
  *
@@ -20,7 +20,6 @@ import { useUsers } from '@/hooks/users';
 import { usePermissions } from '@/lib/permissions';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Agents } from './Agents';
-import { Automations } from './Automations';
 import { General } from './General';
 import { Members } from './Members';
 import { ReadOnlyBanner, SectionNav, SettingsError, SettingsFrame, SettingsSkeleton, useSectionCommands, type SectionItem } from './SettingsParts';
@@ -32,7 +31,6 @@ const SECTIONS = [
   { slug: 'members', label: 'Mitglieder' },
   { slug: 'workflow', label: 'Workflow' },
   { slug: 'types', label: 'Typen' },
-  { slug: 'automations', label: 'Automatisierungen' },
   { slug: 'agents', label: 'Agenten' },
 ] as const satisfies readonly SectionItem[];
 
@@ -99,6 +97,8 @@ export default function ProjectSettings() {
   }
 
   // a former identifier, or another spelling of the current one: go to the address the project has now
+  // the automations hold for the whole organization now (WEBU-73/76): an old link leads there
+  if (current === 'automations') return <Navigate to="/settings/automations" replace />;
   if (known.identifier !== identifier) return <Navigate replace to={`/projects/${known.identifier}/settings${section ? `/${section}` : ''}`} />;
 
   if (!label) {
@@ -142,7 +142,6 @@ export default function ProjectSettings() {
         {current === 'members' && <Members {...props} />}
         {current === 'workflow' && <Workflow {...props} />}
         {current === 'types' && <Types {...props} />}
-        {current === 'automations' && <Automations {...props} />}
         {current === 'agents' && <Agents {...props} />}
       </Fragment>
     </SettingsFrame>

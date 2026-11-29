@@ -201,7 +201,26 @@ export const relationTypes: RelationType[] = [
 
 /* ------------------------------------------------------------------ automations */
 
-function automations(projectId: string, short: string, enabled: Partial<Record<Automation['key'], boolean>>, canceledStateId: string): Automation[] {
+/**
+ * One switch per key for the organization, as the app's migration made them out of the projects' (WEBU-73): on when a
+ * project had it on, the most days of them; "Erwähnte Items verknüpfen" on, as it starts.
+ */
+export function organizationAutomations(perProject: readonly ProjectAutomation[]): Automation[] {
+  const keys: Automation['key'][] = ['auto_archive', 'auto_close', 'close_parent', 'assign_on_start'];
+  return [
+    ...keys.map((key): Automation => {
+      const rows = perProject.filter((row) => row.key === key);
+      const days = Math.max(0, ...rows.flatMap((row) => (row.settings.days === undefined ? [] : [row.settings.days])));
+      return { id: `au_${key}`, key, enabled: rows.some((row) => row.enabled), settings: days > 0 ? { days } : {} };
+    }),
+    { id: 'au_link_references', key: 'link_references', enabled: true, settings: {} },
+  ];
+}
+
+/** The automations a project had before they became one switch for the organization (WEBU-73); the app's demo seeder reads them. */
+export type ProjectAutomation = { id: string; project_id: string; key: Automation['key']; enabled: boolean; settings: { days?: number; state_id?: string } };
+
+function automations(projectId: string, short: string, enabled: Partial<Record<Automation['key'], boolean>>, canceledStateId: string): ProjectAutomation[] {
   return [
     { id: `au_${short}_auto_archive`, project_id: projectId, key: 'auto_archive', enabled: enabled.auto_archive ?? false, settings: { days: 30 } },
     { id: `au_${short}_auto_close`, project_id: projectId, key: 'auto_close', enabled: enabled.auto_close ?? false, settings: { days: 90, state_id: canceledStateId } },
@@ -211,7 +230,7 @@ function automations(projectId: string, short: string, enabled: Partial<Record<A
 }
 
 /** WEB: auto-archive after 30 days and assignee on start. APP: auto-close after 90 days (Cancelled) and close the parent. OPS: all off. */
-export const projectAutomations: Automation[] = [
+export const projectAutomations: ProjectAutomation[] = [
   ...automations('p_web', 'web', { auto_archive: true, assign_on_start: true }, 'std_cancelled'),
   ...automations('p_app', 'app', { auto_close: true, close_parent: true }, 'app_cancelled'),
   ...automations('p_ops', 'ops', {}, 'std_cancelled'),

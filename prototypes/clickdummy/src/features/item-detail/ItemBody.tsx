@@ -13,7 +13,6 @@
  */
 
 import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
-import { useNavigate } from 'react-router';
 import { BlockedHint } from '@/components/items/BlockedHint';
 import { useShortcut } from '@/lib/shortcuts/useShortcut';
 import { useUiStore } from '@/store/ui';
@@ -63,7 +62,6 @@ type ItemDetailProviderProps = {
 };
 
 export function ItemDetailProvider({ detail, surface, panel, children }: ItemDetailProviderProps) {
-  const navigate = useNavigate();
   const actions = useRef<DetailActions>({});
   const itemId = detail.item.id;
 
@@ -74,12 +72,10 @@ export function ItemDetailProvider({ detail, surface, panel, children }: ItemDet
     () => ({
       surface,
       actions,
-      open: (other: Pick<WorkItem, 'id' | 'key'>) => {
-        if (surface === 'peek') useUiStore.getState().openPeek(other.id);
-        else navigate(`/items/${other.key}`);
-      },
+      // a child, a relation or a blocker opens in the preview, on the page as well (WEBU-82)
+      open: (other: Pick<WorkItem, 'id' | 'key'>) => useUiStore.getState().openPeek(other.id),
     }),
-    [surface, navigate],
+    [surface],
   );
   const owner = useMemo<Attachment['owner']>(() => ({ type: 'work_item', id: itemId }), [itemId]);
 
@@ -99,7 +95,7 @@ export function ItemBody({ detail, surface }: { detail: WorkItemDetail; surface:
     <>
       <ItemTitle item={item} />
       <ArchivedNote item={item} />
-      <BlockedHint item={item} variant="banner" onOpen={surface === 'peek' ? (id) => useUiStore.getState().openPeek(id) : undefined} className="mt-3" />
+      <BlockedHint item={item} variant="banner" onOpen={(id) => useUiStore.getState().openPeek(id)} className="mt-3" />
       <AgentNotice item={item} />
     </>
   );

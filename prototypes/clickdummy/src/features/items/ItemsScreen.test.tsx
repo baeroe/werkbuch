@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter } from 'react-router';
@@ -80,6 +80,26 @@ describe('the item list screen', () => {
     expect(router.state.location.search).toBe('');
     expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull();
     router.dispose();
+  });
+
+  it('remembers the layout of each list and keeps it out of the address (WEBU-68)', async () => {
+    const router = renderAt('/projects/WEB');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Website-Relaunch' })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Board/ })[0]!);
+    await waitFor(() => expect(document.querySelector('[data-board-list]')).not.toBeNull());
+    expect(router.state.location.search).toBe('');
+    router.dispose();
+    cleanup();
+
+    // back on the list: it opens as the board it was left as; another list keeps its own
+    const again = renderAt('/projects/WEB');
+    await waitFor(() => expect(document.querySelector('[data-board-list]')).not.toBeNull());
+    again.dispose();
+    cleanup();
+    const other = renderAt('/projects/APP');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kunden-App' })).toBeTruthy();
+    expect(document.querySelector('[data-board-list]')).toBeNull();
+    other.dispose();
   });
 
   it('names a project that does not exist instead of showing an empty list', async () => {

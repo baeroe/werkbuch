@@ -52,6 +52,7 @@ import { runWithUndo, UNDO_LABEL } from '@/lib/undo';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useSession } from '@/store/session';
 import { useUiStore, type CreateDefaults } from '@/store/ui';
+import { remember, useRemembered } from '@/lib/remembered';
 import type { Condition, Display, Filter, Project, View, WorkItem } from '@/types';
 import { DisplayMenu } from './display/DisplayMenu';
 import { effectiveGrouping, groupContext } from './display/grouping';
@@ -65,6 +66,7 @@ import {
   decodeViewState,
   encodeViewState,
   hasUnsavedChanges,
+  LAYOUTS,
   presetState,
   sameFilter,
   scopeConditions,
@@ -309,7 +311,13 @@ function ItemsList({ preset, project, view }: ItemsListProps) {
 
   /* ------------------------------------------------------------ state: base and URL */
 
-  const base = useMemo<ViewState>(() => (view ? viewStateOf(view) : presetState(preset === 'view' ? 'project' : preset)), [view, preset]);
+  // each list shows the layout it was last shown in (WEBU-68), else its own default
+  const layoutKey = `werkbuch:layout:${me}.${view ? `view:${view.id}` : project ? `project:${project.id}` : preset}`;
+  const rememberedLayout = useRemembered(layoutKey) as Display['layout'] | null;
+  const base = useMemo<ViewState>(() => {
+    const own = view ? viewStateOf(view) : presetState(preset === 'view' ? 'project' : preset);
+    return rememberedLayout && (LAYOUTS as readonly string[]).includes(rememberedLayout) ? { ...own, display: { ...own.display, layout: rememberedLayout } } : own;
+  }, [view, preset, rememberedLayout]);
   const search = searchParams.toString();
   const state = useMemo(() => applyViewState(base, decodeViewState(search)), [base, search]);
   // a saved view is changed by any difference; a built-in list only by its filter (layout, grouping and fields are
@@ -452,7 +460,11 @@ function ItemsList({ preset, project, view }: ItemsListProps) {
 
   /* --------------------------------------------------------------------- the actions */
 
-  const setLayout = (layout: Display['layout']) => setState({ ...state, display: { ...state.display, layout } });
+  const setLayout = (layout: Display['layout']) => {
+    // remembered, never in the URL: the base takes it on the next render, a shared `?layout=` goes
+    remember(layoutKey, layout);
+    setState({ ...state, display: { ...state.display, layout: base.display.layout } });
+  };
   const setLayoutRef = useRef(setLayout);
   useLayoutEffect(() => {
     setLayoutRef.current = setLayout;

@@ -12,7 +12,6 @@ import { Chip } from '@/components/ui/Chip';
 import { Select } from '@/components/ui/Select';
 import { StatusIcon } from '@/components/ui/StatusIcon';
 import { statesInOrder } from '@/domain/workflow';
-import { useAutomations } from '@/hooks/automations';
 import { useWorkflows } from '@/hooks/workflows';
 import { usePermissions } from '@/lib/permissions';
 import type { Workflow as WorkflowRecord } from '@/types';
@@ -59,7 +58,6 @@ function WorkflowSummary({ workflow, headingRef }: { workflow: WorkflowRecord; h
 export function Workflow({ project, canManage }: SectionProps) {
   const workflows = useWorkflows();
   const items = useProjectItems(project.id);
-  const automations = useAutomations(project.id);
   const { can, reason } = usePermissions();
   const [target, setTarget] = useState<string | null>(null);
   // the question as it was when it opened; `asking` shows or hides it
@@ -93,7 +91,6 @@ export function Workflow({ project, canManage }: SectionProps) {
       from: current!,
       to: next,
       counts: countByState(items.data.items),
-      autoClose: automations.data?.items.find((entry) => entry.key === 'auto_close' && entry.enabled),
     });
     returnTo.current = trigger.current;
     setAsking(true);

@@ -1,25 +1,24 @@
 /*
- * Settings → Automations (spec 4.13): four switches with their parameters. A switch applies at once; the days of
- * Auto-Archive and Auto-Close apply when the field is left or on Enter. Automations act as the default bot, keep to the
- * allowed transitions and appear in the history with their reason. Auto-Close needs a Canceled status in the project's
- * workflow; without one its switch stays off and says why.
+ * Organisation → Automatisierungen (spec 4.13, WEBU-73/76: one switch each for every project, no longer per project):
+ * five switches with their days. A switch applies at once; the days of Auto-Archive and Auto-Close apply when the field
+ * is left or on Enter. Automations act as the default bot, keep to the allowed transitions and appear in the history with
+ * their reason. Auto-Close moves into the first Canceled status of each project's workflow and leaves a project without
+ * one alone. Members read.
  */
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Banner } from '@/components/ui/Banner';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { StatusIcon } from '@/components/ui/StatusIcon';
 import { Switch } from '@/components/ui/Switch';
 import { toast } from '@/components/ui/toast';
 import { useAutomations, useSaveAutomation } from '@/hooks/automations';
-import { useWorkflows } from '@/hooks/workflows';
 import { notifyError } from '@/lib/errors';
-import type { Automation, AutomationKey, Workflow } from '@/types';
-import { cancelTargets, parseDays, skippedByAutoClose } from './automationRules';
-import { fieldErrors } from './form';
-import type { SectionProps } from './sectionProps';
-import { RuledList, RuledRow, SettingsCard, SettingsError, SettingsSkeleton } from './SettingsParts';
+import type { Automation, AutomationKey } from '@/types';
+import { fieldErrors } from '../project/form';
+import { RuledList, RuledRow, SettingsCard, SettingsError, SettingsSkeleton } from '../project/SettingsParts';
+import { ReadOnlyNotice } from './access';
+import { parseDays } from './automationRules';
+import { SectionHeader } from './parts';
+import type { SectionProps } from './sections';
 
 interface Definition {
   key: AutomationKey;
@@ -31,13 +30,13 @@ const DEFINITIONS: Definition[] = [
   {
     key: 'auto_archive',
     title: 'Auto-Archiv',
-    description: 'Archiviert Items, die seit der eingestellten Zeit geschlossen sind. Läuft täglich.',
+    description: 'Archiviert Items, die seit der eingestellten Zeit geschlossen sind. Läuft jede Nacht, ohne jemanden zu benachrichtigen.',
   },
   {
     key: 'auto_close',
     title: 'Auto-Close',
     description:
-      'Setzt Items in Backlog oder Todo, die lange nicht geändert wurden, auf einen Canceled-Status und schreibt einen Kommentar dazu. Ist der Übergang nicht erlaubt, überspringt Auto-Close das Item. Läuft täglich.',
+      'Setzt Items in Backlog oder Todo, die lange nicht geändert wurden, in den ersten Canceled-Status des Workflows ihres Projekts und schreibt einen Kommentar dazu. Ein Projekt ohne Canceled-Status und Items, deren Übergang nicht erlaubt ist, übergeht Auto-Close. Läuft jede Nacht, ohne jemanden zu benachrichtigen.',
   },
   {
     key: 'close_parent',
@@ -50,32 +49,32 @@ const DEFINITIONS: Definition[] = [
     title: 'Assignee beim Start',
     description: 'Startet eine Person ein Item ohne Assignee, wird sie Assignee. Bots lösen das nicht aus.',
   },
+  {
+    key: 'link_references',
+    title: 'Erwähnte Items verknüpfen',
+    description: 'Nennt ein Text eines Items (Beschreibung, Kommentar) ein anderes Item per #, entsteht eine Relation „verwandt mit“. Standardmäßig an.',
+  },
 ];
 
 const DEFAULT_DAYS: Partial<Record<AutomationKey, number>> = { auto_archive: 30, auto_close: 90 };
-const DAYS_TEXT = 'Die Tage sind eine ganze Zahl ab 1.';
+const DAYS_TEXT = 'Die Tage sind eine ganze Zahl von 1 bis 3650.';
 
-/** "Backlog", "Backlog und Todo", "A, B und C". */
-const listOf = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : (names[0] ?? ''));
+export default function Automations({ readOnlyReason }: SectionProps) {
+  return (
+    <>
+      <SectionHeader title="Automatisierungen" description="Gelten für jedes Projekt der Organisation." />
+      {readOnlyReason && <ReadOnlyNotice reason={readOnlyReason} />}
+      <AutomationList canManage={readOnlyReason === null} />
+    </>
+  );
+}
 
-export function Automations({ project, canManage }: SectionProps) {
-  const automations = useAutomations(project.id);
-  const workflows = useWorkflows();
+function AutomationList({ canManage }: { canManage: boolean }) {
+  const automations = useAutomations();
 
-  if (automations.isPending || workflows.isPending) return <SettingsSkeleton rows={4} label="Automatisierungen werden geladen …" />;
-  const workflow = workflows.data?.items.find((entry) => entry.id === project.workflow_id);
-  if (automations.isError || workflows.isError || !workflow) {
-    return (
-      <SettingsError
-        title="Die Automatisierungen konnten nicht geladen werden"
-        error={automations.error ?? workflows.error}
-        retrying={automations.isFetching || workflows.isFetching}
-        onRetry={() => {
-          void automations.refetch();
-          void workflows.refetch();
-        }}
-      />
-    );
+  if (automations.isPending) return <SettingsSkeleton rows={5} label="Automatisierungen werden geladen …" />;
+  if (automations.isError) {
+    return <SettingsError title="Die Automatisierungen konnten nicht geladen werden" error={automations.error} retrying={automations.isFetching} onRetry={() => void automations.refetch()} />;
   }
 
   return (
@@ -91,9 +90,8 @@ export function Automations({ project, canManage }: SectionProps) {
             <AutomationRow
               key={definition.key}
               definition={definition}
-              workflow={workflow}
               canManage={canManage}
-              automation={stored ?? { id: '', project_id: project.id, key: definition.key, enabled: false, settings: {} }}
+              automation={stored ?? { id: '', key: definition.key, enabled: definition.key === 'link_references', settings: {} }}
             />
           );
         })}
@@ -104,27 +102,21 @@ export function Automations({ project, canManage }: SectionProps) {
 
 type RowProps = {
   definition: Definition;
-  workflow: Workflow;
   canManage: boolean;
   automation: Automation;
 };
 
-function AutomationRow({ definition, workflow, canManage, automation }: RowProps) {
+function AutomationRow({ definition, canManage, automation }: RowProps) {
   const descriptionId = useId();
   const save = useSaveAutomation();
   const { key, title } = definition;
   const settings = automation.settings;
 
-  const canceled = cancelTargets(workflow);
-  // Auto-Close cannot work, and so is shown off, in a workflow without a Canceled status
-  const unusable = key === 'auto_close' && canceled.length === 0;
-  const target = canceled.find((state) => state.id === settings.state_id) ?? canceled[0];
-
   // what the switch shows while the call runs: the new state at once
-  const enabled = !unusable && (save.isPending && save.variables ? save.variables.enabled : automation.enabled);
+  const enabled = (save.isPending && save.variables ? save.variables.enabled : automation.enabled);
 
   const [typedDays, setTypedDays] = useState<string | null>(null);
-  const [problems, setProblems] = useState<{ days?: string; state?: string }>({});
+  const [problems, setProblems] = useState<{ days?: string }>({});
   // The days on their way to the server. Enter commits, and the blur that follows it (Tab, a click away) commits the same
   // text again while the first save has not come back: that second one is the same commit, not a second save and toast.
   const committing = useRef<number | null>(null);
@@ -132,14 +124,13 @@ function AutomationRow({ definition, workflow, canManage, automation }: RowProps
   const shownDays = typedDays ?? String(savedDays ?? '');
 
   /** Saves the automation with a change; true when the server took it. */
-  async function persist(change: { enabled?: boolean; days?: number; state_id?: string }, done: string): Promise<boolean> {
+  async function persist(change: { enabled?: boolean; days?: number }, done: string): Promise<boolean> {
     const next: Automation = {
       ...automation,
       enabled: change.enabled ?? automation.enabled,
       settings: {
         ...settings,
         ...(savedDays !== undefined || change.days !== undefined ? { days: change.days ?? savedDays } : {}),
-        ...(key === 'auto_close' ? { state_id: change.state_id ?? target?.id } : {}),
       },
     };
     try {
@@ -149,7 +140,7 @@ function AutomationRow({ definition, workflow, canManage, automation }: RowProps
       return true;
     } catch (error) {
       const fields = fieldErrors(error);
-      if (fields['settings.days'] || fields['settings.state_id']) setProblems({ days: fields['settings.days'], state: fields['settings.state_id'] });
+      if (fields['settings.days']) setProblems({ days: fields['settings.days'] });
       else notifyError(`${title} nicht gespeichert`, error, () => void persist(change, done));
       return false;
     }
@@ -184,8 +175,6 @@ function AutomationRow({ definition, workflow, canManage, automation }: RowProps
     void commitDays();
   }
 
-  const skipped = key === 'auto_close' && enabled && target ? skippedByAutoClose(workflow, target.id) : [];
-
   return (
     <RuledRow className="flex flex-col gap-3">
       <div className="flex items-start gap-4">
@@ -201,15 +190,12 @@ function AutomationRow({ definition, workflow, canManage, automation }: RowProps
           className="min-w-11 justify-center md:min-w-0"
           aria-describedby={descriptionId}
           checked={enabled}
-          disabled={!canManage || unusable}
+          disabled={!canManage}
           onCheckedChange={(on) => void persist({ enabled: on }, `${title} ${on ? 'eingeschaltet' : 'ausgeschaltet'}`)}
         />
       </div>
-      {unusable && (
-        <p className="max-w-[65ch] text-ui text-pretty text-muted">{`Der Workflow „${workflow.name}“ hat keinen Status der Kategorie Canceled. Org-Admins können einen ergänzen; bis dahin bleibt Auto-Close aus.`}</p>
-      )}
       {enabled && (key === 'auto_archive' || key === 'auto_close') && (
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid items-start gap-4 md:max-w-sm">
           <Input
             label={key === 'auto_archive' ? 'Tage nach dem Schließen' : 'Tage ohne Änderung'}
             hint={key === 'auto_archive' ? 'So lange bleibt ein Item geschlossen, bevor es archiviert wird.' : 'So lange darf ein Item in Backlog oder Todo ruhen.'}
@@ -228,23 +214,7 @@ function AutomationRow({ definition, workflow, canManage, automation }: RowProps
             onBlur={() => void commitDays()}
             onKeyDown={onDaysKeyDown}
           />
-          {key === 'auto_close' && (
-            <Select
-              label="Canceled-Status"
-              hint="Dorthin setzt Auto-Close die Items."
-              disabled={!canManage}
-              value={target?.id ?? null}
-              error={problems.state}
-              options={canceled.map((state) => ({ value: state.id, label: state.name, icon: <StatusIcon icon={state.icon} category={state.category} label={state.name} aria-hidden="true" /> }))}
-              onValueChange={(next) => next && void persist({ state_id: next }, `${title} gespeichert`)}
-            />
-          )}
         </div>
-      )}
-      {skipped.length > 0 && target && (
-        <Banner role="status" title={`Auto-Close überspringt Items in ${listOf(skipped.map((state) => state.name))}.`}>
-          {`„${workflow.name}“ erlaubt von dort keinen Übergang nach „${target.name}“. Wähle einen anderen Status oder erlaube den Übergang im Workflow.`}
-        </Banner>
       )}
     </RuledRow>
   );

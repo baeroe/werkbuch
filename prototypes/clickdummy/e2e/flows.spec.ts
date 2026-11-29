@@ -155,7 +155,7 @@ test('Flow 4: a comment with @ma, Enter and mod+enter mentions Mara', async ({ p
   await page.keyboard.press('ControlOrMeta+Enter');
 
   await expect(page.getByRole('status').filter({ hasText: 'Kommentar gesendet' })).toBeVisible();
-  const comment = page.getByRole('region', { name: 'Aktivität' }).getByRole('article', { name: 'Kommentar von Mara Lindqvist' }).last();
+  const comment = page.getByRole('region', { name: 'Aktivität' }).getByRole('article', { name: 'Kommentar von Mara Lindqvist' }).first();
   await expect(comment).toContainText('Bitte noch einmal prüfen, @mara');
   await expect(comment.locator('[data-type="mention"]')).toHaveText('@mara');
 });

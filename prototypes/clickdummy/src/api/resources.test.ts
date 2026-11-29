@@ -49,7 +49,6 @@ describe('projects and members', () => {
 
     expect(project).toMatchObject({ identifier: 'NEWS', lead_id: 'u_lene', workflow_id: 'wf_standard', default_type_id: 't_task' });
     expect(getDb().project_members.find((member) => member.project_id === project.id && member.user_id === 'u_lene')?.role).toBe('admin');
-    expect((await listAutomations(project.id)).items.every((automation) => !automation.enabled)).toBe(true);
     expect((await createWorkItem({ project_id: project.id, type_id: 't_task', title: 'Das erste Item' })).key).toBe('NEWS-1');
   });
 
@@ -484,19 +483,20 @@ describe('templates and automations', () => {
     }
   });
 
-  it('saveAutomation is for project admins and wants a Canceled state for auto-close', async () => {
-    asUser('u_jonas'); // member in WEB
-    const input = { project_id: 'p_web', key: 'auto_close', enabled: true, settings: { days: 60, state_id: 'std_cancelled' } } as const;
+  it('saveAutomation is for org admins and takes days from 1 to 3650 (WEBU-73)', async () => {
+    asUser('u_ida'); // admin in WEB, member of the organization
+    const input = { key: 'auto_close', enabled: false, settings: { days: 60 } } as const;
     expect((await failure(saveAutomation(input))).status).toBe(403);
 
-    asUser('u_ida'); // admin in WEB
-    expect((await failure(saveAutomation({ ...input, settings: { days: 60, state_id: 'std_done' } }))).errors?.['settings.state_id']).toBeTruthy();
-    expect((await failure(saveAutomation({ ...input, settings: { days: 0, state_id: 'std_cancelled' } }))).errors?.['settings.days']).toBeTruthy();
-    expect((await saveAutomation(input)).enabled).toBe(true);
-    expect((await listAutomations('p_web')).items.filter((automation) => automation.enabled).map((automation) => automation.key).sort()).toEqual([
+    asUser('u_mara'); // org admin
+    expect((await failure(saveAutomation({ ...input, settings: { days: 0 } }))).errors?.['settings.days']).toBeTruthy();
+    expect((await failure(saveAutomation({ ...input, settings: { days: 3651 } }))).errors?.['settings.days']).toBeTruthy();
+    expect((await saveAutomation(input)).settings).toEqual({ days: 60 });
+    expect((await listAutomations()).items.filter((automation) => automation.enabled).map((automation) => automation.key).sort()).toEqual([
       'assign_on_start',
       'auto_archive',
-      'auto_close',
+      'close_parent',
+      'link_references',
     ]);
   });
 });

@@ -264,7 +264,7 @@ describe('the epic on the cards of child items', () => {
     router.dispose();
   });
 
-  it('a click on the epic or on the tab opens the preview, as a click anywhere on the card does', async () => {
+  it('a click on the epic opens the preview, a click on the tab copies the key (WEBU-41)', async () => {
     const router = renderAt('/projects/WEB?layout=board');
     await screen.findByRole('region', { name: 'In Progress' });
 
@@ -272,8 +272,11 @@ describe('the epic on the cards of child items', () => {
     expect(useUiStore.getState().peekItemId).toBe('wi_web_42');
 
     act(() => useUiStore.getState().openPeek(null));
-    fireEvent.click(cardIn('In Progress', 'WEB-41').querySelector('[data-tab-row] [data-tone]')!);
-    expect(useUiStore.getState().peekItemId).toBe('wi_web_41');
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    fireEvent.click(within(cardIn('In Progress', 'WEB-41')).getByRole('button', { name: 'WEB-41 kopieren' }));
+    expect(writeText).toHaveBeenCalledWith('WEB-41');
+    expect(useUiStore.getState().peekItemId).toBeNull();
     router.dispose();
   });
 

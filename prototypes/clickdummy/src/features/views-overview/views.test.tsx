@@ -46,7 +46,7 @@ const rowOf = (name: string) => screen.getByRole('link', { name }).closest('li')
 const toastTitles = () => currentToasts().map((item) => item.title);
 
 describe('the list', () => {
-  it('shows every team view with its creator and layout', async () => {
+  it('shows every team view with its creator, without a layout (WEBU-68)', async () => {
     renderViews();
     await loaded();
 
@@ -54,10 +54,7 @@ describe('the list', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(6);
     const nordlicht = rowOf('Studio Nordlicht');
     expect(within(nordlicht).getByText('Theo Okafor')).toBeTruthy();
-    expect(within(nordlicht).getByText('Tabelle')).toBeTruthy();
-    expect(within(rowOf('Roadmap')).getByText('Timeline')).toBeTruthy();
-    expect(within(rowOf('Bugs in Produktion')).getByText('Board')).toBeTruthy();
-    expect(within(rowOf('Fällig diese Woche')).getByText('Liste')).toBeTruthy();
+    expect(within(nordlicht).queryByText('Tabelle')).toBeNull();
   });
 
   it('leads to the view on a click on its name', async () => {
@@ -302,12 +299,12 @@ describe('a new view', () => {
     await user.click(screen.getByRole('button', { name: /Neue View/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Neue View' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Kundenanfragen');
-    await user.click(within(dialog).getByRole('button', { name: 'Board' }));
+    expect(within(dialog).queryByRole('button', { name: 'Board' })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'View anlegen' }));
 
     const created = (await listViews()).items.find((view) => view.name === 'Kundenanfragen')!;
     expect(created.created_by).toBe('u_mara');
-    expect(created.display.layout).toBe('board');
+    expect(created.display.group_by).toBe('state');
     expect(created.filter).toEqual({ version: 1, conditions: [] });
     await waitFor(() => expect(router.state.location.pathname).toBe(`/views/${created.id}`));
     expect(toastTitles()).toContain('„Kundenanfragen“ angelegt');
@@ -352,7 +349,7 @@ describe('a new view', () => {
 });
 
 describe('editing', () => {
-  it('changes the name and the layout of a view and leaves its filter and its creator alone', async () => {
+  it('changes the name of a view and leaves its filter, its display and its creator alone', async () => {
     const user = userEvent.setup();
     renderViews();
     await loaded();
@@ -364,13 +361,12 @@ describe('editing', () => {
     expect(name.value).toBe('Blockiert');
     await user.clear(name);
     await user.type(name, 'Festgefahren');
-    await user.click(within(dialog).getByRole('button', { name: 'Board' }));
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByRole('link', { name: 'Festgefahren' })).toBeTruthy();
     const after = (await listViews()).items.find((view) => view.id === 'v_blocked')!;
     expect(after.name).toBe('Festgefahren');
-    expect(after.display.layout).toBe('board');
+    expect(after.display).toEqual(before.display);
     expect(after.filter).toEqual(before.filter);
     expect(after.created_by).toBe(before.created_by);
     expect(toastTitles()).toContain('„Festgefahren“ gespeichert');

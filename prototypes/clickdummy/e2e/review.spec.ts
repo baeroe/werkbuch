@@ -84,8 +84,8 @@ test('starts on its hash routes with localStorage refused; navigation, palette, 
   await page.goto('/');
   await expect(page).toHaveURL(/#\/my-items$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Meine Items' })).toBeVisible();
-  // the seed, in memory
-  await expect(page.getByRole('list', { name: 'Items' }).getByRole('listitem').first()).toBeVisible();
+  // the seed, in memory: Meine Items opens as a board (WEBU-47)
+  await expect(page.locator('[data-board-list] li').first()).toBeVisible();
   await expectOwnFonts(page);
 
   // the palette and a route in the hash
@@ -140,7 +140,7 @@ test('runs in a sandboxed frame without an origin of its own', async ({ page }) 
   const frame = page.frameLocator('iframe');
   await expect(frame.getByRole('heading', { level: 1, name: 'Meine Items' })).toBeVisible();
   // localStorage throws in there; the seed lives in memory
-  await expect(frame.getByRole('list', { name: 'Items' }).getByRole('listitem').first()).toBeVisible();
+  await expect(frame.locator('[data-board-list] li').first()).toBeVisible();
 
   await frame.getByRole('navigation', { name: 'Seitenleiste' }).getByRole('link', { name: /^Inbox/ }).click();
   await expect(frame.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
@@ -173,6 +173,6 @@ test('runs in a sandboxed frame without an origin of its own', async ({ page }) 
   await page.keyboard.type('Im Frame ohne Speicher geschrieben');
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(frame.getByRole('status').filter({ hasText: 'Kommentar gesendet' })).toBeVisible();
-  const comment = frame.getByRole('region', { name: 'Aktivität' }).getByRole('article', { name: 'Kommentar von Mara Lindqvist' }).last();
+  const comment = frame.getByRole('region', { name: 'Aktivität' }).getByRole('article', { name: 'Kommentar von Mara Lindqvist' }).first();
   await expect(comment).toContainText('Im Frame ohne Speicher geschrieben');
 });

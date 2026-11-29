@@ -11,6 +11,8 @@ type IndexCardProps = ComponentProps<'article'> & {
   tabLabel: string;
   /** What stands before the tab in its row, e.g. the epic of a child item: it gives way first, the tab never truncates. */
   tabPrefix?: ReactNode;
+  /** Wraps the tab, e.g. in a button that copies the key (WEBU-41). */
+  wrapTab?: (tab: ReactNode) => ReactNode;
   /** Stronger edge and elevation 2; the content marks the title with the highlighter (class "hl"). */
   selected?: boolean;
   /** Being dragged: lifted 6 px, 102 %, tilted −2° with the drag elevation; springs back when dropped. */
@@ -21,7 +23,7 @@ type IndexCardProps = ComponentProps<'article'> & {
  * Index card: white, 1 px line, elevation 1 and a real tab at the top left that covers the card's edge.
  * The space for the tab is part of the card (top margin).
  */
-export function IndexCard({ tone, icon, tabLabel, tabPrefix, selected = false, lifted = false, className, children, ...rest }: IndexCardProps) {
+export function IndexCard({ tone, icon, tabLabel, tabPrefix, wrapTab = (tab) => tab, selected = false, lifted = false, className, children, ...rest }: IndexCardProps) {
   return (
     <article
       data-tone={tone}
@@ -41,7 +43,7 @@ export function IndexCard({ tone, icon, tabLabel, tabPrefix, selected = false, l
     >
       <span data-tab-row="" className="absolute bottom-full left-3 flex max-w-[calc(100%-1.5rem)] items-center">
         {tabPrefix}
-        <TypeTab tone={tone} icon={icon} label={tabLabel} size="sm" className="shrink-0" />
+        {wrapTab(<TypeTab tone={tone} icon={icon} label={tabLabel} size="sm" className="shrink-0" />)}
       </span>
       {children}
     </article>

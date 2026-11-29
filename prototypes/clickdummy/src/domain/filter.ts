@@ -86,7 +86,7 @@ export const CORE_FILTER_FIELDS = Object.keys(CORE_FIELDS) as CoreFilterField[];
 const PROPERTY_PREFIX = 'property:';
 
 /** What the engine compares against: a value, or a range of days. */
-type Operand = { kind: 'range'; from: string; to: string } | { kind: 'value'; value: string | number | boolean };
+type Operand = { kind: 'range'; from: string; to: string } | { kind: 'value'; value: string | number | boolean } | { kind: 'none' };
 
 const RELATIVE = /^([+-]?)(\d{1,5})([dw])$/;
 
@@ -110,6 +110,9 @@ function toOperand(raw: unknown, ctx: FilterContext): Operand | null {
     switch (raw) {
       case 'me':
         return { kind: 'value', value: ctx.me };
+      // "Nicht zugewiesen", "Ohne Label" (WEBU-43): no value at all; the priority "none" is a value of its own
+      case 'none':
+        return { kind: 'none' };
       case 'today':
         return dayRange(ctx.today);
       case 'this_week': {
@@ -138,6 +141,7 @@ function toOperands(value: unknown, ctx: FilterContext): Operand[] {
 
 function equalsOperand(actual: unknown, operand: Operand): boolean {
   if (operand.kind === 'range') return typeof actual === 'string' && actual >= operand.from && actual <= operand.to;
+  if (operand.kind === 'none') return actual === null || actual === undefined || actual === 'none';
   // an unset checkbox reads as "no"
   if (typeof operand.value === 'boolean') return (actual ?? false) === operand.value;
   return actual === operand.value;
@@ -145,7 +149,7 @@ function equalsOperand(actual: unknown, operand: Operand): boolean {
 
 /** Whether the field's value, or any of its values for a list, equals one of the operands. */
 function matchesAny(actual: unknown, operands: Operand[]): boolean {
-  const actuals = Array.isArray(actual) ? actual : [actual];
+  const actuals = Array.isArray(actual) ? (actual.length === 0 ? [null] : actual) : [actual];
   return operands.some((operand) => actuals.some((value) => equalsOperand(value, operand)));
 }
 
@@ -160,6 +164,7 @@ function order(actual: unknown, bound: string | number): number | null {
 function edge(operand: Operand | null, side: 'low' | 'high'): string | number | null {
   if (operand === null) return null;
   if (operand.kind === 'range') return side === 'low' ? operand.from : operand.to;
+  if (operand.kind === 'none') return null;
   return typeof operand.value === 'boolean' ? null : operand.value;
 }
 

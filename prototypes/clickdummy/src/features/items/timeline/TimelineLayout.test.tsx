@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe('the timeline', () => {
   it('shows only the epics, grouped by project', async () => {
-    const router = renderAt('/views/v_roadmap');
+    const router = renderAt('/views/v_roadmap?layout=timeline');
     expect(within(await screen.findByRole('region', { name: 'Website-Relaunch' })).getByRole('group', { name: /^WEB-30 Relaunch Phase 1, 01\.10\.2026 bis 15\.11\.2026/ })).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Kunden-App' })).getByRole('group', { name: /^APP-5 / })).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Infrastruktur' })).getByRole('group', { name: /^OPS-3 / })).toBeTruthy();
@@ -53,7 +53,7 @@ describe('the timeline', () => {
   });
 
   it('moves the selected epic by one unit with ⇧→ and saves both dates', async () => {
-    const router = renderAt('/views/v_roadmap');
+    const router = renderAt('/views/v_roadmap?layout=timeline');
     const row = await epic('WEB-30');
     act(() => row.focus());
 
@@ -64,7 +64,7 @@ describe('the timeline', () => {
   });
 
   it('changes the duration of the selected epic with ⌥→ and ⌥←', async () => {
-    const router = renderAt('/views/v_roadmap');
+    const router = renderAt('/views/v_roadmap?layout=timeline');
     const row = await epic('WEB-30');
     act(() => row.focus());
 
@@ -76,7 +76,7 @@ describe('the timeline', () => {
   });
 
   it('moves by a day at week zoom', async () => {
-    const router = renderAt('/views/v_roadmap');
+    const router = renderAt('/views/v_roadmap?layout=timeline');
     const row = await epic('APP-5');
     fireEvent.click(screen.getByRole('button', { name: 'Woche' }));
     // the zoom is part of the address
@@ -89,7 +89,7 @@ describe('the timeline', () => {
   });
 
   it('opens at the zoom the address names', async () => {
-    const router = renderAt('/views/v_roadmap?zoom=quarter');
+    const router = renderAt('/views/v_roadmap?layout=timeline&zoom=quarter');
     await epic('WEB-30');
     expect(screen.getByRole('button', { name: 'Quartal' }).getAttribute('aria-pressed')).toBe('true');
     router.dispose();
@@ -97,7 +97,7 @@ describe('the timeline', () => {
 
   it('lists epics without dates under "Ohne Datum" and plans one from today', async () => {
     const planned = await createWorkItem({ project_id: 'p_web', type_id: 't_epic', title: 'Journal und Blog' });
-    const router = renderAt('/views/v_roadmap');
+    const router = renderAt('/views/v_roadmap?layout=timeline');
     const aside = await screen.findByRole('complementary', { name: 'Ohne Datum' });
     expect(within(aside).getByRole('group', { name: new RegExp(`^${planned.key} Journal und Blog`) })).toBeTruthy();
 
@@ -112,7 +112,7 @@ describe('the timeline', () => {
 
   it('keeps the dates of a viewer and says why', async () => {
     asUser('u_theo');
-    const router = renderAt('/views/v_roadmap');
+    const router = renderAt('/views/v_roadmap?layout=timeline');
     const row = await epic('WEB-30');
     act(() => row.focus());
 
