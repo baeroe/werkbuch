@@ -122,11 +122,10 @@ type LinkedItemProps = {
 };
 
 /**
- * Another item in one line: its status, key and title as a link that opens it where the detail is (the preview shows
- * it, the page goes to its page; a click with a modifier key leaves the browser to open the page).
+ * Another item in one line: its status, key and title as a link that opens it in the preview, on the page as well as in
+ * the preview (WEBU-82); a click with a modifier key leaves the browser to open the page.
  */
 export function LinkedItem({ item, trailing }: LinkedItemProps) {
-  const { surface } = useDetail();
   const { workflow } = useItemWorkflow(item);
   const state = workflow?.states.find((entry) => entry.id === item.state_id);
   return (
@@ -138,7 +137,7 @@ export function LinkedItem({ item, trailing }: LinkedItemProps) {
       )}
       <ItemLink
         item={item}
-        onOpen={surface === 'peek' ? (id) => useUiStore.getState().openPeek(id) : undefined}
+        onOpen={(id) => useUiStore.getState().openPeek(id)}
         className="flex min-w-0 flex-1 items-center gap-2 text-ui text-ink after:rounded-ctl"
       >
         <ItemKey value={item.key} className="text-sm text-muted" />

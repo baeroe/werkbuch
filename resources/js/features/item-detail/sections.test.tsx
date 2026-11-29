@@ -1123,6 +1123,36 @@ describe('Relations', () => {
     ]);
   });
 
+  it('opens a child, a relation and a blocker of the page in the preview, and leaves a click with a modifier to the browser (WEBU-82)', async () => {
+    const user = userEvent.setup();
+    relations = { wi_web_47: [relation('rel_blocked', 'rt_blocks', 'inward', ops12), relation('rel_relates', 'rt_relates', 'inward', web50)] };
+    renderWith(<ItemPage itemKey="WEB-47" />);
+    const section = await screen.findByRole('region', { name: 'Relationen' });
+    const relationLink = await within(section).findByRole('link', { name: /WEB-50/ });
+    await user.click(relationLink);
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_50');
+    act(() => useUiStore.getState().openPeek(null));
+
+    // with a modifier the browser opens the page: no preview
+    fireEvent.click(relationLink, { ctrlKey: true });
+    expect(useUiStore.getState().peekItemId).toBeNull();
+
+    await screen.findByText('Blockiert, solange OPS-12 offen ist');
+    const blocker = (await screen.findAllByRole('link', { name: /OPS-12/ })).find((link) => !section.contains(link))!;
+    await user.click(blocker);
+    expect(useUiStore.getState().peekItemId).toBe('wi_ops_12');
+    act(() => useUiStore.getState().openPeek(null));
+  });
+
+  it('opens a child of the page in the preview (WEBU-82)', async () => {
+    const user = userEvent.setup();
+    renderWith(<ItemPage itemKey="WEB-30" />);
+    const children = await screen.findByRole('region', { name: 'Kinder' });
+    await user.click(await within(children).findByRole('link', { name: /WEB-48/ }));
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_48');
+    act(() => useUiStore.getState().openPeek(null));
+  });
+
   it('shows a hidden item without title and without remove', async () => {
     relations = { wi_web_47: [relation('rel_blocked', 'rt_blocks', 'inward', ops12), relation('rel_tests', 'rt_tests', 'inward', null)] };
     renderWith(<ItemPeek itemId="wi_web_47" />);

@@ -82,7 +82,7 @@ export function ItemBody({ detail, surface }: { detail: WorkItemDetail; surface:
       <ItemTitle item={item} />
       <DeletedNote itemId={item.id} projectId={item.project_id} />
       <ArchivedNote item={item} />
-      <BlockedHint item={item} variant="banner" onOpen={surface === 'peek' ? (id) => useUiStore.getState().openPeek(id) : undefined} className="mt-3" />
+      <BlockedHint item={item} variant="banner" onOpen={(id) => useUiStore.getState().openPeek(id)} className="mt-3" />
       <AgentNotice item={item} runs={runs} agent={detail.agent} links={detail.links ?? []} />
     </>
   );
