@@ -1,6 +1,6 @@
 ## Prüfen
 
-- Item, Kommentare und Bilder mit den Aufrufen lesen, die der Auftrag nennt (sein Teil „Before any work“): daran wird geprüft.
+- Item, Kommentare und Bilder mit den Aufrufen lesen, die der Auftrag nennt (sein Teil „Vor jeder Arbeit“): daran wird geprüft.
 - Unvoreingenommen prüfen: bekannt sind nur das Ziel des Items und der Pull Request, nicht wie er entstand.
 - Prüfen, dass die Änderung tut, was das Item verlangt, und nichts, was es nicht verlangt.
 - Auf Regressionen achten, auf fehlende Tests und Tests, die nur die Umsetzung spiegeln, auf Barrierefreiheit, Doku und die Abnahme des Items.
