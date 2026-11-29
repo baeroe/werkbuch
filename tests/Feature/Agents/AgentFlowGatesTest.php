@@ -120,12 +120,12 @@ it('decides nothing on the CI of a strand while its run that changes code is at 
     // the correction ends without a commit (A606): the approve of before merges nothing, the owner gets the item
     $correction = $claim($this);
     expect($correction['type'])->toBe('correction')->and(AgentRun::query()->findOrFail($correction['id'])->context['start_head'])->toBe($b);
-    $finish($this, $correction, ['summary' => 'Nothing to change here.']);
+    $finish($this, $correction, ['summary' => 'Nothing to change here.', 'text' => 'Nothing to change here. What I need: a decision.']);
     $thread = AgentThread::query()->sole();
     expect($this->github->merges)->toBe([])->and($thread->merge_sha)->toBeNull()
         ->and($thread->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'no_change'])
         ->and($item->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['Todo'], 'assignee_id' => $this->mara->id])
-        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('No change')->toContain('Nothing to change here.')
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('No change')->toContain('What I need: a decision.')
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->run_id)->toBe($correction['id'])
         ->and($heads('review'))->toBe([$b])->and($claim($this))->toBeNull();
 });

@@ -666,8 +666,9 @@ func (x *Executor) complete(ctx context.Context, res *protocol.Result, run proto
 			res.Outcome = &out
 		}
 		if answer != "" {
-			summary := adapters.Cut(answer, protocol.SummaryMax)
-			res.Summary = &summary
+			// the full answer becomes the comment at the item (blocked, no change, no repo), the summary is for lists (WEBU-89)
+			summary, text := adapters.Cut(answer, protocol.SummaryMax), adapters.Cut(answer, protocol.TextMax)
+			res.Summary, res.Text = &summary, &text
 		}
 		if head := x.Git.Head(ctx, ws); head != "" && head != ws.StartHead {
 			res.Commit = &head

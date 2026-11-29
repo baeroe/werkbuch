@@ -54,6 +54,17 @@ it('comments, moves the item to Pending, gives it to the owner and pauses the st
         ->and(AgentRun::query()->count())->toBe(1);
 });
 
+it('comments the full answer of a runner that sends it, beyond the summary of 2 000 characters (WEBU-89)', function () {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    UpdateWorkItem::run(actor($this->mara), $item, ['assignee_id' => $this->kira->id]);
+    $run = AgentRun::query()->sole();
+    $answer = str_repeat('Tried a lot. ', 400).'What I need: access to the staging database.';
+    $run->forceFill(['status' => 'succeeded', 'result' => ['outcome' => 'blocked', 'summary' => mb_substr($answer, 0, 1999).'…', 'text' => $answer]])->save();
+
+    expect(HandleRunResult::run(actor($this->kira), $run))->toBe('blocked')
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('What I need: access to the staging database.');
+});
+
 it('goes on with the next child of an epic and does not make the epic ready while a child waits', function () use ($finishBlocked) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
     $first = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);

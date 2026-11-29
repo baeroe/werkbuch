@@ -591,3 +591,18 @@ func TestTheRunEndsWithTheFirstResult(t *testing.T) {
 		t.Fatal("background tasks are not switched off for claude")
 	}
 }
+
+func TestCodeRunSendsTheFullAnswer(t *testing.T) {
+	w := newWorld(t)
+	run := w.run("01long", protocol.Task, "longanswer please")
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatalf("status %q\n%s", status, w.log.String())
+	}
+	res := w.fake.State(run.ID).Result
+	if res.Text == nil || len(*res.Text) != 5001 || !strings.HasSuffix(*res.Text, "What I need") {
+		t.Fatalf("text %v", res.Text)
+	}
+	if res.Summary == nil || len([]rune(*res.Summary)) > protocol.SummaryMax || strings.Contains(*res.Summary, "What I need") {
+		t.Fatalf("summary %v", res.Summary)
+	}
+}
