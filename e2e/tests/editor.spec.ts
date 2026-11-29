@@ -41,6 +41,9 @@ async function framed(element: Locator): Promise<boolean> {
   });
 }
 
+/** How long a read of the stored description may wait: the single-threaded `php artisan serve` of the CI can hold a request for over 10 s. */
+const SAVED = { timeout: 20_000 };
+
 /** The Markdown of an item's description as the server holds it. */
 async function storedDescription(page: Page, id: string): Promise<string | null> {
   const response = await api(page, 'GET', `/api/v1/work-items/${id}`);
@@ -63,7 +66,7 @@ test('pastes an image into the description and shows it after a reload', async (
     }, PIXEL);
     await expect(section.getByRole('img', { name: 'plakat.png' })).toBeVisible();
     // the description saves the image node: the attachment's id, never a path
-    await expect.poll(() => storedDescription(page, item.id)).toMatch(/!\[plakat\.png\]\(attachment:[0-9a-z]{26}\)/);
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toMatch(/!\[plakat\.png\]\(attachment:[0-9a-z]{26}\)/);
 
     await page.reload();
     const image = page.getByRole('region', { name: tr('en', 'items.detail.description.title') }).getByRole('img', { name: 'plakat.png' });
@@ -90,7 +93,7 @@ test('chooses a file over / and downloads it', async ({ page }) => {
 
     const link = section.getByRole('link', { name: 'notizen.txt' });
     await expect(link).toBeVisible();
-    await expect.poll(() => storedDescription(page, item.id)).toMatch(/\[notizen\.txt\]\(attachment:[0-9a-z]{26}\)/);
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toMatch(/\[notizen\.txt\]\(attachment:[0-9a-z]{26}\)/);
 
     const download = page.waitForEvent('download');
     await link.click();
@@ -118,7 +121,7 @@ test('highlights code typed after ``` and a language', async ({ page }) => {
     await expect(code.locator('.hljs-keyword', { hasText: 'const' })).toBeVisible();
     await expect(code.locator('.hljs-number', { hasText: '42' })).toBeVisible();
     // the highlighting is decoration only: the server stores the text and the language
-    await expect.poll(() => storedDescription(page, item.id)).toBe('```typescript\nconst answer = 42;\n```');
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toBe('```typescript\nconst answer = 42;\n```');
   } finally {
     await page.goto('/my-items');
     await removeE2eProject(page, identifier);
@@ -150,7 +153,7 @@ test('mentions over @ and refers over #', async ({ page }) => {
     await expect(section.locator('.rt-mention')).toHaveText('@mara');
     await expect(section.locator('.rt-ref')).toContainText(target.key);
     // Markdown names the handle and the key the item has now
-    await expect.poll(() => storedDescription(page, item.id)).toMatch(new RegExp(`^Bitte @mara prüfen, siehe ${target.key}\\s*$`));
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toMatch(new RegExp(`^Bitte @mara prüfen, siehe ${target.key}\\s*$`));
   } finally {
     await page.goto('/my-items');
     await removeE2eProject(page, identifier);
@@ -179,7 +182,7 @@ test('refers to a wiki page with # in a description', async ({ page }) => {
     await expect(section.locator('.rt-ref')).toHaveText(`E2E Leuchtfeuer ${searchToken()}`);
     await expect(section.locator('a.rt-ref')).toHaveAttribute('tabindex', '-1');
     // the stored text names the page by its id; its Markdown carries the title the page has now
-    await expect.poll(() => storedDescription(page, item.id)).toMatch(new RegExp(`^Mehr dazu in \\[E2E Leuchtfeuer ${searchToken()}\\]\\(page:${target.id}\\)\\s*$`));
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toMatch(new RegExp(`^Mehr dazu in \\[E2E Leuchtfeuer ${searchToken()}\\]\\(page:${target.id}\\)\\s*$`));
 
     // read where no one edits (a comment): a link into the wiki of the project
     await editor.blur();
@@ -281,7 +284,7 @@ test('opens a reference in a description with a click, in a new tab with a modif
     await tab.close();
     await expect(preview).toHaveCount(0);
     // the description is as it was
-    await expect.poll(() => storedDescription(page, item.id)).toBe(`${target.key} first`);
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toBe(`${target.key} first`);
   } finally {
     await page.goto('/my-items');
     await removeE2eProject(page, identifier);
@@ -394,7 +397,7 @@ test('shows a pasted image large with Enter and edits its alternative text from 
     await expect(alt).toHaveCount(0);
     const described = section.getByRole('img', { name: 'Lageplan mit Zufahrt' });
     await expect(described).toBeVisible();
-    await expect.poll(() => storedDescription(page, item.id)).toMatch(/!\[Lageplan mit Zufahrt\]\(attachment:[0-9a-z]{26}\)/);
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toMatch(/!\[Lageplan mit Zufahrt\]\(attachment:[0-9a-z]{26}\)/);
     // still selected after the alternative text, the frame goes once the selection moves on
     await expect.poll(() => framed(described)).toBe(true);
     await page.keyboard.press('ArrowUp');
