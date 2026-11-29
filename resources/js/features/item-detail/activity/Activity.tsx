@@ -18,7 +18,8 @@
  * - Changes by the same account, made the same way for the same reason within five minutes, read as one line
  *   (`buildTimeline`, which reads oldest first and is turned around to show); every field change reads as old → new
  *   (`phrasesOf`), a reason stands under its line.
- * - On the page the filter is part of the address (`?activity=changes`), so it can be linked; the preview keeps it.
+ * - The filter a person chooses holds for every item, page and preview (`filterMemory.ts`, WEBU-81). A link with
+ *   `?activity=changes` wins for its visit without being remembered; on such a page a choice stays in the address too.
  * - The lines wait for the catalogs they take their names from (people, labels, resolutions, types, properties); a
  *   catalog that fails to load leaves its names as gone ("ein gelöschtes Label").
  * - A failed load says why with "Erneut versuchen"; a reload that fails keeps what was loaded.
@@ -32,7 +33,7 @@ import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { useLabels, useResolutions } from '@/hooks/catalog';
-import { useAllUsers } from '@/hooks/users';
+import { useAllUsers, useCurrentUser } from '@/hooks/users';
 import { useProperties } from '@/hooks/properties';
 import { useActivity } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
@@ -45,13 +46,12 @@ import { CommentComposer } from '../comments/CommentComposer';
 import { Section, useDetail } from '../shared';
 import { EventLine } from './EventLine';
 import type { PhraseContext } from './phrases';
+import { activityFilterKey, FILTERS, useRememberedActivityFilter, writeActivityFilter } from './filterMemory';
 import { buildTimeline, type ActivityFilter, type TimelineEntry } from './timeline';
 import { useReadingPlace } from './useReadingPlace';
 
 /** Lines the timeline shows at first and adds with every "Mehr laden". */
 export const SHOWN_LINES = 50;
-
-const FILTERS: ActivityFilter[] = ['all', 'comments', 'changes', 'runs'];
 
 const filterOf = (value: string | null): ActivityFilter => (FILTERS.includes(value as ActivityFilter) ? (value as ActivityFilter) : 'all');
 
@@ -63,14 +63,19 @@ function addressWith(url: string, filter: ActivityFilter): string {
   return `${address.pathname}${address.search}`;
 }
 
-/** The filter: on the page from the address, in the preview its own. */
+/** The filter: the one the person chose last, unless the address of the page brings one (a link). */
 function useFilter(): [ActivityFilter, (next: ActivityFilter) => void] {
   const { surface } = useDetail();
   const { url } = usePage();
-  const [own, setOwn] = useState<ActivityFilter>('all');
-  if (surface !== 'page') return [own, setOwn];
-  const linked = filterOf(new URL(url, window.location.origin).searchParams.get('activity'));
-  return [linked, (next) => router.replace({ url: addressWith(url, next), preserveState: true, preserveScroll: true })];
+  const key = activityFilterKey(useCurrentUser()?.id ?? '');
+  const remembered = useRememberedActivityFilter(key);
+  const linked = surface === 'page' ? new URL(url, window.location.origin).searchParams.get('activity') : null;
+  const choose = (next: ActivityFilter) => {
+    writeActivityFilter(key, next);
+    // the address keeps a filter only where a link brought one: the remembered one needs none
+    if (linked !== null) router.replace({ url: addressWith(url, next), preserveState: true, preserveScroll: true });
+  };
+  return [linked === null ? remembered : filterOf(linked), choose];
 }
 
 /** A line of the timeline, or a run of an agent placed at the time it was queued. */
