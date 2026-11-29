@@ -6,6 +6,7 @@ use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Events\EventType;
+use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -100,6 +101,13 @@ final class HandleRunResult
     {
         if ($thread->fresh()?->status !== AgentThread::OPEN || AgentFlow::openRuns($thread)->isNotEmpty()) {
             return null;
+        }
+
+        // an epic on its own branch never goes by rule A: its children run in strands of their own (WEBU-71, WEBU-77)
+        if ($thread->per_child) {
+            AdvanceAgentEpic::dispatch($thread->id)->afterCommit();
+
+            return 'advance_epic';
         }
 
         $epic = WorkItem::query()->findOrFail($thread->work_item_id);
