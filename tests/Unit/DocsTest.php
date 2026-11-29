@@ -390,7 +390,7 @@ it('keeps the custom domain werkbuch.dev', function () {
 
 it('names the docs only at werkbuch.dev', function () {
     $finder = Finder::create()->files()->ignoreDotFiles(false)->ignoreVCS(true)
-        ->in(array_map(repo_path(...), ['docs/en', 'docs/de', 'docs/.vitepress', 'lang', 'resources', 'app', 'scripts', '.github']))
+        ->in(array_map(repo_path(...), ['docs/en', 'docs/de', 'docs/.vitepress', 'docs/superpowers/architecture', 'lang', 'resources', 'app', 'scripts', '.github']))
         ->exclude(['dist', 'cache', 'node_modules'])
         ->notName(['*.png', '*.jpg', '*.webp', '*.gif', '*.ico', '*.woff', '*.woff2']);
     $files = [repo_path('README.md'), repo_path('CLAUDE.md'), ...array_map(fn ($file): string => $file->getPathname(), iterator_to_array($finder, false))];
