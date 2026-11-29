@@ -62,6 +62,19 @@ describe('the view state in the URL', () => {
     expect(applyViewState(base, decodeViewState(emptied.toString())).filter.conditions).toEqual([]);
   });
 
+  it('writes hide_empty as ?empty=0, reads it back and counts a missing one as false (WEBU-79)', () => {
+    const base = viewStateOf(nordlicht);
+    const hiding = { filter: base.filter, display: { ...base.display, hide_empty: true } };
+    expect(encodeViewState(hiding, base)).toBe('empty=0');
+    expect(decodeViewState('?empty=0')).toEqual({ display: { hide_empty: true } });
+    expect(decodeViewState('?empty=1')).toEqual({ display: { hide_empty: false } });
+    expect(decodeViewState('?empty=maybe')).toEqual({});
+    expect(hasUnsavedChanges(base, hiding)).toBe(true);
+    expect(hasUnsavedChanges(base, { filter: base.filter, display: { ...base.display, hide_empty: false } })).toBe(false);
+    expect(encodeViewState({ filter: base.filter, display: { ...base.display, hide_empty: false } }, base)).toBe('');
+    expect(encodeViewState({ display: { hide_empty: false } }, applyViewState(base, { display: { hide_empty: true } }))).toBe('empty=1');
+  });
+
   it('leaves out what it cannot read instead of failing', () => {
     expect(decodeViewState('?filter=%7Bnot-json&layout=cube&group=colour&sort=&sub=maybe')).toEqual({});
     expect(decodeViewState('?filter=[{"field":"priority","op":"unknown"},{"field":"priority","op":"in","value":["urgent"]},42]')).toEqual({

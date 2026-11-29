@@ -1,6 +1,6 @@
 /*
  * "Anzeige" (spec 4.11): how a list shows its items, ported from the clickdummy. Grouping, sorting with its
- * direction, whether sub-items show, and the fields (the chips of a row, the columns of the table; a card on the board
+ * direction, whether sub-items show, whether a board hides its empty columns (only on the board), and the fields (the chips of a row, the columns of the table; a card on the board
  * shows labels, priority, due date and assignee of them), properties included. Every change is part of the view state:
  * for a view an unsaved change, for a built-in list just how one looks at it (P28), which "Als neue View speichern …" at
  * the end of the menu keeps. The layout switches in the header of the list only, as in the clickdummy.
@@ -114,6 +114,9 @@ export function DisplayMenu({ display, onChange, fellBack, properties: loaded, o
             />
           </div>
           <Switch label={t('items.display.sub_items')} checked={display.show_sub_items} onCheckedChange={(show_sub_items) => set({ show_sub_items })} />
+          {display.layout === 'board' && (
+            <Switch label={t('items.display.hide_empty')} checked={display.hide_empty === true} onCheckedChange={(hide_empty) => set({ hide_empty })} />
+          )}
           <fieldset aria-describedby={`${fieldsId}-hint`}>
             <legend className={labelClass}>{t('items.display.fields.label')}</legend>
             <p id={`${fieldsId}-hint`} className="mt-0.5 text-sm text-pretty text-muted">

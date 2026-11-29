@@ -771,3 +771,22 @@ describe('the quick add of a column', () => {
     await waitFor(() => expect(sent('POST', '/api/v1/work-items')).toEqual([{ project_id: 'p_app', assignee_id: 'u_lene', type_id: 't_task', title: 'Onboarding' }]));
   });
 });
+
+describe('dragging with empty columns hidden (WEBU-79)', () => {
+  it('shows the empty columns as targets while a card is dragged, and moves it into one', async () => {
+    renderBoard('/projects/APP?layout=board&empty=0');
+    await waitFor(() => cardIn('In Progress', 'APP-20'));
+    expect(screen.queryByRole('region', { name: 'Review' })).toBeNull();
+
+    await pickUp('In Progress', 'APP-20');
+    expect(column('Review')).toBeTruthy();
+    await moveTo(below('Review'));
+    await moveTo(below('Review'));
+    await letGo(below('Review'));
+    await waitFor(() => expect(sent('POST', '/api/v1/work-items/wi_app_20/transition')).toEqual([{ to_state_id: 'app_review', resolution_id: null }]));
+    // In Progress is empty now and goes, Review keeps the card
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'In Progress' })).toBeNull());
+    expect(cardIn('Review', 'APP-20')).toBeTruthy();
+  });
+});
+

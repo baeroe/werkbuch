@@ -45,7 +45,7 @@ Items in groups that fold, the fields of the display as chips behind the title, 
 
 ### Board
 
-Every group is a column, empty ones included. Dragging a card, or `shift+left` and `shift+right`, changes the grouped field:
+Every group is a column, empty ones included. **Hide empty columns** under **Display** (on the board only) leaves out the columns without cards; while you drag a card they show again as targets, `shift+left` and `shift+right` reach only the columns shown, and the status line of the board says how many are hidden. A view saves the switch. Dragging a card, or `shift+left` and `shift+right`, changes the grouped field:
 
 - **Status:** only along the transitions of the workflow. A move the workflow does not allow stays in its column and a toast says why; into a closed state, werkbuch asks for the resolution.
 - **Category:** the item takes the first state of that category in its own workflow that it may move to; if there is none, the toast says so.
@@ -191,7 +191,7 @@ Archived items stay out of every list, unless a condition on `archived` asks for
 
 ## State in the address
 
-Everything you change in a list stands in its address, as far as it differs from the saved view or the built-in list: `filter` (the conditions as JSON), `group`, `sort` (`due_date:desc`), `fields` (comma-separated), `sub` (`0` hides child items) and, in the timeline, `zoom`. A link shows the same list to someone else, and reloading the page keeps it. The layout is remembered instead (see Layouts); a `layout` in a link you open is read and wins. **Discard** goes back to the saved state.
+Everything you change in a list stands in its address, as far as it differs from the saved view or the built-in list: `filter` (the conditions as JSON), `group`, `sort` (`due_date:desc`), `fields` (comma-separated), `sub` (`0` hides child items), `empty` (`0` hides the empty columns of the board) and, in the timeline, `zoom`. A link shows the same list to someone else, and reloading the page keeps it. The layout is remembered instead (see Layouts); a `layout` in a link you open is read and wins. **Discard** goes back to the saved state.
 
 ## Keyboard
 

@@ -398,6 +398,8 @@ export interface Display {
   sort: SortSpec;
   fields: string[];
   show_sub_items: boolean;
+  /** A board leaves out its empty columns (WEBU-79); missing is `false`, the server stores it only when set. */
+  hide_empty?: boolean;
 }
 
 /** What a view saves of its display: everything but the layout (WEBU-68). */
