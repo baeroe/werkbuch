@@ -106,7 +106,9 @@ test('names the reason of a remapped status', async ({ page }) => {
     await tabTo(page, filter.getByRole('button', { name: tr('en', 'items.activity.filter.all'), exact: true }), { max: 120 });
     await arrowTo(page, filter.getByRole('button', { name: tr('en', 'items.activity.filter.changes'), exact: true }), 'ArrowRight', 3);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\?activity=changes$/);
+    await expect(filter.getByRole('button', { name: tr('en', 'items.activity.filter.changes'), exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // the choice is remembered for every item, the address stays clean
+    await expect(page).not.toHaveURL(/activity=/);
     await expect(lines).toHaveCount(2);
   } finally {
     await cleanUp(page, identifier);
@@ -131,22 +133,28 @@ test('filters to comments', async ({ page }) => {
     await expect(lines.nth(1)).toContainText(tr('en', 'items.activity.created'));
     await expect(card).toContainText('Looks good to me.');
 
-    // "Comments" with the keyboard: only the comment stays, the address says so
+    // "Comments" with the keyboard: only the comment stays; the choice is remembered, not put in the address
     const filter = page.getByRole('group', { name: tr('en', 'items.activity.filter.label') });
     await tabTo(page, filter.getByRole('button', { name: tr('en', 'items.activity.filter.all'), exact: true }), { max: 120 });
     await arrowTo(page, filter.getByRole('button', { name: tr('en', 'items.activity.filter.comments'), exact: true }), 'ArrowRight', 3);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\?activity=comments$/);
+    await expect(filter.getByRole('button', { name: tr('en', 'items.activity.filter.comments'), exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).not.toHaveURL(/activity=/);
     await expect(lines).toHaveCount(1);
     await expect(card).toBeVisible();
 
     // "Changes": only the history
     await arrowTo(page, filter.getByRole('button', { name: tr('en', 'items.activity.filter.changes'), exact: true }), 'ArrowRight', 3);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\?activity=changes$/);
     await expect(lines).toHaveCount(1);
     await expect(card).toBeHidden();
     await expect(lines.nth(0)).toContainText(tr('en', 'items.activity.created'));
+
+    // reloaded, the item opens with the filter chosen last
+    await page.reload();
+    await expect(filter.getByRole('button', { name: tr('en', 'items.activity.filter.changes'), exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(lines).toHaveCount(1);
+    await expect(card).toBeHidden();
   } finally {
     await cleanUp(page, identifier);
   }
