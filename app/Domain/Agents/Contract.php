@@ -59,7 +59,7 @@ final class Contract
             .'Antworte in Markdown und nenne deine Quellen (Keys von Items, Titel von Seiten, Pfade von Dateien).',
     ];
 
-    // Every kind but `comment` (that answers in the language of the question) writes in the language of the organization (WEBU-88, A804).
+    // Every kind but `comment` (that answers in the language of the question) writes in the language of the organization (WEBU-88, A805).
     private const LANGUAGE = 'Write in English: your answer, comments, the proof (`resolution_proof`) and the title and body of pull requests. '
         .'Keep the fixed words werkbuch reads word for word (`Verdict:`, `Outcome:`, `What I need`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`).';
 

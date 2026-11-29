@@ -6,6 +6,7 @@ use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\EditComment;
+use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Agents\RunStatus;
@@ -499,4 +500,89 @@ it('picks up the work the guard held back once a project admin confirms', functi
         // nothing to change after the guard: the head no review judged is looked at, the strand does not pause (A610)
         ->and(AgentThread::query()->where('work_item_id', $item->id)->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'open', 'pause_reason' => null])
         ->and($item->fresh()->state_id)->toBe($this->states['Pending']);
+});
+
+/** A person moves an item to a state of the workflow. */
+$move = fn (TestCase $test, WorkItem $item, string $state) => TransitionWorkItem::run(actor($test->mara), $item->fresh(), ['to_state_id' => $test->states[$state]]);
+
+it('ends a strand paused by a reassignment once a person sets the item done, and a new assignment begins afresh', function () use ($claim, $assign, $move) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $assign($this, $item, $this->mara);
+    expect(AgentThread::query()->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'reassigned']);
+
+    $move($this, $item, 'Done');
+    $this->postJson("/api/runner/runs/{$task['id']}/result", ['attempt' => 1, 'status' => 'canceled'], AgentWorld::headers($this->token))->assertOk();
+    expect(AgentThread::query()->sole()->status)->toBe('closed')->and($item->fresh()->state_id)->toBe($this->states['Done']);
+
+    $move($this, $item, 'Todo');
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    expect($task['type'])->toBe('task')->and(AgentThread::query()->count())->toBe(2)
+        ->and($task['thread']['id'])->toBe(AgentThread::query()->where('status', 'open')->sole()->id);
+});
+
+it('ends a strand that waits for its PR once a person sets the item done', function () use ($claim, $finish, $assign, $move) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $finish($this, $claim($this), ['commit' => str_repeat('b', 40)]);
+    expect(AgentThread::query()->sole()->awaiting_pr_since)->not->toBeNull();
+
+    $move($this, $item, 'Done');
+
+    expect(AgentThread::query()->sole()->only(['status', 'awaiting_pr_since']))->toBe(['status' => 'closed', 'awaiting_pr_since' => null])
+        ->and($item->fresh()->state_id)->toBe($this->states['Done']);
+    $this->travel(AgentFlow::SETTLE_MINUTES + 1)->minutes();
+    SweepAgentThreads::run(Actor::system(User::defaultBot(), 'agents'));
+    expect($item->fresh()->state_id)->toBe($this->states['Done'])->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe(0);
+});
+
+it('ends an open strand without a PR once a person cancels the item, its task canceled', function () use ($claim, $assign, $move) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+
+    $move($this, $item, 'Cancelled');
+
+    expect(AgentThread::query()->sole()->status)->toBe('closed')
+        ->and(AgentRun::query()->find($task['id'])->status)->toBe(RunStatus::Canceling)
+        ->and($item->fresh()->state_id)->toBe($this->states['Cancelled']);
+});
+
+it('pauses a strand with an open PR at Canceled and keeps it at Done (A595)', function () use ($claim, $finish, $assign, $pr, $move) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', str_repeat('c', 40));
+    $finish($this, $task, ['commit' => str_repeat('c', 40)]);
+
+    $move($this, $item, 'Done');
+    expect(AgentThread::query()->sole()->status)->toBe('open');
+
+    $move($this, $item, 'Cancelled');
+    SweepAgentThreads::run(Actor::system(User::defaultBot(), 'agents'));
+    expect(AgentThread::query()->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'canceled']);
+
+    // its PR closed on GitHub: the sweep ends the strand of the canceled item
+    $pr($this, 'closed', str_repeat('c', 40), ['state' => 'closed']);
+    SweepAgentThreads::run(Actor::system(User::defaultBot(), 'agents'));
+    expect(AgentThread::query()->sole()->status)->toBe('closed');
+});
+
+it('ends in the sweep a paused or waiting strand of before whose item is done or archived', function () {
+    $done = WorkItem::factory()->for($this->project)->closed()->create();
+    $archived = WorkItem::factory()->for($this->project)->archived()->create();
+    $open = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $paused = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $done->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'reassigned']);
+    $waiting = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $archived->id, 'status' => AgentThread::OPEN, 'awaiting_pr_since' => now()->subDays(2)]);
+    $withPr = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $done->id, 'status' => AgentThread::OPEN, 'pr_number' => 77, 'repository_github_id' => 1]);
+    $working = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $open->id, 'status' => AgentThread::OPEN]);
+
+    expect(SweepAgentThreads::run(Actor::system(User::defaultBot(), 'agents')))->toBe(2)
+        ->and($paused->fresh()->status)->toBe('closed')
+        ->and($waiting->fresh()->only(['status', 'awaiting_pr_since']))->toBe(['status' => 'closed', 'awaiting_pr_since' => null])
+        ->and($withPr->fresh()->status)->toBe('open')
+        ->and($working->fresh()->status)->toBe('open')
+        ->and($done->fresh()->state_id)->toBe(WorkItem::query()->find($done->id)->state_id);
 });

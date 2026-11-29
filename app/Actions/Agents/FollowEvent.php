@@ -29,7 +29,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses; a child of an
  *   epic the agent works through given to someone else ends its task, the epic goes on (A599);
  * - `work_item.state_changed` of a person to Backlog or Unstarted at an item whose strand has a PR: a correction; to
- *   Canceled the strand pauses (A595); a child of an epic the agent works through that a person closed ends its task
+ *   Canceled the strand pauses (A595); to Completed or Canceled a strand without an open PR ends (A804); a child of an epic the agent works through that a person closed ends its task
  *   and may make the epic ready;
  * - `agent_run.started`, `agent_run.finished`: the moves and what comes of the result;
  * - `project.merge_guard_confirmed`: the work the guard held back.
@@ -174,15 +174,19 @@ final class FollowEvent
         $to = is_string($new) ? WorkflowState::query()->find($new) : null;
 
         if ($to !== null && $to->category->isClosed()) {
-            // a person canceled an item of an agent: its strand pauses, its PR merged later leaves it canceled (A595)
-            $own = AgentThread::query()->where('work_item_id', $item->id)->where('status', AgentThread::OPEN)->orderByDesc('id')->first();
-            if ($to->category === StateCategory::Canceled && $own !== null) {
+            // a person closed an item of an agent: its strand without an open PR ends (WEBU-90, A804); one with an open PR
+            // pauses at Canceled, its PR merged later leaves it canceled (A595)
+            $own = AgentFlow::threadAt($item->id);
+            $ended = $own !== null && EndClosedThread::run($actor, $own);
+            $paused = false;
+            if (! $ended && $own !== null && $own->status === AgentThread::OPEN && $to->category === StateCategory::Canceled) {
                 PauseThread::run($actor, $own, 'canceled');
+                $paused = true;
             }
 
             $epic = self::epicOf($item);
 
-            return $epic !== null ? self::leaveChild($actor, $item, $epic) : ($own !== null && $to->category === StateCategory::Canceled ? 'paused' : 'ignored');
+            return $epic !== null ? self::leaveChild($actor, $item, $epic) : ($ended ? 'closed' : ($paused ? 'paused' : 'ignored'));
         }
 
         $thread = AgentThread::query()->where('work_item_id', $item->id)->where('status', AgentThread::OPEN)->whereNotNull('pr_number')->orderByDesc('id')->first();
