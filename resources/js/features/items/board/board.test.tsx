@@ -239,19 +239,21 @@ describe('the board', () => {
     // the focus is in the preview (a modal: the board behind it is inert)
     const inPreview = document.body.appendChild(document.createElement('button'));
     act(() => inPreview.focus());
+    try {
+      // another status (from the preview, live): the card goes to another column, the preview stays with it
+      board.items = board.items.map((entry) => (entry.id === 'wi_app_17' ? { ...entry, state_id: 'app_progress' } : entry));
+      await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+      await waitFor(() => cardIn('In Progress', 'APP-17'));
+      expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
 
-    // another status (from the preview, live): the card goes to another column, the preview stays with it
-    board.items = board.items.map((entry) => (entry.id === 'wi_app_17' ? { ...entry, state_id: 'app_progress' } : entry));
-    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
-    await waitFor(() => cardIn('In Progress', 'APP-17'));
-    expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
-
-    // it leaves the board: the cursor takes the card at its place, the preview stays
-    board.items = board.items.filter((entry) => entry.id !== 'wi_app_17');
-    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
-    await waitFor(() => expect(within(column('In Progress')).queryByRole('article', { name: /^APP-17 / })).toBeNull());
-    expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
-    inPreview.remove();
+      // it leaves the board: the cursor takes the card at its place, the preview stays
+      board.items = board.items.filter((entry) => entry.id !== 'wi_app_17');
+      await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+      await waitFor(() => expect(within(column('In Progress')).queryByRole('article', { name: /^APP-17 / })).toBeNull());
+      expect(useUiStore.getState().peekItemId).toBe('wi_app_17');
+    } finally {
+      inPreview.remove();
+    }
   });
 
   it('says why at the edge of the board when ⇧← finds no column', async () => {
