@@ -888,3 +888,41 @@ describe('the sentence of a refusal', () => {
     expect(reasonText({ sentence: 'Im Projekt APP darfst du nur lesen.' })).toBe('Im Projekt APP darfst du nur lesen.');
   });
 });
+
+describe('hiding empty columns (WEBU-79)', () => {
+  it('leaves out the columns without cards, says how many, and shows them again when switched off', async () => {
+    renderBoard('/projects/APP?layout=board&empty=0');
+    await waitFor(() => cardIn('Todo', 'APP-16'));
+    for (const name of ['Backlog', 'Todo', 'In Progress', 'Kundenfreigabe']) expect(column(name)).toBeTruthy();
+    for (const name of ['Review', 'Done', 'Cancelled']) expect(screen.queryByRole('region', { name })).toBeNull();
+    expect(announced()).toContain('3 leere Spalten ausgeblendet');
+
+    act(() => inertia.go('/projects/APP?layout=board'));
+    await waitFor(() => expect(column('Review')).toBeTruthy());
+    expect(announced()).not.toContain('ausgeblendet');
+  });
+
+  it('lets ⇧→ reach only the columns shown', async () => {
+    renderBoard('/projects/APP?layout=board&empty=0');
+    const card = await waitFor(() => cardIn('In Progress', 'APP-20'));
+    act(() => card.focus());
+
+    // Review is the next allowed column, hidden; Cancelled is hidden as well
+    press('ArrowRight', { shiftKey: true });
+    await waitFor(() => expect(lastToast()?.title).toBe('APP-20 nicht verschoben'));
+    expect(sent('POST', '/api/v1/work-items/wi_app_20/transition')).toEqual([]);
+  });
+
+  it('hides the column a move leaves empty and keeps the focus on the moved card', async () => {
+    renderBoard('/projects/APP?layout=board&empty=0');
+    const card = await waitFor(() => cardIn('Backlog', 'APP-13'));
+    act(() => card.focus());
+
+    press('ArrowRight', { shiftKey: true });
+    await waitFor(() => expect(stateOf('wi_app_13')).toBe('app_todo'));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Backlog' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(cardIn('Todo', 'APP-13')));
+    expect(announced()).toContain('4 leere Spalten ausgeblendet');
+  });
+});
+

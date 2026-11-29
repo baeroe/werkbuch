@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,6 +225,12 @@ describe('unsaved changes', () => {
     // the view holds what was shown: the address has no changes any more
     expect(inertia.url).toBe('/views/v_due_week');
     await waitFor(() => expect(screen.queryByText('Ungespeicherte Änderungen')).toBeNull());
+  });
+
+  it('saves hide_empty of a board with the view (WEBU-79)', async () => {
+    await openView(ownView(), '?layout=board&empty=0');
+    fireEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(api.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ display: { ...display(), hide_empty: true } }));
   });
 
   it('says what failed when a view cannot be saved', async () => {
@@ -590,6 +596,15 @@ describe('the display menu', () => {
     const { menu, onChange } = renderMenu();
     fireEvent.click(within(menu).getByRole('switch', { name: 'Kind-Items zeigen' }));
     expect(onChange).toHaveBeenLastCalledWith(shown({ show_sub_items: false }));
+  });
+
+  it('offers "Leere Spalten ausblenden" on the board only (WEBU-79)', () => {
+    const list = renderMenu();
+    expect(within(list.menu).queryByRole('switch', { name: 'Leere Spalten ausblenden' })).toBeNull();
+    cleanup();
+    const { menu, onChange } = renderMenu({ display: shown({ layout: 'board' }) });
+    fireEvent.click(within(menu).getByRole('switch', { name: 'Leere Spalten ausblenden' }));
+    expect(onChange).toHaveBeenLastCalledWith(shown({ layout: 'board', hide_empty: true }));
   });
 
   it('shows and hides fields, properties included, and leaves the layout to the header', () => {

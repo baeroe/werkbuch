@@ -383,6 +383,15 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'board with empty columns hidden',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB?empty=0',
+    state: async (page) => {
+      await onList(page, '1');
+      await expect(page.locator('[data-board-list]').first()).toBeVisible();
+    },
+  }),
+  state({
     name: 'table',
     page: 'Projects/Show',
     path: () => '/projects/WEB',

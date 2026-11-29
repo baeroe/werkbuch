@@ -45,7 +45,7 @@ Items in Gruppen, die sich einklappen lassen, die Felder der Anzeige als Chips h
 
 ### Board
 
-Jede Gruppe ist eine Spalte, leere eingeschlossen. Eine Karte ziehen oder `shift+left` und `shift+right` ändert das gruppierte Feld:
+Jede Gruppe ist eine Spalte, leere eingeschlossen. **Leere Spalten ausblenden** unter **Anzeige** (nur im Board) lässt die Spalten ohne Karten weg; während du eine Karte ziehst, stehen sie wieder als Ziele da, `shift+left` und `shift+right` erreichen nur die gezeigten Spalten, und die Statuszeile des Boards sagt, wie viele ausgeblendet sind. Eine View speichert den Schalter. Eine Karte ziehen oder `shift+left` und `shift+right` ändert das gruppierte Feld:
 
 - **Status:** nur entlang der Übergänge des Workflows. Ein Zug, den der Workflow nicht erlaubt, bleibt in seiner Spalte, und ein Toast sagt warum; in einen geschlossenen Status fragt werkbuch nach der Resolution.
 - **Kategorie:** Das Item bekommt den ersten Status dieser Kategorie in seinem eigenen Workflow, in den es wechseln darf; gibt es keinen, sagt es der Toast.
@@ -191,7 +191,7 @@ Archivierte Items bleiben aus jeder Liste draußen, außer eine Bedingung auf `a
 
 ## Zustand in der Adresse
 
-Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus) und in der Timeline `zoom`. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. **Verwerfen** kehrt zum gespeicherten Stand zurück.
+Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus) und in der Timeline `zoom`. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. **Verwerfen** kehrt zum gespeicherten Stand zurück.
 
 ## Tastatur
 

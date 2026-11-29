@@ -24,6 +24,7 @@
  * - Quick add (`QuickAdd`): the "+" of a column makes an item with the column's value (`quickAddFields`) in the project
  *   of the list, else in one of the projects on the board (the most cards first). The new card lights up and comes into
  *   view; one the filter leaves out says so in a toast.
+ * - "Leere Spalten ausblenden" of the display leaves out the columns without cards, except while a card is dragged.
  * - Exactly one card is the tab stop: the cursor's, else the first card of the first column with cards.
  */
 
@@ -44,7 +45,7 @@ import { useWorkflows } from '@/hooks/workflows';
 import { useRedistributeRanks, useTransitionWorkItem, useUpdateWorkItem } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { notifyError } from '@/lib/errors';
-import { t } from '@/lib/i18n';
+import { t, tn } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem, Project, WorkItem } from '@/types';
@@ -169,8 +170,14 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
     refuse: (item, why) => refuse(item, why),
     sortedHint: () => sortedHint(),
   });
-  /** The columns as they stand: during a drag with the card where it would go, after a drop with it in its new place. */
-  const columns = dragging.columns;
+  /**
+   * The columns as they stand: during a drag with the card where it would go, after a drop with it in its new place.
+   * With "Leere Spalten ausblenden" (WEBU-79) a column that counts nothing and holds no card goes, except while a card
+   * is dragged: then every column is a target. The keys, ⇧←/⇧→ and the quick add only know the columns shown.
+   */
+  const hideEmpty = display.hide_empty === true && dragging.drag === null;
+  const columns = useMemo(() => (hideEmpty ? dragging.columns.filter((column) => column.count > 0 || column.ids.length > 0) : dragging.columns), [hideEmpty, dragging.columns]);
+  const hidden = display.hide_empty === true ? dragging.columns.length - columns.length : 0;
   const latestColumns = useRef(columns);
   useLayoutEffect(() => {
     latestColumns.current = columns;
@@ -715,6 +722,7 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
         </p>
         <div role="status" aria-label={t('items.board.announcements')} className="sr-only">
           {announcement}
+          {hidden > 0 && <span> {tn('items.board.hidden', hidden)}</span>}
         </div>
         <DndContext {...dragging.context} accessibility={{ ...dragging.context.accessibility, screenReaderInstructions: { draggable: hint } }}>
           <div className="flex h-full w-max gap-3">

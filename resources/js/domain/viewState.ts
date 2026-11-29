@@ -8,7 +8,7 @@
  *   &fields=key,state,property:customer&sub=0
  *
  * - `filter` is the JSON of the conditions (the filter JSON of the API without its version), `sort` is `field:dir`,
- *   `fields` a comma list, `sub` 1 or 0. Each part is written only when it differs from the base, so a plain link
+ *   `fields` a comma list, `sub` 1 or 0, `empty` 0 (a board hides its empty columns) or 1. Each part is written only when it differs from the base, so a plain link
  *   (`/projects/WEB`) is the base itself.
  * - The layout is no part of a view and never written (WEBU-68): each list remembers its own (`layoutMemory.ts`). A
  *   `?layout=board` someone shares is still read and wins over the remembered one.
@@ -44,7 +44,7 @@ export const GROUP_BYS = ['state', 'category', 'assignee', 'priority', 'type', '
 const OPS: readonly ConditionOp[] = ['is', 'is_not', 'in', 'not_in', 'is_empty', 'is_not_empty', 'before', 'after', 'between', 'contains', 'gt', 'lt', 'overdue'];
 
 /** The search params of the view state; anything else in the URL (e.g. `?create=1`) is left alone. */
-export const VIEW_STATE_PARAMS = ['filter', 'layout', 'group', 'sort', 'fields', 'sub'] as const;
+export const VIEW_STATE_PARAMS = ['filter', 'layout', 'group', 'sort', 'fields', 'sub', 'empty'] as const;
 
 /** Field names: `due_date`, `property:customer`. */
 const FIELD_NAME = /^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)?$/;
@@ -91,7 +91,7 @@ const sameFields = (a: string[], b: string[]) => a.length === b.length && a.ever
 
 /** Whether two displays show the same; the layout does not count, it is no part of a view (WEBU-68). */
 export function sameDisplay(a: ViewDisplay, b: ViewDisplay): boolean {
-  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items;
+  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty;
 }
 
 /** Whether what is shown differs from the base: the filter or any part of the display. */
@@ -115,6 +115,7 @@ export function encodeViewState(state: ViewStatePatch, base?: ViewState): string
   if (differs('sort', sameSort)) params.set('sort', formatSort(display.sort!));
   if (differs('fields', sameFields)) params.set('fields', display.fields!.join(','));
   if (differs('show_sub_items', (a, b) => a === b)) params.set('sub', display.show_sub_items ? '1' : '0');
+  if (differs('hide_empty', (a, b) => !!a === !!b)) params.set('empty', display.hide_empty ? '0' : '1');
   return params.toString();
 }
 
@@ -169,6 +170,8 @@ export function decodeViewState(search: string): ViewStatePatch {
   if (fields !== null) display.fields = fields.split(',').filter((field) => FIELD_NAME.test(field));
   const sub = params.get('sub');
   if (sub === '1' || sub === '0') display.show_sub_items = sub === '1';
+  const empty = params.get('empty');
+  if (empty === '1' || empty === '0') display.hide_empty = empty === '0';
 
   if (Object.keys(display).length > 0) patch.display = display;
   return patch;

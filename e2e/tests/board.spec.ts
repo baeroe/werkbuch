@@ -50,6 +50,30 @@ test('moves a card with shift+arrow to the next allowed column', async ({ page }
   }
 });
 
+test('hides the empty columns from the display menu with the keyboard (WEBU-79)', async ({ page }) => {
+  await page.goto('/my-items');
+  const { identifier, key } = await boardProject(page, 'hide empty');
+  try {
+    await openBoard(page, identifier, key);
+    await expect(column(page, 'Review')).toBeVisible();
+    await tabTo(page, page.getByRole('button', { name: tr('en', 'items.display.label'), exact: true }), { max: 80, backwards: true });
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('dialog', { name: tr('en', 'items.display.label') });
+    await tabTo(page, menu.getByRole('switch', { name: tr('en', 'items.display.hide_empty') }));
+    await page.keyboard.press(' ');
+    await expect(page).toHaveURL(/[?&]empty=0/);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    // only Todo holds a card: the other six go, the status line says it
+    await expect(column(page, 'Review')).toHaveCount(0);
+    await expect(card(page, 'Todo', key)).toBeVisible();
+    await expect(page.getByRole('status', { name: tr('en', 'items.board.announcements') })).toContainText(tr('en', 'items.board.hidden.other', { count: '6' }));
+  } finally {
+    await removeE2eProject(page, identifier);
+  }
+});
+
 test('copies the key from the tab of a card and leaves the card closed', async ({ page }) => {
   await page.goto('/my-items');
   const { identifier, key } = await boardProject(page, 'copy');

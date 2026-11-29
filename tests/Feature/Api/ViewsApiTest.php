@@ -43,6 +43,16 @@ it('takes its own answer back as a replacement that changes nothing', function (
     expect(eventsOf(EventType::ViewUpdated)->count())->toBe(0);
 });
 
+it('keeps hide_empty of a board and takes its own answer back unchanged (WEBU-79)', function () use ($input) {
+    $this->actingAs(User::factory()->create());
+    $display = [...$input()['display'], 'hide_empty' => true];
+    $data = $this->postJson('/api/v1/views', $input(['display' => $display]))->assertCreated()
+        ->assertJsonPath('data.display.hide_empty', true)->json('data');
+
+    $this->putJson("/api/v1/views/{$data['id']}", $data)->assertOk()->assertJsonPath('data', $data);
+    expect(eventsOf(EventType::ViewUpdated)->count())->toBe(0);
+});
+
 it('answers the fields of an invalid view as 422', function () use ($input) {
     $this->actingAs(User::factory()->create())
         ->postJson('/api/v1/views', $input(['name' => '', 'filter' => ['version' => 2, 'conditions' => []]]))
