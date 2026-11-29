@@ -611,6 +611,75 @@ describe('pull requests', () => {
     expect(within(rows[6]).getByText('Keine Checks')).toBeTruthy();
   });
 
+  it('links the CI to the checks, shows the progress and links every check with a url', async () => {
+    links = [pr({ ci: 'pending', checks: [{ ...check('tests', 'completed', 'success'), url: 'https://github.com/feldwerk/website/runs/1' }, check('e2e', 'in_progress'), check('lint', 'queued')] })];
+    renderItem();
+    const list = await screen.findByRole('list', { name: 'Pull Requests von WEB-51' });
+    const ci = within(list).getByRole('link', { name: /CI läuft/ });
+    expect(ci.getAttribute('href')).toBe('https://github.com/feldwerk/website/pull/211/checks');
+    expect(ci.textContent).toContain('1 von 3');
+    expect(within(list).getByRole('link', { name: /tests/ }).getAttribute('href')).toBe('https://github.com/feldwerk/website/runs/1');
+    expect(within(list).queryByRole('link', { name: /e2e/ })).toBeNull();
+    // only the running check moves, and not with reduced motion
+    const checks = within(list).getByRole('list', { name: 'Checks von #211' });
+    expect(checks.querySelectorAll('.animate-pulse.motion-reduce\\:animate-none')).toHaveLength(1);
+  });
+
+  it('says the progress of the CI of the strand under the title, with a link to the checks', async () => {
+    links = [pr({ thread_id: 'th_1', ci: 'pending', checks: [check('tests', 'completed', 'success'), check('e2e', 'in_progress')] })];
+    renderItem();
+    const banner = await waitFor(() => { const found = document.querySelector<HTMLElement>('[data-agent-ci]'); expect(found).not.toBeNull(); return found!; });
+    expect(banner.textContent).toContain('Wartet auf die CI von #211: 1 von 2 fertig');
+    expect(within(banner).getByRole('link', { name: /Checks ansehen/ }).getAttribute('href')).toBe('https://github.com/feldwerk/website/pull/211/checks');
+    expect(within(banner).getByRole('link').getAttribute('target')).toBe('_blank');
+  });
+
+  it('waits for the CI without checks yet', async () => {
+    links = [pr({ thread_id: 'th_1', ci: 'pending' })];
+    renderItem();
+    const banner = await waitFor(() => { const found = document.querySelector<HTMLElement>('[data-agent-ci]'); expect(found).not.toBeNull(); return found!; });
+    expect(banner.textContent).toContain('Wartet auf die CI von #211');
+    expect(banner.textContent).not.toContain('von 0');
+  });
+
+  it('says a red CI of the strand and the turn to red once', async () => {
+    links = [pr({ thread_id: 'th_1', ci: 'pending', checks: [check('tests', 'in_progress')] })];
+    renderItem();
+    await waitFor(() => expect(document.querySelector('[data-agent-ci]')).not.toBeNull());
+    const status = document.querySelector<HTMLElement>('[data-agent-ci-status]')!;
+    expect(status.textContent).toBe('');
+    links = [pr({ thread_id: 'th_1', ci: 'failure', checks: [check('tests', 'completed', 'failure')] })];
+    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+    await waitFor(() => expect(document.querySelector('[data-agent-ci]')!.textContent).toContain('CI rot bei #211'));
+    expect(document.querySelector('[data-agent-ci-status]')!.textContent).toBe('CI rot bei #211');
+  });
+
+  it('says the turn to green once and drops the notice', async () => {
+    links = [pr({ thread_id: 'th_1', ci: 'pending', checks: [check('tests', 'in_progress')] })];
+    renderItem();
+    await waitFor(() => expect(document.querySelector('[data-agent-ci]')).not.toBeNull());
+    links = [pr({ thread_id: 'th_1', ci: 'success', checks: [check('tests', 'completed', 'success')] })];
+    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+    await waitFor(() => expect(document.querySelector('[data-agent-ci]')).toBeNull());
+    expect(document.querySelector('[data-agent-ci-status]')!.textContent).toBe('CI grün bei #211');
+  });
+
+  it('says nothing about the CI of a draft, of another PR or while a run works', async () => {
+    links = [pr({ thread_id: 'th_1', ci: 'pending', draft: true }), pr({ id: 'lk_2', number: 212, ci: 'failure' })];
+    renderItem();
+    await screen.findByRole('list', { name: 'Pull Requests von WEB-51' });
+    expect(document.querySelector('[data-agent-ci]')).toBeNull();
+  });
+
+  it('says nothing about the CI while a run of the strand works', async () => {
+    runs = [makeRun({ thread_id: 'th_1', status: 'running', finished_at: null })];
+    links = [pr({ thread_id: 'th_1', ci: 'pending' })];
+    renderItem();
+    await screen.findByRole('list', { name: 'Pull Requests von WEB-51' });
+    await waitFor(() => expect(document.querySelector('[data-agent-chip]')).not.toBeNull());
+    expect(document.querySelector('[data-agent-ci]')).toBeNull();
+  });
+
   it('says how a PR gets here in a project with a repo', async () => {
     renderItem();
     expect(await screen.findByText(/Noch kein PR\. Ein PR im Repo des Projekts erscheint hier, sobald sein Titel, seine Beschreibung oder sein Branch WEB-51 nennt/)).toBeTruthy();
