@@ -1,37 +1,32 @@
 /*
- * Settings → Automations (spec 4.13, port of the clickdummy): five switches with their parameters. A switch applies at
- * once; the days of Auto-Archive and Auto-Close apply when the field is left or on Enter, the Canceled status of
- * Auto-Close when it is chosen. Automations act as the default bot, keep to the allowed transitions and appear in the
- * history with their reason; the nightly ones notify nobody (A357). Auto-Close needs a Canceled status in the project's
- * workflow; without one its switch stays off and says why. Whoever does not manage the project reads (the frame shows
- * the reason).
+ * Settings of the organisation → Automations (spec 4.13, WEBU-73): five switches with their days. They hold for every
+ * project; there are no exceptions per project. A switch applies at once; the days of Auto-Archive and Auto-Close apply
+ * when the field is left or on Enter. Automations act as the default bot, keep to the allowed transitions and appear in
+ * the history with their reason; the nightly ones notify nobody (A357). Auto-Close takes the first Canceled state of the
+ * workflow of each project and skips projects without one (A800). Org admins change them, members read.
  *
  * No save twice (13c): one call per automation at a time. What is committed while one runs waits for it, merged into
  * one waiting change (the newest value wins), and a commit that changes nothing of what is shown (Enter, then the blur
- * that follows) sends nothing. The queue lives per query client, project and key, outside the screen: what is on its
- * way survives leaving the section and coming back, and the switch shows it meanwhile. The other three automations do
- * not wait.
+ * that follows) sends nothing. The queue lives per query client and key, outside the screen: what is on its way
+ * survives leaving the section and coming back, and the switch shows it meanwhile. The other automations do not wait.
  */
 
 import { useIsMutating, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useId, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { Page } from '@/api/client';
-import { Banner } from '@/components/ui/Banner';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { StatusIcon } from '@/components/ui/StatusIcon';
 import { Switch } from '@/components/ui/Switch';
 import { toast } from '@/components/ui/toast';
 import { useAutomations, useSaveAutomation } from '@/hooks/automations';
 import { qk } from '@/hooks/keys';
-import { useWorkflows } from '@/hooks/workflows';
 import { notifyError } from '@/lib/errors';
-import { intlLocale, t } from '@/lib/i18n';
-import type { Automation, AutomationKey, AutomationSettings, Workflow } from '@/types';
-import { fieldErrors } from '../frame/form';
-import { readOnlyField, RuledList, RuledRow, SettingsCard, SettingsError, SettingsSkeleton } from '../frame/parts';
-import { cancelTargets, MAX_DAYS, parseDays, skippedByAutoClose } from './automationRules';
-import type { ProjectSectionProps } from './sectionProps';
+import { t } from '@/lib/i18n';
+import type { Automation, AutomationKey, AutomationSettings } from '@/types';
+import { ReadOnlyNotice } from '../../frame/access';
+import { fieldErrors } from '../../frame/form';
+import { readOnlyField, RuledList, RuledRow, SettingsCard, SettingsError, SettingsSkeleton } from '../../frame/parts';
+import type { SectionProps } from '../sections';
+import { MAX_DAYS, parseDays } from './automationRules';
 
 const TITLE = {
   auto_archive: 'automations.auto_archive.title',
@@ -59,9 +54,6 @@ const isNightly = (key: AutomationKey) => key === 'auto_archive' || key === 'aut
 
 const daysText = () => t('field.settings.days', { min: 1, max: MAX_DAYS });
 
-/** "Backlog", "Backlog und Todo", "A, B und C" in the language of the page. */
-const listOf = (names: string[]) => new Intl.ListFormat(intlLocale(), { style: 'long', type: 'conjunction' }).format(names);
-
 /* ------------------------------------------------------------------- the queue */
 
 /** What an automation is: on or off, and its settings. */
@@ -70,12 +62,11 @@ interface Value {
   settings: AutomationSettings;
 }
 
-/** One commit: a switch, the days, or the Canceled status. */
-type Change = { enabled?: boolean; days?: number; state_id?: string };
+/** One commit: a switch or the days. */
+type Change = { enabled?: boolean; days?: number };
 
 interface Problems {
   days?: string;
-  state?: string;
 }
 
 interface Deferred {
@@ -141,12 +132,11 @@ function apply(change: Change | null, base: Value): Value {
     settings: {
       ...base.settings,
       ...(change.days !== undefined ? { days: change.days } : {}),
-      ...(change.state_id !== undefined ? { state_id: change.state_id } : {}),
     },
   };
 }
 
-const same = (a: Value, b: Value) => a.enabled === b.enabled && a.settings.days === b.settings.days && (a.settings.state_id ?? null) === (b.settings.state_id ?? null);
+const same = (a: Value, b: Value) => a.enabled === b.enabled && a.settings.days === b.settings.days;
 
 /** What the row shows: the stored value with the call on its way and the change waiting for it. */
 const shownOf = (slot: Slot) => apply(slot.waiting, slot.running ?? slot.read());
@@ -206,102 +196,81 @@ function useSlot(id: string, through: Pick<Slot, 'read' | 'send'>): Slot {
 
 /* ------------------------------------------------------------------- the screen */
 
-export function Automations({ project, canManage }: ProjectSectionProps) {
-  const automations = useAutomations(project.id);
-  const workflows = useWorkflows();
-
-  if (automations.isPending || workflows.isPending) return <SettingsSkeleton rows={4} label={t('automations.loading')} />;
-  const workflow = workflows.data?.items.find((entry) => entry.id === project.workflow_id);
-  // only without data: a failed refetch in the background keeps the rows
-  if (!automations.data || !workflow) {
-    return (
-      <SettingsError
-        title={t('automations.load_failed')}
-        error={automations.error ?? workflows.error}
-        retrying={automations.isFetching || workflows.isFetching}
-        onRetry={() => {
-          void automations.refetch();
-          void workflows.refetch();
-        }}
-      />
-    );
-  }
+export default function Automations({ readOnlyReason }: SectionProps) {
+  const automations = useAutomations();
+  const label = t('settings.org.section.automations');
 
   return (
-    <SettingsCard flush title={t('settings.project.section.automations')} description={t('automations.description')}>
-      <RuledList label={t('settings.project.section.automations')}>
-        {KEYS.map((key) => (
-          <AutomationRow
-            key={key}
-            projectId={project.id}
-            workflow={workflow}
-            canManage={canManage}
-            automation={automations.data.items.find((entry) => entry.key === key) ?? { id: null, project_id: project.id, key, enabled: false, settings: {} }}
-          />
-        ))}
-      </RuledList>
-    </SettingsCard>
+    <div className="flex flex-col gap-6">
+      {readOnlyReason && <ReadOnlyNotice reason={readOnlyReason} />}
+      {automations.isPending ? (
+        <SettingsSkeleton rows={4} label={t('automations.loading')} />
+      ) : !automations.data ? (
+        // only without data: a failed refetch in the background keeps the rows
+        <SettingsError title={t('automations.load_failed')} error={automations.error} retrying={automations.isFetching} onRetry={() => void automations.refetch()} />
+      ) : (
+        <SettingsCard flush title={label} description={t('automations.description')}>
+          <RuledList label={label}>
+            {KEYS.map((key) => (
+              <AutomationRow
+                key={key}
+                canManage={readOnlyReason === null}
+                automation={automations.data.items.find((entry) => entry.key === key) ?? { id: null, key, enabled: false, settings: {} }}
+              />
+            ))}
+          </RuledList>
+        </SettingsCard>
+      )}
+    </div>
   );
 }
 
 type RowProps = {
-  projectId: string;
-  workflow: Workflow;
   canManage: boolean;
   automation: Automation;
 };
 
-function AutomationRow({ projectId, workflow, canManage, automation }: RowProps) {
+function AutomationRow({ canManage, automation }: RowProps) {
   const descriptionId = useId();
-  const reasonId = useId();
   const client = useQueryClient();
   const { key } = automation;
   const title = t(TITLE[key]);
-  const save = useSaveAutomation(projectId, key);
-  const saving = useIsMutating({ mutationKey: qk.automations.save(projectId, key) }) > 0;
-  const listKey = qk.automations.list({ project: projectId });
+  const save = useSaveAutomation(key);
+  const saving = useIsMutating({ mutationKey: qk.automations.save(key) }) > 0;
+  const listKey = qk.automations.list();
 
-  const canceled = cancelTargets(workflow);
-  // Auto-Close cannot work, and so is shown off, in a workflow without a Canceled status
-  const unusable = key === 'auto_close' && canceled.length === 0;
-
-  /** The stored value as it is to be sent: the days with their default, the Canceled status Auto-Close would take. */
+  /** The stored value as it is to be sent: the days with their default. */
   function normal(stored: Automation): Value {
     const settings: AutomationSettings = {};
     if (isNightly(key)) settings.days = stored.settings.days ?? DEFAULT_DAYS[key];
-    if (key === 'auto_close') settings.state_id = (canceled.find((state) => state.id === stored.settings.state_id) ?? canceled[0])?.id ?? null;
     return { enabled: stored.enabled, settings };
   }
 
   const read = () => normal(client.getQueryData<Page<Automation>>(listKey)?.items.find((entry) => entry.key === key) ?? automation);
   const send = async (value: Value, change: Change): Promise<boolean> => {
     const switched = change.enabled !== undefined;
-    const settings: AutomationSettings = { ...value.settings };
-    if (settings.state_id === null) delete settings.state_id;
     try {
-      const saved = await save.mutateAsync({ enabled: value.enabled, settings });
+      const saved = await save.mutateAsync({ enabled: value.enabled, settings: value.settings });
       // the list keeps the answer, also when no screen reads it now
       client.setQueryData<Page<Automation>>(listKey, (page) => page && { ...page, items: page.items.map((entry) => (entry.key === key ? saved : entry)) });
       toast({ title: t(switched ? (value.enabled ? 'automations.saved.on' : 'automations.saved.off') : 'automations.saved.settings', { name: title }), tone: 'success' });
       return true;
     } catch (error) {
-      const fields = fieldErrors(error);
       const notSaved = t('automations.not_saved', { name: title });
-      const message = fields['settings.days'] ?? fields['settings.state_id'];
+      const message = fieldErrors(error)['settings.days'];
       if (message && !switched) {
         // the field that was changed is there to show it
-        slot.problems = { days: fields['settings.days'], state: fields['settings.state_id'] };
+        slot.problems = { days: message };
         emit(slot);
       } else if (message) toast({ title: notSaved, description: message, tone: 'error' });
       else notifyError(notSaved, error, () => void commit(slot, change));
       return false;
     }
   };
-  const slot = useSlot(`${projectId}:${key}`, { read, send });
+  const slot = useSlot(key, { read, send });
 
   const shown = shownOf(slot);
-  const enabled = !unusable && shown.enabled;
-  const target = canceled.find((state) => state.id === shown.settings.state_id);
+  const enabled = shown.enabled;
 
   const [typedDays, setTypedDays] = useState<string | null>(null);
   const [typedProblem, setTypedProblem] = useState<string | null>(null);
@@ -324,8 +293,6 @@ function AutomationRow({ projectId, workflow, canManage, automation }: RowProps)
     void commitDays();
   }
 
-  const skipped = key === 'auto_close' && enabled && target ? skippedByAutoClose(workflow, target.id) : [];
-
   return (
     <RuledRow className="flex flex-col gap-3">
       <div className="flex items-start gap-4">
@@ -339,19 +306,13 @@ function AutomationRow({ projectId, workflow, canManage, automation }: RowProps)
           label={<span className="sr-only">{title}</span>}
           // a hit area of 44 px on the phone, in width as well
           className="min-w-11 justify-center md:min-w-0"
-          aria-describedby={unusable ? `${descriptionId} ${reasonId}` : descriptionId}
+          aria-describedby={descriptionId}
           aria-busy={saving || undefined}
           checked={enabled}
-          disabled={!canManage || unusable}
-          // Auto-Close goes on with the Canceled status it shows (`normal`)
+          disabled={!canManage}
           onCheckedChange={(on) => void commit(slot, { enabled: on })}
         />
       </div>
-      {unusable && (
-        <p id={reasonId} className="max-w-[65ch] text-ui text-pretty text-muted">
-          {t('automations.auto_close.no_canceled', { name: workflow.name })}
-        </p>
-      )}
       {enabled && isNightly(key) && (
         <div className="grid items-start gap-4 md:grid-cols-2">
           <Input
@@ -369,30 +330,14 @@ function AutomationRow({ projectId, workflow, canManage, automation }: RowProps)
               setTypedDays(event.target.value);
               setTypedProblem(null);
               if (slot.problems.days) {
-                slot.problems = { ...slot.problems, days: undefined };
+                slot.problems = {};
                 emit(slot);
               }
             }}
             onBlur={() => void commitDays()}
             onKeyDown={onDaysKeyDown}
           />
-          {key === 'auto_close' && (
-            <Select
-              label={t('automations.state.label')}
-              hint={t('automations.state.hint')}
-              readOnly={!canManage}
-              value={target?.id ?? null}
-              error={slot.problems.state}
-              options={canceled.map((state) => ({ value: state.id, label: state.name, icon: <StatusIcon icon={state.icon} category={state.category} label={state.name} aria-hidden="true" /> }))}
-              onValueChange={(next) => next && void commit(slot, { state_id: next })}
-            />
-          )}
         </div>
-      )}
-      {skipped.length > 0 && target && (
-        <Banner role="status" title={t('automations.auto_close.skipped', { states: listOf(skipped.map((state) => state.name)) })}>
-          {t('automations.auto_close.skipped_text', { workflow: workflow.name, state: target.name })}
-        </Banner>
       )}
     </RuledRow>
   );

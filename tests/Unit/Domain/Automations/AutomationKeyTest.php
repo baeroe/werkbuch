@@ -9,7 +9,7 @@ it('names the five automations', function () {
 
 it('has the defaults of the settings', function () {
     expect(AutomationKey::AutoArchive->defaults())->toBe(['days' => 30])
-        ->and(AutomationKey::AutoClose->defaults())->toBe(['days' => 90, 'state_id' => null])
+        ->and(AutomationKey::AutoClose->defaults())->toBe(['days' => 90])
         ->and(AutomationKey::CloseParent->defaults())->toBe([])
         ->and(AutomationKey::AssignOnStart->defaults())->toBe([])
         ->and(AutomationKey::LinkReferences->defaults())->toBe([]);

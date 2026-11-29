@@ -89,12 +89,6 @@ final class ProjectPolicy
         return $this->view($user, $project);
     }
 
-    /** Switching the automations of the project on and off and changing their settings: `project.manage` (spec 4.3). */
-    public function manageAutomations(User $user, Project $project): Response
-    {
-        return self::inProject($user, $project, Permission::ProjectManage, __('problem.detail.automations_admins_only'));
-    }
-
     /**
      * New short ranks for the items of the project in their order (A448): whoever may change its items, `item.edit`
      * (members and admins of the project), the same as moving one item by hand.

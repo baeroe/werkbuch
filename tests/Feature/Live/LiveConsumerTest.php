@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Actions\Automations\SaveAutomation;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\AddReaction;
 use App\Actions\Labels\SaveLabel;
@@ -21,12 +22,10 @@ use App\Actions\WorkItems\RedistributeRanks;
 use App\Actions\WorkItems\SetSubscription;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
-use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Events\Outbox;
 use App\Live\LiveConsumer;
 use App\Live\LiveMessage;
-use App\Models\Automation;
 use App\Models\EventConsumption;
 use App\Models\Notification;
 use App\Models\Page;
@@ -277,28 +276,42 @@ it('leaves out the tab that saved', function () use ($world) {
         ->and($this->live->sent()[0]['payload']['page_id'])->toBe($page->id);
 });
 
-it('sends template and automation events to the project channel with ids only, and the search passes over them (A347)', function () use ($world, $message) {
+it('sends template events to the project channel with ids only, and the search passes over them (A347)', function () use ($world, $message) {
     $engine = searchEngine();
     consumers(LiveConsumer::class, SearchConsumer::class);
     $w = $world();
 
     $template = SaveTemplate::run(actor($w['mara']), $w['web'], ['name' => 'Wartung', 'payload' => ['title' => 'Wartung KW {week}'], 'schedule' => null]);
     SaveTemplate::run(actor($w['mara']), $w['web'], ['name' => 'Wöchentliche Wartung', 'payload' => ['title' => 'Wartung KW {week}'], 'schedule' => null], $template);
-    $automation = Automation::factory()->for($w['web'])->create();
-    DB::transaction(fn () => EventRecorder::record(EventType::AutomationUpdated, actor($w['tom']), $automation, $w['web'], ['enabled' => ['old' => false, 'new' => true]]));
     DeleteTemplate::run(actor($w['mara']), $template);
 
     $created = eventsOf(EventType::TemplateCreated, $template)->sole();
     $updated = eventsOf(EventType::TemplateUpdated, $template)->sole();
     $deleted = eventsOf(EventType::TemplateDeleted, $template)->sole();
-    $switched = eventsOf(EventType::AutomationUpdated, $automation)->sole();
     $channel = ["private-project.{$w['web']->id}"];
     expect($this->live->sent())->toBe([
         ['channels' => $channel, 'event' => 'live', 'payload' => $message($created->id, 'template.created', $w['web']->id, null, null, $w['mara']->id, null, $template->id), 'socket' => null],
         ['channels' => $channel, 'event' => 'live', 'payload' => $message($updated->id, 'template.updated', $w['web']->id, null, null, $w['mara']->id, null, $template->id), 'socket' => null],
-        ['channels' => $channel, 'event' => 'live', 'payload' => $message($switched->id, 'automation.updated', $w['web']->id, null, null, $w['tom']->id), 'socket' => null],
         ['channels' => $channel, 'event' => 'live', 'payload' => $message($deleted->id, 'template.deleted', $w['web']->id, null, null, $w['mara']->id, null, $template->id), 'socket' => null],
     ])->and($engine->writes())->toBe(0);
+});
+
+it('tells every active person on their own channel that an automation of the organisation changed (WEBU-73)', function () use ($world, $message) {
+    $engine = searchEngine();
+    consumers(LiveConsumer::class, SearchConsumer::class);
+    $w = $world();
+    User::factory()->create(['disabled_at' => now()]);
+    User::factory()->bot()->create();
+
+    SaveAutomation::run(actor($w['tom']), 'close_parent', ['enabled' => true]);
+
+    $switched = eventsOf(EventType::AutomationUpdated)->sole();
+    $people = User::query()->where('type', 'person')->whereNull('disabled_at')->orderBy('id')->pluck('id')
+        ->map(fn (string $id) => "presence-user.{$id}")->all();
+    expect($people)->toHaveCount(2)
+        ->and($this->live->sent())->toBe([
+            ['channels' => $people, 'event' => 'live', 'payload' => $message($switched->id, 'automation.updated', null, null, null, $w['tom']->id), 'socket' => null],
+        ])->and($engine->writes())->toBe(0);
 });
 
 it('sends new ranks of a project to its channel, and the search and the notifications pass over them (A448)', function () use ($world, $message) {

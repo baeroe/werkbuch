@@ -2,6 +2,8 @@
 
 Stand: 2026-11-08 · Status: freigegeben (die Änderungen vom 2026-10-31, vom 2026-11-02 (Phasen 5 und 6), vom 2026-11-03 (Phase 7), vom 2026-11-04 (Phasen 8 und 9), vom 2026-11-05 (Phase 10), vom 2026-11-06 (Phasen 11 und 12), vom 2026-11-07 (Phasen 13 und 14) und vom 2026-11-07 und 2026-11-08 (Phase 15) warten auf Rafaels Bestätigung, außer der bestätigten Status-Zuordnung aus Phase 4)
 
+> **Änderungen vom 2026-11-28 (WEBU-73):** Automatisierungen (4.13) stellt man einmal für die Organisation ein, sie gelten für alle Projekte, auch später angelegte; es gibt keine Ausnahmen je Projekt. Ändern dürfen Org-Admins, lesen jedes Konto. Auto-Close zieht in den ersten Status der Kategorie Canceled des Workflows des jeweiligen Projekts; ein Workflow ohne einen solchen Status übergeht das Projekt. Vorhandene Einstellungen je Projekt werden zusammengelegt: an, wenn ein nicht archiviertes Projekt sie an hatte, die Tage als Maximum (A800). Eingestellt werden sie in den Einstellungen der Organisation unter „Automatisierungen“; der Abschnitt der Projekteinstellungen und der Hinweis zu Auto-Close beim Workflow-Wechsel entfallen (WEBU-76, A801).
+
 > **Änderungen vom 2026-11-25 (WEBU-37):** Auf Rafaels Wunsch (2026-11-25) geändert; weicht vom eingefrorenen Klickdummy ab (A690):
 > - **Aktivität am Item (4.10):** Das Kommentarfeld steht oben, direkt unter der Überschrift „Aktivität“ und ihrem Filter; die Zeitleiste zeigt die neuesten Einträge zuerst, in jedem Filter. „Mehr laden“ steht unter der Liste und holt ältere. Ein neuer Kommentar steht direkt unter dem Feld. Was live dazukommt, erscheint oben; liest jemand weiter unten, bleibt die gelesene Zeile stehen.
 

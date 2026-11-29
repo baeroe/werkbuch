@@ -5,7 +5,6 @@ use App\Domain\Automations\AutomationKey;
 use App\Domain\Workflow\StateCategory;
 use App\Domain\Workflow\StateIcon;
 use App\Events\EventType;
-use App\Models\Automation;
 use App\Models\Comment;
 use App\Models\Organization;
 use App\Models\Project;
@@ -20,8 +19,9 @@ use Illuminate\Support\Facades\Exceptions;
 /*
  * Auto-Close (spec 4.13, A344, K11, K18): every night at 03:00 in the zone of the organisation the default bot moves
  * the items in Backlog or Unstarted whose last activity (their `updated_at` or their last comment) is at least `days`
- * days ago (90 to start with) into the chosen Canceled state, then comments why in the language of the organisation. A
- * move the workflow does not allow skips the item, without a comment.
+ * days ago (90 to start with) into the first Canceled state of the workflow of its project (WEBU-73), then comments why
+ * in the language of the organisation. A move the workflow does not allow skips the item, without a comment; a workflow
+ * without a Canceled state passes its project over.
  */
 
 beforeEach(function () {
@@ -35,18 +35,17 @@ $run = fn (): array => RunDailyAutomations::run(Actor::system(User::defaultBot()
 $state = fn (Project $project, string $name): string => (string) $project->workflow()->firstOrFail()->states()->where('name', $name)->value('id');
 
 /**
- * A project with Auto-Close switched on (to its state `Cancelled`, or the one named), and Eltern schließen when asked.
+ * A project, with Auto-Close of the organisation switched on, and Eltern schließen when asked.
  *
  * @param  array<string, mixed>  $settings
  */
-$projectWith = function (array $settings = [], ?Workflow $workflow = null, bool $closeParent = false) use ($state): Project {
-    $project = Project::factory()->create($workflow === null ? [] : ['workflow_id' => $workflow->id]);
-    Automation::factory()->for($project)->key(AutomationKey::AutoClose)->enabled(['state_id' => $state($project, $workflow === null ? 'Cancelled' : 'Dropped'), ...$settings])->create();
+$projectWith = function (array $settings = [], ?Workflow $workflow = null, bool $closeParent = false): Project {
+    automation(AutomationKey::AutoClose, true, $settings);
     if ($closeParent) {
-        Automation::factory()->for($project)->key(AutomationKey::CloseParent)->enabled()->create();
+        automation(AutomationKey::CloseParent);
     }
 
-    return $project;
+    return Project::factory()->create($workflow === null ? [] : ['workflow_id' => $workflow->id]);
 };
 
 $untouched = fn (Project $project, int $days, string $state = 'Backlog'): WorkItem => WorkItem::factory()->for($project)->inState($state)
@@ -150,18 +149,35 @@ it('closing the last open child closes the epic when close_parent is on', functi
         ->and(eventsOf(EventType::WorkItemStateChanged, $epic)->sole()->meta)->toMatchArray(['via' => Actor::VIA_AUTOMATION, 'reason' => 'close_parent']);
 });
 
-it('passes over a project whose state is no canceled state of its workflow and reports it (K11)', function () use ($run, $projectWith, $untouched, $state) {
+it('passes over a project whose workflow has no Canceled state, without a report', function () use ($run, $projectWith, $untouched, $state) {
     Exceptions::fake();
-    $app = $projectWith();
+    $app = $projectWith(workflow: Workflow::factory()->create());
     $other = $projectWith();
-    // a Completed state where a Canceled one belongs (a workflow changed while the automation was saved)
-    Automation::query()->where('project_id', $app->id)->where('key', AutomationKey::AutoClose)->firstOrFail()
-        ->update(['settings' => ['days' => 90, 'state_id' => $state($app, 'Done')]]);
     $stays = $untouched($app, 100);
     $goes = $untouched($other, 100);
 
     expect($run())->toBe(['archived' => 0, 'closed' => 1, 'skipped' => 0])
         ->and($stays->fresh()->state_id)->toBe($state($app, 'Backlog'))
         ->and($goes->fresh()->state_id)->toBe($state($other, 'Cancelled'));
-    Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), $app->identifier));
+    Exceptions::assertNothingReported();
+});
+
+it('takes the first Canceled state of the workflow in its order', function () use ($run, $projectWith, $untouched, $state) {
+    $workflow = Workflow::factory()->create();
+    $workflow->states()->create(['name' => 'Later', 'icon' => StateIcon::Cross, 'category' => StateCategory::Canceled, 'position' => 9]);
+    $workflow->states()->create(['name' => 'Dropped', 'icon' => StateIcon::Cross, 'category' => StateCategory::Canceled, 'position' => 3]);
+    $project = $projectWith(workflow: $workflow);
+    $item = $untouched($project, 100);
+
+    expect($run()['closed'])->toBe(1)
+        ->and($item->fresh()->state_id)->toBe($state($project, 'Dropped'));
+});
+
+it('closes nothing while the automation is off', function () use ($run, $projectWith, $untouched, $state) {
+    $app = $projectWith();
+    $item = $untouched($app, 100);
+    automation(AutomationKey::AutoClose, false);
+
+    expect($run())->toBe(['archived' => 0, 'closed' => 0, 'skipped' => 0])
+        ->and($item->fresh()->state_id)->toBe($state($app, 'Backlog'));
 });

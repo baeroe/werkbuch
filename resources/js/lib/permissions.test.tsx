@@ -53,7 +53,7 @@ describe('deniedReason (spec 4.3)', () => {
   });
 
   it.each<[string, Permission, string | undefined, string]>([
-    ['u_lene', 'org.manage', undefined, 'Organisation, Personen, Bots und Webhooks verwalten nur Org-Admins.'],
+    ['u_lene', 'org.manage', undefined, 'Organisation, Personen, Bots, Automatisierungen und Webhooks verwalten nur Org-Admins.'],
     ['u_lene', 'org.manage_catalog', undefined, 'Workflows, Typen, Properties, Labels, Relationstypen und Resolutions verwalten nur Org-Admins.'],
     ['u_lene', 'view.manage_any', undefined, 'Fremde Views ändern und löschen nur Org-Admins.'],
     // a viewer reads and comments, but does not change

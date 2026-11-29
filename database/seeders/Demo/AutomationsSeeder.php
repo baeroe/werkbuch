@@ -3,48 +3,28 @@
 namespace Database\Seeders\Demo;
 
 use App\Domain\Automations\AutomationKey;
-use App\Domain\Workflow\StateCategory;
 use App\Models\Automation;
-use App\Models\Project;
-use App\Models\WorkflowState;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * The automations of the three projects in the clickdummy (src/api/seed/config.ts; `AutomationsSeederTest` reads that
- * file): WEB Auto-Archive after 30 days and the assignee on start, APP Auto-Close after 90 days into its Cancelled (the
- * first Canceled state of the workflow the project has) and closing the parent, OPS all off. `link_references` is not in the
- * file (A446) and is on in all three (A452). Every project gets a row for each of the five keys, with the settings the key starts with. Auto-Close stays off in a workflow without a
- * Canceled state. Written directly, without events (A86).
+ * The automations of the organisation (WEBU-73: one setting for every project). The clickdummy (src/api/seed/config.ts,
+ * frozen; `AutomationsSeederTest` reads that file) switches them per project: WEB Auto-Archive and the assignee on start,
+ * APP Auto-Close and closing the parent. Merged by the rule of the migration (on when one project had it on), every key
+ * is on, with the days the clickdummy starts them with (Auto-Archive 30, Auto-Close 90). `link_references` is not in the
+ * file (A446) and is on (A452). Written directly, without events (A86).
  *
- * Safe to run again (like K13): it creates the rows whose (project, key) is missing and never changes one that exists,
- * so what an admin switched stays so. The E2eSeeder switches them all off afterwards (K9).
+ * Safe to run again (like K13): it creates the rows whose key is missing and never changes one that exists, so what an
+ * admin switched stays so. The E2eSeeder switches all but `link_references` off afterwards (K9).
  */
 class AutomationsSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /** The keys each project switches on. */
-    private const ENABLED = [
-        'WEB' => [AutomationKey::AutoArchive, AutomationKey::AssignOnStart, AutomationKey::LinkReferences],
-        'APP' => [AutomationKey::AutoClose, AutomationKey::CloseParent, AutomationKey::LinkReferences],
-        'OPS' => [AutomationKey::LinkReferences],
-    ];
-
     public function run(): void
     {
-        foreach (self::ENABLED as $identifier => $enabled) {
-            $project = Project::query()->where('identifier', $identifier)->sole();
-            $cancelled = WorkflowState::query()->where('workflow_id', $project->workflow_id)->where('category', StateCategory::Canceled)
-                ->orderBy('position')->orderBy('id')->value('id');
-
-            foreach (AutomationKey::cases() as $key) {
-                $settings = $key === AutomationKey::AutoClose ? [...$key->defaults(), 'state_id' => $cancelled] : $key->defaults();
-                Automation::query()->firstOrCreate(['project_id' => $project->id, 'key' => $key], [
-                    'enabled' => in_array($key, $enabled, true) && ($key !== AutomationKey::AutoClose || $cancelled !== null),
-                    'settings' => $settings,
-                ]);
-            }
+        foreach (AutomationKey::cases() as $key) {
+            Automation::query()->firstOrCreate(['key' => $key], ['enabled' => true, 'settings' => $key->defaults()]);
         }
     }
 }

@@ -37,7 +37,7 @@ use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Models\WorkItemType;
 use App\Support\Actor;
-use App\Support\ProjectAutomations;
+use App\Support\Automations;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\E2eSeeder;
 use Illuminate\Support\Facades\DB;
@@ -304,7 +304,7 @@ it('fills the search index after the projects of earlier runs are gone', functio
         ->and($engine->documents('testing_users'))->toHaveCount(User::count());
 });
 
-it('leaves the demo automations off and the demo schedules paused (K9)', function () {
+it('leaves the automations but link_references off and the demo schedules paused (K9)', function () {
     // the demo data switch some on and plan their templates: the DDEV scheduler would run them on the shared database
     $this->seed(DemoSeeder::class);
     expect(Automation::query()->where('enabled', true)->count())->toBeGreaterThan(0)
@@ -312,7 +312,7 @@ it('leaves the demo automations off and the demo schedules paused (K9)', functio
 
     $this->seed(E2eSeeder::class);
 
-    expect(Automation::query()->where('enabled', true)->count())->toBe(0)
+    expect(Automation::query()->where('enabled', true)->pluck('key')->map->value->all())->toBe(['link_references'])
         ->and(Template::query()->whereNotNull('next_run_at')->count())->toBe(0)
         // the templates and their logs stay, only their next term is gone
         ->and(Template::query()->count())->toBe(3)
@@ -327,23 +327,23 @@ it('leaves the demo automations off and the demo schedules paused (K9)', functio
 
     // a second run changes nothing
     $this->seed(E2eSeeder::class);
-    expect(Automation::query()->where('enabled', true)->count())->toBe(0)
+    expect(Automation::query()->where('enabled', true)->count())->toBe(1)
         ->and(Template::query()->whereNotNull('next_run_at')->count())->toBe(0)
         ->and(Template::query()->whereNotNull('schedule')->get()->every(fn (Template $template) => $template->schedule()?->paused === true))->toBeTrue();
 });
 
-it('switches every automation of the demo projects off, also one without a row', function () {
+it('writes a row for every automation, also one missing (WEBU-73)', function () {
     $this->seed(DemoSeeder::class);
-    $web = Project::query()->where('identifier', 'WEB')->value('id');
-    // a database seeded before link_references existed has no row for it
-    Automation::query()->where('project_id', $web)->where('key', AutomationKey::LinkReferences)->delete();
+    // a database seeded before a key existed has no row for it
+    Automation::query()->where('key', AutomationKey::AssignOnStart)->delete();
+    automation(AutomationKey::AutoArchive);
 
     $this->seed(E2eSeeder::class);
 
-    $rows = Automation::query()->where('project_id', $web)->get();
-    expect($rows->pluck('key')->map(fn ($key) => $key->value)->sort()->values()->all())->toBe(['assign_on_start', 'auto_archive', 'auto_close', 'close_parent', 'link_references'])
-        ->and($rows->where('enabled', true)->count())->toBe(0)
-        ->and(ProjectAutomations::enabled($web, AutomationKey::LinkReferences))->toBeNull();
+    expect(Automation::query()->get()->mapWithKeys(fn (Automation $a) => [$a->key->value => $a->enabled])->sortKeys()->all())->toBe([
+        'assign_on_start' => false, 'auto_archive' => false, 'auto_close' => false, 'close_parent' => false, 'link_references' => true,
+    ])
+        ->and(Automations::enabled(AutomationKey::LinkReferences))->not->toBeNull();
 });
 
 it('switches the demo webhooks off and drops notifications of gone webhooks (K8)', function () {

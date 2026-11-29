@@ -1066,7 +1066,7 @@ describe('templates and automations', () => {
   it('refreshes the templates and their runs on a template event, the automations on an automation event, and both on an item a run made', async () => {
     const templates = await shown(qk.templates.list({ project: 'p_app' }));
     const runs = await shown(qk.templateRuns.list({ template: 'tpl_app_report' }));
-    const automations = await shown(qk.automations.list({ project: 'p_app' }));
+    const automations = await shown(qk.automations.list());
     const preview = await shown(qk.schedulePreview.list({ title: 'x' }));
     renderHook(() => useLiveSync(), { wrapper });
     const counts = () => [templates, runs, automations, preview].map((query) => query.fetches());
@@ -1115,13 +1115,18 @@ describe('templates and automations', () => {
     expect(gone.fetches()).toBe(1);
   });
 
-  it('loads them again once the channel of a project is held, and after the connection was gone', async () => {
+  it('loads them again once the channel that carries them is held, and after the connection was gone', async () => {
     const templates = await shown(qk.templates.list({ project: 'p_app' }));
     const runs = await shown(qk.templateRuns.list({ template: 'tpl_app_report' }));
-    const automations = await shown(qk.automations.list({ project: 'p_app' }));
+    const automations = await shown(qk.automations.list());
     renderHook(() => useLiveSync(), { wrapper });
 
+    // the templates come on the channel of their project, the automations of the organisation on the own one (WEBU-73)
     send({ event_id: null, type: 'live.subscribed', project_id: 'p_app', item_id: null });
+    await pass(LIVE_BURST_MS);
+    expect([templates, runs, automations].map((query) => query.fetches())).toEqual([2, 2, 1]);
+
+    send({ event_id: null, type: 'live.subscribed', project_id: null, item_id: null });
     await pass(LIVE_BURST_MS);
     expect([templates, runs, automations].map((query) => query.fetches())).toEqual([2, 2, 2]);
 

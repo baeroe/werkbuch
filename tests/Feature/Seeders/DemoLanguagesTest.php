@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Models\View;
 use App\Models\Webhook;
 use App\Models\WebhookAttempt;
-use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Models\WorkItemRelation;
 use App\Models\WorkItemType;
@@ -94,7 +93,6 @@ it('seeds the English demo in the shape of the German one', function () use ($in
     $fingerprint = function (array $texts) use ($keyOf, $tables): array {
         $handles = User::query()->pluck('handle', 'id');
         $keys = WorkItem::query()->with('project')->get()->mapWithKeys(fn (WorkItem $item) => [$item->id => $item->key]);
-        $states = WorkflowState::query()->get()->mapWithKeys(fn (WorkflowState $state) => [$state->id => "{$state->category->value}:{$state->position}"]);
         $identifiers = Project::query()->pluck('identifier', 'id');
         $page = fn (Page $page): ?string => $keyOf($texts, '/^page\.(\w+)\.title$/', $page->title);
         $tree = function (?string $parent, Collection $pages) use (&$tree, $page): array {
@@ -176,9 +174,8 @@ it('seeds the English demo in the shape of the German one', function () use ($in
                 $attempt->error === null,
             ])->all(),
             'automations' => Automation::query()->get()->map(fn (Automation $automation) => [
-                $identifiers[$automation->project_id], $automation->key->value, $automation->enabled,
-                [...$automation->settings, ...(isset($automation->settings['state_id']) ? ['state_id' => $states[$automation->settings['state_id']]] : [])],
-            ])->sortBy(fn (array $row) => "{$row[0]} {$row[1]}")->values()->all(),
+                $automation->key->value, $automation->enabled, $automation->settings,
+            ])->sortBy(fn (array $row) => $row[0])->values()->all(),
             'search' => collect([WorkItem::class, Page::class, Project::class, User::class])->mapWithKeys(fn (string $model) => [
                 (new $model)->getTable() => count($engine->documents((new $model)->searchableAs())),
             ])->all(),

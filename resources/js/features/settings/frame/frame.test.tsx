@@ -547,7 +547,7 @@ describe('useOrgRight', () => {
     signedIn = lene;
     api = mockApi({ 'GET /api/v1/projects': () => ({ body: list([project('WEB', 'member')]) }) });
     const { unmount } = show('org.manage');
-    expect(await screen.findByText('bereit: Organisation, Personen, Bots und Webhooks verwalten nur Org-Admins.')).toBeTruthy();
+    expect(await screen.findByText('bereit: Organisation, Personen, Bots, Automatisierungen und Webhooks verwalten nur Org-Admins.')).toBeTruthy();
     unmount();
 
     show('org.manage_catalog');

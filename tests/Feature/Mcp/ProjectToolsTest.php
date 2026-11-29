@@ -169,7 +169,7 @@ it('refuses a member who changes a project or an automation', function () {
         ['manage-projects', ['action' => 'archive', 'project' => 'WEB']],
         ['manage-projects', ['action' => 'delete', 'project' => 'WEB']],
         ['manage-projects', ['action' => 'add-member', 'project' => 'WEB', 'input' => ['user_id' => $kira->id, 'role' => 'member']]],
-        ['manage-automations', ['action' => 'update', 'project' => 'WEB', 'key' => 'close_parent', 'input' => ['enabled' => true]]],
+        ['manage-automations', ['action' => 'update', 'key' => 'close_parent', 'input' => ['enabled' => true]]],
     ] as [$tool, $arguments]) {
         $result = $mcp->call($tool, $arguments);
 
@@ -182,20 +182,20 @@ it('refuses a member who changes a project or an automation', function () {
 });
 
 it('lists the five automations and switches one by its key', function () {
-    $admin = User::factory()->create();
+    $admin = User::factory()->admin()->create();
     Project::factory()->identifier('WEB')->member($admin, ProjectRole::Admin)->create();
     $mcp = McpClient::for($this, apiToken($admin, ['read', 'write', 'mcp']));
 
-    $list = $mcp->call('automations', ['action' => 'list', 'project' => 'WEB']);
+    $list = $mcp->call('automations', ['action' => 'list']);
     expect(array_column($list['structuredContent']['data'], 'key'))->toBe(['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references']);
 
-    $on = $mcp->call('manage-automations', ['action' => 'update', 'project' => 'WEB', 'key' => 'auto_archive', 'input' => ['enabled' => true, 'settings' => ['days' => 14]]]);
+    $on = $mcp->call('manage-automations', ['action' => 'update', 'key' => 'auto_archive', 'input' => ['enabled' => true, 'settings' => ['days' => 14]]]);
     expect($on['isError'])->toBeFalse((string) json_encode($on))
         ->and($on['structuredContent']['data']['enabled'])->toBeTrue()
         ->and($on['structuredContent']['data']['settings']['days'])->toBe(14);
 
     // a key that is none: 404 like REST
-    $unknown = $mcp->call('manage-automations', ['action' => 'update', 'project' => 'WEB', 'key' => 'nope', 'input' => ['enabled' => true]]);
+    $unknown = $mcp->call('manage-automations', ['action' => 'update', 'key' => 'nope', 'input' => ['enabled' => true]]);
     expect($unknown['isError'])->toBeTrue()
         ->and($unknown['structuredContent']['status'])->toBe(404);
 });

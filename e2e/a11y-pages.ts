@@ -583,6 +583,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   // every section of the settings (the start views are above)
   settings('organization', 'people'),
   settings('organization', 'bots'),
+  settings('organization', 'automations'),
   settings('organization', 'workflows'),
   settings('organization', 'types'),
   settings('organization', 'properties'),
@@ -600,7 +601,6 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   settings('project', 'members'),
   settings('project', 'workflow'),
   settings('project', 'types'),
-  settings('project', 'automations'),
   settings('project', 'agents'),
   state({
     name: 'github connected',

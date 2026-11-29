@@ -50,8 +50,8 @@ use RuntimeException;
  * The demo data plus the accounts of the Playwright tests (e2e/), set back to their start state on every run, without
  * the open invitations, the projects (with their items, comments and files), the uploads nobody owns, the views, the
  * webhooks and the catalog entries earlier runs left behind, and with the inbox accounts empty. The organization speaks English
- * here (the specs read the English texts); the demo data alone keep German. The automations of the demo projects are
- * off and their templates paused (K9). Never for production.
+ * here (the specs read the English texts); the demo data alone keep German. The nightly automations are off and the
+ * templates of the demo projects paused (K9). Never for production.
  */
 class E2eSeeder extends Seeder
 {
@@ -91,19 +91,16 @@ class E2eSeeder extends Seeder
 
         Organization::current()->update(['locale' => Locale::En]);
 
-        // the DDEV scheduler runs templates and automations for real, on the database the specs share (K9): the demo
-        // projects keep their automations off and their templates paused without a next term (the log stays), so no
+        // the DDEV scheduler runs templates and automations for real, on the database the specs share (K9): the nightly
+        // automations stay off and the templates of the demo projects paused without a next term (the log stays), so no
         // night archives or cancels a demo item and no Monday adds one, also after something plans them anew (a zone
         // change, a restored project: RescheduleTemplates, W2); `updated_at` stays (the mark of a template's version)
         $demo = Project::query()->whereIn('identifier', ['WEB', 'APP', 'OPS'])->select('id');
-        // a row for every key first: a key without one reads as its default, and link_references starts on (A452), also
-        // on a database seeded before that key existed
-        foreach (Project::query()->whereIn('identifier', ['WEB', 'APP', 'OPS'])->pluck('id') as $projectId) {
-            foreach (AutomationKey::cases() as $key) {
-                Automation::query()->firstOrCreate(['project_id' => $projectId, 'key' => $key], ['enabled' => false, 'settings' => $key->defaults()]);
-            }
+        // the automations hold for every project (WEBU-73): all off but link_references, which the specs rely on in
+        // their own projects (A452); a row for every key, also on a database seeded before a key existed
+        foreach (AutomationKey::cases() as $key) {
+            Automation::query()->updateOrCreate(['key' => $key], ['enabled' => $key === AutomationKey::LinkReferences, 'settings' => $key->defaults()]);
         }
-        Automation::query()->whereIn('project_id', $demo)->toBase()->update(['enabled' => false]);
         Template::query()->whereIn('project_id', $demo)->toBase()->update(['next_run_at' => null]);
         Template::query()->whereIn('project_id', $demo)->whereNotNull('schedule')->toBase()->update(['schedule->paused' => true]);
 

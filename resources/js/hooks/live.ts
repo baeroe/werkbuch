@@ -38,17 +38,20 @@ const ITEM_DETAILS: QueryKey = [...qk.workItems.all, 'detail'];
 /** Messages about an item that do not light its row up: what they change is not what a row shows. */
 const QUIET = new Set(['work_item.checks_changed', 'agent_run.log']);
 
-/** The templates with their runs and the automations of a project (the preview of a schedule is no live data). */
-const AUTOMATION: readonly QueryKey[] = [qk.templates.all, qk.templateRuns.all, qk.automations.all];
+/** The templates of a project with their runs (the preview of a schedule is no live data). */
+const TEMPLATES: readonly QueryKey[] = [qk.templates.all, qk.templateRuns.all];
 
 /** Everything a live message can make stale: what a screen shows again after the connection was gone. */
-const EVERYTHING: readonly QueryKey[] = [qk.workItems.all, qk.activity.all, qk.comments.all, qk.projects.all, qk.members.all, qk.notifications.all, ...WIKI, ...AUTOMATION];
+const EVERYTHING: readonly QueryKey[] = [qk.workItems.all, qk.activity.all, qk.comments.all, qk.projects.all, qk.members.all, qk.notifications.all, ...WIKI, ...TEMPLATES, qk.automations.all];
 
-/** What the person's own channel carries (watching, a new project, a new org role, the inbox): stale once it is held. */
-const OWN_CHANNEL: readonly QueryKey[] = [qk.notifications.all, qk.projects.all, qk.members.all, qk.workItems.all, qk.activity.all];
+/**
+ * What the person's own channel carries (watching, a new project, a new org role, the inbox, the automations of the
+ * organisation, WEBU-73): stale once it is held.
+ */
+const OWN_CHANNEL: readonly QueryKey[] = [qk.notifications.all, qk.projects.all, qk.members.all, qk.workItems.all, qk.activity.all, qk.automations.all];
 
 /** What the channel of a project carries (its items and their history, the project and its members, its wiki). */
-const PROJECT_CHANNEL: readonly QueryKey[] = [qk.workItems.all, qk.activity.all, qk.projects.all, qk.members.all, ...WIKI, ...AUTOMATION];
+const PROJECT_CHANNEL: readonly QueryKey[] = [qk.workItems.all, qk.activity.all, qk.projects.all, qk.members.all, ...WIKI, ...TEMPLATES];
 
 /** The caches of the wiki and of references (a reference to a page shows its title): what waits for a check of a tree. */
 const WIKI_ROOTS: readonly unknown[] = [qk.pages.all[0], qk.pageVersions.all[0], qk.references.all[0]];
@@ -68,7 +71,7 @@ function heldKeys(event: LiveEvent): readonly QueryKey[] {
  * channel), comments and the history on `comment.*`, projects and members on `project.*` (on `project.updated` the
  * items too: their keys carry the identifier; on `project.ranks_redistributed` only the items, A448), the templates
  * and their runs on `template.*` (a failed run is `template.run_failed`; on `template.deleted` the items too: their
- * `template_id` goes, T14-M3), the automations on `automation.*`, the templates and their runs on a `work_item.created` a run made (it names its template, T14-I1:
+ * `template_id` goes, T14-M3), the automations on `automation.*` (on the person's own channel, WEBU-73), the templates and their runs on a `work_item.created` a run made (it names its template, T14-I1:
  * the log, the count and the next run change; an item made by hand leaves them alone), the wiki on `page.*` (on `page.updated` and `page.moved` the references
  * too: a reference shows the title of its page, K15; on `page.deleted` as well: a reference to a deleted page loads and
  * finds it missing, T18-M5), the repo of a project on `project.repository_changed` and `project.merge_guard_*`, the runs

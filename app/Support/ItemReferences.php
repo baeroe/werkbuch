@@ -57,7 +57,7 @@ final class ItemReferences
      */
     public static function queue(Actor $actor, WorkItem $item, array $ids): void
     {
-        if ($ids === [] || ProjectAutomations::enabled($item->project_id, AutomationKey::LinkReferences) === null) {
+        if ($ids === [] || Automations::enabled(AutomationKey::LinkReferences) === null) {
             return;
         }
 

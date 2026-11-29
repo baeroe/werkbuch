@@ -58,7 +58,6 @@ use App\Actions\Attachments\PruneUnownedAttachments;
 use App\Actions\Attachments\ReadAttachmentContent;
 use App\Actions\Attachments\ShowAttachment;
 use App\Actions\Attachments\UploadAttachment;
-use App\Actions\Automations\FollowWorkflow;
 use App\Actions\Automations\ListAutomations;
 use App\Actions\Automations\RunDailyAutomations;
 use App\Actions\Automations\RunMoveAutomations;
@@ -1196,33 +1195,17 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => PreviewSchedule::run($a, ['schedule' => ['frequency' => 'daily', 'interval' => 1, 'time' => '09:00', 'starts_on' => '2026-11-01', 'ends' => ['type' => 'never']]]),
         'allowed' => $everyone,
     ],
-    // the automations of a project: whoever sees it reads them, only its admins switch them (spec 4.3)
+    // the automations of the organisation (WEBU-73): every account reads them, only org admins switch them
     'ListAutomations' => [
         'action' => ListAutomations::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListAutomations::run($a, $w->project($column)),
-        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
-        'hidden' => ['outsider_private'],
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListAutomations::run($a),
+        'allowed' => $everyone,
     ],
     'SaveAutomation' => [
         'action' => SaveAutomation::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SaveAutomation::run($a, $w->project($column), 'auto_archive', ['enabled' => true, 'settings' => ['days' => 30]]),
-        'allowed' => $projectAdmins,
-        'hidden' => ['outsider_private'],
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SaveAutomation::run($a, 'auto_archive', ['enabled' => true, 'settings' => ['days' => 30]]),
+        'allowed' => $catalogAdmins,
         'event' => EventType::AutomationUpdated,
-    ],
-    // the work of AssignWorkflow and SaveWorkflow, which checked their rights and hold the locks: Auto-Close of the
-    // project follows into a workflow without a Canceled state and switches off
-    'FollowWorkflow' => [
-        'action' => FollowWorkflow::class,
-        'run' => function (Actor $a, MatrixWorld $w, string $column) {
-            $project = $w->project($column);
-            $state = $project->workflow()->firstOrFail()->states()->where('category', StateCategory::Canceled)->value('id');
-            Automation::factory()->for($project)->key(AutomationKey::AutoClose)->enabled(['state_id' => $state])->create();
-
-            FollowWorkflow::run($a, $project, [], Workflow::factory()->create(), RemapStates::WORKFLOW_CHANGED);
-        },
-        'event' => EventType::AutomationUpdated,
-        'system' => true,
     ],
     'RunMoveAutomations' => [
         'action' => RunMoveAutomations::class,
@@ -1230,7 +1213,7 @@ return [
         // Eltern schließen switched on the epic follows it into Done
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
             $project = $w->project($column);
-            Automation::factory()->for($project)->key(AutomationKey::CloseParent)->enabled()->create();
+            automation(AutomationKey::CloseParent);
             $epic = WorkItem::factory()->for($project)->epic()->create();
             $child = WorkItem::factory()->childOf($epic)->closed()->create();
             $from = $project->workflow()->firstOrFail()->states()->where('category', StateCategory::Backlog)->firstOrFail();
@@ -1258,7 +1241,7 @@ return [
         // the work of the hourly RunDailyAutomationsJob, forced to act: Auto-Archiv archives an item closed 40 days ago
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
             $project = $w->project($column);
-            Automation::factory()->for($project)->key(AutomationKey::AutoArchive)->enabled()->create();
+            Automation::factory()->key(AutomationKey::AutoArchive)->enabled()->create();
             WorkItem::factory()->for($project)->closed()->create(['closed_at' => now()->subDays(40)]);
 
             return RunDailyAutomations::run($a, now()->utc()->startOfHour()->toImmutable(), true, $project->id);

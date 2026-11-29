@@ -4,11 +4,11 @@ namespace Database\Factories;
 
 use App\Domain\Automations\AutomationKey;
 use App\Models\Automation;
-use App\Models\Project;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * An automation of a new project, off, with the settings its key starts with: `for($project)->key($key)->enabled($settings)`.
+ * An automation of the organisation, off, with the settings its key starts with: `key($key)->enabled($settings)`.
+ * One row per key (unique).
  *
  * @extends Factory<Automation>
  */
@@ -20,7 +20,6 @@ class AutomationFactory extends Factory
     public function definition(): array
     {
         return [
-            'project_id' => Project::factory(),
             'key' => AutomationKey::AutoArchive,
             'enabled' => false,
             'settings' => fn (array $attributes) => self::keyOf($attributes['key'])->defaults(),

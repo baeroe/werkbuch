@@ -30,6 +30,15 @@ it('renders the settings of a project with General first and the section of the 
         ->assertInertia(fn (Assert $page) => $page->component('Projects/Settings')->where('identifier', 'WEB')->where('section', 'nothing'));
 });
 
+it('leads the old section of the automations to the settings of the organisation', function () {
+    $web = Project::factory()->identifier('WEB')->public()->create();
+    $user = memberOf($web, ProjectRole::Member);
+
+    $this->actingAs($user)->get('/projects/web/settings/automations')->assertStatus(302)->assertRedirect('/settings/automations');
+    // a project the account does not see stays the 404 page
+    $this->actingAs($user)->get('/projects/NOPE/settings/automations')->assertNotFound();
+});
+
 it('moves an old address to the new identifier for good', function () {
     $admin = User::factory()->admin()->create();
     $web = Project::factory()->identifier('WEB')->public()->create();

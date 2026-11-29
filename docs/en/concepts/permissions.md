@@ -6,7 +6,7 @@ werkbuch has two kinds of roles. An **organization role** applies everywhere, a 
 
 | Right | Admin | Member |
 |---|---|---|
-| Manage the organization, people, bots and webhooks | ✓ | – |
+| Manage the organization, people, bots, automations and webhooks | ✓ | – |
 | Manage workflows, types, properties, labels, relation types and resolutions | ✓ | – |
 | See and manage all projects, private ones too | ✓ | – |
 | See and join public projects | ✓ | ✓ |
@@ -24,14 +24,14 @@ werkbuch has two kinds of roles. An **organization role** applies everywhere, a 
 | Create, change and archive items | ✓ | ✓ | – |
 | Edit the wiki, manage templates and schedules | ✓ | ✓ | – |
 | Delete items | ✓ | – | – |
-| Project settings, members, workflow, types, automations | ✓ | – | – |
+| Project settings, members, workflow, types | ✓ | – | – |
 | Archive and delete the project | ✓ | – | – |
 
 [Webhooks](/en/webhooks) are read and managed by org admins only, their delivery log and the test ping included; a token of the default bot may do it too, since the default bot is an org admin. A member gets `403`, not `404`: the settings section exists for everyone.
 
 In the [wiki](/en/concepts/wiki), viewers and people outside a public project read the pages and their versions; members and admins create, edit, move and delete pages and restore versions. In an archived project, the wiki is read-only for everyone.
 
-[Templates](/en/concepts/templates) are read by everyone who sees the project, logs included; members and admins create, change, delete and run them. [Automations](/en/concepts/automations) are switched by admins of the project only; everyone else who sees the project reads them.
+[Templates](/en/concepts/templates) are read by everyone who sees the project, logs included; members and admins create, change, delete and run them. [Automations](/en/concepts/automations) hold for the whole organisation and are switched by org admins only; everyone else reads them.
 
 ## Org admins are admins everywhere
 

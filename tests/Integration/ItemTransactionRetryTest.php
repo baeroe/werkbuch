@@ -110,7 +110,7 @@ it('retries an upload after a deadlock: one row, one file, nothing left of the f
 it('retries a move after a deadlock on the parent that Eltern schließen locks (K25)', function () {
     $mara = User::factory()->create(['name' => 'Mara']);
     $web = Project::factory()->identifier('WEB')->member($mara, ProjectRole::Admin)->create(['lead_id' => $mara->id]);
-    Automation::factory()->for($web)->key(AutomationKey::CloseParent)->enabled()->create();
+    Automation::factory()->key(AutomationKey::CloseParent)->enabled()->create();
     $epic = WorkItem::factory()->for($web)->epic()->create(['created_by' => $mara->id]);
     $child = WorkItem::factory()->childOf($epic)->create(['created_by' => $mara->id]);
     $done = $web->workflow()->firstOrFail()->states()->where('name', 'Done')->value('id');

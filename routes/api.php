@@ -117,9 +117,9 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     // reads only, over a body: a read token may ask it (P15)
     Route::post('templates/preview', [TemplatesController::class, 'preview'])->defaults('token_ability', 'read');
 
-    // the four automations of a project (A346), switched by their key
-    Route::get('projects/{project}/automations', [AutomationsController::class, 'index']);
-    Route::put('projects/{project}/automations/{key}', [AutomationsController::class, 'update']);
+    // the five automations of the organisation (A346, WEBU-73), switched by their key
+    Route::get('automations', [AutomationsController::class, 'index']);
+    Route::put('automations/{key}', [AutomationsController::class, 'update']);
 
     Route::get('workflows', [WorkflowsController::class, 'index']);
     Route::post('workflows', [WorkflowsController::class, 'store']);
