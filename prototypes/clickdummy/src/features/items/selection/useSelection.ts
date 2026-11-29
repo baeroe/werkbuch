@@ -82,7 +82,8 @@ export interface SelectionOptions {
   /** ⌘A when the list has more than the layout shows (pages not loaded yet): the screen selects them all. */
   onSelectAll?: () => void;
   cursorId: string | null;
-  onCursor: (id: string | null) => void;
+  /** `rescued`: the list moved the cursor because its item left, the person did not (WEBU-80). */
+  onCursor: (id: string | null, rescued?: boolean) => void;
   selection: string[];
   onSelect: (ids: string[]) => void;
   /** Enter: the item's page. */
@@ -239,7 +240,7 @@ export function useSelection(options: SelectionOptions): { clickSelect: (id: str
       return;
     }
     const next = order.length > 0 ? order[Math.min(lastIndex.current, order.length - 1)] : null;
-    latest.current.onCursor(next);
+    latest.current.onCursor(next, true);
     // the row had the focus and is gone: the focus moves on with the cursor instead of falling back to the page
     if (next && (document.activeElement === null || document.activeElement === document.body)) latest.current.focus(next);
   }, [order, cursorId]);

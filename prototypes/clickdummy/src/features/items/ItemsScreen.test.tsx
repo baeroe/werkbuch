@@ -17,6 +17,8 @@ import { resetApi } from '@/test/api';
 import type { WorkItem } from '@/types';
 import ItemsRoute from './routes';
 
+let client: QueryClient;
+
 /** A list route; with `preview` as in the shell: in the main area, with the preview panel beside it. */
 function renderAt(path: string, { preview = false } = {}) {
   const page = (list: ReactNode) =>
@@ -36,7 +38,7 @@ function renderAt(path: string, { preview = false } = {}) {
     ],
     { initialEntries: [path] },
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -167,6 +169,24 @@ describe('the item list screen', () => {
     expect(panel.contains(document.activeElement)).toBe(true);
     await user.keyboard('e');
     await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Titel' })));
+    router.dispose();
+  });
+
+  it('keeps the preview on its item when the item leaves the list and the cursor takes the row at its place (WEBU-80)', async () => {
+    const user = userEvent.setup();
+    const router = renderAt(`/projects/WEB?group=none&filter=${filterOf([{ field: 'priority', op: 'in', value: ['urgent', 'high'] }])}`, { preview: true });
+    const row = await screen.findByRole('group', { name: /^WEB-47 / });
+    act(() => row.focus());
+    await user.keyboard(' ');
+    await screen.findByRole('dialog', { name: 'Vorschau' });
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_47');
+
+    // its priority changed in the preview: the filter leaves it out, the preview stays with it
+    getDb().items.find((item) => item.key === 'WEB-47')!.priority = 'low';
+    saveDb();
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^WEB-47 / })).toBeNull());
+    expect(useUiStore.getState().peekItemId).toBe('wi_web_47');
     router.dispose();
   });
 

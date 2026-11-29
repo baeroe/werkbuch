@@ -571,7 +571,6 @@ export function InboxScreen() {
 
   /* the screen */
 
-  // beside the open preview the list gives up the room the panel takes
   const filterValue: FilterValue[] = [...(unreadOnly ? (['unread'] as const) : []), ...(mentionsOnly ? (['mentions'] as const) : [])];
 
   let content;

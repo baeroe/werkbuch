@@ -735,7 +735,7 @@ describe('marking unread again', () => {
   });
 });
 
-describe('the preview beside the inbox', () => {
+describe('the preview over the inbox', () => {
   beforeAll(async () => {
     // the comment box is the editor, which measures the selection; jsdom has no layout
     const empty = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect;

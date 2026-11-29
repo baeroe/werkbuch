@@ -442,11 +442,11 @@ function ItemsList({ preset, project, view }: ItemsListProps) {
     setAnnouncement(resultMessage(total, state.filter.conditions.length > 0));
   }, [query.data, ctx, resultKey, total, state.filter.conditions.length]);
 
-  const onCursor = useCallback((id: string | null) => {
+  const onCursor = useCallback((id: string | null, rescued = false) => {
     setCursorId(id);
-    // an open preview follows the cursor
+    // an open preview follows a cursor the person moves, never one the list moved because its item left (WEBU-80)
     const ui = useUiStore.getState();
-    if (id && ui.peekItemId && ui.peekItemId !== id) ui.openPeek(id);
+    if (!rescued && id && ui.peekItemId && ui.peekItemId !== id) ui.openPeek(id);
   }, []);
   const onPeek = useCallback((id: string) => {
     setCursorId(id);
@@ -647,7 +647,7 @@ function ItemsList({ preset, project, view }: ItemsListProps) {
   useFocusRescue(screen);
 
   return (
-    <div ref={screen} className={'min-w-0'}>
+    <div ref={screen} className="min-w-0">
       {project && <ProjectCreateKey project={project} onCreate={create} />}
       <div role="status" aria-label="Mitteilungen der Liste" className="sr-only">
         {announcement}

@@ -59,7 +59,8 @@ export interface LayoutProps {
   onOpen(id: string): void;
   onPeek(id: string): void;
   cursorId: string | null;
-  onCursor(id: string | null): void;
+  /** `rescued`: the list moved the cursor because its item left (an open preview stays, WEBU-80). */
+  onCursor(id: string | null, rescued?: boolean): void;
 }
 
 const BoardLayout = lazy(() => import('../board/BoardLayout').then((module) => ({ default: module.BoardLayout })));

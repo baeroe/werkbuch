@@ -11,7 +11,7 @@
  *   `fields` a comma list, `sub` 1 or 0, `empty` 0 (a board hides its empty columns) or 1. Each part is written only when it differs from the base, so a plain link
  *   (`/projects/WEB`) is the base itself and `?layout=board` changes just the layout.
  * - Reading never fails: a part that cannot be read is left out and the base shows instead.
- * - The layout is no part of a view (WEBU-68): each list remembers its own (`layoutMemory.ts`). A `?layout=board`
+ * - The layout is no part of a view (WEBU-68): each list remembers its own (`lib/remembered.ts`). A `?layout=board`
  *   someone shares is still read and wins over the remembered one.
  * - A difference from a saved view is an unsaved change (`hasUnsavedChanges`, never the layout); on a built-in list only a different
  *   filter is (ItemsScreen), since layout and fields are just how one looks at it. Conditions are compared by meaning:
