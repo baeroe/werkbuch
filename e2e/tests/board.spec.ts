@@ -92,7 +92,6 @@ test('hides the empty columns from the display menu with the keyboard (WEBU-79)'
     const menu = page.getByRole('dialog', { name: tr('en', 'items.display.label') });
     await tabTo(page, menu.getByRole('switch', { name: tr('en', 'items.display.hide_empty') }));
     await page.keyboard.press(' ');
-    await expect(page).toHaveURL(/[?&]empty=0/);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
 
@@ -100,6 +99,13 @@ test('hides the empty columns from the display menu with the keyboard (WEBU-79)'
     await expect(column(page, 'Review')).toHaveCount(0);
     await expect(card(page, 'Todo', key)).toBeVisible();
     await expect(page.getByRole('status', { name: tr('en', 'items.board.announcements') })).toContainText(tr('en', 'items.board.hidden.other', { count: '6' }));
+
+    // the project remembers its display (WEBU-92): not in the address, still on after leaving and coming back
+    await expect(page).not.toHaveURL(/[?&]empty=/);
+    await page.goto('/my-items');
+    await page.goto(`/projects/${identifier}?layout=board`);
+    await expect(card(page, 'Todo', key)).toBeVisible();
+    await expect(column(page, 'Review')).toHaveCount(0);
   } finally {
     await removeE2eProject(page, identifier);
   }
