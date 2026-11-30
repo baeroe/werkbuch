@@ -35,6 +35,14 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.4.2
+
+- **Lists remember their display:** My items, Created, Subscribed and every project remember grouping, sort, fields, child items and empty columns per person in the browser, like the layout. Only the filter stays in the address; a view still shows what it saved ([State in the address](https://werkbuch.dev/en/concepts/views#state-in-the-address)).
+- **Agents answer in the language of the organization:** the contract of every run names the language, so a bot no longer answers in English in a German organization.
+- **Agents:** a comment of a bot at the item (blocked, no change, a project without a repository) holds the full answer of the run, not the summary cut at 2 000 characters ([A run on the machine](https://werkbuch.dev/en/runner#a-run-on-the-machine)); the runner updates itself to 0.4.2. A strand without an open pull request ends when a person closes its item. The hint that a bot waits for Todo shows only before the item started.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.4.2` for `linux/amd64` and `linux/arm64`.
+
 ### 0.4.1
 
 - **Preview:** after you change the status of an item in the preview (picker or `s`), the preview stays on that item, also when the item moves to another group or column or leaves the list through its filter. The preview only follows the cursor when you move it (`j`/`k`, arrows, click, space); list, board, table and timeline alike.

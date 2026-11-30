@@ -35,6 +35,14 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.4.2
+
+- **Listen merken ihre Anzeige:** Meine Items, Erstellt, Beobachtet und jedes Projekt merken sich Gruppierung, Sortierung, Felder, Kind-Items und leere Spalten je Person im Browser, wie das Layout. In der Adresse steht nur noch der Filter; eine View zeigt weiter, was sie gespeichert hat ([Zustand in der Adresse](https://werkbuch.dev/de/concepts/views#zustand-in-der-adresse)).
+- **Agenten antworten in der Sprache der Organisation:** Der Vertrag jedes Auftrags nennt die Sprache, ein Bot antwortet in einer deutschen Organisation nicht mehr englisch.
+- **Agenten:** Ein Kommentar des Bots am Item (blockiert, keine Änderung, Projekt ohne Repository) enthält die volle Antwort des Auftrags statt der auf 2 000 Zeichen gekürzten Zusammenfassung ([Ein Auftrag auf der Maschine](https://werkbuch.dev/de/runner#ein-auftrag-auf-der-maschine)); der Runner aktualisiert sich selbst auf 0.4.2. Ein Strang ohne offenen Pull Request endet, wenn eine Person sein Item schließt. Der Hinweis, dass ein Bot auf Todo wartet, steht nur noch vor dem Start des Items.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.4.2` für `linux/amd64` und `linux/arm64`.
+
 ### 0.4.1
 
 - **Vorschau:** Nachdem du in der Vorschau den Status eines Items änderst (Picker oder `s`), bleibt die Vorschau bei diesem Item, auch wenn es dadurch in eine andere Gruppe oder Spalte wandert oder über seinen Filter aus der Liste fällt. Die Vorschau folgt dem Cursor nur, wenn du ihn bewegst (`j`/`k`, Pfeile, Klick, Leertaste); in Liste, Board, Tabelle und Timeline gleich.
