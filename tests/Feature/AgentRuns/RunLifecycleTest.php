@@ -328,4 +328,12 @@ it('keeps the outcome of a task or correction, refuses an unknown one and drops 
     [$review] = $claimed(RunType::Review);
     $finish($review, ['status' => 'succeeded', 'verdict' => 'approve', 'outcome' => 'blocked'])->assertOk();
     expect($review->fresh()->result['outcome'] ?? null)->toBeNull();
+
+    // `no_code` (WEBU-94) likewise: kept for a task, dropped for a review
+    [$task] = $claimed();
+    $finish($task, ['status' => 'succeeded', 'outcome' => 'no_code', 'summary' => 'x'])->assertOk();
+    expect($task->fresh()->result['outcome'])->toBe('no_code');
+    [$other] = $claimed(RunType::Review);
+    $finish($other, ['status' => 'succeeded', 'verdict' => 'approve', 'outcome' => 'no_code'])->assertOk();
+    expect($other->fresh()->result['outcome'] ?? null)->toBeNull();
 });

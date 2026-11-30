@@ -28,7 +28,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   correction. A review of a commit the PR has left behind changes nothing.
  * - `task`, `correction`, `conflict`: with a repo the item goes to „In Review“ once the strand has its PR (a task waits
  *   for it, SweepAgentThreads); a child of an epic hands over to the next child, the last makes the PR ready. Without a
- *   repo the summary becomes a comment and the item „Gemergt“ (spec 7.1; the full `text` when the runner sends it, WEBU-89). A run at a PR that pushed nothing merges
+ *   repo, or when the agent says the item needs no code (`Outcome: no_code`, WEBU-94), the summary becomes a comment and the item „Gemergt“ (spec 7.1; the full `text` when the runner sends it, WEBU-89). A run at a PR that pushed nothing merges
  *   nothing: findings that waited meanwhile make a correction, else the strand pauses for a person (A606, A607).
  * - `failed`, `timed_out`, `lost`: a comment with the reason, the item to „Korrektur“, no new attempt (spec 7.2).
  * - `canceled`: nothing.
@@ -214,6 +214,13 @@ final class HandleRunResult
             return self::blocked($actor, $run, $thread, $item);
         }
 
+        // the item needed no code (`Outcome: no_code`, WEBU-94): without a PR the strand ends as one without a repo; at a
+        // PR it counts as done
+        $noCode = ($run->result['outcome'] ?? null) === 'no_code';
+        if ($noCode && $thread->work_item_id === $item->id && $thread->pr_number === null) {
+            return self::noCode($actor, $run, $thread, $item);
+        }
+
         // the run of the strand's own item at a PR: did it push (A606)? The head the strand knows, or the commit the runner
         // reports (the webhook of the push may come after the result)
         $start = $run->context['start_head'] ?? null;
@@ -238,7 +245,7 @@ final class HandleRunResult
             $thread->forceFill(['pending_findings' => null, 'pushed_sha' => $unmoved ? $commit : null, 'pushed_at' => $unmoved ? now() : null])->save();
         }
 
-        $outcome = self::coded($actor, $run, $thread, $item);
+        $outcome = self::coded($actor, $run, $thread, $item, $noCode);
 
         // CI and review of the head waited for the run (A593): now they count; a head the strand does not know yet
         // (the push is on its way) waits for its webhook
@@ -335,7 +342,24 @@ final class HandleRunResult
             ->contains(fn (Event $event) => isset($event->changes['values.resolution_proof']));
     }
 
-    private static function coded(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
+    /**
+     * The item needed no change of the code (`Outcome: no_code`, WEBU-94, A807), its strand has no PR: the answer as a
+     * comment, the strand ends `merged` and the item goes to „Gemergt“, as without a repo; no PR is awaited, no review
+     * runs. A child of an epic on its own branch has the epic go on (CompleteThread). An item a person took meanwhile
+     * keeps its state and its strand (A599).
+     */
+    private static function noCode(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
+    {
+        AgentFlow::comment($run->bot, $item, self::report($run) ?? __('agents.comment.done', [], AgentFlow::locale()), $run->id);
+        if (! in_array($item->fresh()?->assignee_id, [$run->bot_id, null], true)) {
+            return 'taken';
+        }
+        CompleteThread::run($actor, $thread, 'merged');
+
+        return 'no_code';
+    }
+
+    private static function coded(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item, bool $noCode = false): string
     {
         // the moves only while the item is still with the agent, or nobody's (a person may have taken it meanwhile, A599)
         $mine = fn (WorkItem $of): bool => in_array($of->fresh()?->assignee_id, [$run->bot_id, null], true);
@@ -356,7 +380,8 @@ final class HandleRunResult
 
         if ($thread->work_item_id !== $item->id) {
             if ($mine($item)) {
-                AgentFlow::move($run->bot, $item, AgentStep::Review);
+                // a child by rule A that needed no code is done; the others wait for the PR of the epic
+                AgentFlow::move($run->bot, $item, $noCode ? AgentStep::Merged : AgentStep::Review);
             }
 
             return self::continueEpic($actor, $thread) ?? 'waiting';

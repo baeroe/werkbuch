@@ -422,7 +422,7 @@
     "field.options.required": "A dropdown needs at least one option.",
     "field.org_role.unknown": "This role does not exist.",
     "field.os.runner": "The system is one of :allowed.",
-    "field.outcome.invalid": "The outcome is done or blocked.",
+    "field.outcome.invalid": "The outcome is done, blocked or no_code.",
     "field.outward_label.invalid": "The label of the direction must be text.",
     "field.outward_label.max": "The label of the direction may have at most :max characters.",
     "field.outward_label.required": "Label the direction.",

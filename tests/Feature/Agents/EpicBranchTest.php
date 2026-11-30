@@ -82,7 +82,7 @@ it('waits while a child strand is open', function () {
 it('opens no epic PR without a repo link and retries a PR GitHub refused', function () {
     $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Done']]);
     $strand = ($this->strand)();
-    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED]);
+    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED, 'pr_number' => 7]);
     Exceptions::fake();
 
     // GitHub says there is no difference (422) and the branch has no open PR: silent, and the sweep asks again only after an hour
@@ -111,7 +111,7 @@ it('opens no epic PR without a repo link and retries a PR GitHub refused', funct
 it('takes the open PR of the branch of the epic that a person opened', function () {
     $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Done']]);
     $strand = ($this->strand)();
-    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED]);
+    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED, 'pr_number' => 7]);
     $this->github->pulls[55] = ['head' => ['ref' => 'agent/epic', 'sha' => str_repeat('7', 40)]];
 
     AdvanceEpic::run($this->system, $strand->id);

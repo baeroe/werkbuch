@@ -422,7 +422,7 @@
     "field.options.required": "Ein Dropdown braucht mindestens eine Option.",
     "field.org_role.unknown": "Diese Rolle gibt es nicht.",
     "field.os.runner": "Das System ist eins von :allowed.",
-    "field.outcome.invalid": "Das Ergebnis ist done oder blocked.",
+    "field.outcome.invalid": "Das Ergebnis ist done, blocked oder no_code.",
     "field.outward_label.invalid": "Die Beschriftung der Richtung muss ein Text sein.",
     "field.outward_label.max": "Die Beschriftung der Richtung darf höchstens :max Zeichen haben.",
     "field.outward_label.required": "Beschrifte die Richtung.",
