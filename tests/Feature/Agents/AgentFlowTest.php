@@ -586,3 +586,82 @@ it('ends in the sweep a paused or waiting strand of before whose item is done or
         ->and($working->fresh()->status)->toBe('open')
         ->and($done->fresh()->state_id)->toBe(WorkItem::query()->find($done->id)->state_id);
 });
+
+it('finishes a task that needs no code (`Outcome: no_code`) without a PR like one without a repo', function () use ($claim, $finish, $assign) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.', 'text' => "Outcome: no_code\n\nThe setup runs."]);
+
+    $comments = Comment::query()->where('work_item_id', $item->id)->get();
+    expect($item->fresh()->state_id)->toBe($this->states['Done'])
+        ->and(AgentThread::query()->sole()->only(['status', 'awaiting_pr_since']))->toBe(['status' => AgentThread::MERGED, 'awaiting_pr_since' => null])
+        ->and($comments)->toHaveCount(1)->and($comments->sole()->run_id)->toBe($task['id'])
+        ->and($comments->sole()->body_text)->toContain('The setup runs.')
+        ->and(AgentRun::query()->where('type', RunType::Review->value)->exists())->toBeFalse();
+
+    // no sweep after the settle time: the strand ended
+    $this->travel(AgentFlow::SETTLE_MINUTES + 1)->minutes();
+    SweepAgentThreads::run(Actor::system(User::defaultBot(), 'agents'));
+    expect($item->fresh()->state_id)->toBe($this->states['Done'])->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe(1);
+});
+
+it('leaves an item a person took meanwhile where it is at `Outcome: no_code`', function () use ($claim, $finish, $assign) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    WorkItem::query()->whereKey($item->id)->update(['assignee_id' => $this->mara->id]);
+    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.']);
+
+    expect($item->fresh()->state_id)->toBe($this->states['In Progress'])
+        ->and(AgentThread::query()->sole()->status)->toBe(AgentThread::OPEN)
+        ->and(Comment::query()->where('work_item_id', $item->id)->sole()->body_text)->toContain('Checked.');
+});
+
+it('counts `Outcome: no_code` at a strand with a PR as done', function () use ($claim, $finish, $assign, $pr) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', str_repeat('a', 40));
+    $finish($this, $task, ['outcome' => 'no_code', 'commit' => str_repeat('a', 40)]);
+
+    expect($item->fresh()->state_id)->toBe($this->states['Pending'])
+        ->and(AgentThread::query()->sole()->only(['status', 'pr_number']))->toBe(['status' => AgentThread::OPEN, 'pr_number' => 12]);
+});
+
+it('goes on with the next child after a child with `Outcome: no_code` and ends an epic without code without a PR', function () use ($claim, $finish, $assign) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Checks', 'state_id' => $this->states['Todo']]);
+    $setup = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Setup', 'state_id' => $this->states['Todo']]);
+    $stop = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Stop', 'state_id' => $this->states['Todo']]);
+    $assign($this, $epic, $this->kira);
+    $epicStrand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
+
+    $first = $claim($this);
+    expect($first['item']['key'])->toBe($setup->key);
+    $finish($this, $first, ['outcome' => 'no_code', 'summary' => 'Setup runs.']);
+    expect($setup->fresh()->state_id)->toBe($this->states['Done'])
+        ->and(AgentThread::query()->where('work_item_id', $setup->id)->sole()->status)->toBe(AgentThread::MERGED);
+
+    $second = $claim($this);
+    expect($second['item']['key'])->toBe($stop->key);
+    $finish($this, $second, ['outcome' => 'no_code', 'summary' => 'Stop works.']);
+
+    // the branch of the epic has no commit: no PR (GitHub would refuse it), the epic is done as one without a repo
+    expect($this->github->openedPulls)->toBe([])
+        ->and($stop->fresh()->state_id)->toBe($this->states['Done'])
+        ->and($epic->fresh()->state_id)->toBe($this->states['Done'])
+        ->and($epicStrand->fresh()->status)->toBe(AgentThread::MERGED);
+});
+
+it('sets a child of an epic by rule A with `Outcome: no_code` done and goes on with the next', function () use ($claim, $finish) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Checks', 'state_id' => $this->states['Todo']]);
+    $setup = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Setup', 'state_id' => $this->states['Todo']]);
+    $stop = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Stop', 'state_id' => $this->states['Todo']]);
+
+    AgentWorld::ruleAEpic($this->kira, $epic);
+    $first = $claim($this);
+    $finish($this, $first, ['outcome' => 'no_code']);
+
+    expect($setup->fresh()->state_id)->toBe($this->states['Done'])
+        ->and($claim($this)['item']['key'])->toBe($stop->key);
+});

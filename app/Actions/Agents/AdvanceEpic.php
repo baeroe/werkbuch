@@ -45,7 +45,7 @@ final class AdvanceEpic
         }
 
         if ($thread->pr_number === null && $thread->repository_github_id !== null
-            && AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::MERGED)->exists()) {
+            && AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::MERGED)->whereNotNull('pr_number')->exists()) {
             self::openPr($thread);
         }
 

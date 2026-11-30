@@ -115,5 +115,5 @@ it('keeps the verdict line of a review in German', function () {
 });
 
 it('asks a task and a correction for the outcome line in both languages', function (RunType $type, string $language) {
-    expect(Contract::for($type, $language))->toContain('`Outcome: blocked`')->toContain('`Outcome: done`')->toContain('`What I need`');
+    expect(Contract::for($type, $language))->toContain('`Outcome: blocked`')->toContain('`Outcome: done`')->toContain('`Outcome: no_code`')->toContain('`What I need`');
 })->with([RunType::Task, RunType::Correction])->with(['en', 'de']);

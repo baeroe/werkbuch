@@ -629,17 +629,23 @@ func Verdict(answer string) string {
 	return "changes"
 }
 
-var outcomeLine = regexp.MustCompile("(?im)^[\\s>*_#`-]*outcome\\b[\\s*_`]*[:=-]?[\\s*_`]*(done|blocked)\\b")
+var outcomeLine = regexp.MustCompile("(?im)^[\\s>*_#`-]*outcome\\b[\\s*_`]*[:=-]?[\\s*_`]*(done|blocked|no[_ -]?code)\\b")
 
-// Outcome reads `Outcome: blocked` from the first line of the answer of a task or correction (the agent could not do what the item asks);
-// anything else, also a missing line, is done (WEBU-50).
+// Outcome reads `Outcome: blocked` (the agent could not do what the item asks, WEBU-50) or `Outcome: no_code` (the item
+// is done and needs no change of the code, WEBU-94) from the first line of the answer of a task or correction;
+// anything else, also a missing line, is done.
 func Outcome(answer string) string {
 	for _, line := range strings.Split(answer, "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		if m := outcomeLine.FindStringSubmatch(line); m != nil && strings.ToLower(m[1]) == "blocked" {
-			return "blocked"
+		if m := outcomeLine.FindStringSubmatch(line); m != nil {
+			switch v := strings.ToLower(m[1]); {
+			case v == "blocked":
+				return "blocked"
+			case strings.HasPrefix(v, "no"):
+				return "no_code"
+			}
 		}
 		break
 	}

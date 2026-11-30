@@ -48,7 +48,7 @@ final class FinishRun
             'status' => ['required', Rule::in(RunStatus::REPORTED)],
             'session_id' => ['sometimes', 'nullable', 'string', 'max:200'],
             'verdict' => ['sometimes', 'nullable', Rule::in(['approve', 'changes'])],
-            'outcome' => ['sometimes', 'nullable', Rule::in(['done', 'blocked'])],
+            'outcome' => ['sometimes', 'nullable', Rule::in(['done', 'blocked', 'no_code'])],
             'text' => ['sometimes', 'nullable', 'string', 'max:'.self::TEXT_MAX],
             'commit' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9a-f]{7,64}\z/'],
             'summary' => ['sometimes', 'nullable', 'string', 'max:'.self::SUMMARY_MAX],

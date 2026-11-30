@@ -21,8 +21,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * An epic the agent works through (on its own branch, WEBU-71, or by rule A) is ready (spec 7.6) when no child is open or waits for a person (WEBU-50) any more: the children the agent did stand
  * in „In Review“, every other child is Completed or Canceled. Then werkbuch notes it (`ready_requested_at`: CI and review
  * count from there, A594), marks a draft PR ready and the epic goes to „In Review“; a PR the agent opened as no draft
- * has its CI looked at at once. Without a repo the epic is done
- * („Gemergt“). Without a PR the agent never opened one: a comment and „Korrektur“. Answers what it did.
+ * has its CI looked at at once. Without a repo, or on its own branch with only children that needed no code (WEBU-94),
+ * the epic is done („Gemergt“). Without a PR the agent never opened one: a comment and „Korrektur“. Answers what it did.
  */
 final class ReadyEpic
 {
@@ -41,7 +41,9 @@ final class ReadyEpic
                 return 'waiting';
             }
 
-            if ($locked->repository_github_id === null) {
+            // children on the branch of the epic that all needed no code (WEBU-94): the branch has no commit and
+            // GitHub takes no PR without one; the epic is done as one without a repo
+            if ($locked->repository_github_id === null || ($locked->pr_number === null && self::withoutCode($locked))) {
                 CompleteThread::run($actor, $locked, 'merged');
 
                 return 'done';
@@ -73,6 +75,14 @@ final class ReadyEpic
         }
 
         return $outcome;
+    }
+
+    /** Whether the children of an epic on its own branch merged and none of them with a PR (all `Outcome: no_code`). */
+    public static function withoutCode(AgentThread $thread): bool
+    {
+        $merged = AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::MERGED);
+
+        return $thread->per_child && $merged->clone()->exists() && ! $merged->clone()->whereNotNull('pr_number')->exists();
     }
 
     /**
