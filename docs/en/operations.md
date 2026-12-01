@@ -110,6 +110,8 @@ The image carries the [runner](/en/runner) of its own version for macOS and Linu
 
 Runners call werkbuch, never the other way round: the runner protocol needs no open port at the runner. Behind your proxy these paths need nothing of their own, but `/github/webhook` has to be reachable from the internet even when the rest is not ([GitHub](/en/github#the-webhook-behind-the-proxy)).
 
+**Restarts while runs work:** an update, a crash or maintenance that keeps werkbuch down for up to 15 minutes costs no running run. The runners keep working, send their heartbeats again and deliver the log and the result once werkbuch answers. On the first round after the start, werkbuch notices that its scheduler was paused for more than three minutes: every running run gets a fresh lease, and its time limit and its token move by the pause. A runner that stays silent after that is treated as lost, as always. A result the runner could not deliver within 15 minutes is lost, and the run is queued again. GitHub does not send the deliveries it could not make while werkbuch was down again by itself: when a pull request opened, merged or finished its checks during the pause, redeliver its deliveries under **Advanced** of the app ([GitHub](/en/github#the-webhook-behind-the-proxy)).
+
 The private key and the webhook secret of the GitHub app are stored encrypted with `APP_KEY`; without `storage/app/.app-key` from the [backup](/en/backup) the app has to be connected anew. The log of each run stays in the database for 30 days, at most 2000 lines or 1 MB per run, tokens cut out; the deliveries of GitHub stay 30 days as well. The runners write their own log on their machine.
 
 ## Configuration in a running container

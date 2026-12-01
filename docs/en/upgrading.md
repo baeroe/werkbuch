@@ -27,6 +27,7 @@ On start the new version migrates the database, sends the settings of the search
   ```
 
   The start of `werkbuch` finds the index empty and imports everything; until then the search is empty. `up -d` alone does not start a `werkbuch` that is still running (going back to the older Meilisearch, for example), hence the `restart`. Once upgraded, an older Meilisearch no longer reads the database; going back only works with the same steps.
+- **Running agent runs:** an update that takes up to 15 minutes costs no running run: the runners keep working and deliver afterwards ([Runners and GitHub](/en/operations#runners-and-github)).
 - **Going back:** migrations are not rolled back. Restore the backup and pin the old version.
 
 All versions and their changes: https://github.com/baeroe/werkbuch/releases

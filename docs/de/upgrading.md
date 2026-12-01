@@ -27,6 +27,7 @@ Beim Start migriert die neue Version die Datenbank, schickt die Einstellungen de
   ```
 
   Der Start von `werkbuch` findet den Index leer und importiert alles; bis dahin ist die Suche leer. `up -d` allein startet ein `werkbuch` nicht neu, das noch läuft (etwa beim Weg zurück zum älteren Meilisearch), darum das `restart`. Nach dem Heben liest ein älteres Meilisearch die Datenbank nicht mehr; zurück geht es nur mit denselben Schritten.
+- **Laufende Aufträge:** Ein Update, das bis zu 15 Minuten dauert, kostet keinen laufenden Auftrag: die Runner arbeiten weiter und liefern danach nach ([Runner und GitHub](/de/operations#runner-und-github)).
 - **Zurück:** Migrationen werden nicht zurückgerollt. Die Sicherung wiederherstellen und die alte Version festlegen.
 
 Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
