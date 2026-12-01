@@ -81,7 +81,7 @@ test('creates a template with the keyboard and runs it now', async ({ page }) =>
     await expect(preview).toContainText(tr('en', 'templates.editor.preview.now'));
     await expect(preview).toContainText(/E2E report \d{4}/);
 
-    // the status its items begin in (A808): opened and chosen with the keyboard
+    // the status its items begin in (A809): opened and chosen with the keyboard
     const state = page.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.state.label')}`) });
     await tabTo(page, state, { max: 20 });
     await page.keyboard.press('Enter');

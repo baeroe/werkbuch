@@ -470,7 +470,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     name: 'template editor with a status chosen',
     page: 'Templates/Index',
     path: (ids) => `/projects/WEB/templates/${ids.template}`,
-    // the status its items begin in (A808), Todo chosen with its hint below; nothing is saved
+    // the status its items begin in (A809), Todo chosen with its hint below; nothing is saved
     state: async (page) => {
       const state = page.getByRole('combobox', { name: new RegExp(`^${en('items.fields.state.label')}`) });
       // locked while the rights load

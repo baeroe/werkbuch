@@ -96,7 +96,7 @@ it('leaves out labels that are gone and values of keys the type has no more (A34
         ->and($draft['values'])->toBe(['customer' => 'Feldwerk']);
 });
 
-it('gives the state of the template while the workflow of the project has it, else none (A808)', function () use ($world) {
+it('gives the state of the template while the workflow of the project has it, else none (A809)', function () use ($world) {
     [$web, $mara, , $template] = $world();
     $todo = (string) $web->workflow->states->firstOrFail(fn ($state) => $state->name === 'Todo')->id;
     $template->update(['payload' => [...$template->payload, 'state_id' => $todo]]);

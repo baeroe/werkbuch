@@ -28,7 +28,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * them: their foreign key holds the state) are moved as well, but record no event: the purge takes them, and the history
  * of an item nobody can open again is noise.
  *
- * Templates of the projects that begin their item in a state of the mapping take its new state (A808); one in a state
+ * Templates of the projects that begin their item in a state of the mapping take its new state (A809); one in a state
  * the mapping does not name keeps it, and it falls away when the workflow has it no more.
  *
  * No right and no lock of its own: the callers have checked theirs and hold the organization `for update` (P1, P2), so

@@ -178,7 +178,7 @@ it('rewrites the items of a project being deleted without recording events for t
         ->and(Event::query()->where('subject_id', $purged->id)->exists())->toBeFalse();
 });
 
-it('gives the templates of the projects the new state of the one they begin in (A808)', function () use ($web, $state) {
+it('gives the templates of the projects the new state of the one they begin in (A809)', function () use ($web, $state) {
     [$project, $mara] = $web();
     $moved = Template::factory()->create(['project_id' => $project->id]);
     $moved->update(['payload' => [...$moved->payload, 'state_id' => $state($project, 'Todo')]]);

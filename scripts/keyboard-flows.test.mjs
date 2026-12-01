@@ -68,7 +68,7 @@ const FLOWS = [
   'restore a page version', // 4.15
   'create a template', // 4.12
   'run a template', // 4.12
-  'choose the status a template begins its items in', // 4.12, A808
+  'choose the status a template begins its items in', // 4.12, A809
   'set a schedule', // 4.12
   'switch an automation', // 4.13
   'create a webhook', // 6.3, 5.2 Organisation

@@ -1153,7 +1153,7 @@ describe('templates in the create dialog', () => {
     expect(within(dialog).getByRole('combobox', { name: /^Typ/ }).textContent).toContain('Bug');
     expect(within(dialog).getByRole('combobox', { name: 'Priorität: High' })).toBeTruthy();
     expect(within(dialog).getByRole('combobox', { name: 'Assignee: Ida Brenner' })).toBeTruthy();
-    // the state the template begins its items in (A808)
+    // the state the template begins its items in (A809)
     expect(within(dialog).getByRole('combobox', { name: 'Status: Todo' })).toBeTruthy();
     expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Aufwand (h)' }).value).toBe('3');
     // the picture of the template stands in the description: the server copies it for the item

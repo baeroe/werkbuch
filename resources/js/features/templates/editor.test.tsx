@@ -318,7 +318,7 @@ describe('the fields of a template', () => {
     expect(toastTitles()).toContain('„Zertifikate prüfen“ gespeichert');
   });
 
-  it('chooses the state the items begin in with the keyboard, and sends the start state as none (A808)', async () => {
+  it('chooses the state the items begin in with the keyboard, and sends the start state as none (A809)', async () => {
     const user = userEvent.setup();
     renderEditor();
     await ready();

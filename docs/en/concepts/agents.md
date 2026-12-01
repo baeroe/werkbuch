@@ -80,7 +80,14 @@ A run that fails, times out or is lost twice leaves a comment with the reason, a
 - **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Correction** with a comment.
 - **Set the item to Done or Canceled, or archive it** while the strand has no open pull request: the strand ends and its runs are canceled; the item stays as you set it. A later assignment to the bot begins a new strand. With an open pull request a canceled item pauses the strand instead (a later merge leaves the item canceled).
 - **Cancel** a run at the item; whoever may edit the item may.
+- **Steer:** write a comment while the bot implements, corrects or resolves a conflict; it reaches the running agent (see [steer a running run](#steer-a-running-run)).
 - **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back or assign it again.
+
+## Steer a running run
+
+While a run that changes code (implement, correction, conflict) works at an item, a new comment of a person who may edit the item goes to the running agent as a further message: it reads it at its next step and goes on with it, without a new start. Mentioning the bot of that run steers as well; a mention of another bot asks that bot as usual. In the log of the run a line says whose comment was handed over, and the comment says **Handed to the running run**.
+
+Comments of bots, edits of a comment, comments of accounts that may not edit the item and answers and reviews never steer. A comment that does not reach the running agent (Codex cannot take messages while it runs, or the comment came just as the run ended) is not lost: after the run a correction begins with it.
 
 ## When the agent is stuck
 
@@ -112,7 +119,7 @@ A task outside an epic is a plain task with its own branch and pull request. Wit
 
 ## Mentions
 
-Mention the bot with `@handle` in a new comment, and it answers in a comment of its own, from the wiki, the items and the code of the project, naming its sources. Only mentions by accounts that may edit the item count, and only in new comments; mentions in a description or field and edits of a comment start nothing. At an item with an open strand the answer continues its session, else it starts afresh. An answer needs none of the four steps of the workflow: it moves no item.
+Mention the bot with `@handle` in a new comment, and it answers in a comment of its own, from the wiki, the items and the code of the project, naming its sources. Only mentions by accounts that may edit the item count, and only in new comments; mentions in a description or field and edits of a comment start nothing. At an item with an open strand the answer continues its session, else it starts afresh. While a run of the bot changes code at the item, mentioning it [steers that run](#steer-a-running-run) instead of asking. An answer needs none of the four steps of the workflow: it moves no item.
 
 When a bot set up as an agent cannot answer here (its agent is switched off, it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
 

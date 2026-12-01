@@ -39,7 +39,7 @@ beforeEach(function () {
     $this->mara = User::factory()->admin()->create(['name' => 'Mara']);
 });
 
-it('begins the item of a template in Todo with the bot as its assignee at once (A808)', function () {
+it('begins the item of a template in Todo with the bot as its assignee at once (A809)', function () {
     $template = Template::factory()->create(['project_id' => $this->project->id]);
     $template->update(['payload' => [...$template->payload, 'assignee_id' => $this->kira->id, 'state_id' => $this->states['Todo']]]);
     $waits = Template::factory()->create(['project_id' => $this->project->id]);

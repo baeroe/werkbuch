@@ -246,7 +246,7 @@ final class TemplateInput
     }
 
     /**
-     * The state the item begins in (A808): `null` is the initial state, else a state of the workflow of the project. The
+     * The state the item begins in (A809): `null` is the initial state, else a state of the workflow of the project. The
      * one the template has that is gone meanwhile (the project switched its workflow) falls away like a gone label
      * (A356); whether the initial state may move there is checked when an item is made.
      *

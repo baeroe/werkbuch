@@ -29,7 +29,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * its placeholders filled for now and the dates their offsets counted from today, both on the calendar and in the
  * language of the organisation; the description names the template's own pictures (CreateWorkItem copies them, A337).
  * Labels that are gone, values of keys the type has no more and a state the workflow of the project has no more fall
- * away (A340, A808).
+ * away (A340, A809).
  */
 final class DraftFromTemplate
 {
@@ -56,7 +56,7 @@ final class DraftFromTemplate
      * `now` and `today()`), the month names of a title in `$locale`: `project_id`, `template_id`, `type_id`, `title`,
      * `description` (Tiptap JSON or null), `priority`, `assignee_id`, `label_ids` (without those that are gone),
      * `values` (without keys the type has no more), `parent_id`, `start_date`, `due_date`, `state_id` (null when the
-     * workflow of the project has it no more: the initial state, A808).
+     * workflow of the project has it no more: the initial state, A809).
      *
      * @return array{project_id: string, template_id: string, type_id: ?string, title: string, description: ?array<string, mixed>, priority: string, assignee_id: ?string, label_ids: list<string>, values: array<string, mixed>, parent_id: ?string, start_date: ?string, due_date: ?string, state_id: ?string}
      */

@@ -465,7 +465,7 @@ it('pausing a template keeps working after a property it has a value of was dele
         ->toBe(['payload.values.colour' => [__('field.values.unknown', ['key' => 'colour', 'type' => 'Task'])]]);
 });
 
-it('takes a state of the workflow of the project, and drops the one it has when the workflow has it no more (A808)', function () use ($world, $firstMonday, $pause) {
+it('takes a state of the workflow of the project, and drops the one it has when the workflow has it no more (A809)', function () use ($world, $firstMonday, $pause) {
     [$web, $mara] = $world();
     $todo = (string) $web->workflow->states->firstOrFail(fn ($state) => $state->name === 'Todo')->id;
     $template = SaveTemplate::run(actor($mara), $web, ['name' => 'A', 'payload' => ['title' => 'A', 'state_id' => strtoupper($todo)], 'schedule' => $firstMonday()]);

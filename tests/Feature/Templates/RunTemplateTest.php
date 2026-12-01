@@ -167,7 +167,7 @@ it('drops a deleted label and a value of a property the type lost, and creates t
         ->and($item?->values()->count())->toBe(0);
 });
 
-it('begins the item in the state of the template, and in the initial state when the workflow has it no more (A808)', function () use ($world) {
+it('begins the item in the state of the template, and in the initial state when the workflow has it no more (A809)', function () use ($world) {
     [$web, $mara, , $template] = $world();
     $states = $web->workflow->states->pluck('id', 'name');
     $template->update(['payload' => [...$template->payload, 'state_id' => $states['Todo']]]);
@@ -183,7 +183,7 @@ it('begins the item in the state of the template, and in the initial state when 
         ->and($initial?->fresh()?->state_id)->toBe($other->initial_state_id);
 });
 
-it('fails with the sentence of the workflow when the initial state may not move to the state of the template (A808)', function () use ($world) {
+it('fails with the sentence of the workflow when the initial state may not move to the state of the template (A809)', function () use ($world) {
     [$web, $mara, , $template] = $world();
     // Backlog → Done only
     $workflow = Workflow::factory()->matrix([[0, 2]])->create();
