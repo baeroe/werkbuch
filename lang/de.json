@@ -3958,6 +3958,7 @@
     "templates.editor.saved": "„:name“ gespeichert",
     "templates.editor.schedule": "Zeitplan",
     "templates.editor.start_offset": "Start-Date",
+    "templates.editor.state_hint": "Jedes Item beginnt in diesem Status. Ist es der Bereit-Status der Agenten, fängt ein zugewiesener Bot sofort an.",
     "templates.editor.title": "Titel",
     "templates.editor.title_hint": "Platzhalter wie {week} füllt jeder Lauf mit seinem Datum.",
     "templates.editor.title_required": "Gib dem Item einen Titel. Platzhalter wie {week} sind erlaubt.",

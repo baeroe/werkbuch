@@ -17,7 +17,7 @@ import { listCommands } from '@/lib/commands';
 import { useUiStore } from '@/store/ui';
 import { expectLabelInName } from '@/test/a11y';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
-import { ida, labels, list, makeAttachment, makeTemplate, makeTemplateRun, makeWorkItem, mara, organization, project, properties, queryItems, theo, types } from '@/test/fixtures';
+import { ida, labels, list, makeAttachment, makeTemplate, makeTemplateRun, makeWorkItem, mara, organization, project, properties, queryItems, standard, theo, types } from '@/test/fixtures';
 import { FakeXhr, installFakeXhr, restoreFakeXhr } from '@/test/xhr';
 import type { Project, Template, TemplateRun } from '@/types';
 import { TemplatesScreen, type TemplatesScreenProps } from './TemplatesScreen';
@@ -132,6 +132,7 @@ function routes(): Record<string, MockRoute> {
     'GET /api/v1/work-item-types': () => ({ body: list(types) }),
     'GET /api/v1/properties': () => ({ body: list(properties) }),
     'GET /api/v1/labels': () => ({ body: list(labels) }),
+    'GET /api/v1/workflows': () => ({ body: list([standard]) }),
     'GET /api/v1/users': () => ({ body: list([mara, ida, theo]) }),
     'GET /api/v1/templates/tpl_app_report/runs': () => ({ body: list(runs) }),
     'GET /api/v1/templates/tpl_app_certs/runs': () => ({ body: list([]) }),
@@ -310,10 +311,33 @@ describe('the fields of a template', () => {
         parent_id: null,
         start_offset_days: 2,
         due_offset_days: 14,
+        state_id: null,
       },
       schedule: null,
     });
     expect(toastTitles()).toContain('„Zertifikate prüfen“ gespeichert');
+  });
+
+  it('chooses the state the items begin in with the keyboard, and sends the start state as none (A809)', async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await ready();
+    const state = screen.getByRole('combobox', { name: /^Status: Backlog/ });
+    expect(screen.getByText('Jedes Item beginnt in diesem Status. Ist es der Bereit-Status der Agenten, fängt ein zugewiesener Bot sofort an.')).toBeTruthy();
+    expectLabelInName(state);
+    state.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('Todo');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^Status: Todo/ })).toBeTruthy());
+    await user.click(saveButton());
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0].body).toMatchObject({ payload: { state_id: 'std_todo' } });
+
+    await choose(user, screen.getByRole('combobox', { name: /^Status: Todo/ }), 'Backlog');
+    await user.click(saveButton());
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1].body).toMatchObject({ payload: { state_id: null } });
   });
 
   it('takes whole days from 0 to 3650 as offsets, and nothing else', async () => {
@@ -384,6 +408,18 @@ describe('the fields of a template', () => {
     delete overrides['POST /api/v1/work-items/query'];
     await user.click(retryEpics);
     expect(await screen.findByRole('option', { name: /Relaunch der App/ })).toBeTruthy();
+  });
+
+  it('says when the workflows could not be loaded, with a retry', async () => {
+    const user = userEvent.setup();
+    overrides['GET /api/v1/workflows'] = () => unavailable;
+    renderEditor();
+    await ready();
+    await user.click(screen.getByRole('combobox', { name: /^Status/ }));
+    const retry = await screen.findByRole('button', { name: 'Erneut versuchen' });
+    delete overrides['GET /api/v1/workflows'];
+    await user.click(retry);
+    expect(await screen.findByRole('option', { name: 'Todo' })).toBeTruthy();
   });
 
   it('waits for the catalogs, and says when they could not be loaded', async () => {

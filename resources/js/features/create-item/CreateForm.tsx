@@ -414,6 +414,7 @@ function FormBody({
       ...current,
       templateId: filled.template_id,
       typeId,
+      stateId: filled.state_id,
       title: filled.title,
       description: filled.description_json,
       priority: filled.priority,
