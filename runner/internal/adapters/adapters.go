@@ -79,6 +79,32 @@ type Adapter interface {
 	Stream() Stream
 }
 
+// Steering is an adapter whose CLI takes further messages while it runs (WEBU-95): its call reads the prompt and every
+// message as one line of standard input each and stays until standard input ends; its stream counts the results and
+// the messages the CLI took (a message that comes during a turn joins it, one after a result starts another turn), the
+// last result is the outcome. An adapter without it cannot be steered (Codex: `codex exec` reads its prompt once):
+// werkbuch then makes a correction of the comments after the run.
+type Steering interface {
+	SteerCommand(job Job) *exec.Cmd
+	SteerStream() CountingStream
+	// Message is one message as a line of standard input.
+	Message(text string) []byte
+}
+
+// CountingStream is the stream of a steered run.
+type CountingStream interface {
+	Stream
+	// Results counts the results so far.
+	Results() int
+	// Taken counts the messages the CLI took so far.
+	Taken() int
+}
+
+// SteerText is what the agent reads of a comment handed to its run (the contract names its first words).
+func SteerText(s protocol.Steer) string {
+	return "Comment from " + s.Author + ":\n\n" + s.Body
+}
+
 // For returns the adapter of a CLI, nil for one the runner does not know.
 func For(cli string) Adapter {
 	if a, ok := registry[cli]; ok {

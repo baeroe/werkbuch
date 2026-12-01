@@ -24,6 +24,19 @@ type Execution struct {
 	subs     map[chan protocol.Event]struct{}
 	stop     chan string
 	stopOnce sync.Once
+	inbox    *inbox // standard input of a steered CLI while it runs (WEBU-95)
+}
+
+func (e *Execution) steering() *inbox {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.inbox
+}
+
+func (e *Execution) steer(b *inbox) {
+	e.mu.Lock()
+	e.inbox = b
+	e.mu.Unlock()
 }
 
 // NewExecution starts the record of a run.

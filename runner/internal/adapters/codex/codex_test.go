@@ -75,3 +75,10 @@ func TestStream(t *testing.T) {
 		t.Fatalf("%+v", o)
 	}
 }
+
+func TestCodexCannotBeSteered(t *testing.T) {
+	// `codex exec` reads its prompt once: werkbuch makes a correction of the comments after the run (WEBU-95)
+	if _, ok := adapters.For("codex").(adapters.Steering); ok {
+		t.Fatal("codex claims it can be steered")
+	}
+}
