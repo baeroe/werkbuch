@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
@@ -56,6 +57,10 @@ type Outcome struct {
 	Answer    string // the last answer of the agent (summary, findings, reply)
 	IsError   bool
 	Error     string
+	// Transient says the error may pass by itself (rate limit, overload, 5xx, no connection), RetryAfter when the usage
+	// limit resets (nil unknown): werkbuch then tries again later (WEBU-96).
+	Transient  bool
+	RetryAfter *time.Time
 	// Werkbuch lists MCP servers other than werkbuch-run that offered werkbuch's tools (A495).
 	Werkbuch []string
 }

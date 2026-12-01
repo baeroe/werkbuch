@@ -5,6 +5,7 @@
 #   stubborn  ignores SIGTERM (the runner has to SIGKILL it)
 #   commit    commits a file in the working folder and pushes it
 #   fail      ends with an error result
+#   transient ends with an API error that passes by itself (529 overloaded, WEBU-96)
 #   background  leaves a process in its group that ignores SIGTERM
 #   nap       works a second and fails when another run works in the same folder
 #   longanswer  answers 5 000 characters, What I need at the end
@@ -114,6 +115,10 @@ case "$prompt" in
 *fail*)
 	printf '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"the tests do not pass","session_id":"%s"}\n' "$session"
 	echo "boom" >&2
+	exit 1
+	;;
+*transient*)
+	printf '{"type":"result","subtype":"success","is_error":true,"api_error_status":529,"api_error_type":"overloaded_error","terminal_reason":"api_error","result":"API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.","session_id":"%s"}\n' "$session"
 	exit 1
 	;;
 *longanswer*)

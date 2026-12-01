@@ -579,6 +579,12 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		}
 		f := failed(run.CLI + ": " + msg)
 		f.SessionID, f.Usage = res.SessionID, res.Usage
+		// werkbuch tries a transient error again later (WEBU-96); a CLI that ended without an error result is permanent
+		kind := protocol.Permanent
+		if outcome.IsError && outcome.Transient {
+			kind, f.RetryAfter = protocol.Transient, outcome.RetryAfter
+		}
+		f.ErrorKind = &kind
 		return f, ""
 	}
 	x.complete(context.WithoutCancel(ctx), &res, run, ws, outcome)

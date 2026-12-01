@@ -71,6 +71,8 @@ func (Adapter) Stream() adapters.Stream { return &stream{} }
 type stream struct {
 	out  adapters.Outcome
 	done bool
+	// reset is when a window of the subscription that rejected requests resets (`rate_limit_event`)
+	reset *time.Time
 }
 
 // Done tells the first result is in: later ones (a background task waking the session) change nothing and the run ends.
@@ -98,9 +100,15 @@ type line struct {
 	Message struct {
 		Content []block `json:"content"`
 	} `json:"message"`
-	Result  string `json:"result"`
-	IsError bool   `json:"is_error"`
-	Usage   *struct {
+	Result         string `json:"result"`
+	IsError        bool   `json:"is_error"`
+	APIErrorStatus int    `json:"api_error_status"`
+	TerminalReason string `json:"terminal_reason"`
+	RateLimitInfo  *struct {
+		Status   string `json:"status"`
+		ResetsAt int64  `json:"resetsAt"`
+	} `json:"rate_limit_info"`
+	Usage *struct {
 		Input         int `json:"input_tokens"`
 		Output        int `json:"output_tokens"`
 		CacheRead     int `json:"cache_read_input_tokens"`
@@ -125,6 +133,11 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 	}
 	var events []protocol.Event
 	switch l.Type {
+	case "rate_limit_event":
+		if i := l.RateLimitInfo; i != nil && i.Status == "rejected" && i.ResetsAt > 0 {
+			at := time.Unix(i.ResetsAt, 0).UTC()
+			s.reset = &at
+		}
 	case "system":
 		if l.Subtype != "init" {
 			return nil
@@ -183,12 +196,29 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 			if s.out.Error == "" {
 				s.out.Error = l.Subtype
 			}
+			s.out.Transient, s.out.RetryAfter = Classify(l.APIErrorStatus, l.TerminalReason, s.out.Error, s.reset)
 			events = append(events, ev(protocol.KindError, s.out.Error))
 		} else {
 			events = append(events, ev(protocol.KindResult, s.out.Answer))
 		}
 	}
 	return events
+}
+
+// Classify says whether the error of a result may pass by itself (WEBU-96, fixtures in testdata): Claude Code gave up
+// after its own attempts on a 429, a 5xx (529 overloaded) or a missing connection (`API Error: …` without a status),
+// or a window of the subscription rejected requests until reset. Anything else (unknown model, no login, another 4xx, an
+// error that is not the API's) is permanent.
+func Classify(status int, terminal, text string, reset *time.Time) (bool, *time.Time) {
+	switch {
+	case reset != nil:
+		return true, reset
+	case status == 429 || status >= 500:
+		return true, nil
+	case status == 0 && terminal == "api_error" && strings.HasPrefix(text, "API Error:"):
+		return true, nil
+	}
+	return false, nil
 }
 
 func contentText(raw json.RawMessage) string {
