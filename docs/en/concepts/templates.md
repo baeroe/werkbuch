@@ -12,6 +12,7 @@ A template creates [work items](/en/concepts/work-items) with fixed fields: a we
 |---|---|
 | Name | Up to 120 characters; what the template is called in lists and in the create dialog. Names need not be unique. |
 | Type | One of the types switched on in the project. |
+| Status | The status the item begins in: the start status of the project's workflow (the default) or one the workflow allows from there. With the agents' ready status and a bot as the assignee, the bot starts on each item at once, so a scheduled agent task runs on its own. |
 | Title | The title of the item, with [placeholders](#placeholders) such as `{week}`. Filled with the longest value of each placeholder, it is at most 255 characters. |
 | Description | [Rich text](/en/concepts/rich-text) like in an item: `/`, mentions, references, images and files. |
 | Priority, assignee, labels, parent item | Like in an item; a parent item only for a type that can have one (an epic of the project). |
@@ -20,7 +21,7 @@ A template creates [work items](/en/concepts/work-items) with fixed fields: a we
 
 The editor saves only when you ask it to: **Save** or <kbd>⌘ / Ctrl</kbd>+<kbd>↵</kbd> (holding the keys saves once). Leaving with changes asks first. When two people edit the same template, the last save wins: a save replaces the whole template.
 
-A template keeps what it already holds when the catalog changes: an archived option, an archived type, an assignee or a person in a people property who left the project stay as they are, and saving still works (also to pause a schedule). A label that was deleted, or a value of a property its type no longer has, is left out the next time the template is saved. Runs treat these parts as described under [errors](#errors-and-the-log).
+A template keeps what it already holds when the catalog changes: an archived option, an archived type, an assignee or a person in a people property who left the project stay as they are, and saving still works (also to pause a schedule). A label that was deleted, a value of a property its type no longer has, or a status the project's workflow no longer has (the project switched its workflow) is left out the next time the template is saved. When a status is removed from a workflow or the project switches its workflow, the template takes the status the items of the removed one move to. Runs treat these parts as described under [errors](#errors-and-the-log).
 
 ## Placeholders
 
@@ -96,7 +97,7 @@ The scheduler looks for due templates every minute. A run creates exactly one it
 
 ## Errors and the log
 
-A run fails when the item cannot be created: the assignee is no longer in the project, the type is switched off or archived, a required property has no value, an archived option is set, the parent item is gone or no epic, or the title is longer than 255 characters. Labels that were deleted and values of properties the type no longer has are left out silently; they do not make a run fail.
+A run fails when the item cannot be created: the assignee is no longer in the project, the type is switched off or archived, a required property has no value, an archived option is set, the parent item is gone or no epic, the workflow does not allow the move from its start status to the status of the template, or the title is longer than 255 characters. Labels that were deleted, values of properties the type no longer has and a status the workflow no longer has are left out silently (the item begins in the start status); they do not make a run fail.
 
 A failed run creates nothing. The template stays as it is, and the next term runs as usual. The reason is written in the language of the organization, such as "Required property Customer is missing". The lead of the project and the author of the template get the notification "Template failed" (see [notifications](/en/concepts/notifications)); it leads to the template. When a run on the schedule cannot finish at all, even after three tries, it is booked as failed with "Internal error while creating the item", so the next term is not held up.
 
@@ -147,7 +148,8 @@ curl -X POST https://werkbuch.example.com/api/v1/projects/APP/templates \
       "values": {},
       "parent_id": null,
       "start_offset_days": 0,
-      "due_offset_days": 4
+      "due_offset_days": 4,
+      "state_id": null
     },
     "schedule": {
       "frequency": "monthly",
