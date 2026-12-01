@@ -41,6 +41,7 @@ final class TemplateDraftResource extends JsonResource
             'parent_id' => $draft['parent_id'],
             'start_date' => $draft['start_date'],
             'due_date' => $draft['due_date'],
+            'state_id' => $draft['state_id'],
         ];
     }
 }

@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\Property;
 use App\Models\Template;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItemType;
 use Illuminate\Http\Request;
 use Tests\Support\RichTextFixtures as F;
@@ -95,6 +96,18 @@ it('leaves out labels that are gone and values of keys the type has no more (A34
         ->and($draft['values'])->toBe(['customer' => 'Feldwerk']);
 });
 
+it('gives the state of the template while the workflow of the project has it, else none (A808)', function () use ($world) {
+    [$web, $mara, , $template] = $world();
+    $todo = (string) $web->workflow->states->firstOrFail(fn ($state) => $state->name === 'Todo')->id;
+    $template->update(['payload' => [...$template->payload, 'state_id' => $todo]]);
+
+    $draft = DraftFromTemplate::run(actor($mara), $template);
+    $web->update(['workflow_id' => Workflow::factory()->create()->id]);
+
+    expect($draft['state_id'])->toBe($todo)
+        ->and(DraftFromTemplate::run(actor($mara), $template->fresh())['state_id'])->toBeNull();
+});
+
 it('gives the description with the ids of the template\'s pictures and as Markdown for the reader', function () use ($world) {
     [, $mara, , $template] = $world();
     $doc = F::doc(F::p(F::text('Siehe '), F::mention($mara->id, 'mara')), F::image(F::IMAGE, 'Bild'));
@@ -106,5 +119,5 @@ it('gives the description with the ids of the template\'s pictures and as Markdo
     expect($json['description_json'])->toBe($doc)
         ->and($json['description'])->toBe("Siehe @mara\n\n![Bild](attachment:".F::IMAGE.')')
         ->and($json['values'])->toEqual((object) [])
-        ->and(array_keys($json))->toBe(['project_id', 'template_id', 'type_id', 'title', 'description', 'description_json', 'priority', 'assignee_id', 'label_ids', 'values', 'parent_id', 'start_date', 'due_date']);
+        ->and(array_keys($json))->toBe(['project_id', 'template_id', 'type_id', 'title', 'description', 'description_json', 'priority', 'assignee_id', 'label_ids', 'values', 'parent_id', 'start_date', 'due_date', 'state_id']);
 });

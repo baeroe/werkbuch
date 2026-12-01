@@ -8,6 +8,7 @@ use App\Events\EventType;
 use App\Models\Event;
 use App\Models\Project;
 use App\Models\Resolution;
+use App\Models\Template;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
@@ -175,4 +176,19 @@ it('rewrites the items of a project being deleted without recording events for t
         ->and($purged->fresh()?->state_id)->toBe($todo)
         ->and(eventsOf(EventType::WorkItemStateChanged)->pluck('subject_id')->all())->toBe([$live->id])
         ->and(Event::query()->where('subject_id', $purged->id)->exists())->toBeFalse();
+});
+
+it('gives the templates of the projects the new state of the one they begin in (A808)', function () use ($web, $state) {
+    [$project, $mara] = $web();
+    $moved = Template::factory()->create(['project_id' => $project->id]);
+    $moved->update(['payload' => [...$moved->payload, 'state_id' => $state($project, 'Todo')]]);
+    $kept = Template::factory()->create(['project_id' => $project->id]);
+    $kept->update(['payload' => [...$kept->payload, 'state_id' => $state($project, 'Pending')]]);
+    $initial = Template::factory()->create(['project_id' => $project->id]);
+
+    RemapStates::run(actor($mara), [$project->id], [$state($project, 'Todo') => $state($project, 'In Progress')], RemapStates::STATE_REMOVED);
+
+    expect($moved->fresh()?->payload['state_id'])->toBe($state($project, 'In Progress'))
+        ->and($kept->fresh()?->payload['state_id'])->toBe($state($project, 'Pending'))
+        ->and($initial->fresh()?->payload['state_id'])->toBeNull();
 });

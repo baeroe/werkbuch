@@ -277,6 +277,7 @@ final class OperationsSchemas
                 'parent_id' => self::ulid('A parent item (an epic); `null` is none.', true),
                 'start_offset_days' => ['type' => ['integer', 'null'], 'minimum' => 0, 'maximum' => TemplateInput::OFFSET_MAX, 'description' => 'Days after the day the item is made; `null` is no start date.'],
                 'due_offset_days' => ['type' => ['integer', 'null'], 'minimum' => 0, 'maximum' => TemplateInput::OFFSET_MAX, 'description' => 'Days after the day the item is made, not before the start; `null` is no due date.'],
+                'state_id' => self::ulid('The state the item begins in, a state of the workflow of the project (a move from the initial state, checked when an item is made: a move the workflow does not allow fails the run); `null` is the initial state. One that is gone falls away.', true),
                 ...self::echoed(['values_markdown' => ['object', 'array']], 'the template'),
             ],
             ['title'],
@@ -533,7 +534,8 @@ final class OperationsSchemas
                     'parent_id' => ['type' => ['string', 'null']],
                     'start_offset_days' => ['type' => ['integer', 'null']],
                     'due_offset_days' => ['type' => ['integer', 'null']],
-                ], ['type_id', 'title', 'priority', 'assignee_id', 'label_ids', 'values', 'parent_id', 'start_offset_days', 'due_offset_days'], false),
+                    'state_id' => ['type' => ['string', 'null'], 'description' => 'The state the item begins in; `null` is the initial state.'],
+                ], ['type_id', 'title', 'priority', 'assignee_id', 'label_ids', 'values', 'parent_id', 'start_offset_days', 'due_offset_days', 'state_id'], false),
                 'schedule' => ['anyOf' => [self::ref('Schedule'), ['type' => 'null']], 'description' => 'In the normal form; `null` without a schedule.'],
                 'last_run_at' => $nullTime, 'next_run_at' => [...$nullTime, 'description' => 'The next term, `null` without a schedule, when paused or ended.'],
                 'created_at' => $nullTime, 'updated_at' => $nullTime,
@@ -555,6 +557,7 @@ final class OperationsSchemas
                 'parent_id' => ['type' => ['string', 'null']],
                 'start_date' => ['type' => ['string', 'null'], 'format' => 'date'],
                 'due_date' => ['type' => ['string', 'null'], 'format' => 'date'],
+                'state_id' => ['type' => ['string', 'null'], 'description' => 'The state the item begins in, a state of the workflow of the project now; `null` is the initial state.'],
             ],
             'NotificationResource' => [
                 'data' => self::object(

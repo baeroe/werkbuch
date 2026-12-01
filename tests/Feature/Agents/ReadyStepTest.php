@@ -2,6 +2,7 @@
 
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\StartTask;
+use App\Actions\Templates\RunTemplate;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Workflow\StateCategory;
@@ -9,6 +10,7 @@ use App\Domain\Workflow\StateIcon;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Project;
+use App\Models\Template;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowState;
@@ -35,6 +37,21 @@ beforeEach(function () {
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     $this->mara = User::factory()->admin()->create(['name' => 'Mara']);
+});
+
+it('begins the item of a template in Todo with the bot as its assignee at once (A808)', function () {
+    $template = Template::factory()->create(['project_id' => $this->project->id]);
+    $template->update(['payload' => [...$template->payload, 'assignee_id' => $this->kira->id, 'state_id' => $this->states['Todo']]]);
+    $waits = Template::factory()->create(['project_id' => $this->project->id]);
+    $waits->update(['payload' => [...$waits->payload, 'assignee_id' => $this->kira->id]]);
+
+    ['item' => $item] = RunTemplate::run(actor($this->mara), $template->fresh());
+    ['item' => $backlog] = RunTemplate::run(actor($this->mara), $waits->fresh());
+
+    expect($item?->fresh()?->state_id)->toBe($this->states['Todo'])
+        ->and(AgentRun::query()->where('work_item_id', $item?->id)->count())->toBe(1)
+        ->and($backlog?->fresh()?->state_id)->toBe($this->states['Backlog'])
+        ->and(AgentRun::query()->where('work_item_id', $backlog?->id)->count())->toBe(0);
 });
 
 $move = fn ($test, WorkItem $item, string $state) => UpdateWorkItem::run(actor($test->mara), $item, ['state_id' => $test->states[$state]]);

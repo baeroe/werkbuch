@@ -13,6 +13,7 @@ use App\Models\Property;
 use App\Models\Template;
 use App\Models\TypeProperty;
 use App\Models\User;
+use App\Models\WorkflowState;
 use App\Models\WorkItemType;
 use App\RichText\Document;
 use App\RichText\RichTextInput;
@@ -102,7 +103,7 @@ final class TemplateInput
     /**
      * The template as it is to be stored, checked under the locks of the caller: the name (trimmed, 1–120 characters),
      * the payload in its normal form (`type_id`, `title`, `description` as Tiptap JSON or null, `priority`,
-     * `assignee_id`, `label_ids`, `values` by key, `parent_id`, `start_offset_days`, `due_offset_days`) and the schedule
+     * `assignee_id`, `label_ids`, `values` by key, `parent_id`, `start_offset_days`, `due_offset_days`, `state_id`) and the schedule
      * (Schedule::parse, and one without a single term is `field.schedule.never_runs`). `$current` is the template as
      * locked: the archived type it has may stay. `$zone` and `$locale` are those of the organisation (K3): the zone the
      * terms count in, the language of the month names a title may name.
@@ -216,6 +217,7 @@ final class TemplateInput
             }
         }
 
+        $state = self::state($payload['state_id'] ?? null, $project, $stored['state_id'] ?? null, $at);
         $start = self::offset($payload, 'start_offset_days', $at);
         $due = self::offset($payload, 'due_offset_days', $at);
         if ($start !== null && $due !== null && $due < $start) {
@@ -239,7 +241,32 @@ final class TemplateInput
             'parent_id' => $parent?->id,
             'start_offset_days' => $start,
             'due_offset_days' => $due,
+            'state_id' => $state,
         ];
+    }
+
+    /**
+     * The state the item begins in (A808): `null` is the initial state, else a state of the workflow of the project. The
+     * one the template has that is gone meanwhile (the project switched its workflow) falls away like a gone label
+     * (A356); whether the initial state may move there is checked when an item is made.
+     *
+     * @param  callable(string, string): void  $at
+     */
+    private static function state(mixed $id, Project $project, mixed $stored, callable $at): ?string
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        $id = is_string($id) && Str::isUlid($id) ? strtolower($id) : null;
+        if ($id !== null && WorkflowState::query()->whereKey($id)->where('workflow_id', $project->workflow_id)->exists()) {
+            return $id;
+        }
+        if ($id === null || $id !== $stored) {
+            $at('state_id', __('field.state_id.unknown'));
+        }
+
+        return null;
     }
 
     /**
