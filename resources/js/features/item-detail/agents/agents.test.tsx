@@ -497,14 +497,27 @@ describe('a run that waits', () => {
     expect(within(notice()!).getByText(/Wartet: kein Runner im Pool hat Codex installiert und angemeldet\. Der Auftrag startet, sobald/)).toBeTruthy();
   });
 
+  it('waits for the retry after a transient error and starts it at once on request (WEBU-96)', async () => {
+    const at = new Date(Date.now() + 5 * 60_000).toISOString();
+    runs = [makeRun({ status: 'waiting', waiting_reason: 'retry', retries: 2, retry_at: at, error: 'claude: API Error: 529 Overloaded', runner_id: null, runner_name: null, started_at: null, finished_at: null })];
+    renderItem({ 'POST /api/v1/runs/run_1/retry': () => ({ status: 201, body: { data: { ...runs[0], status: 'queued', waiting_reason: null, retry_at: null } } }) });
+    expect(await screen.findByText('Umsetzen wartet')).toBeTruthy();
+    expect(within(notice()!).getByText(/Wartet auf erneuten Versuch um \d\d:\d\d \(2 von 3\): der letzte endete mit einem vorübergehenden Fehler\. claude: API Error: 529 Overloaded/)).toBeTruthy();
+    // no "Erneut starten" of a failed run while it waits
+    expect(screen.queryByText('Auftrag gescheitert: Umsetzen')).toBeNull();
+    await userEvent.click(within(notice()!).getByRole('button', { name: 'Jetzt erneut starten' }));
+    await waitFor(() => expect(sent('POST', '/api/v1/runs/run_1/retry')).toHaveLength(1));
+  });
+
   it('says every reason a run waits', () => {
     const run = makeRun({ status: 'waiting', runner_name: null });
-    expect(waitingText({ ...run, waiting_reason: 'agent_off' })).toBe('Wartet: der Agent ist ausgeschaltet.');
-    expect(waitingText({ ...run, waiting_reason: 'merge_guard' })).toMatch(/eigenmächtiger Merge/);
-    expect(waitingText({ ...run, waiting_reason: 'github_unavailable' })).toMatch(/GitHub hat eben kein Token/);
-    expect(waitingText({ ...run, waiting_reason: 'usage_limit' })).toMatch(/Limit für das Claude-Abo erreicht/);
-    expect(waitingText({ ...run, waiting_reason: 'runner_offline' })).toMatch(/Wartet auf den Runner seines Strangs/);
-    expect(waitingText({ ...run, waiting_reason: null })).toBe('Wartet auf einen freien Platz auf einem Runner des Pools.');
+    expect(waitingText({ ...run, waiting_reason: 'retry', retry_at: null, retries: undefined }, 'Europe/Berlin')).toMatch(/um \? \(1 von 3\)/);
+    expect(waitingText({ ...run, waiting_reason: 'agent_off' }, 'Europe/Berlin')).toBe('Wartet: der Agent ist ausgeschaltet.');
+    expect(waitingText({ ...run, waiting_reason: 'merge_guard' }, 'Europe/Berlin')).toMatch(/eigenmächtiger Merge/);
+    expect(waitingText({ ...run, waiting_reason: 'github_unavailable' }, 'Europe/Berlin')).toMatch(/GitHub hat eben kein Token/);
+    expect(waitingText({ ...run, waiting_reason: 'usage_limit' }, 'Europe/Berlin')).toMatch(/Limit für das Claude-Abo erreicht/);
+    expect(waitingText({ ...run, waiting_reason: 'runner_offline' }, 'Europe/Berlin')).toMatch(/Wartet auf den Runner seines Strangs/);
+    expect(waitingText({ ...run, waiting_reason: null }, 'Europe/Berlin')).toBe('Wartet auf einen freien Platz auf einem Runner des Pools.');
   });
 });
 
