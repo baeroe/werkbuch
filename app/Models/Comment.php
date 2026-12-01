@@ -27,6 +27,8 @@ use Illuminate\Support\Carbon;
  * @property string $body_text
  * @property Carbon|null $edited_at
  * @property Carbon|null $refusal_noted_at when the default bot said why werkbuch refused a mention of the comment (A711)
+ * @property string|null $steer_run_id the running code run the comment of a person was handed to (WEBU-95, A808)
+ * @property Carbon|null $steered_at when the runner confirmed it wrote the comment into the session of that run
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read WorkItem $workItem
@@ -108,6 +110,6 @@ final class Comment extends Model
      */
     protected function casts(): array
     {
-        return ['body' => 'array', 'edited_at' => 'datetime', 'refusal_noted_at' => 'datetime'];
+        return ['body' => 'array', 'edited_at' => 'datetime', 'refusal_noted_at' => 'datetime', 'steered_at' => 'datetime'];
     }
 }

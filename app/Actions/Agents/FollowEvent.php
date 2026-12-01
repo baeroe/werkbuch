@@ -25,7 +25,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * The triggers of the flow of the agents among the events of werkbuch (spec 7.1, 7.2), for AgentConsumer:
  * - `bot.assigned`: a task (StartTask), when a person or werkbuch (a template) assigned;
- * - `bot.mentioned` from a new comment of a person: a comment run (never from a description, a value, an edit);
+ * - `bot.mentioned` from a new comment of a person: a comment run (never from a description, a value, an edit); a
+ *   mention of the bot whose code run is running at the item steers that run instead (WEBU-95, A808);
+ * - `comment.created` of a person that mentions no bot: it steers the code run running at the item (A808);
  * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses; a child of an
  *   epic the agent works through given to someone else ends its task, the epic goes on (A599);
  * - `work_item.state_changed` of a person to Backlog or Unstarted at an item whose strand has a PR: a correction; to
@@ -104,6 +106,7 @@ final class FollowEvent
         return match ($event->type) {
             EventType::BotAssigned => self::assigned($actor, $event, $item, $bot),
             EventType::BotMentioned => self::mentioned($actor, $event, $item, $bot),
+            EventType::CommentCreated => self::commented($actor, $event, $item),
             EventType::WorkItemAssigned => self::reassigned($actor, $event, $item),
             EventType::WorkItemStateChanged => self::setBack($actor, $event, $item),
             default => 'ignored',
@@ -119,7 +122,30 @@ final class FollowEvent
     {
         $comment = ($event->meta['source'] ?? null) === 'comment' && ! isset($event->meta['edited']) ? Comment::query()->find($event->meta['comment_id'] ?? null) : null;
 
-        return $bot !== null && $comment !== null && StartComment::run($actor, $item, $bot, $comment) !== null ? 'comment' : 'ignored';
+        if ($bot === null || $comment === null) {
+            return 'ignored';
+        }
+
+        return match (true) {
+            SteerRun::run($actor, $item, $comment, $bot) !== null => 'steered',
+            StartComment::run($actor, $item, $bot, $comment) !== null => 'comment',
+            default => 'ignored',
+        };
+    }
+
+    /**
+     * A new comment of a person steers the code run running at the item (A808); one that mentions a bot is left to
+     * `bot.mentioned`, one that answers a run (`run_id`) is the agent's own.
+     */
+    private static function commented(Actor $actor, Event $event, WorkItem $item): string
+    {
+        $comment = is_string($event->meta['comment_id'] ?? null) ? Comment::query()->find($event->meta['comment_id']) : null;
+        $mentioned = array_values((array) ($event->meta['mentioned'] ?? []));
+        if ($comment === null || $comment->run_id !== null || User::query()->whereIn('id', $mentioned)->where('type', 'bot')->exists()) {
+            return 'ignored';
+        }
+
+        return SteerRun::run($actor, $item, $comment) !== null ? 'steered' : 'ignored';
     }
 
     private static function reassigned(Actor $actor, Event $event, WorkItem $item): string

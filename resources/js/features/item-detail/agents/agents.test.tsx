@@ -785,6 +785,15 @@ describe('review round of PR #77', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('article', { name: 'Auftrag „Review“ von Kira' })));
   });
 
+  it('links a comment of a person that steered a running run to the run (A808)', async () => {
+    runs = [makeRun({ status: 'running', finished_at: null })];
+    events = { run_1: [] };
+    const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Bitte auch die Doku.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bitte auch die Doku.' }] }] }, created_at: minutesAgo(1), edited_at: null, reactions: [], run_id: null, steered_run_id: 'run_1' };
+    renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment]) }) });
+    expect(await screen.findByRole('button', { name: 'An den laufenden Auftrag übergeben' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ergebnis eines Auftrags' })).toBeNull();
+  });
+
   it('says how many lines came at most every few seconds', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     let lines = [line('l_1', 'text', 'eins')];

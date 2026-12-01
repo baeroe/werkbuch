@@ -300,6 +300,8 @@ export interface Comment {
   reactions: { emoji: string; user_ids: string[] }[];
   /** The run of an agent whose result the comment is (a review, an answer); `null` for any other. */
   run_id?: string | null;
+  /** The running run of an agent this comment of a person was handed to (A808); `null` for any other. */
+  steered_run_id?: string | null;
 }
 
 export interface Attachment {
