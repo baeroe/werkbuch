@@ -641,6 +641,27 @@ func TestASteeredRunWritesCommentsIntoTheSessionAndConfirmsThem(t *testing.T) {
 	}
 }
 
+func TestAMessageTheCLITakesAfterItsResultGetsATurnOfItsOwn(t *testing.T) {
+	w := newWorld(t)
+	steered := filepath.Join(t.TempDir(), "steer")
+	t.Setenv("FAKE_STEER", steered)
+	run := w.run("01late", protocol.Task, "steerlate please")
+	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "One more thing."})
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatalf("status %q\n%s", status, w.log.String())
+	}
+	got, _ := os.ReadFile(steered)
+	lines := strings.Split(strings.TrimSpace(string(got)), "\n")
+	// at the first result the message was written, not taken: standard input stayed open for the second turn
+	if len(lines) != 2 || !strings.Contains(lines[0], "One more thing.") || lines[1] != "eof" {
+		t.Fatalf("stdin of the cli:\n%s", got)
+	}
+	st := w.fake.State(run.ID)
+	if *st.Result.Summary != "late turn" || !slices.Equal(st.Steered, []string{"01comment"}) {
+		t.Fatalf("result %q confirmed %v", *st.Result.Summary, st.Steered)
+	}
+}
+
 func TestALightRunIsNeverSteered(t *testing.T) {
 	w := newWorld(t)
 	w.x.Repos = nil

@@ -165,10 +165,13 @@ func TestASteeredRunTakesEveryResultAndCountsTheMessagesItTook(t *testing.T) {
 		t.Fatalf("message %s", msg)
 	}
 	s := steering.SteerStream()
-	s.Feed(msg[:len(msg)-1])
+	replay := []byte(`{"type":"user","isReplay":true,"parent_tool_use_id":null,"message":{"role":"user","content":[{"type":"text","text":"Comment from Mara:\n\nhi"}]}}`)
+	s.Feed(replay)
+	// the prompt of a subagent and a tool result are no message the runner wrote
+	s.Feed([]byte(`{"type":"user","parent_tool_use_id":"toolu_1","agent_id":"a1","message":{"role":"user","content":[{"type":"text","text":"reply with PING"}]}}`))
 	s.Feed([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}`))
 	s.Feed([]byte(`{"type":"result","subtype":"error_max_turns","is_error":true,"usage":{"input_tokens":10,"output_tokens":1}}`))
-	s.Feed(msg[:len(msg)-1])
+	s.Feed(replay)
 	s.Feed([]byte(`{"type":"result","subtype":"success","result":"second","usage":{"input_tokens":5,"output_tokens":2}}`))
 	if o := s.Outcome(); s.Results() != 2 || s.Taken() != 2 || o.Answer != "second" || o.IsError || o.Usage.Input != 15 || o.Usage.Output != 3 {
 		t.Fatalf("results %d taken %d outcome %+v", s.Results(), s.Taken(), o)

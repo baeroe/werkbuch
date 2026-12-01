@@ -126,6 +126,7 @@ type block struct {
 
 type line struct {
 	Type       string   `json:"type"`
+	IsReplay   bool     `json:"isReplay"`
 	Subtype    string   `json:"subtype"`
 	SessionID  string   `json:"session_id"`
 	Model      string   `json:"model"`
@@ -199,11 +200,11 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 			}
 		}
 	case "user":
+		// a message of the runner, echoed by --replay-user-messages; the prompt of a subagent is a user text without it
+		if s.steer && l.IsReplay {
+			s.taken++
+		}
 		for _, b := range l.Message.Content {
-			if b.Type == "text" && s.steer {
-				s.taken++ // a message of the runner, echoed (tool results come as `tool_result`)
-				break
-			}
 			if b.Type == "tool_result" && b.IsError {
 				events = append(events, ev(protocol.KindError, adapters.Cut(contentText(b.Content), 500)))
 			}
