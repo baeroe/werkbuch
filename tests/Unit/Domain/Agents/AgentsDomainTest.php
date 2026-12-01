@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Agents\AgentCli;
+use App\Domain\Agents\Contract;
 use App\Domain\Agents\Places;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
@@ -45,4 +46,15 @@ it('fits code runs in all and per repo, and light runs only in their own pot', f
         ->and($places->fits(RunType::Review, 'a', [$review('a'), $review('b')]))->toBeFalse()
         ->and(Places::used([$task('a'), $task('a'), $task('b'), $review('b')]))->toBe(['total' => 3, 'per_repo' => 2, 'light' => 1])
         ->and(Places::used([]))->toBe(['total' => 0, 'per_repo' => 0, 'light' => 0]);
+});
+
+it('takes the line werkbuch reads off the first line of an answer, never further down (WEBU-99)', function () {
+    expect(Contract::forPeople("Outcome: blocked\n\nIch brauche den Zugang.\n\n## What I need\n\n- Zugang"))->toBe("Ich brauche den Zugang.\n\n## What I need\n\n- Zugang")
+        ->and(Contract::forPeople("\n**Outcome:** `no_code`\nGeprüft, alles gut."))->toBe('Geprüft, alles gut.')
+        ->and(Contract::forPeople("Outcome: done\n"))->toBe('')
+        ->and(Contract::forPeople("Verdict: changes\n\n## Important\n\nfoo"))->toBe("## Important\n\nfoo")
+        ->and(Contract::forPeople('Verdict: changes. Proof is thin.'))->toBe('Proof is thin.')
+        ->and(Contract::forPeople("Outcome: done\n\n    code"))->toBe('    code')
+        ->and(Contract::forPeople("Fertig.\n\nOutcome: blocked"))->toBe("Fertig.\n\nOutcome: blocked")
+        ->and(Contract::forPeople('Outcome of the check: fine'))->toBe('Outcome of the check: fine');
 });

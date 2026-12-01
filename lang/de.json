@@ -7,7 +7,7 @@
     "agents.comment.gave_up.merge": "werkbuch konnte den Pull Request :pr nicht mergen: GitHub hat abgelehnt oder nicht geantwortet (der Grund steht im Log der Instanz). Schau ihn auf GitHub an oder setz das Item zurück, dann macht der Agent weiter.",
     "agents.comment.gave_up.ready": "werkbuch konnte den Pull Request :pr nicht als bereit markieren: GitHub hat abgelehnt oder nicht geantwortet (der Grund steht im Log der Instanz). Markier ihn auf GitHub als bereit oder weise das Item dem Bot erneut zu: werkbuch markiert ihn dann bereit, auch ohne neuen Commit.",
     "agents.comment.merge_refused": "GitHub hat den Merge abgelehnt (:status). Vielleicht verlangt ein Ruleset eine Freigabe; merge selbst oder passe das Ruleset an.",
-    "agents.comment.needs_person": "Ich konnte nicht alles umsetzen: es fehlt etwas. Was ich brauche:",
+    "agents.comment.needs_person": "Ich komme nicht weiter und brauche eine Person. Was fehlt, steht unten unter „What I need“.",
     "agents.comment.no_answer": "Darauf habe ich keine Antwort.",
     "agents.comment.no_change": "Keine Änderung: der Auftrag endete ohne neuen Commit am Pull Request, darum merged nichts auf Grund der Reviews von vorher. Schau es dir an und weise mich wieder zu, dann geht es weiter. Was der Agent gesagt hat:",
     "agents.comment.no_pr": "Der Agent ist fertig geworden, ohne einen Pull Request zu öffnen.",
