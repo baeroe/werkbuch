@@ -132,12 +132,15 @@ func (c *Client) Claim(ctx context.Context, report protocol.Report) (protocol.Cl
 }
 
 // Heartbeat extends the lease of a run and says whether it was canceled.
-func (c *Client) Heartbeat(ctx context.Context, runID string, attempt int, report protocol.Report) (protocol.HeartbeatAnswer, error) {
+func (c *Client) Heartbeat(ctx context.Context, runID string, attempt int, report protocol.Report, steer bool, steered []string) (protocol.HeartbeatAnswer, error) {
 	var a protocol.HeartbeatAnswer
 	body := struct {
 		Attempt int `json:"attempt"`
+		// Steer says the CLI of the run takes comments while it runs, Steered confirms the ones written into it (WEBU-95).
+		Steer   bool     `json:"steer,omitempty"`
+		Steered []string `json:"steered,omitempty"`
 		protocol.Report
-	}{attempt, report}
+	}{attempt, steer, steered, report}
 	err := c.do(ctx, http.MethodPost, "/api/runner/runs/"+runID+"/heartbeat", body, &a, true)
 	return a, err
 }
@@ -174,7 +177,7 @@ const noRun = "00000000000000000000000000"
 // Probe checks the token without touching any run: a heartbeat of a run that cannot exist answers 404 to a valid
 // token and 401 to a refused one (A496).
 func (c *Client) Probe(ctx context.Context) error {
-	_, err := c.Heartbeat(ctx, noRun, 1, protocol.Report{})
+	_, err := c.Heartbeat(ctx, noRun, 1, protocol.Report{}, false, nil)
 	if Reason(err, http.StatusNotFound, "") {
 		return nil
 	}

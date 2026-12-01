@@ -70,6 +70,11 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
   const card = useRef<HTMLElement>(null);
   const actionsButton = useRef<HTMLButtonElement>(null);
   const author = users.get(comment.author_id);
+  const run = comment.run_id
+    ? { id: comment.run_id, label: t('items.comments.from_run') }
+    : comment.steered_run_id
+      ? { id: comment.steered_run_id, label: t('items.comments.steered') }
+      : null;
   const name = author?.name ?? t('items.fields.property.unknown_person');
 
   const denied = item.archived_at !== null ? archivedReason(item.key) : reason('item.comment', item.project_id);
@@ -145,15 +150,19 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
               </span>
             </Tooltip>
           )}
-          {comment.run_id && runIds?.has(comment.run_id) && (
-            // a comment of a bot that answers a run: jumps to the run's line in the activity (spec 10.6)
+          {run && runIds?.has(run.id) && (
+            // a comment of a bot that answers a run, or of a person that steered one: jumps to the run's line in the activity (spec 10.6)
             <button
               type="button"
-              onClick={() => showRun(comment.run_id!)}
+              onClick={() => showRun(run.id)}
               className="inline-flex min-h-11 cursor-pointer items-center rounded-chip text-sm text-muted underline-offset-2 hover:text-ink hover:underline md:min-h-0"
             >
-              {t('items.comments.from_run')}
+              {run.label}
             </button>
+          )}
+          {comment.steered_run_id && !runIds?.has(comment.steered_run_id) && (
+            // the run that took the comment is not on the page (not loaded, gone): the note without a jump
+            <span className="inline-flex min-h-11 items-center text-sm text-muted md:min-h-0">{t('items.comments.steered')}</span>
           )}
           {(canEdit || canDelete) && !editing && (
             <span className="ml-auto self-center">

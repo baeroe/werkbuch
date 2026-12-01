@@ -46,7 +46,7 @@ func TestClaimHeartbeatEventsResult(t *testing.T) {
 	if fake.Headers[len(fake.Headers)-1].Get("Authorization") != "Bearer "+fakewerkbuch.Token {
 		t.Fatal("no bearer")
 	}
-	hb, err := c.Heartbeat(ctx, "01run", 1, protocol.Report{})
+	hb, err := c.Heartbeat(ctx, "01run", 1, protocol.Report{}, false, nil)
 	if err != nil || hb.Cancel {
 		t.Fatalf("heartbeat: %+v %v", hb, err)
 	}

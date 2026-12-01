@@ -238,6 +238,16 @@ type HeartbeatAnswer struct {
 	Cancel         bool       `json:"cancel"`
 	LeaseExpiresAt *time.Time `json:"lease_expires_at"`
 	DeadlineAt     *time.Time `json:"deadline_at"`
+	// Steer are comments werkbuch hands to the run (WEBU-95), only for a heartbeat that says it can steer.
+	Steer []Steer `json:"steer"`
+}
+
+// Steer is a comment of a person for a running code run (WEBU-95): the runner writes it into the session of the CLI
+// and confirms its ID with the next heartbeat.
+type Steer struct {
+	ID     string `json:"id"`
+	Author string `json:"author"`
+	Body   string `json:"body"`
 }
 
 // GitTokenAnswer is the answer of `POST runs/{id}/git-token`: a new installation token for the run (WEBU-31).

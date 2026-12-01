@@ -148,6 +148,10 @@ test('makes a table in a description over /, adds a column from alt+F10 and scro
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await pressMod(page, 'Enter');
     await expect(status).toHaveText(tr('en', 'items.detail.description.saved'));
+    // "Saved" may still stand from an earlier save of the draft: wait until the server holds all six columns
+    await expect
+      .poll(async () => (await storedDescription(page, item.id))?.split('\n').find((line) => line.startsWith('|'))?.split('|').length)
+      .toBe(8);
 
     await page.reload();
     const table = page.getByRole('region', { name: tr('en', 'items.detail.description.title') }).locator('table');

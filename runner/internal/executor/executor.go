@@ -155,6 +155,7 @@ func (x *Executor) Run(ctx context.Context, e *Execution) string {
 		fallthrough
 	default:
 		result.Attempt = run.Attempt
+		l.confirm(ctx)
 		if x.deliver(ctx, run.ID, result, log) {
 			status = result.Status
 		}
@@ -423,7 +424,17 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 			job.Run.Prompt = head + job.Run.Prompt
 		}
 	}
+	// a code run of a CLI that takes messages while it runs is steered by comments (WEBU-95)
+	steerer, steered := adapter.(adapters.Steering)
+	steered = steered && !protocol.Light(run.Type)
 	cmd := adapter.Command(job)
+	stream := adapter.Stream()
+	var counted adapters.CountingStream
+	if steered {
+		cmd = steerer.SteerCommand(job)
+		counted = steerer.SteerStream()
+		stream = counted
+	}
 	// a light run pushes nothing: the token is the runner's for clone and fetch; its CLI gets neither file nor gh of the
 	// run, and git and gh fail closed instead of using the logins of the machine (A531)
 	cmd.Env = append(os.Environ(), ws.Env...)
@@ -462,6 +473,17 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	closeAll := func() { out.Close(); in.Close(); errOut.Close(); errIn.Close() }
 	cmd.Stdout, cmd.Stderr = in, errIn
+	var stdin, stdinW *os.File
+	if steered {
+		if stdin, stdinW, err = os.Pipe(); err != nil {
+			closeAll()
+			return failed(err.Error()), ""
+		}
+		cmd.Stdin = stdin
+		defer stdinW.Close()
+		closeIn := closeAll
+		closeAll = func() { closeIn(); stdin.Close() }
+	}
 	stderr := &tail{max: 8192}
 	if ctx.Err() != nil {
 		closeAll()
@@ -473,6 +495,13 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	in.Close()
 	errIn.Close()
+	var box *inbox
+	if steered {
+		stdin.Close()
+		box = newInbox(stdinW, job.Run.Prompt, steerer.Message)
+		e.steer(box)
+		defer box.close()
+	}
 	pid := cmd.Process.Pid
 	if err := procs.Note(x.Procs, run.ID, pid); err != nil {
 		log.Warn("no record of the cli", "err", err)
@@ -481,7 +510,6 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	e.set("running")
 	log.Info("cli started", "cli", run.CLI, "model", run.Model, "dir", ws.Dir, "resume", run.SessionID() != "")
 
-	stream := adapter.Stream()
 	var finished sync.Once
 	finishedCh := make(chan struct{}) // the first result of the CLI is in: the run ends there
 	read := make(chan struct{})
@@ -490,9 +518,19 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		defer close(read)
 		sc := bufio.NewScanner(out)
 		sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
+		results := 0
 		for sc.Scan() {
+			if box != nil && box.ended() {
+				continue // a steered run ended: a late wake-up of the session changes nothing (WEBU-55)
+			}
 			s.add(stream.Feed(sc.Bytes())...)
-			if stream.Done() {
+			// a steered run ends at a result after the CLI took every message (standard input closes then)
+			ended := box == nil && stream.Done()
+			if box != nil && counted.Results() > results {
+				results = counted.Results()
+				ended = box.answered(counted.Taken())
+			}
+			if ended {
 				finished.Do(func() { close(finishedCh) })
 			}
 		}
