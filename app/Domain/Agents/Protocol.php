@@ -23,12 +23,6 @@ final class Protocol
     /** How often the runner should send a heartbeat (a hint in every answer). */
     public const HEARTBEAT_SECONDS = 15;
 
-    /**
-     * The reaper runs every minute; a longer pause than this since its last run means werkbuch was down (an update, a
-     * crash): the leases of busy runs ran out with it, not with their runners (WEBU-97).
-     */
-    public const OUTAGE_SECONDS = 180;
-
     /** After this long offline, another runner of the pool takes over a strand (spec 9). */
     public const TAKEOVER_MINUTES = 30;
 

@@ -11,6 +11,7 @@ use App\Models\PersonalAccessToken;
 use App\Support\Actor;
 use App\Support\RunQueue;
 use App\Support\RunTokens;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -24,10 +25,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * agent is off, `no_cli` while no runner of the pool has the CLI, `runner_offline` while the runner of their strand is
  * offline, none once a runner could take them.
  *
- * werkbuch down (WEBU-97): the reaper notes when it ran (cache, `ALIVE_KEY`). Lies its last run further back than
- * `Protocol::OUTAGE_SECONDS`, werkbuch was down (an update, a crash) and no heartbeat could arrive: every busy run gets a
- * fresh lease instead of being lost, and its time limit and run token move by the pause (`paused_seconds`). A runner
- * lost while werkbuch ran is reaped as before.
+ * werkbuch down (WEBU-97): a lease counts as lost only once a round of the reaper before saw it run out. The reaper
+ * notes when it ran (cache, `ALIVE_KEY`); a lease that ran out since (or without a round before: the first round after an
+ * update to this version) lapsed, maybe because werkbuch itself was down: the runner gets this round to beat again, and
+ * the run's time limit and run token move by the time without a heartbeat (`paused_seconds`). However short the pause
+ * was, the first round after a start loses no run; a runner that stays quiet is reaped one round later than before.
  */
 final class ReapLostRuns
 {
@@ -40,21 +42,29 @@ final class ReapLostRuns
     public const ALIVE_KEY = 'agent_runs.reaped_at';
 
     /**
-     * @return array{timed_out: int, canceled: int, requeued: int, lost: int, waiting: int, resumed: int}
+     * @return array{timed_out: int, canceled: int, requeued: int, lost: int, waiting: int, lapsed: int}
      */
     public function handle(Actor $actor): array
     {
-        $counts = ['timed_out' => 0, 'canceled' => 0, 'requeued' => 0, 'lost' => 0, 'waiting' => 0, 'resumed' => self::resume()];
+        $counts = ['timed_out' => 0, 'canceled' => 0, 'requeued' => 0, 'lost' => 0, 'waiting' => 0, 'lapsed' => 0];
+        $last = Cache::get(self::ALIVE_KEY);
+        Cache::forever(self::ALIVE_KEY, now()->getTimestamp());
+        $since = is_int($last) ? CarbonImmutable::createFromTimestamp($last) : null;
 
         $suspects = AgentRun::query()->whereIn('status', [RunStatus::Running->value, RunStatus::Canceling->value])
             ->where(fn ($query) => $query->where('lease_expires_at', '<', now())->orWhere('started_at', '<', now()->subMinutes(self::SHORTEST_LIMIT)))
             ->pluck('id')->map(fn (mixed $id) => (string) $id);
 
         foreach ($suspects as $id) {
-            $outcome = DB::transaction(function () use ($id): ?string {
+            $outcome = DB::transaction(function () use ($id, $since): ?string {
                 $run = AgentRun::query()->lockForUpdate()->whereKey($id)->first();
                 if ($run === null || ! $run->status->busy()) {
                     return null;
+                }
+
+                $lapsed = $run->lease_expires_at !== null && $run->lease_expires_at->isPast() && ($since === null || $run->lease_expires_at->gte($since));
+                if ($lapsed) {
+                    self::credit($run);
                 }
 
                 if ($run->pastLimit()) {
@@ -65,6 +75,10 @@ final class ReapLostRuns
 
                 if ($run->lease_expires_at !== null && $run->lease_expires_at->isFuture()) {
                     return null;
+                }
+
+                if ($lapsed) {
+                    return 'lapsed';
                 }
 
                 // a run being canceled whose runner went quiet: nobody needs it any more
@@ -96,28 +110,16 @@ final class ReapLostRuns
     }
 
     /**
-     * After werkbuch was down: the busy runs get a fresh lease, their time limit and run token the pause; the number of
-     * runs. Notes the run of the reaper either way.
+     * A run read `for update` whose lease lapsed: its time limit and run token move by the time werkbuch heard nothing
+     * of it (since the last heartbeat, one lease before the lease ran out).
      */
-    private static function resume(): int
+    private static function credit(AgentRun $run): void
     {
-        $last = Cache::get(self::ALIVE_KEY);
-        Cache::forever(self::ALIVE_KEY, now()->getTimestamp());
-        $pause = is_int($last) ? now()->getTimestamp() - $last : 0;
-        if ($pause <= Protocol::OUTAGE_SECONDS) {
-            return 0;
+        $seconds = (int) $run->lease_expires_at?->diffInSeconds(now()) + Protocol::LEASE_SECONDS;
+        $run->forceFill(['paused_seconds' => $run->paused_seconds + $seconds])->save();
+        foreach (PersonalAccessToken::query()->where('agent_run_id', $run->id)->get() as $token) {
+            $token->forceFill(['expires_at' => $token->expires_at?->addSeconds($seconds)])->save();
         }
-
-        return DB::transaction(function () use ($pause): int {
-            $busy = fn () => AgentRun::query()->whereIn('status', [RunStatus::Running->value, RunStatus::Canceling->value]);
-            $lease = now()->addSeconds(Protocol::LEASE_SECONDS);
-            foreach (PersonalAccessToken::query()->whereIn('agent_run_id', $busy()->select('id'))->get() as $token) {
-                $token->forceFill(['expires_at' => $token->expires_at?->addSeconds($pause)])->save();
-            }
-            $busy()->where('lease_expires_at', '<', $lease)->update(['lease_expires_at' => $lease]);
-
-            return $busy()->increment('paused_seconds', $pause);
-        }, 3);
     }
 
     /**
