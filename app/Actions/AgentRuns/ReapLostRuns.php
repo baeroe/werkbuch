@@ -7,7 +7,6 @@ use App\Domain\Agents\RunStatus;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Models\AgentRun;
-use App\Models\PersonalAccessToken;
 use App\Support\Actor;
 use App\Support\RunQueue;
 use App\Support\RunTokens;
@@ -27,8 +26,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *
  * werkbuch down (WEBU-97): a lease counts as lost only once a round of the reaper before saw it run out. The reaper
  * notes when it ran (cache, `ALIVE_KEY`); a lease that ran out since (or without a round before: the first round after an
- * update to this version) lapsed, maybe because werkbuch itself was down: the runner gets this round to beat again, and
- * the run's time limit and run token move by the time without a heartbeat (`paused_seconds`). However short the pause
+ * update to this version) lapsed, maybe because werkbuch itself was down: the runner gets this round to beat again (its
+ * heartbeat moves time limit and run token by the time without one, RecordHeartbeat). However short the pause
  * was, the first round after a start loses no run; a runner that stays quiet is reaped one round later than before.
  */
 final class ReapLostRuns
@@ -62,9 +61,10 @@ final class ReapLostRuns
                     return null;
                 }
 
-                $lapsed = $run->lease_expires_at !== null && $run->lease_expires_at->isPast() && ($since === null || $run->lease_expires_at->gte($since));
-                if ($lapsed) {
-                    self::credit($run);
+                // ran out since the last round: maybe werkbuch itself was down; the runner gets this round, its heartbeat the
+                // time without one (RecordHeartbeat), also when the time limit passed meanwhile
+                if ($run->lease_expires_at !== null && $run->lease_expires_at->isPast() && ($since === null || $run->lease_expires_at->gte($since))) {
+                    return 'lapsed';
                 }
 
                 if ($run->pastLimit()) {
@@ -75,10 +75,6 @@ final class ReapLostRuns
 
                 if ($run->lease_expires_at !== null && $run->lease_expires_at->isFuture()) {
                     return null;
-                }
-
-                if ($lapsed) {
-                    return 'lapsed';
                 }
 
                 // a run being canceled whose runner went quiet: nobody needs it any more
@@ -107,19 +103,6 @@ final class ReapLostRuns
         $counts['waiting'] = RunQueue::refreshReasons();
 
         return $counts;
-    }
-
-    /**
-     * A run read `for update` whose lease lapsed: its time limit and run token move by the time werkbuch heard nothing
-     * of it (since the last heartbeat, one lease before the lease ran out).
-     */
-    private static function credit(AgentRun $run): void
-    {
-        $seconds = (int) $run->lease_expires_at?->diffInSeconds(now()) + Protocol::LEASE_SECONDS;
-        $run->forceFill(['paused_seconds' => $run->paused_seconds + $seconds])->save();
-        foreach (PersonalAccessToken::query()->where('agent_run_id', $run->id)->get() as $token) {
-            $token->forceFill(['expires_at' => $token->expires_at?->addSeconds($seconds)])->save();
-        }
     }
 
     /**

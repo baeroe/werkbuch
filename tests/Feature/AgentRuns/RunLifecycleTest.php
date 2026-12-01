@@ -157,7 +157,7 @@ it('marks a run lost after its lease and queues it once more, then fails it', fu
         ->and(eventsOf(EventType::AgentRunFinished, $run)->sole()->changes['status']['new'])->toBe('lost');
 });
 
-it('loses no run when werkbuch itself was down and moves its limit by the time without a heartbeat', function () use ($claimed, $beat, $system) {
+it('loses no run when werkbuch itself was down and moves its limit by the time without a heartbeat', function (bool $reaperFirst) use ($claimed, $beat, $system) {
     [$run, $token] = $claimed();
     expect(ReapLostRuns::run($system())['lapsed'])->toBe(0);
     $deadline = $run->deadline();
@@ -165,17 +165,44 @@ it('loses no run when werkbuch itself was down and moves its limit by the time w
 
     // an update holds werkbuch (and its scheduler) ten minutes: no heartbeat came, the lease ran out with werkbuch
     $this->travel(10)->minutes();
-    expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 1, 'requeued' => 0, 'lost' => 0]);
-    $run->refresh();
-    // ten minutes without a heartbeat: the lease ran out 9 of them ago, one lease before it the last heartbeat came
-    expect([$run->status, $run->attempt, $run->paused_seconds])->toBe([RunStatus::Running, 1, 600])
-        ->and($run->deadline()?->equalTo($deadline?->addMinutes(10)))->toBeTrue()
-        ->and(PersonalAccessToken::findToken($token)?->expires_at?->equalTo($expires?->addMinutes(10)))->toBeTrue();
+    if ($reaperFirst) {
+        expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 1, 'requeued' => 0, 'lost' => 0])
+            ->and([$run->fresh()->status, $run->fresh()->attempt])->toBe([RunStatus::Running, 1]);
+    }
 
-    // the runner beats again (a lease that ran out is no reason to refuse it) and learns the later limit
-    $this->travel(15)->seconds();
-    $beat($run)->assertOk()->assertJsonPath('deadline_at', $run->deadline()?->toJSON());
-    expect(ReapLostRuns::run($system())['lapsed'])->toBe(0);
+    // the runner beats again (a lease that ran out is no reason to refuse it): ten minutes without a heartbeat (the lease
+    // ran out 9 of them ago, one lease before it the last heartbeat came) move its limit and token, whoever came first
+    $answer = $beat($run)->assertOk();
+    $run->refresh();
+    expect($run->paused_seconds)->toBe(600)
+        ->and($run->deadline()?->equalTo($deadline?->addMinutes(10)))->toBeTrue()
+        ->and(PersonalAccessToken::findToken($token)?->expires_at?->equalTo($expires?->addMinutes(10)))->toBeTrue()
+        ->and($answer->json('deadline_at'))->toBe($run->deadline()?->toJSON())
+        ->and(ReapLostRuns::run($system())['lapsed'])->toBe(0);
+})->with(['the reaper first' => true, 'the heartbeat first' => false]);
+
+it('lets a run whose time limit passed while werkbuch was down go on', function () use ($claimed, $beat, $system) {
+    [$run] = $claimed(RunType::Comment);
+    ReapLostRuns::run($system());
+
+    // ten minutes is its limit: werkbuch comes back after twelve, the reaper waits for the heartbeat
+    $this->travel(12)->minutes();
+    expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 1, 'timed_out' => 0]);
+    $beat($run)->assertOk();
+    expect(ReapLostRuns::run($system())['timed_out'])->toBe(0)
+        ->and($run->fresh()->status)->toBe(RunStatus::Running);
+});
+
+it('credits a runner on a shaky net at most fifteen minutes in all', function () use ($claimed, $beat) {
+    [$run] = $claimed();
+
+    foreach ([600, 300, 0] as $credit) {
+        $before = $run->fresh()->paused_seconds;
+        $this->travel(10)->minutes();
+        $beat($run)->assertOk();
+        expect($run->fresh()->paused_seconds - $before)->toBe($credit);
+    }
+    expect($run->fresh()->paused_seconds)->toBe(Protocol::PAUSE_MAX_SECONDS);
 });
 
 it('loses no run to a pause shorter than three rounds and reaps a quiet runner one round later', function () use ($claimed, $beat, $system) {
@@ -184,9 +211,9 @@ it('loses no run to a pause shorter than three rounds and reaps a quiet runner o
 
     // a quick update: 90 s, the lease ran out, the first round after the start comes before the heartbeat
     $this->travel(90)->seconds();
-    expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 1, 'requeued' => 0])
-        ->and($run->fresh()->paused_seconds)->toBe(90);
+    expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 1, 'requeued' => 0]);
     $beat($run)->assertOk();
+    expect($run->fresh()->paused_seconds)->toBe(90);
 
     // the runner is gone for good: the round after the lease ran out waits, the next one requeues
     $this->travel(Protocol::LEASE_SECONDS + 1)->seconds();
@@ -201,8 +228,8 @@ it('gives a run whose runner beats no credit, however long the reaper stood', fu
     ReapLostRuns::run($system());
 
     // only the queue stood: the heartbeats kept arriving
-    foreach (range(1, 10) as $minute) {
-        $this->travel(1)->minutes();
+    foreach (range(1, 20) as $beatNo) {
+        $this->travel(30)->seconds();
         $beat($run)->assertOk();
     }
     expect(ReapLostRuns::run($system())['lapsed'])->toBe(0)
@@ -212,14 +239,17 @@ it('gives a run whose runner beats no credit, however long the reaper stood', fu
 it('times a run out after the fixed limit of its type (60/30/20/10 minutes)', function (RunType $type, int $minutes) use ($claimed, $beat, $system) {
     [$run] = $claimed($type);
 
-    // heartbeats keep the lease, the limit holds anyway: past it and one more lease, werkbuch ends the run
-    foreach (range(1, $minutes) as $minute) {
-        $this->travel(1)->minutes();
+    // heartbeats keep the lease (every half minute, so none comes after it ran out and moves the limit), the limit holds
+    // anyway: past it and one more lease, werkbuch ends the run
+    foreach (range(1, $minutes * 2) as $beatNo) {
+        $this->travel(30)->seconds();
         $beat($run)->assertOk();
     }
     expect(ReapLostRuns::run($system())['timed_out'])->toBe(0);
 
-    $this->travel(Protocol::LEASE_SECONDS + 1)->seconds();
+    $this->travel(30)->seconds();
+    $beat($run)->assertOk();
+    $this->travel(31)->seconds();
     $beat($run)->assertOk();
     expect(ReapLostRuns::run($system())['timed_out'])->toBe(1)
         ->and([$run->fresh()->status, $run->fresh()->error])->toBe([RunStatus::TimedOut, 'timed_out']);
