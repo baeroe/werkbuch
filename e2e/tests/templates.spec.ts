@@ -81,6 +81,19 @@ test('creates a template with the keyboard and runs it now', async ({ page }) =>
     await expect(preview).toContainText(tr('en', 'templates.editor.preview.now'));
     await expect(preview).toContainText(/E2E report \d{4}/);
 
+    // the status its items begin in (A808): opened and chosen with the keyboard
+    const state = page.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.state.label')}`) });
+    await tabTo(page, state, { max: 20 });
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: tr('en', 'items.fields.state.placeholder') })).toBeFocused();
+    await page.keyboard.type('Todo');
+    // the search has narrowed the list: Enter takes Todo
+    await expect(page.getByRole('option', { name: 'Backlog', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(state).toContainText('Todo');
+    // the closed list has given the focus back, so it does not take it from the heading of the new template
+    await expect(state).toBeFocused();
+
     // mod+enter creates it, leads to its address and gives its heading the focus
     await pressMod(page, 'Enter');
     await expect(page).toHaveURL(new RegExp(`/projects/${project.identifier}/templates/[0-9a-z]{26}$`));
@@ -96,6 +109,7 @@ test('creates a template with the keyboard and runs it now', async ({ page }) =>
     await page.keyboard.press('Enter');
     const peek = page.getByRole('dialog', { name: tr('en', 'items.peek.label') });
     await expect(peek.getByRole('heading', { name: /^E2E report \d{4}$/ })).toBeVisible();
+    await expect(peek.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.state.label')}`) }).first()).toContainText('Todo');
     await expect(peek.getByRole('list', { name: tr('en', 'items.activity.list') })).toContainText('Automation');
     // the log of the template shows the run by hand, behind the modal preview (WEBU-67)
     await page.keyboard.press('Escape');

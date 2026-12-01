@@ -9,6 +9,8 @@
  *   fail until another is chosen).
  * - The description is written in the editor of the project (`/`, `@`, `#`, pictures and files), in an upload context
  *   of its own: "Speichern" waits for its uploads (13c). An upload belongs to nobody until the template is saved (A232).
+ * - The status offers the start state of the project's workflow and the states it may move to, as the create dialog
+ *   (`startStates`); a run moves its item there (A808). A state the workflow has no more shows as the start state.
  * - The offsets take whole days from 0 to `MAX_OFFSET`; a text that is none says so and keeps the template from saving.
  * - Whoever may not manage templates reads every field.
  */
@@ -22,6 +24,7 @@ import { labelOption } from '@/components/fields/LabelsPicker';
 import { noParentText, NO_PARENT_OPTION, parentCandidates, parentOption, useProjectItems } from '@/components/fields/ParentPicker';
 import { Picker, type PickerOption } from '@/components/fields/Picker';
 import { PRIORITY_OPTIONS } from '@/components/fields/PriorityPicker';
+import { stateOption } from '@/components/fields/StatePicker';
 import { TypeGlyph } from '@/components/fields/TypeGlyph';
 import { typeOption } from '@/components/fields/TypePicker';
 import { UnassignedAvatar } from '@/components/ui/Avatar';
@@ -33,7 +36,9 @@ import { canHaveParent } from '@/domain/hierarchy';
 import { isEmptyDoc, RichTextEditor } from '@/editor/RichTextEditor';
 import { RichTextView } from '@/editor/RichTextView';
 import { UploadContext, type UploadCounter } from '@/editor/UploadContext';
+import { startStates } from '@/features/create-item/ItemFields';
 import { useLabels } from '@/hooks/catalog';
+import { useWorkflows } from '@/hooks/workflows';
 import { useWorkItem } from '@/hooks/workItems';
 import { intlLocale, t } from '@/lib/i18n';
 import type { Priority, Project, Property, PropertyValue, Schedule, WorkItemType } from '@/types';
@@ -189,6 +194,9 @@ export function TemplateFields(props: TemplateFieldsProps) {
   const typeOf = (typeId: string) => types.find((entry) => entry.id === typeId);
   const candidates = parentCandidates({ id: null, project_id: project.id }, items, typeOf);
   const parentOptions: PickerOption[] = [...(payload.parent_id ? [NO_PARENT_OPTION()] : []), ...candidates.map((candidate) => parentOption(candidate, typeOf(candidate.type_id)))];
+  const workflows = useWorkflows();
+  const states = startStates(workflows.data?.items.find((entry) => entry.id === project.workflow_id));
+  const state = states.find((entry) => entry.id === payload.state_id) ?? states[0];
   const priority = PRIORITY_OPTIONS().find((option) => option.value === payload.priority) ?? PRIORITY_OPTIONS()[0];
   // the name shows at once from all accounts, also of one no longer in the project (A356); the project's people fill the list
   const assignee = payload.assignee_id ? (people.people?.find((user) => user.id === payload.assignee_id) ?? users.get(payload.assignee_id)) : undefined;
@@ -294,6 +302,30 @@ export function TemplateFields(props: TemplateFieldsProps) {
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <FormRow label={t('items.fields.state.label')} note={errors['payload.state_id'] ?? t('templates.editor.state_hint')} noteId={noteId('state')} danger={errors['payload.state_id'] !== undefined}>
+          <Picker
+            look="form"
+            label={t('items.fields.state.label')}
+            display={
+              state && (
+                <>
+                  {stateOption(state).icon}
+                  <span className="truncate">{state.name}</span>
+                </>
+              )
+            }
+            displayText={state?.name ?? ''}
+            options={states.map(stateOption)}
+            value={state?.id ?? ''}
+            onValueChange={(next) => onPayload({ state_id: next === states[0]?.id ? null : next }, 'payload.state_id')}
+            placeholder={t('items.fields.state.placeholder')}
+            emptyText={t('items.fields.state.no_match')}
+            load={{ isLoading: workflows.isPending, error: workflows.error, retry: () => void workflows.refetch(), retrying: workflows.isFetching }}
+            disabledReason={denied}
+            invalid={errors['payload.state_id'] !== undefined}
+            describedBy={noteId('state')}
+          />
+        </FormRow>
         <FormRow label={t('items.fields.priority.label')} note={errors['payload.priority']} noteId={noteId('priority')} danger>
           <Picker
             look="form"

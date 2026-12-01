@@ -3955,6 +3955,7 @@
     "templates.editor.saved": "“:name” saved",
     "templates.editor.schedule": "Schedule",
     "templates.editor.start_offset": "Start date",
+    "templates.editor.state_hint": "Each item begins in this status. A bot it is assigned to starts at once when this is the agents’ ready status.",
     "templates.editor.title": "Title",
     "templates.editor.title_hint": "Every run fills placeholders like {week} with its date.",
     "templates.editor.title_required": "Give the item a title. Placeholders like {week} are allowed.",
