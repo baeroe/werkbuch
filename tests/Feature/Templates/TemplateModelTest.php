@@ -89,7 +89,7 @@ it('makes a template of the default type with placeholders, created by a member,
     expect($template->payload)->toBe([
         'type_id' => $template->project->default_type_id, 'title' => 'Wartung KW {week}', 'description' => null,
         'priority' => 'none', 'assignee_id' => null, 'label_ids' => [], 'values' => [], 'parent_id' => null,
-        'start_offset_days' => null, 'due_offset_days' => null,
+        'start_offset_days' => null, 'due_offset_days' => null, 'state_id' => null,
     ])
         ->and($template->schedule)->toBeNull()
         ->and($template->schedule())->toBeNull()

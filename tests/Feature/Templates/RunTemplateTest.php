@@ -14,6 +14,7 @@ use App\Models\Property;
 use App\Models\Template;
 use App\Models\TemplateRun;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Models\WorkItemType;
 use App\RichText\Document;
@@ -164,6 +165,37 @@ it('drops a deleted label and a value of a property the type lost, and creates t
     expect($run->status)->toBe(TemplateRun::CREATED)
         ->and($item?->labels->pluck('id')->all())->toBe([$kept->id])
         ->and($item?->values()->count())->toBe(0);
+});
+
+it('begins the item in the state of the template, and in the initial state when the workflow has it no more (A809)', function () use ($world) {
+    [$web, $mara, , $template] = $world();
+    $states = $web->workflow->states->pluck('id', 'name');
+    $template->update(['payload' => [...$template->payload, 'state_id' => $states['Todo']]]);
+
+    ['item' => $todo] = RunTemplate::run(actor($mara), $template->fresh());
+
+    $other = Workflow::factory()->create();
+    DB::table('projects')->where('id', $web->id)->update(['workflow_id' => $other->id]);
+    ['run' => $run, 'item' => $initial] = RunTemplate::run(actor($mara), $template->fresh());
+
+    expect($todo?->fresh()?->state_id)->toBe($states['Todo'])
+        ->and($run->status)->toBe(TemplateRun::CREATED)
+        ->and($initial?->fresh()?->state_id)->toBe($other->initial_state_id);
+});
+
+it('fails with the sentence of the workflow when the initial state may not move to the state of the template (A809)', function () use ($world) {
+    [$web, $mara, , $template] = $world();
+    // Backlog → Done only
+    $workflow = Workflow::factory()->matrix([[0, 2]])->create();
+    DB::table('projects')->where('id', $web->id)->update(['workflow_id' => $workflow->id]);
+    $doing = (string) $workflow->states()->where('name', 'Doing')->value('id');
+    $template->update(['payload' => [...$template->payload, 'state_id' => $doing]]);
+
+    ['run' => $run, 'item' => $item] = RunTemplate::run(actor($mara), $template->fresh());
+
+    expect($item)->toBeNull()
+        ->and([$run->status, $run->error])->toBe([TemplateRun::FAILED, __('problem.detail.transition_from_start', ['initial' => 'Backlog', 'target' => 'Doing', 'workflow' => $workflow->name], 'de')])
+        ->and(WorkItem::query()->count())->toBe(0);
 });
 
 it('writes template.run_failed with the run in the meta', function () use ($world, $type, $askFor) {

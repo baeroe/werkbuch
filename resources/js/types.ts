@@ -515,6 +515,8 @@ export interface TemplatePayload {
   parent_id: string | null;
   start_offset_days: number | null;
   due_offset_days: number | null;
+  /** The state the item begins in (a move from the start state); `null` is the start state. */
+  state_id: string | null;
 }
 
 export interface Template {
@@ -562,6 +564,8 @@ export interface TemplateDraft {
   parent_id: string | null;
   start_date: string | null;
   due_date: string | null;
+  /** The state the item begins in, one of the workflow of the project now; `null` is the start state. */
+  state_id: string | null;
 }
 
 /** The next terms of a schedule as the scheduler will run them, and a title rendered at the first of them. */

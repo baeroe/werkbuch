@@ -49,7 +49,7 @@ it('creates a template and answers it in its shape', function () use ($world, $i
     ])
         ->and(array_keys($response->json('data.payload')))->toBe([
             'type_id', 'title', 'description', 'description_json', 'priority', 'assignee_id', 'label_ids', 'values', 'values_markdown',
-            'parent_id', 'start_offset_days', 'due_offset_days',
+            'parent_id', 'start_offset_days', 'due_offset_days', 'state_id',
         ])
         ->and($response->json('data.project_id'))->toBe($web->id)
         ->and($response->json('data.payload.description'))->toBe('Kennzahlen mit @mara')

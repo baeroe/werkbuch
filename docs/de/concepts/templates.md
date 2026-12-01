@@ -12,6 +12,7 @@ Eine Vorlage legt [Work Items](/de/concepts/work-items) mit festen Feldern an: d
 |---|---|
 | Name | Bis 120 Zeichen; so heißt die Vorlage in Listen und im Anlegen-Dialog. Namen müssen nicht eindeutig sein. |
 | Typ | Einer der Typen, die im Projekt eingeschaltet sind. |
+| Status | Der Status, in dem das Item beginnt: der Startstatus des Workflows des Projekts (Standard) oder einer, den der Workflow von dort erlaubt. Mit dem Bereit-Status der Agenten und einem Bot als Assignee fängt der Bot jedes Item sofort an, eine geplante Agenten-Aufgabe läuft so von selbst. |
 | Titel | Der Titel des Items, mit [Platzhaltern](#platzhalter) wie `{week}`. Mit dem längsten Wert jedes Platzhalters gefüllt hat er höchstens 255 Zeichen. |
 | Beschreibung | [Rich Text](/de/concepts/rich-text) wie in einem Item: `/`, Erwähnungen, Verweise, Bilder und Dateien. |
 | Priorität, Assignee, Labels, Eltern-Item | Wie in einem Item; ein Eltern-Item nur bei einem Typ, der eins haben kann (ein Epic des Projekts). |
@@ -20,7 +21,7 @@ Eine Vorlage legt [Work Items](/de/concepts/work-items) mit festen Feldern an: d
 
 Der Editor speichert nur, wenn du es sagst: **Speichern** oder <kbd>⌘ / Strg</kbd>+<kbd>↵</kbd> (gehaltene Tasten speichern einmal). Wer mit Änderungen geht, wird vorher gefragt. Bearbeiten zwei Personen dieselbe Vorlage, gewinnt die letzte Speicherung: Speichern ersetzt die ganze Vorlage.
 
-Eine Vorlage behält, was sie schon trägt, wenn sich der Katalog ändert: eine archivierte Option, ein archivierter Typ, ein Assignee oder eine Person in einer Personen-Property, die das Projekt verlassen haben, bleiben stehen, und Speichern geht weiter (auch, um einen Zeitplan zu pausieren). Ein gelöschtes Label oder der Wert einer Property, die der Typ nicht mehr hat, fällt beim nächsten Speichern weg. Wie Läufe mit diesen Teilen umgehen, steht unter [Fehler](#fehler-und-protokoll).
+Eine Vorlage behält, was sie schon trägt, wenn sich der Katalog ändert: eine archivierte Option, ein archivierter Typ, ein Assignee oder eine Person in einer Personen-Property, die das Projekt verlassen haben, bleiben stehen, und Speichern geht weiter (auch, um einen Zeitplan zu pausieren). Ein gelöschtes Label, der Wert einer Property, die der Typ nicht mehr hat, oder ein Status, den der Workflow des Projekts nicht mehr hat (das Projekt hat den Workflow gewechselt), fällt beim nächsten Speichern weg. Verliert ein Workflow einen Status oder wechselt das Projekt den Workflow, übernimmt die Vorlage den Status, in den die Items des alten Status wandern. Wie Läufe mit diesen Teilen umgehen, steht unter [Fehler](#fehler-und-protokoll).
 
 ## Platzhalter
 
@@ -96,7 +97,7 @@ Der Scheduler sucht jede Minute nach fälligen Vorlagen. Ein Lauf legt genau ein
 
 ## Fehler und Protokoll
 
-Ein Lauf scheitert, wenn das Item nicht angelegt werden kann: Der Assignee ist nicht mehr im Projekt, der Typ ist ausgeschaltet oder archiviert, eine Pflicht-Property hat keinen Wert, eine archivierte Option ist gesetzt, das Eltern-Item ist weg oder kein Epic, oder der Titel ist länger als 255 Zeichen. Gelöschte Labels und Werte von Properties, die der Typ nicht mehr hat, fallen still weg; sie lassen keinen Lauf scheitern.
+Ein Lauf scheitert, wenn das Item nicht angelegt werden kann: Der Assignee ist nicht mehr im Projekt, der Typ ist ausgeschaltet oder archiviert, eine Pflicht-Property hat keinen Wert, eine archivierte Option ist gesetzt, das Eltern-Item ist weg oder kein Epic, der Workflow erlaubt den Zug vom Startstatus in den Status der Vorlage nicht, oder der Titel ist länger als 255 Zeichen. Gelöschte Labels, Werte von Properties, die der Typ nicht mehr hat, und ein Status, den der Workflow nicht mehr hat, fallen still weg (das Item beginnt im Startstatus); sie lassen keinen Lauf scheitern.
 
 Ein gescheiterter Lauf legt nichts an. Die Vorlage bleibt, wie sie ist, und der nächste Termin läuft wie sonst. Der Grund steht in der Sprache der Organisation da, etwa „Pflicht-Property Kunde fehlt“. Der Lead des Projekts und wer die Vorlage angelegt hat, bekommen die Benachrichtigung „Vorlage fehlgeschlagen“ (siehe [Benachrichtigungen](/de/concepts/notifications)); sie führt zur Vorlage. Kann ein Lauf nach Zeitplan auch nach drei Versuchen gar nicht zu Ende kommen, wird er als gescheitert mit „Interner Fehler beim Anlegen des Items“ gebucht, damit der nächste Termin nicht hängen bleibt.
 
@@ -147,7 +148,8 @@ curl -X POST https://werkbuch.example.com/api/v1/projects/APP/templates \
       "values": {},
       "parent_id": null,
       "start_offset_days": 0,
-      "due_offset_days": 4
+      "due_offset_days": 4,
+      "state_id": null
     },
     "schedule": {
       "frequency": "monthly",

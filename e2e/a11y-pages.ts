@@ -467,6 +467,25 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'template editor with a status chosen',
+    page: 'Templates/Index',
+    path: (ids) => `/projects/WEB/templates/${ids.template}`,
+    // the status its items begin in (A809), Todo chosen with its hint below; nothing is saved
+    state: async (page) => {
+      const state = page.getByRole('combobox', { name: new RegExp(`^${en('items.fields.state.label')}`) });
+      // locked while the rights load
+      await expect(state).not.toHaveAttribute('aria-disabled', 'true');
+      await press(page, state);
+      await expect(page.getByRole('combobox', { name: en('items.fields.state.placeholder') })).toBeFocused();
+      await page.keyboard.type('Todo');
+      // the search has narrowed the list: Enter takes Todo
+      await expect(page.getByRole('option', { name: 'Backlog', exact: true })).toHaveCount(0);
+      await page.keyboard.press('Enter');
+      await expect(state).toContainText('Todo');
+      await expect(page.getByText(en('templates.editor.state_hint'))).toBeVisible();
+    },
+  }),
+  state({
     name: 'token dialog with the plain text',
     page: 'Settings/Personal',
     path: () => '/me/api',

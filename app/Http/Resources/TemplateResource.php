@@ -51,6 +51,7 @@ final class TemplateResource extends JsonResource
                 'parent_id' => $payload['parent_id'] ?? null,
                 'start_offset_days' => $payload['start_offset_days'] ?? null,
                 'due_offset_days' => $payload['due_offset_days'] ?? null,
+                'state_id' => $payload['state_id'] ?? null,
             ],
             'schedule' => $template->schedule,
             'run_count' => $template->run_count,

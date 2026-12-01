@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\Property;
 use App\Models\Template;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Models\WorkItemType;
 use Illuminate\Http\Request;
@@ -72,6 +73,7 @@ it('creates a template with schedule and works out its next run', function () us
             'parent_id' => null,
             'start_offset_days' => null,
             'due_offset_days' => null,
+            'state_id' => null,
         ])
         ->and($template->schedule)->toBe($firstMonday())
         ->and($template->next_run_at?->utc()->format('Y-m-d H:i:s'))->toBe('2026-11-02 08:00:00')
@@ -461,6 +463,25 @@ it('pausing a template keeps working after a property it has a value of was dele
         // a key the template never had stays refused
         ->and(invalidOf(fn () => SaveTemplate::run(actor($mara), null, ['name' => 'A', 'payload' => ['title' => 'A', 'values' => ['code' => 'X1', 'colour' => 'blau']], 'schedule' => null], $paused)))
         ->toBe(['payload.values.colour' => [__('field.values.unknown', ['key' => 'colour', 'type' => 'Task'])]]);
+});
+
+it('takes a state of the workflow of the project, and drops the one it has when the workflow has it no more (A809)', function () use ($world, $firstMonday, $pause) {
+    [$web, $mara] = $world();
+    $todo = (string) $web->workflow->states->firstOrFail(fn ($state) => $state->name === 'Todo')->id;
+    $template = SaveTemplate::run(actor($mara), $web, ['name' => 'A', 'payload' => ['title' => 'A', 'state_id' => strtoupper($todo)], 'schedule' => $firstMonday()]);
+    $foreign = (string) Workflow::factory()->create()->initial_state_id;
+
+    expect($template->payload['state_id'])->toBe($todo)
+        ->and(invalidOf(fn () => SaveTemplate::run(actor($mara), $web, ['name' => 'B', 'payload' => ['title' => 'B', 'state_id' => $foreign], 'schedule' => null])))
+        ->toBe(['payload.state_id' => [__('field.state_id.unknown')]])
+        ->and(invalidOf(fn () => SaveTemplate::run(actor($mara), $web, ['name' => 'B', 'payload' => ['title' => 'B', 'state_id' => 'todo'], 'schedule' => null])))
+        ->toBe(['payload.state_id' => [__('field.state_id.unknown')]]);
+
+    DB::table('projects')->where('id', $web->id)->update(['workflow_id' => Workflow::factory()->create()->id]);
+    $paused = $pause($template, $mara);
+
+    expect($paused->schedule['paused'] ?? null)->toBeTrue()
+        ->and($paused->payload['state_id'])->toBeNull();
 });
 
 it('refuses an archived project with 409', function () use ($world) {

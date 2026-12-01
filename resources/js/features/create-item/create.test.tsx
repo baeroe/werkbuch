@@ -104,6 +104,7 @@ const releaseDraft: TemplateDraft = {
   parent_id: null,
   start_date: '2026-11-05',
   due_date: '2026-11-07',
+  state_id: 'std_todo',
 };
 let webTemplates: Template[] = [];
 /** What `GET /templates/<id>/draft` answers. */
@@ -1152,6 +1153,8 @@ describe('templates in the create dialog', () => {
     expect(within(dialog).getByRole('combobox', { name: /^Typ/ }).textContent).toContain('Bug');
     expect(within(dialog).getByRole('combobox', { name: 'Priorität: High' })).toBeTruthy();
     expect(within(dialog).getByRole('combobox', { name: 'Assignee: Ida Brenner' })).toBeTruthy();
+    // the state the template begins its items in (A809)
+    expect(within(dialog).getByRole('combobox', { name: 'Status: Todo' })).toBeTruthy();
     expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Aufwand (h)' }).value).toBe('3');
     // the picture of the template stands in the description: the server copies it for the item
     expect(await within(dialog).findByRole('img', { name: 'checkliste.png' })).toBeTruthy();
@@ -1168,6 +1171,7 @@ describe('templates in the create dialog', () => {
       label_ids: ['lb_ux'],
       start_date: '2026-11-05',
       due_date: '2026-11-07',
+      state_id: 'std_todo',
       values: { environment: 'opt_env_prod', effort: 3 },
       description_json: releaseDraft.description_json,
     });
