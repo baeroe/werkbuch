@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Contract;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
@@ -43,7 +44,7 @@ final class PostReviewVerdict
 
         $verdict = $run->result['verdict'] ?? 'changes';
         $mark = self::mark($run);
-        $body = __('agents.pr.review.'.$verdict, ['sha' => substr($run->head_sha, 0, 7)], AgentFlow::locale())."\n\n".($run->result['text'] ?? '')."\n\n".$mark;
+        $body = __('agents.pr.review.'.$verdict, ['sha' => substr($run->head_sha, 0, 7)], AgentFlow::locale())."\n\n".Contract::forPeople((string) ($run->result['text'] ?? ''))."\n\n".$mark;
         $token = InstallationTokens::forLink($link, self::PERMISSIONS)['token'];
 
         // a try after one whose answer got lost: what GitHub has with the mark of the run is posted (A602)

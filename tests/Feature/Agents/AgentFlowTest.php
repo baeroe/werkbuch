@@ -290,6 +290,9 @@ it('reviews the PR of a person, approves it on GitHub and neither corrects nor m
     $ci($this, $next, 'success', 3_000_002);
     $finish($this, $claim($this), ['verdict' => 'changes', 'text' => "Verdict: changes\n\nImportant: no test."]);
     expect($this->github->reviews[1])->toMatchArray(['event' => 'COMMENT'])
+        // the line `Verdict:` werkbuch read stays out of the comment and the review on GitHub (WEBU-99)
+        ->and($this->github->reviews[1]['body'])->toContain('Important: no test.')->not->toContain('Verdict:')
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('Important: no test.')->not->toContain('Verdict:')
         ->and(AgentRun::query()->where('type', 'correction')->count())->toBe(0);
 });
 
@@ -591,13 +594,14 @@ it('finishes a task that needs no code (`Outcome: no_code`) without a PR like on
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.', 'text' => "Outcome: no_code\n\nThe setup runs."]);
+    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.', 'text' => "Outcome: no_code\n\nThe setup runs.\nOutcome: further down stays."]);
 
     $comments = Comment::query()->where('work_item_id', $item->id)->get();
     expect($item->fresh()->state_id)->toBe($this->states['Done'])
         ->and(AgentThread::query()->sole()->only(['status', 'awaiting_pr_since']))->toBe(['status' => AgentThread::MERGED, 'awaiting_pr_since' => null])
         ->and($comments)->toHaveCount(1)->and($comments->sole()->run_id)->toBe($task['id'])
-        ->and($comments->sole()->body_text)->toContain('The setup runs.')
+        // the line werkbuch reads is gone, one further down stays (WEBU-99)
+        ->and($comments->sole()->body_text)->toStartWith('The setup runs.')->toContain('Outcome: further down stays.')
         ->and(AgentRun::query()->where('type', RunType::Review->value)->exists())->toBeFalse();
 
     // no sweep after the settle time: the strand ended

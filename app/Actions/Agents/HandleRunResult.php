@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
@@ -126,24 +127,27 @@ final class HandleRunResult
     private static function answer(AgentRun $run): string
     {
         if ($run->workItem !== null) {
-            AgentFlow::comment($run->bot, $run->workItem, (string) ($run->result['text'] ?? $run->result['summary'] ?? __('agents.comment.no_answer', [], AgentFlow::locale())), $run->id);
+            AgentFlow::comment($run->bot, $run->workItem, self::report($run) ?? __('agents.comment.no_answer', [], AgentFlow::locale()), $run->id);
         }
 
         return 'answered';
     }
 
-    /** The full answer of a code run; a runner before WEBU-89 sends only the summary, cut at 2 000 characters. */
+    /**
+     * The full answer of a run as people read it, without the `Outcome:` line werkbuch read (WEBU-99); a runner before
+     * WEBU-89 sends only the summary, cut at 2 000 characters. Null without an answer, or when the line was all of it.
+     */
     private static function report(AgentRun $run): ?string
     {
-        $text = $run->result['text'] ?? $run->result['summary'] ?? null;
+        $text = Contract::forPeople((string) ($run->result['text'] ?? $run->result['summary'] ?? ''));
 
-        return $text === null ? null : (string) $text;
+        return $text === '' ? null : $text;
     }
 
     private static function review(Actor $actor, AgentRun $run): string
     {
         $verdict = $run->result['verdict'] ?? 'changes';
-        $text = (string) ($run->result['text'] ?? '');
+        $text = Contract::forPeople((string) ($run->result['text'] ?? ''));
 
         return DB::transaction(function () use ($actor, $run, $verdict, $text): string {
             $items = WorkItem::query()->whereIn('id', WorkItemLink::query()->select('work_item_id')
