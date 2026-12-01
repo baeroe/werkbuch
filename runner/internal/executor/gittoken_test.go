@@ -391,3 +391,47 @@ func TestARenewalThatKeepsFailingEndsAfterTheExpiry(t *testing.T) {
 	}
 	w.leaks(run.ID)
 }
+
+func TestARenewalOutlastsAnUpdateOfWerkbuch(t *testing.T) {
+	// werkbuch does not answer past the expiry for longer than GiveUpAfter failures take: the renewal waits (WEBU-97)
+	w := newGitWorld(t)
+	w.x.RenewBefore = 90 * time.Millisecond
+	w.x.RenewRetry = time.Millisecond
+	w.x.Retry = 5 * time.Second
+	w.renewEvery(time.Hour, 0)
+	run := w.claim("01update", "awaitrenew commit", 600*time.Millisecond)
+	w.fake.Down(time.Now().Add(2 * time.Second)) // from before the renewal to well past the expiry
+	t.Setenv("FAKE_PUSH_DELAY", "0")
+	started := time.Now()
+	_, status := w.execute(run)
+	w.story(run.ID, started)
+	if status != protocol.Succeeded || strings.Contains(w.texts(run.ID), "not renewed") || w.remote.Head("origin", "agent/WEB-1-a-thing") == "" {
+		t.Fatalf("status %q\n%s\n%s", status, w.texts(run.ID), w.log.String())
+	}
+	w.leaks(run.ID)
+}
+
+func TestARenewalGivesUpWhenWerkbuchStaysAway(t *testing.T) {
+	w := newGitWorld(t)
+	w.x.RenewBefore = 90 * time.Millisecond
+	w.x.RenewRetry = time.Millisecond
+	w.x.Retry = 300 * time.Millisecond
+	w.renewEvery(time.Hour, 0)
+	run := w.claim("01away", "sleep", 600*time.Millisecond)
+	w.remote.Accept(firstToken, time.Now().Add(time.Hour))
+	w.fake.Down(time.Now().Add(time.Hour))
+	e := NewExecution(run)
+	done := make(chan string, 1)
+	go func() { done <- w.x.Run(context.Background(), e) }()
+	for until := time.Now().Add(15 * time.Second); !strings.Contains(w.log.String(), "werkbuch unreachable for 300ms after it ran out"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatalf("no give-up:\n%s", w.log.String())
+		}
+	}
+	if e.Finished() {
+		t.Fatal("giving up ended the run")
+	}
+	w.fake.Down(time.Time{})
+	e.Cancel()
+	<-done
+}

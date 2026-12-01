@@ -410,23 +410,28 @@ func TestTheLeaseHoldsThroughALongSetupAndADelayedResult(t *testing.T) {
 }
 
 func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
-	// werkbuch answers 502 longer than the old 2 minutes of Retry (scaled): heartbeats, log and result wait, then arrive (WEBU-97)
+	// one minute is 200 ms here: werkbuch answers 502 for "10 minutes" (2 s), longer than the old Retry of 2 minutes
+	// (400 ms) and shorter than the new one of 15 (3 s): heartbeats, log and result wait, then arrive (WEBU-97)
+	x := &Executor{}
+	if x.defaults(); x.Retry != 15*time.Minute {
+		t.Fatalf("Retry %s", x.Retry)
+	}
 	w := newWorld(t)
-	w.x.Retry = 0 // the default of 15 minutes
+	w.x.Retry = 3 * time.Second
 	run := w.run("01update", protocol.Task, "answer")
-	w.fake.DownUntil = time.Now().Add(2500 * time.Millisecond)
+	w.fake.Down(time.Now().Add(2 * time.Second))
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatalf("%q\n%s", status, w.log.String())
 	}
 	st := w.fake.State(run.ID)
-	if st.Result == nil || st.Result.Status != protocol.Succeeded || st.Lost != 0 || len(st.Events) == 0 || time.Now().Before(w.fake.DownUntil) {
+	if st.Result == nil || st.Result.Status != protocol.Succeeded || st.Lost != 0 || len(st.Events) == 0 {
 		t.Fatalf("%+v\n%s", st, w.log.String())
 	}
 
-	// the counter-check: a runner that gives up before werkbuch is back loses the result
-	w.x.Retry = 500 * time.Millisecond
+	// the counter-check with the old 2 minutes: the result is lost
+	w.x.Retry = 400 * time.Millisecond
 	run = w.run("01gaveup", protocol.Task, "answer", func(r *protocol.Run) { r.Thread.ID = "thread-gaveup" })
-	w.fake.DownUntil = time.Now().Add(2500 * time.Millisecond)
+	w.fake.Down(time.Now().Add(2 * time.Second))
 	w.execute(run)
 	if w.fake.State(run.ID).Result != nil {
 		t.Fatalf("delivered: %+v", w.fake.State(run.ID))
