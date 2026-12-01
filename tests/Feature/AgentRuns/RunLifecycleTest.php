@@ -146,6 +146,39 @@ it('marks a run lost after its lease and queues it once more, then fails it', fu
         ->and(eventsOf(EventType::AgentRunFinished, $run)->sole()->changes['status']['new'])->toBe('lost');
 });
 
+it('gives busy runs a fresh lease and moves their limit when werkbuch itself was down', function () use ($claimed, $beat, $system) {
+    [$run, $token] = $claimed();
+    expect(ReapLostRuns::run($system())['resumed'])->toBe(0);
+    $deadline = $run->deadline();
+    $expires = PersonalAccessToken::findToken($token)?->expires_at;
+
+    // an update holds werkbuch (and its scheduler) ten minutes: no heartbeat came, the leases ran out with werkbuch
+    $this->travel(10)->minutes();
+    expect(ReapLostRuns::run($system()))->toMatchArray(['resumed' => 1, 'requeued' => 0, 'lost' => 0]);
+    $run->refresh();
+    expect([$run->status, $run->attempt, $run->paused_seconds])->toBe([RunStatus::Running, 1, 600])
+        ->and($run->lease_expires_at?->isFuture())->toBeTrue()
+        ->and($run->deadline()?->equalTo($deadline?->addMinutes(10)))->toBeTrue()
+        ->and(PersonalAccessToken::findToken($token)?->expires_at?->equalTo($expires?->addMinutes(10)))->toBeTrue();
+
+    // the runner beats again and learns the later limit
+    $beat($run)->assertOk()->assertJsonPath('deadline_at', $run->deadline()?->toJSON());
+
+    // a runner that stays quiet once werkbuch runs again is lost as before
+    $this->travel(Protocol::LEASE_SECONDS + 1)->seconds();
+    expect(ReapLostRuns::run($system()))->toMatchArray(['resumed' => 0, 'requeued' => 1]);
+    expect($run->fresh()->paused_seconds)->toBe(0);
+});
+
+it('takes a pause of the reaper no longer than the outage threshold as werkbuch running', function () use ($claimed, $system) {
+    [$run] = $claimed();
+    ReapLostRuns::run($system());
+
+    $this->travel(Protocol::OUTAGE_SECONDS)->seconds();
+    expect(ReapLostRuns::run($system()))->toMatchArray(['resumed' => 0, 'requeued' => 1])
+        ->and($run->fresh()->status)->toBe(RunStatus::Queued);
+});
+
 it('times a run out after the fixed limit of its type (60/30/20/10 minutes)', function (RunType $type, int $minutes) use ($claimed, $beat, $system) {
     [$run] = $claimed($type);
 
