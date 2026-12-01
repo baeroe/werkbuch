@@ -225,7 +225,7 @@ final class HandleRunResult
 
         // comments handed to the run that never reached its session (a CLI that cannot be steered, a comment just
         // before the end) become a correction (WEBU-95, A808)
-        if ($thread->work_item_id === $item->id && ($missed = self::missedComments($run)) !== null
+        if ($thread->work_item_id === $item->id && ($missed = self::missedComments($run, $thread)) !== null
             && StartCorrection::run($actor, $thread, 'comments', $missed) !== null) {
             $thread->forceFill(['pending_findings' => null])->save();
 
@@ -344,13 +344,26 @@ final class HandleRunResult
         }, 3);
     }
 
-    /** The comments handed to a run that the runner never confirmed (A808), as findings; null without any. */
-    private static function missedComments(AgentRun $run): ?string
+    /**
+     * The comments handed to a run that the runner never confirmed (A808), as findings; null without any. Findings of CI
+     * or a review that waited at the strand join them when the run pushed nothing (they judged the head it left as it
+     * was, A607); after a push they judged something else and go.
+     */
+    private static function missedComments(AgentRun $run, AgentThread $thread): ?string
     {
         $comments = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
+        if ($comments->isEmpty()) {
+            return null;
+        }
 
-        return $comments->isEmpty() ? null : __('agents.findings.steered', [], AgentFlow::locale())."\n\n"
+        $missed = __('agents.findings.steered', [], AgentFlow::locale())."\n\n"
             .$comments->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n");
+        $fresh = $thread->fresh();
+        $pending = $fresh?->pending_findings;
+        $commit = $run->result['commit'] ?? null;
+        $pushed = (is_string($commit) && $commit !== '') || $fresh?->head_sha !== ($run->context['start_head'] ?? null);
+
+        return $pending !== null && ! $pushed && $pending['head'] === $fresh->head_sha ? $missed."\n\n".$pending['text'] : $missed;
     }
 
     /** Did the run set `resolution_proof` of the item (its token wrote the event while it ran)? */

@@ -90,6 +90,22 @@ it('makes a correction of the comments a run ended without taking', function () 
         ->and($correction['prompt'])->toContain('People wrote these comments while the last run worked')->toContain('Mara: Use the office number.');
 });
 
+it('keeps the findings of CI that waited at the strand in that correction when the run pushed nothing', function () use ($start) {
+    $run = $start($this);
+    $head = str_repeat('b', 40);
+    $thread = AgentRun::query()->findOrFail($run['id'])->thread;
+    $thread->forceFill(['head_sha' => $head, 'pending_findings' => ['source' => 'ci', 'head' => $head, 'text' => 'CI: tests failed.']])->save();
+    AgentRun::query()->whereKey($run['id'])->update(['context' => json_encode(['start_head' => $head])]);
+    AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
+
+    $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => 1, 'status' => 'succeeded'], AgentWorld::headers($this->token))->assertOk();
+
+    $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
+    expect($correction['type'])->toBe('correction')
+        ->and($correction['prompt'])->toContain('Mara: Use the office number.')->toContain('CI: tests failed.')
+        ->and($thread->fresh()->pending_findings)->toBeNull();
+});
+
 it('never steers by a comment of a bot, an edit, a reader or a comment that answers a run', function () use ($start, $beat) {
     $run = $start($this);
     $other = AgentWorld::agent([$this->project], [], 'Otto');

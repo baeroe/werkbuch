@@ -160,6 +160,10 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
               {run.label}
             </button>
           )}
+          {comment.steered_run_id && !runIds?.has(comment.steered_run_id) && (
+            // the run that took the comment is not on the page (not loaded, gone): the note without a jump
+            <span className="inline-flex min-h-11 items-center text-sm text-muted md:min-h-0">{t('items.comments.steered')}</span>
+          )}
           {(canEdit || canDelete) && !editing && (
             <span className="ml-auto self-center">
               <Menu>
