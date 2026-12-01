@@ -59,7 +59,9 @@ type Server struct {
 	Lease time.Duration
 	// FailResults answers this many results with 503 first.
 	FailResults int
-	downUntil   time.Time
+	// FailEvents answers every batch of log lines with a problem of 500 (werkbuch fails to store them).
+	FailEvents bool
+	downUntil  time.Time
 	// ClosedThreads is what every claim names as worktrees of ended strands.
 	ClosedThreads []string
 	// RenewGit answers `git-token` of a running run in its attempt (n counts from 1): a token, or a problem with status
@@ -290,6 +292,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		deadline := st.Run.Deadline(time.Now())
 		json.NewEncoder(w).Encode(merge(s.answer(), map[string]any{"cancel": st.Canceled, "deadline_at": deadline, "lease_expires_at": time.Now().Add(time.Minute), "steer": offered}))
 	case "events":
+		if s.FailEvents {
+			problem(w, 500, "server_error", "")
+			return
+		}
 		var events []protocol.Event
 		json.Unmarshal(body["events"], &events)
 		if len(events) == 0 || len(events) > protocol.EventsPerBatch {

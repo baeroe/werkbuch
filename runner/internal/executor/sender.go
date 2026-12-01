@@ -65,7 +65,8 @@ func (s *sender) loop() {
 }
 
 // flush sends what waits; a batch is taken out before it is sent and goes back in front when the send failed. It
-// answers false only when werkbuch could not be reached (5xx, 429, the net): what waits is worth another try.
+// answers false only when werkbuch itself did not answer (the net, a proxy in front, WEBU-97): what waits is worth
+// another try before the result. A problem werkbuch answered with keeps the lines waiting but lets the result go.
 func (s *sender) flush() bool {
 	for {
 		s.mu.Lock()
@@ -89,7 +90,7 @@ func (s *sender) flush() bool {
 				s.pending = s.pending[len(s.pending)-Pending:]
 			}
 			s.mu.Unlock()
-			return !transient(err)
+			return !unreachable(err)
 		}
 	}
 }

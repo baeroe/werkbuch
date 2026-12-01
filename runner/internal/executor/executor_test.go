@@ -439,6 +439,21 @@ func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
 	}
 }
 
+func TestAResultDoesNotWaitForALogWerkbuchRefuses(t *testing.T) {
+	// werkbuch answers, but fails to store the lines: the result goes anyway, it does not wait out Retry
+	w := newWorld(t)
+	w.x.Retry = 5 * time.Second
+	w.fake.FailEvents = true
+	run := w.run("01badlog", protocol.Task, "answer")
+	start := time.Now()
+	if _, status := w.execute(run); status != protocol.Succeeded || time.Since(start) > 3*time.Second {
+		t.Fatalf("%q after %v\n%s", status, time.Since(start), w.log.String())
+	}
+	if st := w.fake.State(run.ID); st.Result == nil || len(st.Events) != 0 {
+		t.Fatalf("%+v", st)
+	}
+}
+
 func TestWithoutHeartbeatsTheLeaseRunsOut(t *testing.T) {
 	// the counter-check of the fake: a setup longer than the lease without heartbeats loses the run
 	w := newWorld(t)
