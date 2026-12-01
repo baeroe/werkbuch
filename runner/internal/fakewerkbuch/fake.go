@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,11 @@ type RunState struct {
 	Lost     int
 	// Renewals counts the requests for a new git token.
 	Renewals int
+	// Steers are the comments handed to the run until the runner confirms them; Steered the IDs it confirmed, in
+	// order; SteerAsked whether a heartbeat said the CLI can be steered (WEBU-95).
+	Steers     []protocol.Steer
+	Steered    []string
+	SteerAsked bool
 }
 
 // Server is the fake.
@@ -92,6 +98,13 @@ func (s *Server) Cancel(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.runs[id].Canceled = true
+}
+
+// Steer hands a comment to a running run: every heartbeat that can steer gets it until the runner confirms it.
+func (s *Server) Steer(id string, steer protocol.Steer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs[id].Steers = append(s.runs[id].Steers, steer)
 }
 
 // Replace gives a run a new attempt, as when its lease ran out (A475): the old attempt gets 409 run_replaced.
@@ -261,8 +274,21 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	case "heartbeat":
 		report()
 		st.Beats++
+		var steer bool
+		var steered []string
+		json.Unmarshal(body["steer"], &steer)
+		json.Unmarshal(body["steered"], &steered)
+		st.SteerAsked = st.SteerAsked || steer
+		for _, id := range steered {
+			st.Steered = append(st.Steered, id)
+			st.Steers = slices.DeleteFunc(st.Steers, func(m protocol.Steer) bool { return m.ID == id })
+		}
+		offered := []protocol.Steer{}
+		if steer {
+			offered = append(offered, st.Steers...)
+		}
 		deadline := st.Run.Deadline(time.Now())
-		json.NewEncoder(w).Encode(merge(s.answer(), map[string]any{"cancel": st.Canceled, "deadline_at": deadline, "lease_expires_at": time.Now().Add(time.Minute)}))
+		json.NewEncoder(w).Encode(merge(s.answer(), map[string]any{"cancel": st.Canceled, "deadline_at": deadline, "lease_expires_at": time.Now().Add(time.Minute), "steer": offered}))
 	case "events":
 		var events []protocol.Event
 		json.Unmarshal(body["events"], &events)

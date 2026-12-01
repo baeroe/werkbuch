@@ -80,7 +80,14 @@ Ein Auftrag, der scheitert, sein Zeitlimit reißt oder zweimal verloren geht, hi
 - **Den Pull Request selbst auf GitHub mergen:** werkbuch behandelt das wie den eigenen Merge; das Item geht auf **Gemergt**. Schließt du ihn ohne Merge, endet der Strang, und das Item geht mit einem Kommentar auf **Korrektur**.
 - **Das Item auf Done oder Canceled setzen oder archivieren**, solange der Strang keinen offenen Pull Request hat: Der Strang endet, seine Aufträge werden abgebrochen; das Item bleibt, wie du es gesetzt hast. Eine spätere Zuweisung an den Bot beginnt einen neuen Strang. Mit offenem Pull Request pausiert ein storniertes Item den Strang stattdessen (ein späterer Merge lässt das Item storniert).
 - **Abbrechen** eines Auftrags am Item; das darf, wer das Item bearbeiten darf.
+- **Steuern:** einen Kommentar schreiben, während der Bot umsetzt, korrigiert oder einen Konflikt löst; er erreicht den laufenden Agenten (siehe [Den laufenden Auftrag steuern](#den-laufenden-auftrag-steuern)).
 - **Fragen:** den Bot in einem Kommentar erwähnen (siehe [Erwähnungen](#erwahnungen)). Eine Frage ändert nie Code; wer eine Änderung will, stellt das Item zurück oder weist es wieder zu.
+
+## Den laufenden Auftrag steuern
+
+Solange ein Auftrag, der Code ändert (Umsetzen, Korrektur, Konflikt), an einem Item arbeitet, geht ein neuer Kommentar einer Person, die das Item bearbeiten darf, als weitere Nachricht an den laufenden Agenten: Er liest ihn beim nächsten Schritt und arbeitet damit weiter, ohne Neustart. Erwähnst du den Bot dieses Auftrags, steuert das ebenfalls; die Erwähnung eines anderen Bots fragt diesen wie gewohnt. Im Protokoll des Auftrags sagt eine Zeile, wessen Kommentar übergeben wurde, und am Kommentar steht **An den laufenden Auftrag übergeben**.
+
+Kommentare von Bots, Bearbeitungen eines Kommentars, Kommentare von Konten, die das Item nicht bearbeiten dürfen, und Antworten und Reviews steuern nie. Ein Kommentar, der den laufenden Agenten nicht erreicht (Codex kann während des Laufs nichts nachreichen, oder der Kommentar kam, als der Auftrag gerade endete), geht nicht verloren: Nach dem Auftrag beginnt mit ihm eine Korrektur.
 
 ## Wenn der Agent nicht weiterkommt
 
@@ -112,7 +119,7 @@ Ein Task ohne Epic ist ein normaler Task mit eigenem Branch und Pull Request. Oh
 
 ## Erwähnungen
 
-Erwähnst du den Bot mit `@handle` in einem neuen Kommentar, antwortet er in einem eigenen Kommentar, aus Wiki, Items und Code des Projekts, mit Quellen. Es zählen nur Erwähnungen von Konten, die das Item bearbeiten dürfen, und nur in neuen Kommentaren; Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nichts. An einem Item mit offenem Strang setzt die Antwort dessen Session fort, sonst beginnt sie frisch. Eine Antwort braucht keinen der vier Schritte des Workflows: Sie bewegt kein Item.
+Erwähnst du den Bot mit `@handle` in einem neuen Kommentar, antwortet er in einem eigenen Kommentar, aus Wiki, Items und Code des Projekts, mit Quellen. Es zählen nur Erwähnungen von Konten, die das Item bearbeiten dürfen, und nur in neuen Kommentaren; Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nichts. An einem Item mit offenem Strang setzt die Antwort dessen Session fort, sonst beginnt sie frisch. Solange ein Auftrag des Bots am Item Code ändert, [steuert](#den-laufenden-auftrag-steuern) die Erwähnung diesen Auftrag, statt zu fragen. Eine Antwort braucht keinen der vier Schritte des Workflows: Sie bewegt kein Item.
 
 Kann ein als Agent eingerichteter Bot hier nicht antworten (sein Agent ist ausgeschaltet, er hat keine verantwortliche Person, ist deaktiviert oder darf Items des Projekts nicht ändern), sagt es der Standard-Bot in einem Kommentar am Item, einmal je Kommentar: warum, und wer es mit einem Link an die richtige Stelle ändert (ein Org-Admin für Agent und Bot, ein Projekt-Admin für die Mitglieder). Ein Bot, der nie als Agent eingerichtet war, bekommt keinen Hinweis (er wacht womöglich über einen Webhook auf `bot.mentioned` auf, siehe [Einen Agenten wecken](/de/bots#einen-agenten-wecken)), der Standard-Bot auch nicht. Eine Erwähnung durch einen Bot, durch ein Konto, das das Item nicht bearbeiten darf, oder in einem bearbeiteten Kommentar bekommt ebenfalls keinen Hinweis, und der Hinweis selbst löst nichts aus; die Beobachter des Items hören davon wie von jedem Kommentar.
 

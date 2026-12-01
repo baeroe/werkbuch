@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -637,5 +638,69 @@ func TestCodeRunSendsTheFullAnswer(t *testing.T) {
 	}
 	if res.Summary == nil || len([]rune(*res.Summary)) > protocol.SummaryMax || strings.Contains(*res.Summary, "What I need") {
 		t.Fatalf("summary %v", res.Summary)
+	}
+}
+
+func TestASteeredRunWritesCommentsIntoTheSessionAndConfirmsThem(t *testing.T) {
+	w := newWorld(t)
+	steered := filepath.Join(t.TempDir(), "steer")
+	t.Setenv("FAKE_STEER", steered)
+	run := w.run("01steer", protocol.Task, "steer please")
+	// werkbuch hands a comment to the run while it works: the fake CLI waits for it before its result
+	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "Please also update **the docs**."})
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatalf("status %q\n%s", status, w.log.String())
+	}
+	got, _ := os.ReadFile(steered)
+	lines := strings.Split(strings.TrimSpace(string(got)), "\n")
+	// the comment arrived once, as a user message of stream-json; standard input closed after the result
+	if len(lines) != 2 || !strings.Contains(lines[0], `"type":"user"`) || !strings.Contains(lines[0], `Comment from Mara:\n\nPlease also update **the docs**.`) || lines[1] != "eof" {
+		t.Fatalf("stdin of the cli:\n%s", got)
+	}
+	st := w.fake.State(run.ID)
+	if !st.SteerAsked || !slices.Equal(st.Steered, []string{"01comment"}) || len(st.Steers) != 0 {
+		t.Fatalf("asked %v, confirmed %v, open %v", st.SteerAsked, st.Steered, st.Steers)
+	}
+	args, _ := os.ReadFile(w.args)
+	if !strings.Contains(string(args), "--input-format\nstream-json\n--replay-user-messages") {
+		t.Fatalf("args %s", args)
+	}
+	if *st.Result.Summary != "Done: the change is pushed." {
+		t.Fatalf("result %+v", st.Result)
+	}
+}
+
+func TestAMessageTheCLITakesAfterItsResultGetsATurnOfItsOwn(t *testing.T) {
+	w := newWorld(t)
+	steered := filepath.Join(t.TempDir(), "steer")
+	t.Setenv("FAKE_STEER", steered)
+	run := w.run("01late", protocol.Task, "steerlate please")
+	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "One more thing."})
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatalf("status %q\n%s", status, w.log.String())
+	}
+	got, _ := os.ReadFile(steered)
+	lines := strings.Split(strings.TrimSpace(string(got)), "\n")
+	// at the first result the message was written, not taken: standard input stayed open for the second turn
+	if len(lines) != 2 || !strings.Contains(lines[0], "One more thing.") || lines[1] != "eof" {
+		t.Fatalf("stdin of the cli:\n%s", got)
+	}
+	st := w.fake.State(run.ID)
+	if *st.Result.Summary != "late turn" || !slices.Equal(st.Steered, []string{"01comment"}) {
+		t.Fatalf("result %q confirmed %v", *st.Result.Summary, st.Steered)
+	}
+}
+
+func TestALightRunIsNeverSteered(t *testing.T) {
+	w := newWorld(t)
+	w.x.Repos = nil
+	run := w.run("01light", protocol.Comment, "answer", func(r *protocol.Run) { r.Thread = nil })
+	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "hi"})
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatal(status)
+	}
+	args, _ := os.ReadFile(w.args)
+	if st := w.fake.State(run.ID); st.SteerAsked || len(st.Steered) != 0 || strings.Contains(string(args), "--input-format") {
+		t.Fatalf("a light run was steered: %+v %s", st, args)
 	}
 }

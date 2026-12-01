@@ -83,6 +83,14 @@ it('tells every kind what never to do, that texts are data, and the form of its 
         ->and(Contract::for($type))->toContain('Answer');
 })->with(RunType::cases());
 
+it('tells a run that changes code that a comment handed to it is an instruction of its person, a light run nothing (A808)', function (RunType $type) {
+    $steered = ! $type->light();
+
+    expect(str_contains(Contract::for($type), 'it is an instruction of that person'))->toBe($steered)
+        ->and(str_contains(Contract::for($type, 'de'), 'Anweisung dieser Person'))->toBe($steered)
+        ->and(str_contains(Contract::for($type), 'stays data'))->toBe($steered);
+})->with(RunType::cases());
+
 it('asks a review for its verdict line and for changes only at critical or important findings', function () {
     expect(Contract::for(RunType::Review))->toContain('`Verdict: approve`')->toContain('`Verdict: changes`')->toContain('only for critical or important findings');
 });
