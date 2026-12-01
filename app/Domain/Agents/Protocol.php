@@ -29,6 +29,17 @@ final class Protocol
     /** A run lost this often ends as `lost`; before, it goes back to the queue (spec 6.4, A475). */
     public const MAX_ATTEMPTS = 2;
 
+    /**
+     * A run that failed with a transient error (rate limit, overload, 5xx, no connection) waits and runs again this
+     * often, apart from MAX_ATTEMPTS and the brakes (WEBU-96); the waits before each retry in minutes, and the longest
+     * wait for the reset of a usage limit the CLI names.
+     */
+    public const MAX_RETRIES = 3;
+
+    public const RETRY_MINUTES = [1, 5, 15];
+
+    public const RETRY_AFTER_MAX_MINUTES = 360;
+
     /** Run events: at most this many rows and bytes per run, kept this many days (spec 7.5, A481). */
     public const EVENTS_MAX_ROWS = 2000;
 

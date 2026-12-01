@@ -261,7 +261,9 @@ final class AgentSchemas
             'AgentRunResource' => [
                 'type' => ['type' => 'string', 'enum' => RunType::VALUES],
                 'status' => ['type' => 'string', 'enum' => RunStatus::VALUES],
-                'waiting_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentRun::WAITING_REASONS, null], 'description' => '`agent_off`: the agent is switched off; `no_cli`: no runner of the pool has the CLI; `runner_offline`: the runner of its strand is offline (30 minutes, then another takes over); `usage_limit`: the runner it waits for reached its usage limit of the Claude subscription.'],
+                'waiting_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentRun::WAITING_REASONS, null], 'description' => '`agent_off`: the agent is switched off; `no_cli`: no runner of the pool has the CLI; `runner_offline`: the runner of its strand is offline (30 minutes, then another takes over); `usage_limit`: the runner it waits for reached its usage limit of the Claude subscription; `retry`: it failed with a transient error and runs again at `retry_at`.'],
+                'retries' => ['type' => 'integer', 'description' => 'How often it went back into the queue after a transient error (rate limit, overload, 5xx, no connection), at most 3.'],
+                'retry_at' => [...$nullTime, 'description' => 'When a waiting run may start again at the earliest (`retry`, `github_unavailable`).'],
                 'cli' => ['type' => 'string', 'enum' => AgentCli::VALUES],
                 'model_source' => ['type' => 'string', 'enum' => AgentRun::MODEL_SOURCES],
                 'effort' => ['type' => ['string', 'null'], 'enum' => [...AgentCli::Claude->efforts(), null], 'description' => 'The effort the CLI gets; `null`: its own default.'],
