@@ -53,6 +53,8 @@ type Server struct {
 	Lease time.Duration
 	// FailResults answers this many results with 503 first.
 	FailResults int
+	// DownUntil answers every request of a runner with 502 until then, as a proxy in front of a werkbuch being updated.
+	DownUntil time.Time
 	// ClosedThreads is what every claim names as worktrees of ended strands.
 	ClosedThreads []string
 	// RenewGit answers `git-token` of a running run in its attempt (n counts from 1): a token, or a problem with status
@@ -166,6 +168,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Write(s.Binary)
+		return
+	}
+	if time.Now().Before(s.DownUntil) {
+		w.WriteHeader(http.StatusBadGateway)
 		return
 	}
 	if r.Method != http.MethodPost || !strings.HasPrefix(r.URL.Path, "/api/runner/") {

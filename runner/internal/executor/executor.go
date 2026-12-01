@@ -59,7 +59,7 @@ type Executor struct {
 	Flush time.Duration
 	// Heartbeat is the interval of heartbeats until werkbuch names one.
 	Heartbeat time.Duration
-	// Retry is how long the runner tries to deliver a result.
+	// Retry is how long the runner tries to deliver a result: as long as werkbuch may be down for an update (WEBU-97).
 	Retry time.Duration
 	// LookPath finds the binary of a CLI (tests point it at a fake).
 	LookPath func(string) (string, error)
@@ -102,7 +102,7 @@ func (x *Executor) setDefaults() {
 		x.Heartbeat = 15 * time.Second
 	}
 	if x.Retry == 0 {
-		x.Retry = 2 * time.Minute
+		x.Retry = 15 * time.Minute
 	}
 	if x.RenewBefore == 0 {
 		x.RenewBefore = 10 * time.Minute
@@ -145,7 +145,7 @@ func (x *Executor) Run(ctx context.Context, e *Execution) string {
 	l := newLease(ctx, x, e, log)
 	sender := newSender(x, e, l)
 	result, reason := x.execute(l, e, sender, tok, log)
-	sender.close(reason != replaced && reason != shutdown)
+	sender.close()
 
 	status := ""
 	switch reason {
@@ -155,7 +155,7 @@ func (x *Executor) Run(ctx context.Context, e *Execution) string {
 		fallthrough
 	default:
 		result.Attempt = run.Attempt
-		if x.deliver(ctx, run.ID, result, log) {
+		if x.deliver(ctx, run.ID, result, sender.flush, log) {
 			status = result.Status
 		}
 	}
@@ -682,17 +682,20 @@ func (x *Executor) complete(ctx context.Context, res *protocol.Result, run proto
 	}
 }
 
-// deliver sends the result until werkbuch takes it, refuses it, or Retry is spent; the lease beats meanwhile.
-func (x *Executor) deliver(ctx context.Context, id string, res protocol.Result, log *slog.Logger) bool {
+// deliver sends the log that still waits (flush), then the result, until werkbuch takes it, refuses it, or Retry is
+// spent; the lease beats meanwhile. The log goes first: werkbuch takes no lines of a run that ended.
+func (x *Executor) deliver(ctx context.Context, id string, res protocol.Result, flush func() bool, log *slog.Logger) bool {
 	until := time.Now().Add(x.Retry)
 	wait := 500 * time.Millisecond
 	for {
-		err := x.Client.Result(context.WithoutCancel(ctx), id, res)
+		err := errLogWaits
+		if flush() {
+			err = x.Client.Result(context.WithoutCancel(ctx), id, res)
+		}
 		if err == nil {
 			return true
 		}
-		var p *client.ProblemError
-		if errors.As(err, &p) && p.Status < 500 && p.Status != 429 {
+		if !transient(err) {
 			log.Warn("result refused", "err", err)
 			return false
 		}
@@ -706,6 +709,15 @@ func (x *Executor) deliver(ctx context.Context, id string, res protocol.Result, 
 			wait *= 2
 		}
 	}
+}
+
+// errLogWaits stands for a log werkbuch could not take yet: the result waits for it.
+var errLogWaits = errors.New("the log waits for werkbuch")
+
+// transient says whether werkbuch may take it later: no answer, 5xx or 429; any other problem is a refusal.
+func transient(err error) bool {
+	var p *client.ProblemError
+	return !errors.As(err, &p) || p.Status >= 500 || p.Status == 429
 }
 
 // tail keeps the end of what is written to it.

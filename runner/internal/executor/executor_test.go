@@ -409,6 +409,30 @@ func TestTheLeaseHoldsThroughALongSetupAndADelayedResult(t *testing.T) {
 	}
 }
 
+func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
+	// werkbuch answers 502 longer than the old 2 minutes of Retry (scaled): heartbeats, log and result wait, then arrive (WEBU-97)
+	w := newWorld(t)
+	w.x.Retry = 0 // the default of 15 minutes
+	run := w.run("01update", protocol.Task, "answer")
+	w.fake.DownUntil = time.Now().Add(2500 * time.Millisecond)
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatalf("%q\n%s", status, w.log.String())
+	}
+	st := w.fake.State(run.ID)
+	if st.Result == nil || st.Result.Status != protocol.Succeeded || st.Lost != 0 || len(st.Events) == 0 || time.Now().Before(w.fake.DownUntil) {
+		t.Fatalf("%+v\n%s", st, w.log.String())
+	}
+
+	// the counter-check: a runner that gives up before werkbuch is back loses the result
+	w.x.Retry = 500 * time.Millisecond
+	run = w.run("01gaveup", protocol.Task, "answer", func(r *protocol.Run) { r.Thread.ID = "thread-gaveup" })
+	w.fake.DownUntil = time.Now().Add(2500 * time.Millisecond)
+	w.execute(run)
+	if w.fake.State(run.ID).Result != nil {
+		t.Fatalf("delivered: %+v", w.fake.State(run.ID))
+	}
+}
+
 func TestWithoutHeartbeatsTheLeaseRunsOut(t *testing.T) {
 	// the counter-check of the fake: a setup longer than the lease without heartbeats loses the run
 	w := newWorld(t)
