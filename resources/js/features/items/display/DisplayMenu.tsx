@@ -90,7 +90,8 @@ export function DisplayMenu({ display, onChange, fellBack, properties: loaded, o
             label={t('items.display.group_by')}
             hint={fellBack ? t('items.display.fell_back') : undefined}
             value={groupBy}
-            onValueChange={(next) => next && set({ group_by: next as GroupBy })}
+            // the hidden columns of a board belong to their grouping (WEBU-140)
+            onValueChange={(next) => next && set({ group_by: next as GroupBy, hidden_groups: [] })}
             options={groupOptions}
           />
           <div className="flex flex-col gap-2">

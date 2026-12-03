@@ -67,6 +67,22 @@ it('takes hide_empty, reads a display without it as false and writes it only whe
         ->and(DisplaySchema::read([...$board(), 'hide_empty' => true], $catalog)->hideEmpty)->toBeTrue();
 });
 
+it('takes hidden_groups, drops doubles, reads a display without it as none and writes it only with keys (WEBU-140)', function () use ($board) {
+    $catalog = new FixedPropertyCatalog;
+    $key = str_repeat('k', DisplaySchema::MAX_GROUP_KEY);
+
+    expect(DisplaySchema::parse($board(), $catalog)->hiddenGroups)->toBe([])
+        ->and(DisplaySchema::parse([...$board(), 'hidden_groups' => []], $catalog)->toArray())->toBe($board())
+        ->and(DisplaySchema::parse([...$board(), 'hidden_groups' => ['backlog', $key, 'backlog', 'gone']], $catalog)->toArray())
+        ->toBe([...$board(), 'hidden_groups' => ['backlog', $key, 'gone']])
+        ->and(DisplaySchema::parse([...$board(), 'hidden_groups' => array_fill(0, DisplaySchema::MAX_HIDDEN_GROUPS, 'none')], $catalog)->hiddenGroups)->toBe(['none'])
+        ->and(DisplaySchema::read($board(), $catalog)->hiddenGroups)->toBe([])
+        ->and(DisplaySchema::read([...$board(), 'hidden_groups' => 'backlog'], $catalog)->hiddenGroups)->toBe([])
+        ->and(DisplaySchema::read([...$board(), 'hidden_groups' => ['backlog', 7, '', $key.'k', 'backlog', 'none']], $catalog)->hiddenGroups)->toBe(['backlog', 'none'])
+        ->and(DisplaySchema::read([...$board(), 'hidden_groups' => array_map(fn (int $n) => "k{$n}", range(1, 101))], $catalog)->hiddenGroups)
+        ->toHaveCount(DisplaySchema::MAX_HIDDEN_GROUPS);
+});
+
 it('refuses an unknown grouping or field and too many fields', function (array $change, array $errors) use ($board, $refusal) {
     expect($refusal([...$board(), ...$change]))->toBe($errors);
 })->with([
@@ -80,6 +96,10 @@ it('refuses an unknown grouping or field and too many fields', function (array $
     'too many fields' => [['fields' => array_fill(0, 31, 'key')], ['fields' => 'too_many']],
     'sub items as text' => [['show_sub_items' => 'yes'], ['show_sub_items' => 'invalid']],
     'hide_empty as a number' => [['hide_empty' => 1], ['hide_empty' => 'invalid']],
+    'hidden_groups no list' => [['hidden_groups' => ['a' => 'backlog']], ['hidden_groups' => 'invalid']],
+    'hidden_groups as text' => [['hidden_groups' => 'backlog'], ['hidden_groups' => 'invalid']],
+    'a hidden key of the wrong form' => [['hidden_groups' => ['backlog', '', 7, str_repeat('k', 65)]], ['hidden_groups.1' => 'invalid', 'hidden_groups.2' => 'invalid', 'hidden_groups.3' => 'invalid']],
+    'too many hidden keys' => [['hidden_groups' => array_fill(0, 101, 'none')], ['hidden_groups' => 'too_many_hidden']],
     'everything at once' => [
         ['group_by' => 'milestone', 'sort' => 'rank', 'fields' => ['estimate'], 'show_sub_items' => 1],
         ['group_by' => 'invalid', 'sort' => 'invalid', 'fields.0' => 'invalid', 'show_sub_items' => 'invalid'],

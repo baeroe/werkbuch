@@ -53,6 +53,20 @@ it('keeps hide_empty of a board and takes its own answer back unchanged (WEBU-79
     expect(eventsOf(EventType::ViewUpdated)->count())->toBe(0);
 });
 
+it('keeps the hidden columns of a board and takes its own answer back unchanged (WEBU-140)', function () use ($input) {
+    $this->actingAs(User::factory()->create());
+    $display = [...$input()['display'], 'hidden_groups' => ['backlog', 'canceled']];
+    $data = $this->postJson('/api/v1/views', $input(['display' => $display]))->assertCreated()
+        ->assertJsonPath('data.display.hidden_groups', ['backlog', 'canceled'])->json('data');
+
+    $this->putJson("/api/v1/views/{$data['id']}", $data)->assertOk()->assertJsonPath('data', $data);
+    expect(eventsOf(EventType::ViewUpdated)->count())->toBe(0);
+
+    $this->putJson("/api/v1/views/{$data['id']}", [...$data, 'display' => [...$data['display'], 'hidden_groups' => array_fill(0, 101, 'none')]])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', ['display.hidden_groups' => [__('field.display.too_many_hidden', ['max' => 100])]]);
+});
+
 it('answers the fields of an invalid view as 422', function () use ($input) {
     $this->actingAs(User::factory()->create())
         ->postJson('/api/v1/views', $input(['name' => '', 'filter' => ['version' => 2, 'conditions' => []]]))

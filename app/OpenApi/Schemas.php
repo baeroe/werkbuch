@@ -274,6 +274,7 @@ final class Schemas
                 ],
                 'show_sub_items' => ['type' => 'boolean'],
                 'hide_empty' => ['type' => 'boolean', 'description' => 'A board leaves out its empty columns. Missing reads as `false`; the normal form has it only when `true`.'],
+                'hidden_groups' => ['type' => 'array', 'maxItems' => DisplaySchema::MAX_HIDDEN_GROUPS, 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => DisplaySchema::MAX_GROUP_KEY], 'description' => 'The keys of the groups (`POST /work-items/groups`) a board leaves out as columns. A key no group has is no error, doubles are dropped. Missing reads as none; the normal form has it only with keys.'],
             ],
             'required' => ['group_by', 'sort', 'fields', 'show_sub_items'],
         ];

@@ -75,6 +75,35 @@ describe('the view state in the URL', () => {
     expect(encodeViewState({ display: { hide_empty: false } }, applyViewState(base, { display: { hide_empty: true } }))).toBe('empty=1');
   });
 
+  it('writes the hidden columns as ?hidden=, also none, and reads them back (WEBU-140)', () => {
+    const base = viewStateOf({ ...nordlicht, display: { ...nordlicht.display, group_by: 'state', hidden_groups: ['s_backlog'] } });
+    const more = { filter: base.filter, display: { ...base.display, hidden_groups: ['s_backlog', 's_done'] } };
+    expect(encodeViewState(more, base)).toBe('hidden=s_backlog%2Cs_done');
+    expect(applyViewState(base, decodeViewState(encodeViewState(more, base))).display.hidden_groups).toEqual(['s_backlog', 's_done']);
+    expect(hasUnsavedChanges(base, more)).toBe(true);
+    // the order changes nothing
+    expect(hasUnsavedChanges(base, { filter: base.filter, display: { ...base.display, hidden_groups: ['s_backlog', 's_backlog'] } })).toBe(false);
+
+    // a view that hides columns shows them all through the address
+    const none = { filter: base.filter, display: { ...base.display, hidden_groups: [] } };
+    expect(encodeViewState(none, base)).toBe('hidden=');
+    expect(decodeViewState('?hidden=')).toEqual({ display: { hidden_groups: [] } });
+    expect(applyViewState(base, decodeViewState('?hidden=')).display.hidden_groups).toEqual([]);
+    expect(hasUnsavedChanges(base, none)).toBe(true);
+
+    // none and missing are the same; empty and too long keys and doubles fall out
+    expect(hasUnsavedChanges(viewStateOf(nordlicht), { ...viewStateOf(nordlicht), display: { ...viewStateOf(nordlicht).display, hidden_groups: [] } })).toBe(false);
+    expect(decodeViewState(`?hidden=a,,a,${'k'.repeat(65)},none`)).toEqual({ display: { hidden_groups: ['a', 'none'] } });
+  });
+
+  it('hides no column of another grouping than the base unless the address names some (WEBU-140)', () => {
+    const base = viewStateOf({ ...nordlicht, display: { ...nordlicht.display, group_by: 'state', hidden_groups: ['s_backlog'] } });
+    expect(applyViewState(base, decodeViewState('?group=priority')).display.hidden_groups).toEqual([]);
+    expect(applyViewState(base, decodeViewState('?group=priority&hidden=urgent')).display.hidden_groups).toEqual(['urgent']);
+    expect(applyViewState(base, decodeViewState('?group=state')).display.hidden_groups).toEqual(['s_backlog']);
+    expect(applyViewState(base, decodeViewState('?sort=key:desc')).display.hidden_groups).toEqual(['s_backlog']);
+  });
+
   it('leaves out what it cannot read instead of failing', () => {
     expect(decodeViewState('?filter=%7Bnot-json&layout=cube&group=colour&sort=&sub=maybe')).toEqual({});
     expect(decodeViewState('?filter=[{"field":"priority","op":"unknown"},{"field":"priority","op":"in","value":["urgent"]},42]')).toEqual({

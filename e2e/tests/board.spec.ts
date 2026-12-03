@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, createE2eProject, createItem, isPhone, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, arrowTo, createE2eProject, createE2eView, createItem, isPhone, removeE2eProject, removeE2eView, runId, tabTo, tr, variant } from '../helpers';
 
 // The board of a project with the agency workflow (Agentur-Freigabe: Backlog → Todo → In Progress → Review →
 // Kundenfreigabe → Done), signed in as the e2e person (playwright.config.ts), in English. Each test works in a project
@@ -9,14 +9,14 @@ import { allEntries, api, createE2eProject, createItem, isPhone, removeE2eProjec
 
 const name = (what: string) => `E2E board ${what} ${variant()} ${runId()}`;
 
-/** A project with the agency workflow and items in Todo: "Login form", then the `more` titles. */
-async function boardProject(page: Page, what: string, more: string[] = []): Promise<{ identifier: string; key: string; keys: string[] }> {
+/** A project with the agency workflow and items in Todo: "Login form", then the `more` titles; `extra` goes into each. */
+async function boardProject(page: Page, what: string, more: string[] = [], extra: Record<string, unknown> = {}): Promise<{ id: string; identifier: string; key: string; keys: string[] }> {
   const workflow = (await allEntries(page, 'workflows')).find((entry) => entry.name === 'Agentur-Freigabe') as { states: { id: string; name: string }[] };
   const project = await createE2eProject(page, name(what), { workflow: 'Agentur-Freigabe', types: ['Task'] });
   const todo = workflow.states.find((state) => state.name === 'Todo')!.id;
   const keys: string[] = [];
-  for (const title of ['Login form', ...more]) keys.push((await createItem(page, { project_id: project.id, title, state_id: todo })).key);
-  return { identifier: project.identifier, key: keys[0]!, keys };
+  for (const title of ['Login form', ...more]) keys.push((await createItem(page, { project_id: project.id, title, state_id: todo, ...extra })).key);
+  return { id: project.id, identifier: project.identifier, key: keys[0]!, keys };
 }
 
 const column = (page: Page, state: string) => page.getByRole('region', { name: state, exact: true });
@@ -107,6 +107,92 @@ test('hides the empty columns from the display menu with the keyboard (WEBU-79)'
     await expect(card(page, 'Todo', key)).toBeVisible();
     await expect(column(page, 'Review')).toHaveCount(0);
   } finally {
+    await removeE2eProject(page, identifier);
+  }
+});
+
+const hideButton = (page: Page, state: string) => column(page, state).getByRole('button', { name: tr('en', 'items.board.hide_column', { column: state }) });
+const hiddenArea = (page: Page) => page.getByRole('region', { name: tr('en', 'items.board.hidden_columns'), exact: true });
+const showButton = (page: Page, state: string) => hiddenArea(page).getByRole('button', { name: new RegExp(`^${state}, `) });
+
+test('hides a column of Meine Items with the keyboard, keeps it after a reload and shows it again (WEBU-140)', async ({ page }) => {
+  await page.goto('/my-items');
+  const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
+  const { identifier } = await boardProject(page, 'hide mine', [], { assignee_id: me.data.id });
+  try {
+    await page.goto('/my-items?layout=board');
+    await expect(column(page, 'Backlog')).toBeVisible();
+    await expect(hiddenArea(page)).toHaveCount(0);
+
+    await tabTo(page, hideButton(page, 'Backlog'), { max: 80 });
+    await page.keyboard.press('Enter');
+    await expect(column(page, 'Backlog')).toHaveCount(0);
+    // the focus went to the next column, not to the page
+    await expect(hideButton(page, 'Unstarted')).toBeFocused();
+    await expect(showButton(page, 'Backlog')).toBeVisible();
+
+    // Meine Items remembers it (WEBU-92), not in the address
+    await expect(page).not.toHaveURL(/[?&]hidden=/);
+    await page.reload();
+    await expect(column(page, 'Unstarted')).toBeVisible();
+    await expect(column(page, 'Backlog')).toHaveCount(0);
+
+    await tabTo(page, showButton(page, 'Backlog'), { max: 120 });
+    await page.keyboard.press('Enter');
+    await expect(column(page, 'Backlog')).toBeVisible();
+    await expect(hideButton(page, 'Backlog')).toBeFocused();
+    await expect(hiddenArea(page)).toHaveCount(0);
+  } finally {
+    await removeE2eProject(page, identifier);
+  }
+});
+
+test('hides a column of a view, saves it, and shows every column of another grouping (WEBU-140)', async ({ page }) => {
+  await page.goto('/my-items');
+  const { id, identifier, key } = await boardProject(page, 'hide column');
+  const view = await createE2eView(page, {
+    name: 'hidden columns',
+    filter: { version: 1, conditions: [{ field: 'project', op: 'is', value: id }] },
+    display: { group_by: 'state', sort: { field: 'rank', direction: 'asc' }, fields: ['key', 'state'], show_sub_items: true },
+  });
+  try {
+    await page.goto(`/views/${view.id}?layout=board`);
+    await expect(card(page, 'Todo', key)).toBeVisible();
+    await tabTo(page, hideButton(page, 'Backlog'), { max: 80 });
+    await page.keyboard.press('Enter');
+    await expect(column(page, 'Backlog')).toHaveCount(0);
+    // a view keeps it in the address until it is saved
+    await expect(page).toHaveURL(/[?&]hidden=/);
+    await tabTo(page, page.getByRole('button', { name: tr('en', 'items.save.save'), exact: true }), { max: 80, backwards: true });
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(tr('en', 'items.save.unsaved'), { exact: true })).toBeHidden();
+    await expect(page).not.toHaveURL(/[?&]hidden=/);
+
+    await page.reload();
+    await expect(card(page, 'Todo', key)).toBeVisible();
+    await expect(column(page, 'Backlog')).toHaveCount(0);
+    await expect(showButton(page, 'Backlog')).toBeVisible();
+
+    // another grouping shows every column; back to the status, still every one (unsaved)
+    const group = async (by: string, key: string) => {
+      await tabTo(page, page.getByRole('button', { name: tr('en', 'items.display.label'), exact: true }), { max: 80, backwards: true });
+      await page.keyboard.press('Enter');
+      const menu = page.getByRole('dialog', { name: tr('en', 'items.display.label') });
+      await tabTo(page, menu.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.display.group_by')}`) }));
+      await page.keyboard.press('Enter');
+      await arrowTo(page, page.getByRole('option', { name: tr('en', by), exact: true }), key);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    };
+    await group('items.group.by.priority', 'ArrowDown');
+    await expect(hiddenArea(page)).toHaveCount(0);
+    await group('items.group.by.state', 'ArrowUp');
+    await expect(column(page, 'Backlog')).toBeVisible();
+    await expect(hiddenArea(page)).toHaveCount(0);
+    await expect(page.getByText(tr('en', 'items.save.unsaved'), { exact: true })).toBeVisible();
+  } finally {
+    await removeE2eView(page, view.id);
     await removeE2eProject(page, identifier);
   }
 });

@@ -2,6 +2,8 @@
 
 Stand: 2026-11-08 · Status: freigegeben (die Änderungen vom 2026-10-31, vom 2026-11-02 (Phasen 5 und 6), vom 2026-11-03 (Phase 7), vom 2026-11-04 (Phasen 8 und 9), vom 2026-11-05 (Phase 10), vom 2026-11-06 (Phasen 11 und 12), vom 2026-11-07 (Phasen 13 und 14) und vom 2026-11-07 und 2026-11-08 (Phase 15) warten auf Rafaels Bestätigung, außer der bestätigten Status-Zuordnung aus Phase 4)
 
+> **Änderungen vom 2026-12-03 (WEBU-140):** Im Board (4.11) blendet man einzelne Spalten aus, etwa „Backlog“, ohne die Items aus der Liste zu filtern: das Auge im Kopf der Spalte, zurück über „Ausgeblendet“ am rechten Ende des Boards (Name und Zahl jeder ausgeblendeten Spalte). Eine ausgeblendete Spalte lädt nichts, nimmt keine Karte und die Tasten überspringen sie; die Zahl der Liste zählt ihre Items weiter. Teil der Darstellung als `hidden_groups` (Schlüssel der Gruppen): eingebaute Listen und Projekte merken es je Person im Browser, eine View speichert es für alle. Eine andere Gruppierung zeigt wieder alle Spalten (A813).
+
 > **Änderungen vom 2026-12-01 (WEBU-98):** Eine Vorlage (4.12) kann den Status nennen, in dem ihr Item beginnt (`payload.state_id`, ohne ihn der Startstatus des Workflows): ein Zug vom Startstatus aus wie beim Anlegen, ein verbotener lässt den Lauf scheitern. Mit dem Agenten-Schritt `ready` und einem Bot als Assignee beginnt der Bot das Item sofort; wiederkehrende Agenten-Aufgaben laufen so von selbst (A809).
 
 > **Änderungen vom 2026-11-28 (WEBU-73):** Automatisierungen (4.13) stellt man einmal für die Organisation ein, sie gelten für alle Projekte, auch später angelegte; es gibt keine Ausnahmen je Projekt. Ändern dürfen Org-Admins, lesen jedes Konto. Auto-Close zieht in den ersten Status der Kategorie Canceled des Workflows des jeweiligen Projekts; ein Workflow ohne einen solchen Status übergeht das Projekt. Vorhandene Einstellungen je Projekt werden zusammengelegt: an, wenn ein nicht archiviertes Projekt sie an hatte, die Tage als Maximum (A800). Eingestellt werden sie in den Einstellungen der Organisation unter „Automatisierungen“; der Abschnitt der Projekteinstellungen und der Hinweis zu Auto-Close beim Workflow-Wechsel entfallen (WEBU-76, A801).
@@ -574,6 +576,7 @@ Properties liegen zentral in der Organisation und werden Typen zugeordnet (abges
 - **Sortierung:** manuell (Rang), Priorität, Due-Date, Start-Date, angelegt, geändert, Key oder eine Property vom Typ Number, Date oder Text
 - **Angezeigte Felder bzw. Spalten**, einschließlich Properties
 - Kind-Items zeigen ja/nein
+- Im Board: leere Spalten ausblenden (WEBU-79) und einzelne Spalten ausblenden (WEBU-140, A813)
 
 **Status über mehrere Workflows** (Spec): Eine Gruppierung nach Status geht nur, wenn alle Items der View denselben Workflow haben. Sonst wird nach Kategorie gruppiert. Wer im Board in eine Kategorie-Spalte zieht, setzt den ersten Status dieser Kategorie im Workflow des Items, zu dem der Übergang erlaubt ist; gibt es keinen, folgt ein Toast.
 
