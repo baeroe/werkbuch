@@ -23,6 +23,9 @@ final class RunQueue
     /** The waiting reason of a run the usage limit of the Claude subscription holds back (WEBU-65). */
     public const USAGE_LIMIT = 'usage_limit';
 
+    /** The waiting reason of a run that failed with a transient error and runs again at `retry_at` (WEBU-96). */
+    public const RETRY = 'retry';
+
     /** Whether the runner may take the run as far as pool, CLI and strand go (the places are the claim's). */
     public static function eligible(AgentRun $run, ?AgentConfig $config, Runner $runner): bool
     {
@@ -47,7 +50,7 @@ final class RunQueue
     }
 
     /**
-     * Why a run cannot start now: its agent is off (`agent_off`), the guard holds its project (`merge_guard`), GitHub gave no token a moment ago (`github_unavailable`), no runner of the pool has its CLI (`no_cli`), the
+     * Why a run cannot start now: its agent is off (`agent_off`), the guard holds its project (`merge_guard`), GitHub gave no token a moment ago (`github_unavailable`), a transient error waits for its retry (`retry`), no runner of the pool has its CLI (`no_cli`), the
      * runner of its strand is offline (`runner_offline`), or the runner it waits for (its strand's, else every one of the
      * pool with its CLI) reached its usage limit of the Claude subscription (`usage_limit`, WEBU-65); null when a runner
      * could take it.
@@ -65,8 +68,9 @@ final class RunQueue
             return DetectUnauthorizedPush::WAITING;
         }
 
+        // GitHub without a token writes its reason into `error`, a retry the error of the CLI
         if ($run->retry_at !== null && $run->retry_at->isFuture()) {
-            return ClaimRun::GITHUB_UNAVAILABLE;
+            return $run->error === ClaimRun::GITHUB_UNAVAILABLE ? ClaimRun::GITHUB_UNAVAILABLE : self::RETRY;
         }
 
         $pool = $runners->filter(fn (Runner $runner) => $config->pools($runner));

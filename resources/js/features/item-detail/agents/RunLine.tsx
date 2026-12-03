@@ -245,7 +245,7 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
           </Button>
         </div>
 
-        {run.status === 'waiting' && <p className="mt-2 max-w-[65ch] text-sm text-pretty text-muted">{waitingText(run)}</p>}
+        {run.status === 'waiting' && <p className="mt-2 max-w-[65ch] text-sm text-pretty text-muted">{waitingText(run, zone)}</p>}
         {run.status === 'queued' && <p className="mt-2 max-w-[65ch] text-sm text-pretty text-muted">{t('items.agents.waiting.place')}</p>}
         {typeof run.result?.summary === 'string' && run.result.summary !== '' && <p className="mt-2 max-w-[65ch] text-ui text-pretty whitespace-pre-line text-ink">{run.result.summary}</p>}
         {run.error && (

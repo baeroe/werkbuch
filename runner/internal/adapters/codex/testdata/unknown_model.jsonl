@@ -1,0 +1,2 @@
+{"type":"error","message":"unexpected status 404 Not Found: model: claude-nope, url: http://127.0.0.1:18713/v1/responses"}
+{"type":"turn.failed","error":{"message":"unexpected status 404 Not Found: model: claude-nope, url: http://127.0.0.1:18713/v1/responses"}}

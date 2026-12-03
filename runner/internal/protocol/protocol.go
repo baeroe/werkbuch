@@ -284,4 +284,14 @@ type Result struct {
 	Summary   *string `json:"summary,omitempty"`
 	Usage     *Usage  `json:"usage,omitempty"`
 	Error     *string `json:"error,omitempty"`
+	// ErrorKind says whether the error of a failed run may pass by itself (`transient`) or not (`permanent`), RetryAfter
+	// when to try again at the earliest (WEBU-96).
+	ErrorKind  *string    `json:"error_kind,omitempty"`
+	RetryAfter *time.Time `json:"retry_after,omitempty"`
 }
+
+// Kinds of error of a failed run (WEBU-96).
+const (
+	Transient = "transient"
+	Permanent = "permanent"
+)
