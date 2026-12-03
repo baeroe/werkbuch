@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
@@ -155,8 +156,9 @@ func (x *Executor) Run(ctx context.Context, e *Execution) string {
 		fallthrough
 	default:
 		result.Attempt = run.Attempt
-		l.confirm(ctx)
-		if x.deliver(ctx, run.ID, result, sender.flush, log) {
+		// before every try: the comments the session took (a failed confirmation would become a correction) and the log
+		before := func() bool { l.confirm(ctx); return sender.flush() }
+		if x.deliver(ctx, run.ID, result, before, log) {
 			status = result.Status
 		}
 	}
@@ -752,10 +754,11 @@ func (x *Executor) deliver(ctx context.Context, id string, res protocol.Result, 
 // errLogWaits stands for a log werkbuch could not take yet: the result waits for it.
 var errLogWaits = errors.New("the log waits for werkbuch")
 
-// transient says whether werkbuch may take it later: no answer, 5xx or 429; any other problem is a refusal.
+// transient says whether werkbuch may take it later: no answer, 5xx, 429 or a bare 404 (a proxy without its route
+// while werkbuch restarts); any other problem is a refusal.
 func transient(err error) bool {
 	var p *client.ProblemError
-	return !errors.As(err, &p) || p.Status >= 500 || p.Status == 429
+	return !errors.As(err, &p) || p.Status >= 500 || p.Status == 429 || p.Status == http.StatusNotFound && p.Reason == ""
 }
 
 // tail keeps the end of what is written to it.

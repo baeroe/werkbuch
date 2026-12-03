@@ -176,12 +176,12 @@ func unreachable(err error) bool {
 	return !errors.As(err, &p) || p.Reason == ""
 }
 
-// final says a renewal will not succeed by asking again: a refusal below 500 other than 408 and 429, or an answer
-// without a token.
+// final says a renewal will not succeed by asking again: a refusal below 500 other than 408, 429 and a bare 404 (a proxy
+// without its route while werkbuch restarts), or an answer without a token.
 func final(err error) bool {
 	var p *client.ProblemError
 	if errors.As(err, &p) {
-		return p.Status < 500 && p.Status != http.StatusTooManyRequests && p.Status != http.StatusRequestTimeout
+		return p.Status < 500 && p.Status != http.StatusTooManyRequests && p.Status != http.StatusRequestTimeout && !(p.Status == http.StatusNotFound && p.Reason == "")
 	}
 	return errors.Is(err, errNoToken)
 }

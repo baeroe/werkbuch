@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -394,13 +395,19 @@ func TestARenewalThatKeepsFailingEndsAfterTheExpiry(t *testing.T) {
 
 func TestARenewalOutlastsAnUpdateOfWerkbuch(t *testing.T) {
 	// werkbuch does not answer past the expiry for longer than GiveUpAfter failures take: the renewal waits (WEBU-97)
+	for _, down := range []int{http.StatusBadGateway, http.StatusNotFound} { // 404: Traefik without the route of the container
+		t.Run(http.StatusText(down), func(t *testing.T) { renewalOutlasts(t, down) })
+	}
+}
+
+func renewalOutlasts(t *testing.T, down int) {
 	w := newGitWorld(t)
 	w.x.RenewBefore = 90 * time.Millisecond
 	w.x.RenewRetry = time.Millisecond
 	w.x.Retry = 5 * time.Second
 	w.renewEvery(time.Hour, 0)
 	run := w.claim("01update", "awaitrenew commit", 600*time.Millisecond)
-	w.fake.Down(time.Now().Add(2 * time.Second)) // from before the renewal to well past the expiry
+	w.fake.DownWith(time.Now().Add(2*time.Second), down) // from before the renewal to well past the expiry
 	t.Setenv("FAKE_PUSH_DELAY", "0")
 	started := time.Now()
 	_, status := w.execute(run)

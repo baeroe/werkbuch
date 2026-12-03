@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -417,21 +418,26 @@ func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
 	if x.defaults(); x.Retry != 15*time.Minute {
 		t.Fatalf("Retry %s", x.Retry)
 	}
-	w := newWorld(t)
-	w.x.Retry = 3 * time.Second
-	run := w.run("01update", protocol.Task, "answer")
-	w.fake.Down(time.Now().Add(2 * time.Second))
-	if _, status := w.execute(run); status != protocol.Succeeded {
-		t.Fatalf("%q\n%s", status, w.log.String())
-	}
-	st := w.fake.State(run.ID)
-	if st.Result == nil || st.Result.Status != protocol.Succeeded || st.Lost != 0 || len(st.Events) == 0 {
-		t.Fatalf("%+v\n%s", st, w.log.String())
+	for _, down := range []int{http.StatusBadGateway, http.StatusNotFound} { // 404: Traefik without the route of the container
+		t.Run(http.StatusText(down), func(t *testing.T) {
+			w := newWorld(t)
+			w.x.Retry = 3 * time.Second
+			run := w.run("01update", protocol.Task, "answer")
+			w.fake.DownWith(time.Now().Add(2*time.Second), down)
+			if _, status := w.execute(run); status != protocol.Succeeded {
+				t.Fatalf("%q\n%s", status, w.log.String())
+			}
+			st := w.fake.State(run.ID)
+			if st.Result == nil || st.Result.Status != protocol.Succeeded || st.Lost != 0 || len(st.Events) == 0 {
+				t.Fatalf("%+v\n%s", st, w.log.String())
+			}
+		})
 	}
 
 	// the counter-check with the old 2 minutes: the result is lost
+	w := newWorld(t)
 	w.x.Retry = 400 * time.Millisecond
-	run = w.run("01gaveup", protocol.Task, "answer", func(r *protocol.Run) { r.Thread.ID = "thread-gaveup" })
+	run := w.run("01gaveup", protocol.Task, "answer", func(r *protocol.Run) { r.Thread.ID = "thread-gaveup" })
 	w.fake.Down(time.Now().Add(2 * time.Second))
 	w.execute(run)
 	if w.fake.State(run.ID).Result != nil {
@@ -440,17 +446,22 @@ func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
 }
 
 func TestAResultDoesNotWaitForALogWerkbuchRefuses(t *testing.T) {
-	// werkbuch answers, but fails to store the lines: the result goes anyway, it does not wait out Retry
-	w := newWorld(t)
-	w.x.Retry = 5 * time.Second
-	w.fake.FailEvents = true
-	run := w.run("01badlog", protocol.Task, "answer")
-	start := time.Now()
-	if _, status := w.execute(run); status != protocol.Succeeded || time.Since(start) > 3*time.Second {
-		t.Fatalf("%q after %v\n%s", status, time.Since(start), w.log.String())
-	}
-	if st := w.fake.State(run.ID); st.Result == nil || len(st.Events) != 0 {
-		t.Fatalf("%+v", st)
+	// werkbuch answers, but fails to store the lines (500 with its problem), or a proxy refuses them for good (403 without
+	// a problem): the result goes anyway, it does not wait out Retry
+	for _, refusal := range []int{http.StatusInternalServerError, http.StatusForbidden} {
+		t.Run(http.StatusText(refusal), func(t *testing.T) {
+			w := newWorld(t)
+			w.x.Retry = 5 * time.Second
+			w.fake.FailEvents = refusal
+			run := w.run("01badlog", protocol.Task, "answer")
+			start := time.Now()
+			if _, status := w.execute(run); status != protocol.Succeeded || time.Since(start) > 3*time.Second {
+				t.Fatalf("%q after %v\n%s", status, time.Since(start), w.log.String())
+			}
+			if st := w.fake.State(run.ID); st.Result == nil || len(st.Events) != 0 {
+				t.Fatalf("%+v", st)
+			}
+		})
 	}
 }
 
