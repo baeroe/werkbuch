@@ -9,6 +9,7 @@ use App\Live\RunLog;
 use App\Models\AgentRun;
 use App\Models\AgentRunEvent;
 use App\Models\Comment;
+use App\Models\PersonalAccessToken;
 use App\Models\Runner;
 use App\RichText\Document;
 use App\Support\Actor;
@@ -56,6 +57,7 @@ final class RecordHeartbeat
 
         return DB::transaction(function () use ($runner, $runId, $input, $steering): array {
             $run = RunAttempts::lock($runner, $runId, $input['attempt'] ?? null);
+            self::credit($run);
             $run->forceFill(['lease_expires_at' => now()->addSeconds(Protocol::LEASE_SECONDS)])->save();
             self::confirm($run, array_values(array_map('strtolower', $steering['steered'] ?? [])));
 
@@ -67,6 +69,24 @@ final class RecordHeartbeat
                 ...RunnerProtocol::answer($runner),
             ];
         }, 3);
+    }
+
+    /**
+     * A heartbeat after the lease ran out (werkbuch was down, or the net of the runner, WEBU-97): time limit and run token
+     * move by the time without a heartbeat (since the last one, a lease before the lease ran out), all together at most
+     * `Protocol::PAUSE_MAX_SECONDS`, so a runner on a shaky net does not push its limit away for good.
+     */
+    private static function credit(AgentRun $run): void
+    {
+        if ($run->lease_expires_at === null || $run->lease_expires_at->isFuture()) {
+            return;
+        }
+
+        $seconds = min((int) $run->lease_expires_at->diffInSeconds(now()) + Protocol::LEASE_SECONDS, Protocol::PAUSE_MAX_SECONDS - $run->paused_seconds);
+        $run->forceFill(['paused_seconds' => $run->paused_seconds + $seconds])->save();
+        foreach (PersonalAccessToken::query()->where('agent_run_id', $run->id)->get() as $token) {
+            $token->forceFill(['expires_at' => $token->expires_at?->addSeconds($seconds)])->save();
+        }
     }
 
     /**
