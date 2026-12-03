@@ -588,6 +588,21 @@ it('sets no older head back from a delivery that comes late, and asks GitHub to 
     expect(OwnMerges::expect($repository, 12)->id)->not->toBe($first->id);
 });
 
+it('pauses a conflict run that reports the head it started on, even on a head no review judged (A814)', function () {
+    $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
+    $sha = str_repeat('a', 40);
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'status' => AgentThread::OPEN,
+        'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x']);
+    // StartConflict canceled the review of the head and makes one conflict per head: a recheck would hang in review
+    $run = AgentRun::factory()->type(RunType::Conflict)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
+        'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'context' => ['start_head' => $sha], 'result' => ['commit' => $sha]]);
+
+    expect(HandleRunResult::run($this->system, $run))->toBe('no_change')
+        ->and($thread->fresh()->only(['status', 'pause_reason', 'pushed_sha']))->toBe(['status' => 'paused', 'pause_reason' => 'no_change', 'pushed_sha' => null])
+        ->and(AgentRun::query()->where('type', RunType::Review->value)->count())->toBe(0);
+});
+
 it('leaves a strand that a person paused meanwhile to her when a run of it ends without a commit', function () {
     $sha = str_repeat('a', 40);
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
@@ -628,6 +643,54 @@ it('sets an item back when a commit a run reported never reaches the PR', functi
     $thread->forceFill(['pushed_sha' => $c, 'pushed_at' => now()])->save();
     $pr($this, 'synchronize', $c);
     expect($thread->fresh()->pushed_sha)->toBeNull();
+});
+
+it('takes a commit a run reports that is the head it started on as no commit (WEBU-105)', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
+    $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    $thread = AgentThread::query()->sole();
+
+    // a correction while CI waits: green comes while it runs, it reports the head it started on; no review judged the
+    // head, so CI and review look at it
+    StartCorrection::run($this->system, $thread, 'comments', 'Rename it.');
+    $correction = $claim($this);
+    $ci($this, $a, 'success');
+    expect($heads('review'))->toBe([]);
+    $finish($this, $correction, ['commit' => $a]);
+    expect($thread->fresh()->only(['status', 'pushed_sha']))->toBe(['status' => 'open', 'pushed_sha' => null])
+        ->and($heads('review'))->toBe([$a])->and($item->fresh()->state_id)->toBe($this->states['Pending']);
+
+    // the review asks for changes: a correction of the head it judged that reports it again pauses (`no_change`)
+    $finish($this, $claim($this), ['verdict' => 'changes', 'text' => 'Verdict: changes. Rename it.']);
+    $finish($this, $claim($this), ['commit' => $a]);
+    expect($thread->fresh()->only(['status', 'pause_reason', 'pushed_sha']))->toBe(['status' => 'paused', 'pause_reason' => 'no_change', 'pushed_sha' => null])
+        ->and($heads('review'))->toBe([$a]);
+
+    // no `no_push` after the five minutes of the sweep
+    $this->travel(6)->minutes();
+    SweepAgentThreads::run($this->system);
+    expect(Comment::query()->where('work_item_id', $item->id)->get()->contains(fn (Comment $comment) => str_contains($comment->body_text, 'not pushed')))->toBeFalse();
+});
+
+it('pauses a run that reports the head it started on when no review judged it and its CI is red', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
+    $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    $ci($this, $a, 'failure');
+
+    // the correction of the red CI changes nothing: StartCorrection makes one correction per head, the strand pauses
+    $finish($this, $claim($this), ['commit' => $a]);
+    expect(AgentThread::query()->sole()->only(['status', 'pause_reason', 'pushed_sha']))->toBe(['status' => 'paused', 'pause_reason' => 'no_change', 'pushed_sha' => null])
+        ->and($heads('review'))->toBe([])->and($item->fresh()->state_id)->toBe($this->states['Todo']);
 });
 
 it('asks GitHub again for the workflow runs of a head when a suite of GitHub Actions completes', function () use ($claim, $finish, $assign, $pr, $heads) {
