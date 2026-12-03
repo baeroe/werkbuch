@@ -323,9 +323,9 @@ it('describes the core fields and the properties as conditions see them', functi
         ->and(Field::named('created_by', $catalog()))->toEqual(Field::core(CoreField::CreatedBy))
         ->and(Field::named('property:gone', $catalog()))->toBeNull()
         ->and(Field::named('assignee_name', $catalog()))->toBeNull()
-        ->and(count(CoreField::cases()))->toBe(21)
+        ->and(count(CoreField::cases()))->toBe(22)
         ->and(array_map(fn (CoreField $f) => $f->value, array_values(array_filter(CoreField::cases(), fn (CoreField $f) => $f->nullable()))))
-        ->toBe(['assignee', 'parent', 'label', 'start_date', 'due_date', 'closed_at'])
+        ->toBe(['assignee', 'parent', 'label', 'start_date', 'due_date', 'deferred_until', 'closed_at'])
         ->and(array_map(fn (CoreField $f) => $f->value, array_values(array_filter(CoreField::cases(), fn (CoreField $f) => $f->acceptsMe()))))
         ->toBe(['assignee', 'created_by']);
 });

@@ -23,15 +23,15 @@ it('takes a stored choice over the default', function () {
         ->and(Preferences::enabled(Kind::Mentioned, Channel::Inbox, $stored))->toBeTrue();
 });
 
-it('names the ten kinds in the order of the clickdummy and ranks them for one entry per person', function () {
+it('names the eleven kinds in the order of the clickdummy and ranks them for one entry per person', function () {
     $byRank = Kind::ORDER;
     usort($byRank, fn (Kind $a, Kind $b) => $a->rank() <=> $b->rank());
 
     expect(array_map(fn (Kind $kind) => $kind->value, Kind::ORDER))->toBe([
-        'assigned', 'mentioned', 'comment', 'state_changed', 'item_changed', 'due', 'item_created', 'template_run_failed', 'webhook_disabled', 'merge_guard_detected',
+        'assigned', 'mentioned', 'comment', 'state_changed', 'item_changed', 'due', 'deferral_ended', 'item_created', 'template_run_failed', 'webhook_disabled', 'merge_guard_detected',
     ])->and(Kind::ORDER)->toHaveCount(count(Kind::cases()))
         ->and(array_map(fn (Kind $kind) => $kind->value, $byRank))->toBe([
-            'mentioned', 'assigned', 'comment', 'state_changed', 'item_changed', 'due', 'item_created', 'template_run_failed', 'webhook_disabled', 'merge_guard_detected',
-        ])->and(array_map(fn (Kind $kind) => $kind->rank(), $byRank))->toBe(range(1, 10))
+            'mentioned', 'assigned', 'comment', 'state_changed', 'item_changed', 'due', 'item_created', 'template_run_failed', 'webhook_disabled', 'merge_guard_detected', 'deferral_ended',
+        ])->and(array_map(fn (Kind $kind) => $kind->rank(), $byRank))->toBe(range(1, 11))
         ->and(array_map(fn (Channel $channel) => $channel->value, Channel::cases()))->toBe(['inbox', 'mail']);
 });

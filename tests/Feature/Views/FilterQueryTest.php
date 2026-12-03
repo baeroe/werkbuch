@@ -578,12 +578,12 @@ describe('matchesFilter', function () {
         $w = $this->world;
         $full = $w->item([
             'parent_id' => $w->epicWithoutCustomer->id, 'assignee_id' => $w->jonas->id, 'start_date' => '2026-10-01',
-            'due_date' => '2026-10-31', 'state' => 'Done', 'closed_at' => '2026-10-27 15:20:00',
+            'due_date' => '2026-10-31', 'deferred_until' => '2026-11-15', 'state' => 'Done', 'closed_at' => '2026-10-27 15:20:00',
         ], [$w->forms]);
         $fields = array_filter(CoreField::cases(), fn (CoreField $field) => in_array(Op::IsNotEmpty, Field::core($field)->ops(), true));
 
         expect(array_map(fn (CoreField $field) => $field->value, array_values($fields)))
-            ->toBe(['assignee', 'parent', 'label', 'start_date', 'due_date', 'closed_at']);
+            ->toBe(['assignee', 'parent', 'label', 'start_date', 'due_date', 'deferred_until', 'closed_at']);
         foreach ($fields as $field) {
             expect($w->matches($full, ['field' => $field->value, 'op' => 'is_not_empty']))->toBeTrue($field->value);
         }
@@ -659,7 +659,7 @@ it('asks the database a fixed number of times', function () {
         CoreField::StateCategory => 'started',
         CoreField::Priority => 'urgent',
         CoreField::Label => $w->forms->id,
-        CoreField::StartDate, CoreField::DueDate, CoreField::CreatedAt, CoreField::UpdatedAt, CoreField::ClosedAt => 'this_month',
+        CoreField::StartDate, CoreField::DueDate, CoreField::DeferredUntil, CoreField::CreatedAt, CoreField::UpdatedAt, CoreField::ClosedAt => 'this_month',
         CoreField::Title => 'Kontakt',
         default => true,
     };
@@ -680,7 +680,7 @@ it('asks the database a fixed number of times', function () {
     $catalogQueries = count(DB::getQueryLog());
     DB::disableQueryLog();
 
-    expect($filter->conditions)->toHaveCount(21)
+    expect($filter->conditions)->toHaveCount(22)
         ->and($before)->toBe(0)
         ->and($after)->toBe(1)
         ->and($catalogQueries)->toBe(1);

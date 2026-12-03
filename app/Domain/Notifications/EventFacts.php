@@ -9,6 +9,12 @@ namespace App\Domain\Notifications;
 final readonly class EventFacts
 {
     /**
+     * The fields nobody hears of as a change: the manual order (A270) and the deferral (WEBU-141: the day it ends has a
+     * notification of its own, `deferral_ended`).
+     */
+    public const QUIET_FIELDS = ['rank', 'deferred_until'];
+
+    /**
      * @param  string  $type  the event type, `work_item.updated`
      * @param  list<string>  $changedFields  the fields of the change as `fieldsOf()` reads them
      * @param  list<string>  $mentioned  the people mentioned anew (`meta.mentioned`), only people, without the actor
@@ -40,8 +46,7 @@ final readonly class EventFacts
     ) {}
 
     /**
-     * The fields an event changed, in the order of its `changes`: without `rank` (the manual order is no change anyone
-     * hears of, A270), `attachment` for `changes.attachments`, `relation` for a relation added or removed, `pull_request`
+     * The fields an event changed, in the order of its `changes`: without QUIET_FIELDS, `attachment` for `changes.attachments`, `relation` for a relation added or removed, `pull_request`
      * for a PR linked or merged (WEBU-25).
      *
      * @param  ?array<string, mixed>  $changes
@@ -59,7 +64,7 @@ final readonly class EventFacts
 
         $fields = [];
         foreach (array_keys($changes ?? []) as $field) {
-            if ($field !== 'rank') {
+            if (! in_array($field, self::QUIET_FIELDS, true)) {
                 $fields[] = $field === 'attachments' ? 'attachment' : $field;
             }
         }

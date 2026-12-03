@@ -20,10 +20,12 @@ enum NotificationKind: string
     case TemplateRunFailed = 'template_run_failed';
     case WebhookDisabled = 'webhook_disabled';
     case MergeGuardDetected = 'merge_guard_detected';
+    /** A deferred item is back (WEBU-141): its day came, told once to its assignee, else to whoever made it. */
+    case DeferralEnded = 'deferral_ended';
 
     /** The order of the clickdummy: how the preferences list the kinds. */
     public const ORDER = [
-        self::Assigned, self::Mentioned, self::Comment, self::StateChanged, self::ItemChanged, self::Due,
+        self::Assigned, self::Mentioned, self::Comment, self::StateChanged, self::ItemChanged, self::Due, self::DeferralEnded,
         self::ItemCreated, self::TemplateRunFailed, self::WebhookDisabled, self::MergeGuardDetected,
     ];
 
@@ -41,6 +43,7 @@ enum NotificationKind: string
             self::TemplateRunFailed => 8,
             self::WebhookDisabled => 9,
             self::MergeGuardDetected => 10,
+            self::DeferralEnded => 11,
         };
     }
 

@@ -67,6 +67,17 @@ it('takes hide_empty, reads a display without it as false and writes it only whe
         ->and(DisplaySchema::read([...$board(), 'hide_empty' => true], $catalog)->hideEmpty)->toBeTrue();
 });
 
+it('takes show_deferred, reads a display without it as false and writes it only when set (WEBU-141)', function () use ($board) {
+    $catalog = new FixedPropertyCatalog;
+
+    expect(DisplaySchema::parse($board(), $catalog)->showDeferred)->toBeFalse()
+        ->and(DisplaySchema::parse([...$board(), 'show_deferred' => false], $catalog)->toArray())->toBe($board())
+        ->and(DisplaySchema::parse([...$board(), 'show_deferred' => true], $catalog)->toArray())->toBe([...$board(), 'show_deferred' => true])
+        ->and(DisplaySchema::read($board(), $catalog)->showDeferred)->toBeFalse()
+        ->and(DisplaySchema::read([...$board(), 'show_deferred' => 1], $catalog)->showDeferred)->toBeFalse()
+        ->and(DisplaySchema::read([...$board(), 'show_deferred' => true], $catalog)->showDeferred)->toBeTrue();
+});
+
 it('takes hidden_groups, drops doubles, reads a display without it as none and writes it only with keys (WEBU-140)', function () use ($board) {
     $catalog = new FixedPropertyCatalog;
     $key = str_repeat('k', DisplaySchema::MAX_GROUP_KEY);
@@ -99,6 +110,7 @@ it('refuses an unknown grouping or field and too many fields', function (array $
     'hidden_groups no list' => [['hidden_groups' => ['a' => 'backlog']], ['hidden_groups' => 'invalid']],
     'hidden_groups as text' => [['hidden_groups' => 'backlog'], ['hidden_groups' => 'invalid']],
     'a hidden key of the wrong form' => [['hidden_groups' => ['backlog', '', 7, str_repeat('k', 65)]], ['hidden_groups.1' => 'invalid', 'hidden_groups.2' => 'invalid', 'hidden_groups.3' => 'invalid']],
+    'show_deferred as text' => [['show_deferred' => 'yes'], ['show_deferred' => 'invalid']],
     'too many hidden keys' => [['hidden_groups' => array_fill(0, 101, 'none')], ['hidden_groups' => 'too_many_hidden']],
     'everything at once' => [
         ['group_by' => 'milestone', 'sort' => 'rank', 'fields' => ['estimate'], 'show_sub_items' => 1],

@@ -64,3 +64,15 @@ it('reads due today and overdue in the person\'s calendar', function () use ($ut
 it('refuses a due date or a today that is no day', function (string $due, string $today) {
     expect(fn () => Reminders::dueKind($due, $today))->toThrow(InvalidArgumentException::class);
 })->with([['2026-11-3', '2026-11-03'], ['2026-11-03', 'today'], ['2026-02-30', '2026-03-01']]);
+
+it('ends a deferral from 08:00 of its day in the zone on, also later (WEBU-141)', function () use ($utc, $berlin, $newYork) {
+    expect(Reminders::deferralOver('2026-11-05', $utc('2026-11-05 06:59'), $berlin))->toBeFalse()
+        ->and(Reminders::deferralOver('2026-11-05', $utc('2026-11-05 07:00'), $berlin))->toBeTrue()
+        ->and(Reminders::deferralOver('2026-11-05', $utc('2026-11-05 22:00'), $berlin))->toBeTrue()
+        // a day after: also before 08:00, the morning was missed
+        ->and(Reminders::deferralOver('2026-11-05', $utc('2026-11-06 01:00'), $berlin))->toBeTrue()
+        ->and(Reminders::deferralOver('2026-11-05', $utc('2026-11-04 23:30'), $berlin))->toBeFalse()
+        // 07:00 UTC is 02:00 in New York
+        ->and(Reminders::deferralOver('2026-11-05', $utc('2026-11-05 07:00'), $newYork))->toBeFalse()
+        ->and(Reminders::deferralOver('2026-11-05', $utc('2026-11-05 13:00'), $newYork))->toBeTrue();
+});

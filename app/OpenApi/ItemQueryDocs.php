@@ -211,6 +211,7 @@ final class ItemQueryDocs extends OperationExtension
             'q' => ['type' => ['string', 'null'], 'description' => 'Words of the title, or a key (not together with `shorthand.q`).'],
             'sort' => $nullable(['$ref' => '#/components/schemas/SortSpec']),
             'show_sub_items' => [...self::FLAG, 'description' => 'Whether items with a parent show; by default as the view says, else `true`.'],
+            'show_deferred' => [...self::FLAG, 'description' => 'Deferred items too; by default as the view says, else `true`.'],
             'group_by' => [
                 'type' => ['string', 'null'], 'enum' => [...array_column(GroupBy::cases(), 'value'), null],
                 'description' => 'The grouping (`group` needs it).',

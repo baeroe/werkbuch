@@ -126,7 +126,7 @@ A filter holds up to 50 conditions, a list up to 100 values, a text up to 255 ch
 | `state_category` | Choice | `backlog`, `unstarted`, `started`, `completed`, `canceled` |
 | `priority` | Choice | `urgent`, `high`, `medium`, `low`, `none` |
 | `label` | List | ULIDs of labels |
-| `start_date`, `due_date` | Day | `due_date` also `overdue` |
+| `start_date`, `due_date`, `deferred_until` | Day | `due_date` also `overdue`; `deferred_until` is the day a [deferred](./work-items.md#deferring) item is back |
 | `created_at`, `updated_at`, `closed_at` | Time | Compared by day; `closed_at` may be empty |
 | `has_children`, `blocked`, `blocking`, `archived`, `epic`, `subscribed` | Yes/no | `epic`: a type marked "Epic"; `subscribed`: you watch the item |
 | `title` | Text | Only `contains` |

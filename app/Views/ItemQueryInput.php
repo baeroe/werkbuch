@@ -24,13 +24,13 @@ use Illuminate\Validation\ValidationException;
  *
  * - Body: `view_id` (a view by ULID, any case; anything else is no view: 404), `filter` (FilterSchema::parse, errors
  *   below `filter.`), `shorthand` (an object like `filter[…]` of the query string, errors below `shorthand.`), `q` (the
- *   search; not together with `shorthand.q`), `sort` (`{field, direction}`), `show_sub_items` (by default that of the
- *   view, else `true`), `group_by` and `group` (the items of one group: `group` needs `group_by` and a key a group of
+ *   search; not together with `shorthand.q`), `sort` (`{field, direction}`), `show_sub_items` and `show_deferred` (by
+ *   default those of the view, else `true`), `group_by` and `group` (the items of one group: `group` needs `group_by` and a key a group of
  *   it can have, Grouping::key; `group_by` alone changes nothing), `include_archived`, `lean`, `cursor`, `per_page`.
  *   `null` is the same as a key left out; any other key is 422 `field.query.unknown` at it. The groups and the counts
  *   take fewer keys (`$keys`), the groups need `group_by`.
- * - Query string: `view`, `filter[…]` (only the short form), `sort` (`due_date`, `-due_date`), `include_archived`,
- *   `lean`, `cursor`, `per_page`; `include` is refused (the list embeds nothing, A157), other keys are passed over.
+ * - Query string: `view`, `filter[…]` (only the short form), `sort` (`due_date`, `-due_date`), `show_sub_items`, `include_archived`,
+ *   `lean`, `cursor`, `per_page` (deferred items as the view says, else shown); `include` is refused (the list embeds nothing, A157), other keys are passed over.
  *
  * Every field error of the request comes in one 422; an unknown view or a short-form project or parent the account
  * does not see is a 404 first.
@@ -38,7 +38,7 @@ use Illuminate\Validation\ValidationException;
 final readonly class ItemQueryInput
 {
     /** The keys of a query body. */
-    public const BODY_KEYS = ['view_id', 'filter', 'shorthand', 'q', 'sort', 'show_sub_items', 'group_by', 'group', 'include_archived', 'lean', 'cursor', 'per_page'];
+    public const BODY_KEYS = ['view_id', 'filter', 'shorthand', 'q', 'sort', 'show_sub_items', 'show_deferred', 'group_by', 'group', 'include_archived', 'lean', 'cursor', 'per_page'];
 
     public function __construct(
         public ?View $view,
@@ -51,6 +51,7 @@ final readonly class ItemQueryInput
         public ?GroupBy $groupBy,
         public ?string $group,
         public PageArgs $page,
+        public bool $showDeferred = true,
     ) {}
 
     /**
@@ -71,7 +72,7 @@ final readonly class ItemQueryInput
         $body = array_filter(array_intersect_key($body, array_flip($keys)), fn (mixed $value) => $value !== null);
 
         $view = array_key_exists('view_id', $body) ? self::view($body['view_id'], $actor) : null;
-        $flags = self::flags($body, ['show_sub_items', 'include_archived', 'lean'], $errors);
+        $flags = self::flags($body, ['show_sub_items', 'show_deferred', 'include_archived', 'lean'], $errors);
 
         $q = $body['q'] ?? null;
         if ($q !== null && ! is_string($q)) {
@@ -123,6 +124,7 @@ final readonly class ItemQueryInput
             $groupBy,
             $group,
             $page,
+            $flags['show_deferred'] ?? $view?->display()->showDeferred ?? true,
         );
     }
 
@@ -176,6 +178,7 @@ final readonly class ItemQueryInput
             null,
             null,
             $page,
+            $view?->display()->showDeferred ?? true,
         );
     }
 

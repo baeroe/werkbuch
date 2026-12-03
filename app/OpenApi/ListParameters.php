@@ -48,8 +48,7 @@ final class ListParameters extends OperationExtension
     public static function query(?ListSpec $spec): array
     {
         $query = [
-            'cursor' => ['schema' => ['type' => 'string'], 'description' => 'The cursor of the page: `meta.next_cursor` or `meta.prev_cursor` of the page before. '
-                .'It belongs to its list and its sort; another one is 422 at `cursor`.'],
+            'cursor' => ['schema' => ['type' => 'string'], 'description' => '`meta.next_cursor` or `meta.prev_cursor` of the page before; one of another list or sort is 422.'],
             'per_page' => ['schema' => ['type' => 'integer', 'default' => PageArgs::MAX_PER_PAGE, 'minimum' => 1, 'maximum' => PageArgs::MAX_PER_PAGE],
                 'description' => 'The rows per page.'],
         ];

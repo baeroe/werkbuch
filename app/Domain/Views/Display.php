@@ -5,7 +5,8 @@ namespace App\Domain\Views;
 /**
  * How a view shows its items (spec 4.11, P20): grouping, order, the fields of a row or card, and whether sub-items
  * show under their parent, whether a board leaves out its empty columns (`hideEmpty`, WEBU-79) and which of its columns somebody hid by hand
- * (`hiddenGroups`, group keys of `POST /work-items/groups`, WEBU-140). The layout is no part of it any more (WEBU-68): each list remembers its own in the browser.
+ * (`hiddenGroups`, group keys of `POST /work-items/groups`, WEBU-140) and whether items deferred past today show
+ * (`showDeferred`, WEBU-141; missing is hidden). The layout is no part of it any more (WEBU-68): each list remembers its own in the browser.
  */
 final readonly class Display
 {
@@ -20,13 +21,14 @@ final readonly class Display
         public bool $showSubItems,
         public bool $hideEmpty = false,
         public array $hiddenGroups = [],
+        public bool $showDeferred = false,
     ) {}
 
     /**
      * The normal form, as views store it. `hide_empty` only when set (WEBU-79) and `hidden_groups` only with keys
-     * (WEBU-140): a view stored before them stays the same, so sending its own answer back changes nothing.
+     * (WEBU-140) and `show_deferred` only when set (WEBU-141): a view stored before them stays the same, so sending its own answer back changes nothing.
      *
-     * @return array{group_by: string, sort: array{field: string, direction: 'asc'|'desc'}, fields: list<string>, show_sub_items: bool, hide_empty?: true, hidden_groups?: non-empty-list<string>}
+     * @return array{group_by: string, sort: array{field: string, direction: 'asc'|'desc'}, fields: list<string>, show_sub_items: bool, hide_empty?: true, hidden_groups?: non-empty-list<string>, show_deferred?: true}
      */
     public function toArray(): array
     {
@@ -37,6 +39,7 @@ final readonly class Display
             'show_sub_items' => $this->showSubItems,
             ...($this->hideEmpty ? ['hide_empty' => true] : []),
             ...($this->hiddenGroups !== [] ? ['hidden_groups' => $this->hiddenGroups] : []),
+            ...($this->showDeferred ? ['show_deferred' => true] : []),
         ];
     }
 }

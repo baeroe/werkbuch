@@ -67,6 +67,15 @@ it('keeps the hidden columns of a board and takes its own answer back unchanged 
         ->assertJsonPath('errors', ['display.hidden_groups' => [__('field.display.too_many_hidden', ['max' => 100])]]);
 });
 
+it('keeps showing deferred items in a view and takes its own answer back unchanged (WEBU-141)', function () use ($input) {
+    $this->actingAs(User::factory()->create());
+    $data = $this->postJson('/api/v1/views', $input(['display' => [...$input()['display'], 'show_deferred' => true]]))->assertCreated()
+        ->assertJsonPath('data.display.show_deferred', true)->json('data');
+
+    $this->putJson("/api/v1/views/{$data['id']}", $data)->assertOk()->assertJsonPath('data', $data);
+    expect(eventsOf(EventType::ViewUpdated)->count())->toBe(0);
+});
+
 it('answers the fields of an invalid view as 422', function () use ($input) {
     $this->actingAs(User::factory()->create())
         ->postJson('/api/v1/views', $input(['name' => '', 'filter' => ['version' => 2, 'conditions' => []]]))
