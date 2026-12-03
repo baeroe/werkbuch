@@ -85,8 +85,8 @@ final class WorkItemsTool extends ReadTool
             ),
             new McpAction(
                 name: 'get',
-                summary: 'One item; `include` embeds more.',
-                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new WorkItemResource(GetWorkItem::run($actor, self::item($args), self::includes($args)))),
+                summary: 'One item; `include` embeds more. The items of `relations` come lean (without description and rich text values); `get` of one reads it whole.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new WorkItemResource(self::leanRelations(GetWorkItem::run($actor, self::item($args), self::includes($args))))),
                 parameters: [...$item, 'include' => [...$include['schema'], 'description' => $include['description']]],
                 required: ['item'],
                 twin: 'GET work-items/{item}',
@@ -113,6 +113,21 @@ final class WorkItemsTool extends ReadTool
     private static function item(McpArguments $args): WorkItem
     {
         return References::item($args->reference('item'));
+    }
+
+    /**
+     * The items at the other end of the relations lean over MCP (WEBU-108): without description and rich text values,
+     * which made most of an answer; `get` of such an item reads it whole. REST and the tool `relations` stay full.
+     */
+    private static function leanRelations(WorkItem $item): WorkItem
+    {
+        foreach ($item->relation_entries as $entry) {
+            if ($entry['other'] !== null) {
+                $entry['other']->lean = true;
+            }
+        }
+
+        return $item;
     }
 
     /**
