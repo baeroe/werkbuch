@@ -209,7 +209,8 @@ final class SyncReleaseTickets
         $name = $plan['kind'] === 'release' && $plan['name'] === null ? now($organization->timezone)->toDateString() : $plan['name'];
 
         if ($plan['kind'] === 'release' || $plan['kind'] === 'retag') {
-            $ticket = $plan['kind'] === 'retag' ? WorkItem::query()->find($last) : $open;
+            // a release without items closes nothing, the open ticket stays open (spec 4.3)
+            $ticket = $plan['kind'] === 'retag' ? WorkItem::query()->find($last) : ($plan['released'] === [] ? null : $open);
             $previous = $plan['kind'] === 'release' ? $repo->released_sha : $previous;
             $last = null;
 

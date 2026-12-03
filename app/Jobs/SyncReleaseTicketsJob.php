@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Actions\Releases\SyncReleaseTickets;
 use App\Support\Actor;
+use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -17,7 +18,11 @@ final class SyncReleaseTicketsJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 10;
+    /** Waiting behind another sync of the project counts as an attempt: a time, not a number, ends the retries. */
+    public function retryUntil(): DateTimeInterface
+    {
+        return now()->addHours(6);
+    }
 
     /** @var list<int> */
     public array $backoff = [30, 120, 300, 900];

@@ -414,3 +414,20 @@ it('leaves the relations of an archived release as they are when its tag moves',
     expect(($this->contents)(($this->last)()))->toBe([$a->key])
         ->and(ProjectRepository::query()->sole()->release_error)->toBeNull();
 });
+
+it('keeps the open ticket open for a release without items before its items', function () {
+    $x = ($this->item)('X');
+    ($this->enable)(['mode' => 'tags']);
+    $bump = $this->github->commit('chore: bump version');
+    $this->github->commit("feat: {$x->key}");
+    ($this->push)('refs/heads/main');
+    $open = ($this->open)();
+
+    ($this->tag)('v1.0.0', $bump);
+
+    expect(($this->open)()->id)->toBe($open->id)
+        ->and($open->fresh()->title)->toBe($this->next)
+        ->and(($this->contents)($open))->toBe([$x->key])
+        ->and(ReleaseTicket::query()->count())->toBe(1)
+        ->and(ProjectRepository::query()->sole()->only(['released_name', 'release_last_item_id']))->toBe(['released_name' => 'v1.0.0', 'release_last_item_id' => null]);
+});
