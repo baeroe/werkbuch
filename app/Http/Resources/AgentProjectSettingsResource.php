@@ -34,6 +34,7 @@ final class AgentProjectSettingsResource extends JsonResource
             'efforts' => (object) ($settings->efforts ?? []),
             'max_corrections' => $settings->max_corrections,
             'max_conflicts' => $settings->max_conflicts,
+            'fresh_correction_session' => $settings->fresh_correction_session,
             'review_person_prs' => $settings->review_person_prs,
             'comment_on_pr' => $settings->comment_on_pr,
             'merge_method' => $settings->merge_method,

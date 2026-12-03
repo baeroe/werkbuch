@@ -2757,6 +2757,8 @@
     "settings.project.agents.comment_on_pr.title": "Kommentar am PR",
     "settings.project.agents.efforts.hint": "Nur für Agenten mit Claude Code. Es gewinnt der erste, der passt: ein Label des Items mit Effort, dann der Auftragstyp hier, dann die Einstellungen des Bots.",
     "settings.project.agents.efforts.per_type": "Effort je Auftragstyp",
+    "settings.project.agents.fresh_correction_session.text": "Eine Korrektur startet ohne die Sitzung des Strangs und liest zuerst den Diff des Branches. Konflikte und Kommentare setzen die neueste Sitzung fort. Aus: jeder Auftrag setzt die Sitzung fort.",
+    "settings.project.agents.fresh_correction_session.title": "Neue Sitzung für Korrekturen",
     "settings.project.agents.github_off.admin": "Verbinde zuerst GitHub unter :link.",
     "settings.project.agents.github_off.link": "Einstellungen → GitHub",
     "settings.project.agents.github_off.reader": "Eine Org-Admin verbindet GitHub in den Einstellungen der Organisation.",

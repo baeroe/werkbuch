@@ -95,6 +95,7 @@ interface Fields {
   teardown_command: string;
   max_corrections: string;
   max_conflicts: string;
+  fresh_correction_session: boolean;
   models: Record<RunType, string | null>;
   efforts: Record<RunType, string | null>;
   instructions: string;
@@ -115,6 +116,7 @@ const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents): Fiel
   teardown_command: settings.teardown_command ?? '',
   max_corrections: String(settings.max_corrections),
   max_conflicts: String(settings.max_conflicts),
+  fresh_correction_session: settings.fresh_correction_session,
   models: Object.fromEntries(RUN_TYPES.map((type) => [type, settings.models[type] ?? null])) as Record<RunType, string | null>,
   efforts: Object.fromEntries(RUN_TYPES.map((type) => [type, settings.efforts?.[type] ?? null])) as Record<RunType, string | null>,
   instructions: settings.instructions ?? '',
@@ -364,6 +366,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
               efforts: Object.fromEntries(RUN_TYPES.flatMap((type) => (value.efforts[type] ? [[type, value.efforts[type]]] : []))),
               max_corrections: brakes.max_corrections!,
               max_conflicts: brakes.max_conflicts!,
+              fresh_correction_session: value.fresh_correction_session,
               review_person_prs: value.review_person_prs,
               comment_on_pr: value.comment_on_pr,
               merge_method: value.merge_method,
@@ -648,6 +651,13 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
             />
           ))}
         </div>
+        <SwitchRow
+          title={t('settings.project.agents.fresh_correction_session.title')}
+          text={t('settings.project.agents.fresh_correction_session.text')}
+          checked={value.fresh_correction_session}
+          readOnly={!canManage}
+          onChange={(fresh_correction_session) => edit({ fresh_correction_session })}
+        />
       </SettingsCard>
 
       <SettingsCard title={t('settings.project.agents.models.title')} description={t('settings.project.agents.models.description')}>
@@ -715,7 +725,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
 }
 
 /** The fields of `PUT …/agents` a 422 is shown at. */
-const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'];
+const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'];
 
 export function Agents({ project, canManage, readOnlyReason }: ProjectSectionProps) {
   const link = useProjectRepository(project.id);

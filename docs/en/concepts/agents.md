@@ -39,7 +39,7 @@ Bot assigned ─► implement (In progress)
 2. **Pull request:** the agent works in a worktree on the branch `agent/<KEY>-<slug>`, tests, commits, pushes and opens a pull request with `Fixes <KEY>`. werkbuch links it and moves the item to **In review**. If an earlier strand of the item already used that name (a closed pull request, then a new assignment), the new strand gets `-2`, `-3` … so the old worktree does not hold it; names made by hand or left on the remote are not checked.
 3. **CI:** werkbuch hears the checks of the head commit. Green means every check run, every workflow run of GitHub Actions and every commit status of that commit is done and none failed; red as soon as one fails, even while others still run. A repo without any check counts as green when GitHub has none for the commit two minutes after the push.
 4. **Review:** on green CI the review agent of the project reviews the pull request, always with a fresh session and without the context of the implementation; without a review agent, the bot of the strand reviews it itself. Once per head commit; a new push makes a running review void.
-5. **Correction:** red CI or findings in the review move the item to **Correction** and start a **correction** on the same strand, continuing its session. werkbuch names the failed checks with links; the agent reads their logs itself. Then CI and review run again.
+5. **Correction:** red CI or findings in the review move the item to **Correction** and start a **correction** on the same strand, continuing its session (or with a new session, see [Brakes](#brakes)). werkbuch names the failed checks with links; the agent reads their logs itself. Then CI and review run again.
 6. **Merge:** with a review without findings and green CI on the same head commit, and a mergeable pull request, werkbuch merges with the merge method of the project and deletes the branch. The item goes to **Merged**. The verdict of the review stands as a comment at the pull request (the app cannot approve its own pull request).
 
 Done comes only after the merge: done sets the resolution, closes a parent epic through [automations](/en/concepts/automations) and starts the clock of auto-archive.
@@ -67,6 +67,8 @@ In a project without a repo, an implement run works in a folder of its own and e
 ## Brakes
 
 So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 corrections** and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Correction** and is assigned to the responsible person of the bot, with a comment naming the last finding. The same happens when a run ends without any change.
+
+**New session for corrections** (off by default): a correction then starts without the session of the strand and first reads the diff of its branch against the base. Conflicts and answers still continue the session, and from then on they continue the one the correction started. This can save tokens when a session has grown long.
 
 ## When a run fails
 
