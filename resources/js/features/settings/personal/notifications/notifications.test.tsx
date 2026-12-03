@@ -152,6 +152,7 @@ describe('Notifications', () => {
       'Statuswechsel',
       'Sonstige Änderungen',
       'Fällig oder überfällig',
+      'Zurückstellung beendet',
       'Neues Item im Projekt',
       'Vorlage fehlgeschlagen',
       'Webhook abgeschaltet',
@@ -161,7 +162,7 @@ describe('Notifications', () => {
 
     // the inbox for everything, mail for five
     for (const label of ['Zugewiesen', 'Erwähnt', 'Neuer Kommentar', 'Fällig oder überfällig', 'Eigenmächtiger Merge']) expect(checked(label, 'E-Mail')).toBe(true);
-    for (const label of ['Statuswechsel', 'Sonstige Änderungen', 'Neues Item im Projekt', 'Vorlage fehlgeschlagen', 'Webhook abgeschaltet']) {
+    for (const label of ['Statuswechsel', 'Sonstige Änderungen', 'Zurückstellung beendet', 'Neues Item im Projekt', 'Vorlage fehlgeschlagen', 'Webhook abgeschaltet']) {
       expect(checked(label, 'E-Mail')).toBe(false);
     }
     expect(rows.every((row) => checked(row.firstElementChild!.textContent!, 'In-App'))).toBe(true);
@@ -174,7 +175,7 @@ describe('Notifications', () => {
     await screen.findByRole('table');
     expect(screen.queryByRole('checkbox', { name: 'Webhook abgeschaltet, In-App' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Eigenmächtiger Merge, In-App' })).toBeNull();
-    expect(screen.getAllByRole('rowheader')).toHaveLength(8);
+    expect(screen.getAllByRole('rowheader')).toHaveLength(9);
   });
 
   it('says when the matrix could not be loaded and loads it again', async () => {

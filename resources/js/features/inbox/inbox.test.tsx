@@ -283,6 +283,7 @@ describe('the inbox', () => {
       }),
       makeNotification({ id: 'n_fields', event: 'item_changed', actor_id: 'u_lene', data: { fields: ['title', `values.${customer.key}`] }, created_at: '2026-10-28T06:57:00.000Z' }),
       makeNotification({ id: 'n_created', event: 'item_created', actor_id: 'u_gone', created_at: '2026-10-28T06:56:00.000Z' }),
+      makeNotification({ id: 'n_back', event: 'deferral_ended', actor_id: null, data: { deferred_until: '2026-10-28' }, created_at: '2026-10-28T06:55:00.000Z' }),
     ];
     renderInbox();
 
@@ -294,6 +295,8 @@ describe('the inbox', () => {
     expect(screen.getByRole('link', { name: new RegExp(`Lene Vogt hat Titel und ${customer.label} geändert`) })).toBeTruthy();
     // an account the list does not know
     expect(screen.getByRole('link', { name: /Jemand hat das Item angelegt/ })).toBeTruthy();
+    // a deferral that ended (WEBU-141): werkbuch brings the item back
+    expect(screen.getByRole('link', { name: /werkbuch hat es zurückgeholt: die Zurückstellung ist zu Ende/ })).toBeTruthy();
   });
 
   it('keeps the inbox for a kind it does not know yet and a reminder without its day (T16-M5)', async () => {

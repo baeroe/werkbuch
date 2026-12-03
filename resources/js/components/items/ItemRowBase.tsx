@@ -35,6 +35,7 @@ import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { t, type TranslationKey } from '@/lib/i18n';
 import type { ListedItem } from '@/types';
 import { BlockedHint } from './BlockedHint';
+import { DeferredMark } from './DeferredMark';
 import { ItemKey } from './ItemKey';
 import { ItemLink, linkFocusRing } from './ItemLink';
 import { listItemName } from './names';
@@ -188,6 +189,7 @@ export function ItemRowBase({ item, depth, fields, onOpen, onPeek, lead, selecte
             {t('items.row.archived')}
           </span>
         )}
+        <DeferredMark item={item} className={cx(chip, 'text-muted')} />
         {chips}
         {fields.includes('assignee') && <AssigneePicker item={item} tabIndex={-1} look="avatar" />}
       </span>

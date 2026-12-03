@@ -22,6 +22,7 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { editReasonOf } from '@/components/fields/itemData';
 import { TypeGlyph } from '@/components/fields/TypeGlyph';
+import { DeferredMark } from '@/components/items/DeferredMark';
 import { ItemKey } from '@/components/items/ItemKey';
 import { ItemLink } from '@/components/items/ItemLink';
 import { Button } from '@/components/ui/Button';
@@ -456,6 +457,7 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
               {showKey ? <ItemKey value={item.key} className="shrink-0 text-sm text-muted" /> : <span className="sr-only">{item.key} </span>}
               <span className={cx('min-w-0 truncate', type?.is_epic && 'font-medium', item.archived_at && 'text-muted')}>{item.title}</span>
             </ItemLink>
+            <DeferredMark item={item} className="text-sm text-muted" />
           </div>
         </td>
         {columns.map((entry, index) => {

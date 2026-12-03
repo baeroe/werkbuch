@@ -22,7 +22,7 @@ use Tests\Support\RichTextFixtures as F;
 /** The shape of `WorkItem` in resources/js/types.ts plus what the server adds (Task 5). */
 const WORK_ITEM_SHAPE = [
     'id', 'project_id', 'number', 'key', 'type_id', 'title', 'description', 'description_json', 'description_version',
-    'state_id', 'resolution_id', 'assignee_id', 'priority', 'label_ids', 'start_date', 'due_date', 'parent_id', 'parent',
+    'state_id', 'resolution_id', 'assignee_id', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'parent_id', 'parent',
     'rank', 'values', 'values_markdown', 'created_by', 'created_at', 'updated_at', 'started_at', 'closed_at', 'archived_at',
     'template_id', 'children_progress', 'blocked', 'blocking', 'subscribed',
 ];

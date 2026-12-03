@@ -168,6 +168,12 @@ export function fieldPhrase(field: string, change: { old: unknown; new: unknown 
         { set: 'items.activity.field.due_date.set', changed: 'items.activity.field.due_date.moved', removed: 'items.activity.field.due_date.removed' },
         (day) => formatDay(String(day)),
       );
+    case 'deferred_until':
+      return setChangedRemoved(
+        change,
+        { set: 'items.activity.field.deferred_until.set', changed: 'items.activity.field.deferred_until.moved', removed: 'items.activity.field.deferred_until.removed' },
+        (day) => formatDay(String(day)),
+      );
     case 'parent_id':
       if (isEmpty(change.old)) return tx('items.activity.field.parent.set', { new: <ItemRef id={String(change.new)} detail={ctx.detail} /> });
       if (isEmpty(change.new)) return tx('items.activity.field.parent.removed', { old: <ItemRef id={String(change.old)} detail={ctx.detail} /> });
@@ -200,6 +206,7 @@ export const FIELD_ORDER = [
   'label_ids',
   'start_date',
   'due_date',
+  'deferred_until',
   'parent_id',
   'type_id',
   'description',

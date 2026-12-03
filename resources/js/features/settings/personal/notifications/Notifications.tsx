@@ -33,6 +33,7 @@ const EVENT_TEXT: Record<NotificationEvent, { label: TranslationKey; hint: Trans
   state_changed: { label: 'settings.notifications.event.state_changed.label', hint: 'settings.notifications.event.state_changed.hint' },
   item_changed: { label: 'settings.notifications.event.item_changed.label', hint: 'settings.notifications.event.item_changed.hint' },
   due: { label: 'settings.notifications.event.due.label', hint: 'settings.notifications.event.due.hint' },
+  deferral_ended: { label: 'settings.notifications.event.deferral_ended.label', hint: 'settings.notifications.event.deferral_ended.hint' },
   item_created: { label: 'settings.notifications.event.item_created.label', hint: 'settings.notifications.event.item_created.hint' },
   template_run_failed: { label: 'settings.notifications.event.template_run_failed.label', hint: 'settings.notifications.event.template_run_failed.hint' },
   webhook_disabled: { label: 'settings.notifications.event.webhook_disabled.label', hint: 'settings.notifications.event.webhook_disabled.hint' },
