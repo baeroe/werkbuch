@@ -263,7 +263,18 @@ func TestFailedRun(t *testing.T) {
 	if _, status := w.execute(run); status != protocol.Failed {
 		t.Fatal(status)
 	}
-	if res := w.fake.State(run.ID).Result; !strings.Contains(*res.Error, "the tests do not pass") || *res.SessionID != "sess-new" {
+	if res := w.fake.State(run.ID).Result; !strings.Contains(*res.Error, "the tests do not pass") || *res.SessionID != "sess-new" || *res.ErrorKind != protocol.Permanent || res.RetryAfter != nil {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestTransientFailure(t *testing.T) {
+	w := newWorld(t)
+	run := w.run("01transient", protocol.Task, "transient")
+	if _, status := w.execute(run); status != protocol.Failed {
+		t.Fatal(status)
+	}
+	if res := w.fake.State(run.ID).Result; !strings.Contains(*res.Error, "529 Overloaded") || *res.ErrorKind != protocol.Transient || *res.SessionID != "sess-new" {
 		t.Fatalf("%+v", res)
 	}
 }

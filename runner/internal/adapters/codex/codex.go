@@ -8,6 +8,7 @@ package codex
 import (
 	"encoding/json"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -144,9 +145,46 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 			msg = l.Error.Message
 		}
 		s.out.IsError, s.out.Error = true, msg
+		s.out.Transient, s.out.RetryAfter = Classify(msg, time.Now())
 		return []protocol.Event{ev(protocol.KindError, msg)}
 	}
 	return nil
+}
+
+var (
+	transient = regexp.MustCompile(`(?i)hit your usage limit|last status: (429|5\d\d)|unexpected status (429|5\d\d)|high demand|stream disconnected|error sending request|connection (failed|reset|refused)|timed out`)
+	// Codex names the reset of its usage limit in local time: `3:04 PM` today, else `Dec 2nd, 2026 3:04 PM`
+	tryAgain = regexp.MustCompile(`try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th), (\d{4}) )?(\d{1,2}):(\d{2}) ([AP]M)`)
+)
+
+// Classify says whether the error of a run may pass by itself (WEBU-96, fixtures in testdata): the usage limit (with
+// the time it resets), a 429 or 5xx Codex gave up on, high demand, a lost connection. Anything else (unknown model, no
+// login, another 4xx) is permanent.
+func Classify(msg string, now time.Time) (bool, *time.Time) {
+	if !transient.MatchString(msg) {
+		return false, nil
+	}
+	m := tryAgain.FindStringSubmatch(msg)
+	if m == nil {
+		return true, nil
+	}
+	clock := m[4] + ":" + m[5] + " " + m[6]
+	if m[1] != "" {
+		at, err := time.ParseInLocation("Jan 2 2006 3:04 PM", m[1]+" "+m[2]+" "+m[3]+" "+clock, now.Location())
+		if err != nil {
+			return true, nil
+		}
+		return true, &at
+	}
+	t, err := time.ParseInLocation("3:04 PM", clock, now.Location())
+	if err != nil {
+		return true, nil
+	}
+	at := time.Date(now.Year(), now.Month(), now.Day(), t.Hour(), t.Minute(), 0, 0, now.Location())
+	if at.Before(now) {
+		at = at.AddDate(0, 0, 1)
+	}
+	return true, &at
 }
 
 // Done is false: Codex ends its run itself (no background tasks wake its session).
