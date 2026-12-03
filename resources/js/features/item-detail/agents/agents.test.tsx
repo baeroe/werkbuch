@@ -252,7 +252,7 @@ describe('a run in the activity', () => {
   it('shows what a finished run reported: commit, verdict, tokens, summary, and an empty or failed log', async () => {
     runs = [
       makeRun({ id: 'run_1', result: { commit: 'a41c9e2d0b7f', summary: 'PR #214 geöffnet.' }, usage: { input: 412300, output: 18900 }, model_source: 'project', events_dropped: 3 }),
-      makeRun({ id: 'run_2', type: 'review', result: { verdict: 'approve' }, model_source: 'default', created_at: minutesAgo(15) }),
+      makeRun({ id: 'run_2', type: 'review', result: { verdict: 'approve' }, usage: { input: 2000, output: 10, cache_read: 1950 }, model_source: 'default', created_at: minutesAgo(15) }),
       makeRun({ id: 'run_3', type: 'review', result: { verdict: 'changes' }, model_source: 'label', model_label_id: 'lb_gone', created_at: minutesAgo(14), runner_online: false, runner_last_seen_at: null }),
       makeRun({ id: 'run_4', type: 'comment', status: 'queued', runner_id: null, runner_name: null, started_at: null, finished_at: null, created_at: minutesAgo(1) }),
     ];
@@ -272,6 +272,8 @@ describe('a run in the activity', () => {
     // newest first: the later review stands above the earlier one
     const [changes, approve] = await screen.findAllByRole('article', { name: 'Auftrag „Review“ von Kira' });
     expect(within(approve).getByText('Ohne Befunde')).toBeTruthy();
+    // a newer runner tells the cache apart: its share of the input, a missing part as 0
+    expect(within(approve).getByText('2.000 ein (97,5 % Cache-Lesen, 0 % Cache-Schreiben), 10 aus')).toBeTruthy();
     expect(within(approve).getByText('Standard')).toBeTruthy();
     await userEvent.click(within(approve).getByRole('button', { name: 'Protokoll' }));
     expect(await within(approve).findByText('Noch keine Zeile.')).toBeTruthy();
