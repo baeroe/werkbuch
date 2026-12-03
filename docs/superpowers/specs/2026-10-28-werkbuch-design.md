@@ -2,7 +2,10 @@
 
 Stand: 2026-11-08 · Status: freigegeben (die Änderungen vom 2026-10-31, vom 2026-11-02 (Phasen 5 und 6), vom 2026-11-03 (Phase 7), vom 2026-11-04 (Phasen 8 und 9), vom 2026-11-05 (Phase 10), vom 2026-11-06 (Phasen 11 und 12), vom 2026-11-07 (Phasen 13 und 14) und vom 2026-11-07 und 2026-11-08 (Phase 15) warten auf Rafaels Bestätigung, außer der bestätigten Status-Zuordnung aus Phase 4)
 
+> **Änderungen vom 2026-12-03 (WEBU-141):** Ein Work Item (4.8) lässt sich bis zu einem Tag zurückstellen (`deferred_until`): es bleibt in seinem Status, fehlt bis dahin in jeder Liste (4.11) samt ihren Zahlen und ist ab dem Tag (Kalender der Organisation) allein durch das Datum wieder da. Dialog mit „Bis“ und optionalem Grund (wird ein Kommentar), am Item „Zurückgestellt bis …“ mit „Ändern“ und „Aufheben“. Listen sagen „:count zurückgestellt“, „Anzeige → Zurückgestellte zeigen“ (`show_deferred` der Darstellung) blendet sie ein; Suche, Link, Relationen und Kinder zeigen sie immer. Am Stichtag um 08:00 erfährt es einmal der Assignee, ohne ihn oder bei einem Bot wer das Item anlegte (neue Benachrichtigung „Zurückstellung beendet“, 4.14, Inbox an, Mail aus); der Lauf leert das Feld. Solange zurückgestellt: kein Auto-Close (4.13), keine Due-Erinnerung. Schließen und Archivieren beenden es ohne Nachricht. „Kein Snooze“ der Inbox (4.14) bleibt: zurückgestellt wird das Item, nicht die Benachrichtigung (A817).
+
 > **Änderungen vom 2026-12-03 (Release-Tickets, WEBU-100):** Von Rafael freigegeben am 2026-12-03. Eigene Spec: `docs/superpowers/specs/2026-12-03-release-tickets-design.md`. Je Projekt mit Repo zuschaltbar (Tags mit Mustern oder ein Release-Branch): werkbuch führt ein offenes Release-Ticket (Standard-Typ, Label „Release“), das über `relates` alle gemergten, noch nicht releasten Tickets nennt, und schließt es beim Release ab. Einstellung an `PUT projects/{project}/repository` (`release`), Entscheidungen ab A815.
+
 > **Änderungen vom 2026-12-03 (WEBU-140):** Im Board (4.11) blendet man einzelne Spalten aus, etwa „Backlog“, ohne die Items aus der Liste zu filtern: das Auge im Kopf der Spalte, zurück über „Ausgeblendet“ am rechten Ende des Boards (Name und Zahl jeder ausgeblendeten Spalte). Eine ausgeblendete Spalte lädt nichts, nimmt keine Karte und die Tasten überspringen sie; die Zahl der Liste zählt ihre Items weiter. Teil der Darstellung als `hidden_groups` (Schlüssel der Gruppen): eingebaute Listen und Projekte merken es je Person im Browser, eine View speichert es für alle. Eine andere Gruppierung zeigt wieder alle Spalten (A813).
 
 > **Änderungen vom 2026-12-01 (WEBU-98):** Eine Vorlage (4.12) kann den Status nennen, in dem ihr Item beginnt (`payload.state_id`, ohne ihn der Startstatus des Workflows): ein Zug vom Startstatus aus wie beim Anlegen, ein verbotener lässt den Lauf scheitern. Mit dem Agenten-Schritt `ready` und einem Bot als Assignee beginnt der Bot das Item sofort; wiederkehrende Agenten-Aufgaben laufen so von selbst (A809).
@@ -690,7 +693,7 @@ Automatisierungen sind pro Projekt schaltbar, mit Parametern. Sie handeln als St
 - gruppiert nach Item, gelesen/ungelesen, alle als gelesen markieren, löschen, Filter „ungelesen“ und „Erwähnungen“
 - Öffnen markiert als gelesen; „Als ungelesen markieren“ führt zurück (Vorgabe, 2026-10-29)
 - das Badge aktualisiert sich live
-- kein Snooze (Spec)
+- kein Snooze (Spec); das Zurückstellen eines Items (Änderungen vom 2026-12-03, WEBU-141) ist kein Snooze der Inbox
 
 **Mail** (abgestimmt):
 - Ereignisse werden pro Person und Item 5 Minuten gesammelt und dann als eine Mail verschickt (Spec: 5 Minuten, per Env änderbar)

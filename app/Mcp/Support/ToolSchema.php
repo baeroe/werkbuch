@@ -64,7 +64,7 @@ final class ToolSchema
 
         $bodies = self::bodies($actions);
         if ($bodies !== []) {
-            $properties['input'] = ['type' => 'object', 'description' => 'The JSON body of the REST twin of the action.', 'anyOf' => $bodies];
+            $properties['input'] = ['type' => 'object', 'description' => 'The JSON body of the REST twin.', 'anyOf' => $bodies];
         }
 
         $schema = ['type' => 'object', 'properties' => $properties === [] ? new stdClass : $properties];
@@ -139,7 +139,7 @@ final class ToolSchema
         $arguments['per_page']['default'] = McpAction::PER_PAGE;
 
         return $filters === [] ? $arguments : [
-            'filter' => ['type' => 'object', 'description' => 'Only rows that match every filter given; a list takes any of its values, an empty value is no condition.', 'properties' => $filters],
+            'filter' => ['type' => 'object', 'description' => 'Rows matching every filter; a list is any of its values, an empty value is no condition.', 'properties' => $filters],
             ...$arguments,
         ];
     }

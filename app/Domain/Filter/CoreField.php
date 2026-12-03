@@ -19,6 +19,8 @@ enum CoreField: string
     case Label = 'label';
     case StartDate = 'start_date';
     case DueDate = 'due_date';
+    /** The day a deferred item is back in the lists (WEBU-141). */
+    case DeferredUntil = 'deferred_until';
     case CreatedAt = 'created_at';
     case UpdatedAt = 'updated_at';
     case ClosedAt = 'closed_at';
@@ -38,7 +40,7 @@ enum CoreField: string
             self::Project, self::Type, self::State, self::Assignee, self::CreatedBy, self::Parent => FieldKind::Id,
             self::StateCategory, self::Priority => FieldKind::Enum,
             self::Label => FieldKind::List,
-            self::StartDate, self::DueDate => FieldKind::Date,
+            self::StartDate, self::DueDate, self::DeferredUntil => FieldKind::Date,
             self::CreatedAt, self::UpdatedAt, self::ClosedAt => FieldKind::Stamp,
             self::HasChildren, self::Blocked, self::Blocking, self::Archived, self::Epic, self::Subscribed => FieldKind::Flag,
             self::Title => FieldKind::Text,
@@ -49,7 +51,7 @@ enum CoreField: string
     public function nullable(): bool
     {
         return match ($this) {
-            self::Assignee, self::Parent, self::Label, self::StartDate, self::DueDate, self::ClosedAt => true,
+            self::Assignee, self::Parent, self::Label, self::StartDate, self::DueDate, self::DeferredUntil, self::ClosedAt => true,
             default => false,
         };
     }

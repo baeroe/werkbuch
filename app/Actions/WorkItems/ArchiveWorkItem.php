@@ -71,10 +71,14 @@ final class ArchiveWorkItem
         $now = $locked->freshTimestamp();
         $locked->archived_at = $now;
         $locked->updated_at = $now;
+        // archiving ends a deferral without a notification (WEBU-141)
+        $deferred = $locked->deferred_until?->format('Y-m-d');
+        $locked->setAttribute('deferred_until', null);
         $locked->save();
 
         EventRecorder::record(EventType::WorkItemArchived, $actor, $locked, $locked->project, [
             'archived_at' => ['old' => null, 'new' => $locked->archived_at->toJSON()],
+            ...($deferred === null ? [] : ['deferred_until' => ['old' => $deferred, 'new' => null]]),
         ]);
 
         return true;

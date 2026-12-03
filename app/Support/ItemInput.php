@@ -17,6 +17,7 @@ use App\Models\WorkItem;
 use App\Models\WorkItemType;
 use App\RichText\Document;
 use App\RichText\RichTextInput;
+use App\Views\Calendar;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -170,7 +171,7 @@ final class ItemInput
      *
      * @param  array<array-key, mixed>  $input  as documents() answers it
      * @param  array<string, list<string>>  $refused  the field errors of documents()
-     * @return array{title?: string, description?: ?Document, priority?: Priority, label_ids?: list<string>, start_date?: ?string, due_date?: ?string, assignee_id?: ?string, parent?: ?WorkItem, values?: array<string, mixed>, rank?: string, base_description_version?: ?int}
+     * @return array{title?: string, description?: ?Document, priority?: Priority, label_ids?: list<string>, start_date?: ?string, due_date?: ?string, deferred_until?: ?string, assignee_id?: ?string, parent?: ?WorkItem, values?: array<string, mixed>, rank?: string, base_description_version?: ?int}
      *
      * @throws ValidationException
      */
@@ -217,6 +218,15 @@ final class ItemInput
             if ($sent('due_date')) {
                 $fields['due_date'] = $due;
             }
+        }
+
+        if ($sent('deferred_until')) {
+            $until = self::day($input, 'deferred_until', $fail);
+            // a day after today (the calendar of the organisation, like `today` in a filter); the day it has stays
+            if ($until !== null && $until !== $locked->deferred_until?->format('Y-m-d') && $until <= Calendar::current()->today()) {
+                $fail('deferred_until', __('field.deferred_until.past'));
+            }
+            $fields['deferred_until'] = $until;
         }
 
         if ($sent('assignee_id')) {

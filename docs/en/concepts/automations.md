@@ -40,6 +40,7 @@ Every night, auto-archive archives the items of every project that have been in 
 Every night, auto-close moves the items in Backlog or Unstarted (Todo) that nothing has happened to for the set number of days (1 to 3650) into the first Canceled state of the workflow of their project (in the order of the workflow), and adds a comment as the default bot: "Closed automatically: no activity for 90 days." (in the language of the organization).
 
 - **Activity** is the last change of the item or its last comment, whichever is later. An item with an ongoing discussion is not closed.
+- **A deferred item waits on purpose.** Auto-close passes over an item while it is [deferred](/en/concepts/work-items#deferring). The end of the deferral on its day is a change of the item and counts as activity, so auto-close does not close it the night after.
 - **The transition decides.** When the workflow does not allow the move from the item's state to that Canceled state, auto-close skips the item and leaves no comment.
 - **A Canceled state is needed.** Projects whose workflow has no state of the category Canceled are skipped; org admins can add one to the workflow. Switching a project to another workflow needs nothing else: auto-close takes the first Canceled state of the new one.
 

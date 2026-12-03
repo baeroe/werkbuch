@@ -61,6 +61,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   'state_changed',
   'item_changed',
   'due',
+  'deferral_ended',
   'item_created',
   'template_run_failed',
   'webhook_disabled',

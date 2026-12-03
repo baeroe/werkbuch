@@ -40,6 +40,7 @@ Jede Nacht archiviert Auto-Archiv die Items jedes Projekts, die seit mindestens 
 Jede Nacht zieht Auto-Close die Items in Backlog oder Unstarted (Todo), an denen seit der eingestellten Zahl von Tagen (1 bis 3650) nichts passiert ist, in den ersten Canceled-Status des Workflows ihres Projekts (in der Reihenfolge des Workflows) und schreibt als Standard-Bot einen Kommentar: „Automatisch geschlossen: seit 90 Tagen keine Aktivität.“ (in der Sprache der Organisation).
 
 - **Aktivität** ist die letzte Änderung des Items oder sein letzter Kommentar, je nachdem, was später war. Ein Item mit laufender Diskussion wird nicht geschlossen.
+- **Ein zurückgestelltes Item wartet mit Absicht.** Auto-Close übergeht ein Item, solange es [zurückgestellt](/de/concepts/work-items#zuruckstellen) ist. Das Ende der Zurückstellung an seinem Tag ist eine Änderung des Items und zählt als Aktivität, Auto-Close schließt es also nicht in der Nacht danach.
 - **Der Übergang entscheidet.** Erlaubt der Workflow den Wechsel aus dem Status des Items in diesen Canceled-Status nicht, überspringt Auto-Close das Item und schreibt keinen Kommentar.
 - **Ein Canceled-Status ist nötig.** Projekte, deren Workflow keinen Status der Kategorie Canceled hat, werden übergangen; Org-Admins können dem Workflow einen anlegen. Wechselt ein Projekt den Workflow, braucht es sonst nichts: Auto-Close nimmt den ersten Canceled-Status des neuen.
 

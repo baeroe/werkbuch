@@ -24,7 +24,7 @@ final class GroupWorkItems
     use AsAction;
 
     /** The keys of the body. */
-    public const KEYS = ['view_id', 'filter', 'q', 'sort', 'show_sub_items', 'group_by', 'include_archived'];
+    public const KEYS = ['view_id', 'filter', 'q', 'sort', 'show_sub_items', 'show_deferred', 'group_by', 'include_archived'];
 
     /**
      * @param  array<array-key, mixed>  $input  the body (KEYS)

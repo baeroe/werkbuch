@@ -11,6 +11,7 @@
     "label": ["is", "is_not", "in", "not_in", "is_empty", "is_not_empty", "contains"],
     "start_date": ["is", "before", "after", "between", "is_empty", "is_not_empty"],
     "due_date": ["is", "before", "after", "between", "is_empty", "is_not_empty", "overdue"],
+    "deferred_until": ["is", "before", "after", "between", "is_empty", "is_not_empty"],
     "created_at": ["is", "before", "after", "between"],
     "updated_at": ["is", "before", "after", "between"],
     "closed_at": ["is", "before", "after", "between", "is_empty", "is_not_empty"],

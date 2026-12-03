@@ -28,7 +28,7 @@
  */
 
 import { router, usePage } from '@inertiajs/react';
-import { Archive, Info, SquarePen } from 'lucide-react';
+import { Archive, Hourglass, Info, SquarePen } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ApiError } from '@/api/client';
 import { archiveTargets, useItemCommands, useRemovalDeps } from '@/components/fields/commands';
@@ -46,7 +46,7 @@ import { useAllUsers, useCurrentUser } from '@/hooks/users';
 import { useView } from '@/hooks/views';
 import { ListGoneError } from '@/hooks/workItems';
 import { notifyError } from '@/lib/errors';
-import { t } from '@/lib/i18n';
+import { t, tn } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
 import { undoLabel } from '@/lib/undo';
@@ -331,7 +331,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
         selection={selection}
         items={data.items}
         total={data.total}
-        resultKey={JSON.stringify([sent, state.display.show_sub_items])}
+        resultKey={JSON.stringify([sent, state.display.show_sub_items, state.display.show_deferred])}
         ready={data.current && data.status === 'success'}
         filtered={filtered}
         unsaved={unsaved}
@@ -394,6 +394,20 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
         <Banner tone="info" icon={Archive} title={t('items.screen.archived.title')} className="mt-2">
           {t('items.screen.archived.description', { name: project.name })}
         </Banner>
+      )}
+      {data.deferred > 0 && (
+        // the deferred items past today the list leaves out (WEBU-141): one click shows them
+        <p className="mt-2 px-2">
+          <button
+            type="button"
+            data-show-deferred=""
+            onClick={() => setState({ ...state, display: { ...state.display, show_deferred: true } })}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl text-sm text-muted underline-offset-2 hover:text-ink hover:underline md:min-h-6"
+          >
+            <Hourglass className="size-3.5 shrink-0" aria-hidden="true" />
+            {tn('items.screen.deferred', data.deferred)}
+          </button>
+        </p>
       )}
       {data.fellBack && (
         <p className="mt-2 flex items-start gap-2 px-2 text-sm text-pretty text-muted">

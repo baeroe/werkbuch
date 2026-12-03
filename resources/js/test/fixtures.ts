@@ -301,6 +301,7 @@ export function makeWorkItem(overrides: Partial<WorkItem> = {}): WorkItem {
     label_ids: [],
     start_date: null,
     due_date: null,
+    deferred_until: null,
     parent_id: null,
     parent: null,
     rank: 'a0',

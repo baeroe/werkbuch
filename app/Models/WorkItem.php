@@ -46,6 +46,7 @@ use Laravel\Scout\Searchable;
  * @property Priority $priority
  * @property Carbon|null $start_date
  * @property Carbon|null $due_date
+ * @property Carbon|null $deferred_until the day the item is back in the lists (WEBU-141), null when not deferred
  * @property string|null $parent_id
  * @property string|null $template_id the template it was made from, null once the template is deleted
  * @property string $rank
@@ -66,7 +67,7 @@ use Laravel\Scout\Searchable;
  */
 #[Fillable([
     'project_id', 'number', 'type_id', 'title', 'description', 'description_text', 'description_version', 'state_id',
-    'resolution_id', 'assignee_id', 'priority', 'start_date', 'due_date', 'parent_id', 'template_id', 'rank', 'created_by',
+    'resolution_id', 'assignee_id', 'priority', 'start_date', 'due_date', 'deferred_until', 'parent_id', 'template_id', 'rank', 'created_by',
     'started_at', 'closed_at', 'archived_at',
 ])]
 final class WorkItem extends Model
@@ -524,6 +525,7 @@ final class WorkItem extends Model
             'description_version' => 'int',
             'start_date' => 'date:Y-m-d',
             'due_date' => 'date:Y-m-d',
+            'deferred_until' => 'date:Y-m-d',
             'started_at' => 'datetime',
             'closed_at' => 'datetime',
             'archived_at' => 'datetime',

@@ -12,6 +12,7 @@ werkbuch tells people about the work that concerns them: in the **inbox** of the
 | State change | The watchers of the item | off |
 | Other changes | The watchers of the item: title, description, priority, dates, labels, properties, type, parent item, relations, files, and an assignment to someone else | off |
 | Due or overdue | The person an item is assigned to, every morning (see [Reminders](#reminders)) | on |
+| Deferral ended | Once, on the morning of its day, the person a [deferred item](/en/concepts/work-items#deferring) is assigned to; without an assignee, or when it is a bot, whoever created it | off |
 | New item in the project | Only the lead of the project | off |
 | Template failed | The lead of the project and the author of the template, when a run on the schedule or with **Run now** fails (see [templates](/en/concepts/templates#errors-and-the-log)) | off |
 | Webhook switched off | Every active org admin, when the system switches off a [webhook](/en/webhooks#switched-off-and-on-again) that failed for 24 hours | off |
@@ -23,7 +24,7 @@ Who watches an item is explained under [Work items](/en/concepts/work-items#watc
 - **Whoever stopped watching** an item hears about it only when they are mentioned in it or it is assigned to them.
 - **Never the person who made the change**, not even through mentioning or assigning themselves, nor the person whose move set off an [automation](/en/concepts/automations) or who pressed **Run now** on a template. Never bots, deactivated accounts or accounts that no longer see the project.
 - **One entry per person and change.** When several events meet (you are mentioned in a comment on an item you watch), you get the strongest one: mentioned, then assigned, then comment, state change, other changes, due, new item. When both channels of the strongest one are off for you, the next one counts.
-- **No notification** for archiving, restoring or deleting an item, for watching, reactions, a deleted comment or a change of the manual order. When a workflow change gives items another state, nobody is notified either; the history of the item shows the move. The same goes for the nightly automations (auto-archive, auto-close and its comment, also a parent auto-close closes through "close parent"). [Wiki pages](/en/concepts/wiki) notify nobody, also not a person mentioned in them.
+- **No notification** for archiving, restoring or deleting an item, for watching, reactions, a deleted comment or a change of the manual order, and none for deferring an item or lifting the deferral: the day it ends has a notification of its own. When a workflow change gives items another state, nobody is notified either; the history of the item shows the move. The same goes for the nightly automations (auto-archive, auto-close and its comment, also a parent auto-close closes through "close parent"). [Wiki pages](/en/concepts/wiki) notify nobody, also not a person mentioned in them.
 
 Access is checked three times: when the notification is written, when you read it and when a mail goes out. Whoever loses access to a project sees none of its notifications from then on, also not the old ones; they come back with the access. A notification goes with its item and its project when they are deleted.
 
@@ -60,9 +61,11 @@ An excerpt always comes from the current text: an edited comment shows its new w
 
 ## Reminders
 
-Every morning at 08:00 in your time zone (the one of your profile, else that of the organization), werkbuch reminds you of every item assigned to you whose due date is today (**due**) or earlier (**overdue**), counted in your own calendar. It does so every day as long as the item is open. Closed and archived items and items of archived projects are left out. Each item is a notification in the inbox; the mail sums up all reminders of the day in one mail ("Your due and overdue items").
+Every morning at 08:00 in your time zone (the one of your profile, else that of the organization), werkbuch reminds you of every item assigned to you whose due date is today (**due**) or earlier (**overdue**), counted in your own calendar. It does so every day as long as the item is open. Closed and archived items, [deferred items](/en/concepts/work-items#deferring) and items of archived projects are left out. Each item is a notification in the inbox; the mail sums up all reminders of the day in one mail ("Your due and overdue items").
 
 The scheduler runs the reminders every hour, for everyone for whom it is just 08:00, also in time zones with half hours and on the days the clocks change.
+
+The same run first ends the deferrals whose day has come: from 08:00 of that day in the time zone of the person it tells (its assignee, else whoever created the item), werkbuch empties the field and writes a notification **Deferral ended** once. A run after the server was off makes up for it. Its mail, when you switch it on, joins the reminders of the day.
 
 ## Cleanup
 
@@ -120,7 +123,7 @@ curl -H "Authorization: Bearer <token>" \
 }
 ```
 
-`event` is one of `assigned`, `mentioned`, `comment`, `state_changed`, `item_changed`, `due`, `item_created`, `template_run_failed`, `webhook_disabled`, `merge_guard_detected`. `data` holds only ids and names of fields: `{source, comment_id}` for a mention, `{comment_id}` for a comment, `{from, to}` (the states as they were called) for a state change, `{fields}` for other changes, `{due_date, overdue}` for a reminder, `{template_id, error}` for a failed template (its `item` is `null`), `{webhook_id, name}` for a webhook switched off (without project and item), `{sha, branch, deleted, item_ids}` for an unauthorized merge (without item). `mailed_at` is when the mail with this notification went out, `item` the item in the short form of lists.
+`event` is one of `assigned`, `mentioned`, `comment`, `state_changed`, `item_changed`, `due`, `deferral_ended`, `item_created`, `template_run_failed`, `webhook_disabled`, `merge_guard_detected`. `data` holds only ids and names of fields: `{source, comment_id}` for a mention, `{comment_id}` for a comment, `{from, to}` (the states as they were called) for a state change, `{fields}` for other changes, `{due_date, overdue}` for a reminder, `{deferred_until}` for a deferral that ended, `{template_id, error}` for a failed template (its `item` is `null`), `{webhook_id, name}` for a webhook switched off (without project and item), `{sha, branch, deleted, item_ids}` for an unauthorized merge (without item). `mailed_at` is when the mail with this notification went out, `item` the item in the short form of lists.
 
 Mark a notification as read, or all mentions at once:
 

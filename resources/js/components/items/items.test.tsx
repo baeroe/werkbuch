@@ -436,6 +436,23 @@ describe('rows and cards', () => {
     expect(within(card).queryByRole('progressbar')).toBeNull();
   });
 
+  it('marks an item deferred past today with its day, in rows and on cards, and drops the mark on its day (WEBU-141)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-02T10:00:00.000Z'));
+    const later = { ...web47, deferred_until: '2027-04-01' };
+    const today = { ...web48, deferred_until: '2026-11-02' };
+    renderItems(
+      <>
+        <ItemRowBase item={later} depth={0} fields={[]} />
+        <ItemCard item={later} onOpen={vi.fn()} />
+        <ItemCard item={today} onOpen={vi.fn()} />
+      </>,
+    );
+
+    const marks = document.querySelectorAll('[data-deferred]');
+    expect([...marks].map((mark) => mark.textContent)).toEqual(['Zurückgestellt bis 01.04.2027', 'Zurückgestellt bis 01.04.2027']);
+  });
+
   it('shows dates in the zone of the organisation', async () => {
     // 23:30 UTC on the 27th is the 28th in Berlin and still the 27th in New York
     const late = makeWorkItem({ id: 'wi_web_9', key: 'WEB-9', created_at: '2026-10-27T23:30:00.000Z', updated_at: '2026-10-29T04:30:00.000Z' });

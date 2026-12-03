@@ -235,6 +235,8 @@ export interface WorkItemRecord {
   label_ids: string[];
   start_date: string | null;
   due_date: string | null;
+  /** Deferred until this day (WEBU-141): out of the lists that hide deferred items until then; null when not deferred. */
+  deferred_until: string | null;
   parent_id: string | null;
   /** Fractional-indexing key for the manual order. */
   rank: string;
@@ -404,6 +406,8 @@ export interface Display {
   hide_empty?: boolean;
   /** The keys of the groups a board leaves out as columns (WEBU-140); missing is none, the server stores it only with keys. */
   hidden_groups?: string[];
+  /** Items deferred past today show (WEBU-141); missing is `false`, the server stores it only when set. */
+  show_deferred?: boolean;
 }
 
 /** What a view saves of its display: everything but the layout (WEBU-68). */
@@ -651,6 +655,7 @@ export type NotificationEvent =
   | 'state_changed'
   | 'item_changed'
   | 'due'
+  | 'deferral_ended'
   | 'item_created'
   | 'template_run_failed'
   | 'webhook_disabled'
@@ -676,6 +681,8 @@ export interface NotificationData {
   /** `due`: the due date and whether it was already past on the day of the reminder. */
   due_date?: string;
   overdue?: boolean;
+  /** `deferral_ended` (WEBU-141): the day the item was deferred until. */
+  deferred_until?: string;
   /** `template_run_failed` (phase 10). */
   template_id?: string;
   error?: string;

@@ -305,7 +305,7 @@ it('lets a client send every key the document names', function () use ($bodies, 
 
     $this->patchJson("/api/v1/work-items/{$item['id']}", [
         'title' => 'Fuller', 'description' => 'Other.', 'base_description_version' => $item['description_version'], 'priority' => 'low',
-        'label_ids' => null, 'start_date' => null, 'due_date' => '2026-12-01', 'assignee_id' => null, 'parent_id' => null,
+        'label_ids' => null, 'start_date' => null, 'due_date' => '2026-12-01', 'deferred_until' => '2099-01-01', 'assignee_id' => null, 'parent_id' => null,
         'values' => ['notes_x' => null], 'rank' => 'a5', 'state_id' => $started->id, 'resolution_id' => null,
     ])->assertOk();
     $this->patchJson("/api/v1/work-items/{$item['id']}", ['description_json' => null])->assertOk();
@@ -327,11 +327,11 @@ it('lets a client send every key the document names', function () use ($bodies, 
     ]];
     $this->postJson('/api/v1/work-items/query', [
         'view_id' => null, 'filter' => $filter, 'shorthand' => ['project' => $web->identifier, 'assignee' => 'none', 'archived' => 'false', 'q' => null],
-        'q' => 'Full', 'sort' => ['field' => 'due_date', 'direction' => 'desc'], 'show_sub_items' => true, 'group_by' => 'priority', 'group' => 'high',
+        'q' => 'Full', 'sort' => ['field' => 'due_date', 'direction' => 'desc'], 'show_sub_items' => true, 'show_deferred' => false, 'group_by' => 'priority', 'group' => 'high',
         'include_archived' => 0, 'lean' => '1', 'cursor' => null, 'per_page' => 10,
     ])->assertOk();
     $this->postJson('/api/v1/work-items/groups', [
-        'view_id' => null, 'filter' => $filter, 'q' => null, 'sort' => null, 'show_sub_items' => false, 'group_by' => 'parent', 'include_archived' => true,
+        'view_id' => null, 'filter' => $filter, 'q' => null, 'sort' => null, 'show_sub_items' => false, 'show_deferred' => null, 'group_by' => 'parent', 'include_archived' => true,
     ])->assertOk();
     $this->postJson('/api/v1/work-items/counts', ['filters' => ['open' => ['version' => 1, 'conditions' => []], '0' => $filter], 'include_archived' => false])
         ->assertOk()->assertJsonStructure(['data' => ['open', '0']]);

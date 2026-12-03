@@ -259,6 +259,24 @@ describe('phrases', () => {
     ]);
   });
 
+  it('names a deferral, its new day and its end (WEBU-141)', async () => {
+    renderActivity(() =>
+      historyPage(
+        apart([
+          { deferred_until: { old: null, new: '2026-12-01' } },
+          { deferred_until: { old: '2026-12-01', new: '2027-04-01' } },
+          { deferred_until: { old: '2027-04-01', new: null } },
+        ]),
+      ),
+    );
+    await screen.findByRole('list', { name: 'Verlauf' });
+    expect(await oldestFirst()).toEqual([
+      'Mara Lindqvist hat das Item bis 01.12.2026 zurückgestellt. heute 01:00',
+      'Mara Lindqvist hat die Zurückstellung von 01.12.2026 auf 01.04.2027 verschoben. heute 01:10',
+      'Mara Lindqvist hat die Zurückstellung beendet. heute 01:20',
+    ]);
+  });
+
   it('names a deleted property by its key and what is gone since as such', async () => {
     renderActivity(() =>
       historyPage(

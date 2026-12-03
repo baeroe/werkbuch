@@ -84,6 +84,22 @@ async function onList(page: Page, ...keys: string[]): Promise<void> {
   for (const key of keys) await page.keyboard.press(key);
 }
 
+/** The project of the deferred states (WEBU-141): one item deferred until a day far ahead. */
+let deferredProject: string | null = null;
+
+async function a11yDeferred(page: Page): Promise<{ identifier: string; key: string }> {
+  const project = await createE2eProject(page, e2eName());
+  deferredProject = project.identifier;
+  const { key } = await createItem(page, { project_id: project.id, title: 'Waiting for the budget' });
+  await api(page, 'PATCH', `/api/v1/work-items/${key}`, { deferred_until: '2099-04-01' });
+  return { identifier: project.identifier, key };
+}
+
+async function removeA11yDeferred(page: Page): Promise<void> {
+  if (deferredProject !== null) await removeE2eProject(page, deferredProject);
+  deferredProject = null;
+}
+
 /** A runner of a state (`E2E <variant> <run> a11y <what>`), written into the database; the list is read anew. */
 async function a11yRunner(page: Page, what: string): Promise<{ id: string; name: string }> {
   const runner = createE2eRunnerRow(`a11y ${what}`);
@@ -282,6 +298,56 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       const dialog = page.getByRole('dialog', { name: en('items.create.title') });
       await expect(dialog.getByRole('textbox', { name: new RegExp(`^${en('items.create.title_label')}`) })).toBeFocused();
     },
+  }),
+  state({
+    name: 'defer dialog',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    state: async (page) => {
+      await expect(page.locator('[data-item-title]')).toBeVisible();
+      await expect(page.getByRole('complementary', { name: en('items.detail.fields.label') }).getByRole('combobox', { name: new RegExp(`^${en('items.fields.state.label')}: `) })).toBeVisible();
+      await pressMod(page, 'k');
+      const palette = page.getByRole('dialog', { name: en('palette.title') });
+      await expect(palette.getByRole('combobox', { name: en('palette.input') })).toBeFocused();
+      await page.keyboard.type('Defer');
+      await expect(palette.getByRole('option', { name: new RegExp(`^${en('items.commands.defer')}`) })).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog', { name: en('items.defer.title', { key: 'WEB-47' }) })).toBeVisible();
+    },
+  }),
+  // a deferred item (WEBU-141): its note, the list that leaves it out and says so, and the list that shows it with its mark
+  state({
+    name: 'deferred item',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    state: async (page) => {
+      const { key } = await a11yDeferred(page);
+      await page.goto(`/items/${key}`);
+      await expect(page.locator('[data-deferred-note]')).toBeVisible();
+    },
+    cleanup: (page) => removeA11yDeferred(page),
+  }),
+  state({
+    name: 'list with deferred items left out',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
+    state: async (page) => {
+      const { identifier } = await a11yDeferred(page);
+      await page.goto(`/projects/${identifier}`);
+      await expect(page.locator('[data-show-deferred]')).toBeVisible();
+    },
+    cleanup: (page) => removeA11yDeferred(page),
+  }),
+  state({
+    name: 'list with deferred items shown',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
+    state: async (page) => {
+      const { identifier } = await a11yDeferred(page);
+      await page.goto(`/projects/${identifier}?deferred=1&layout=list`);
+      await expect(page.locator('[data-deferred]').first()).toBeVisible();
+    },
+    cleanup: (page) => removeA11yDeferred(page),
   }),
   state({
     name: 'item with agent runs',

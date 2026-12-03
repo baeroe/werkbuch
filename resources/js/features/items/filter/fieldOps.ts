@@ -55,6 +55,7 @@ export const CORE_FIELD_DEFS: readonly FieldDef[] = [
   core('project', 'items.filter.field.project', 'id', false, 'project'),
   core('due_date', 'items.filter.field.due_date', 'date', true),
   core('start_date', 'items.filter.field.start_date', 'date', true),
+  core('deferred_until', 'items.filter.field.deferred_until', 'date', true),
   core('created_by', 'items.filter.field.created_by', 'id', false, 'person'),
   core('created_at', 'items.filter.field.created_at', 'stamp', false),
   core('updated_at', 'items.filter.field.updated_at', 'stamp', false),

@@ -49,10 +49,10 @@ final class UpdateWorkItem
     public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values'];
 
     /** The keys of the body (the OpenAPI document names them, K15); others are passed over. */
-    public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id'];
+    public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id'];
 
     /**
-     * @param  array<array-key, mixed>  $input  `title`, `description` or `description_json`, `base_description_version`, `priority`, `label_ids`, `start_date`, `due_date`, `parent_id` (ULID or key), `values` (property key → value; only the keys sent), `rank`, `assignee_id`, `state_id` and `resolution_id` (a move, TransitionWorkItem)
+     * @param  array<array-key, mixed>  $input  `title`, `description` or `description_json`, `base_description_version`, `priority`, `label_ids`, `start_date`, `due_date`, `deferred_until` (a day after today, or `null`; WEBU-141), `parent_id` (ULID or key), `values` (property key → value; only the keys sent), `rank`, `assignee_id`, `state_id` and `resolution_id` (a move, TransitionWorkItem)
      *
      * @throws ValidationException
      * @throws Problem
@@ -163,6 +163,10 @@ final class UpdateWorkItem
         if (array_key_exists('due_date', $fields)) {
             $record('due_date', $locked->due_date?->format('Y-m-d'), $fields['due_date']);
             $locked->setAttribute('due_date', $fields['due_date']);
+        }
+        if (array_key_exists('deferred_until', $fields)) {
+            $record('deferred_until', $locked->deferred_until?->format('Y-m-d'), $fields['deferred_until']);
+            $locked->setAttribute('deferred_until', $fields['deferred_until']);
         }
         if (array_key_exists('parent', $fields)) {
             $record('parent_id', $locked->parent_id, $parent?->id);

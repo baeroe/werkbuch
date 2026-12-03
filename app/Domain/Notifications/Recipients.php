@@ -7,7 +7,7 @@ namespace App\Domain\Notifications;
  * - `mentioned`: the people mentioned anew in `work_item.created|updated` and `comment.created|updated`.
  * - `assigned`: only the new assignee of `work_item.assigned` and `work_item.created` (A268).
  * - `comment`, `state_changed`, `item_changed`: the watchers of `comment.created`, `work_item.state_changed`,
- *   `work_item.updated` (with a field other than the rank), `work_item.assigned` (all but the new assignee) and
+ *   `work_item.updated` (with a field other than the rank and the deferral, EventFacts::QUIET_FIELDS), `work_item.assigned` (all but the new assignee) and
  *   `work_item.relation_added|removed`, `work_item.link_added|merged` (a PR linked or merged, WEBU-25).
  * - `item_created`: only the lead, for `work_item.created`.
  * - `template_run_failed`: only the lead and the author of the template, for `template.run_failed` (phase 10).
@@ -46,7 +46,7 @@ final class Recipients
 
         $watchers = self::watchers($facts);
         $assignee = $facts->assignee === null ? [] : [$facts->assignee];
-        $changed = array_values(array_diff($facts->changedFields, ['rank'])) !== [];
+        $changed = array_values(array_diff($facts->changedFields, EventFacts::QUIET_FIELDS)) !== [];
 
         switch ($facts->type) {
             case 'comment.created':

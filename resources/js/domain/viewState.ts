@@ -9,7 +9,8 @@
  *
  * - `filter` is the JSON of the conditions (the filter JSON of the API without its version), `sort` is `field:dir`,
  *   `fields` a comma list, `sub` 1 or 0, `empty` 0 (a board hides its empty columns) or 1, `hidden` the comma list of
- *   the columns a board hides (WEBU-140; `hidden=` is none, so a view that hides some can show them all). Each part is
+ *   the columns a board hides (WEBU-140; `hidden=` is none, so a view that hides some can show them all), `deferred` 1
+ *   (items deferred past today show, WEBU-141) or 0. Each part is
  *   written only when it differs from the base, so a plain link (`/projects/WEB`) is the base itself.
  * - The hidden columns belong to their grouping: an address whose grouping differs from the base and that has no
  *   `hidden` hides none (`applyViewState`), else another grouping would take the keys of the saved one.
@@ -47,7 +48,7 @@ export const GROUP_BYS = ['state', 'category', 'assignee', 'priority', 'type', '
 const OPS: readonly ConditionOp[] = ['is', 'is_not', 'in', 'not_in', 'is_empty', 'is_not_empty', 'before', 'after', 'between', 'contains', 'gt', 'lt', 'overdue'];
 
 /** The search params of the view state; anything else in the URL (e.g. `?create=1`) is left alone. */
-export const VIEW_STATE_PARAMS = ['filter', 'layout', 'group', 'sort', 'fields', 'sub', 'empty', 'hidden'] as const;
+export const VIEW_STATE_PARAMS = ['filter', 'layout', 'group', 'sort', 'fields', 'sub', 'empty', 'hidden', 'deferred'] as const;
 
 /** How long a key of a hidden group may be (`DisplaySchema::MAX_GROUP_KEY`). */
 const MAX_GROUP_KEY = 64;
@@ -102,7 +103,7 @@ const sameHidden = (a: string[] | undefined, b: string[] | undefined) => {
 
 /** Whether two displays show the same; the layout does not count, it is no part of a view (WEBU-68). */
 export function sameDisplay(a: ViewDisplay, b: ViewDisplay): boolean {
-  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty && sameHidden(a.hidden_groups, b.hidden_groups);
+  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty && sameHidden(a.hidden_groups, b.hidden_groups) && !!a.show_deferred === !!b.show_deferred;
 }
 
 /** Whether what is shown differs from the base: the filter or any part of the display. */
@@ -128,6 +129,7 @@ export function encodeViewState(state: ViewStatePatch, base?: ViewState): string
   if (differs('show_sub_items', (a, b) => a === b)) params.set('sub', display.show_sub_items ? '1' : '0');
   if (differs('hide_empty', (a, b) => !!a === !!b)) params.set('empty', display.hide_empty ? '0' : '1');
   if (differs('hidden_groups', sameHidden)) params.set('hidden', display.hidden_groups!.join(','));
+  if (differs('show_deferred', (a, b) => !!a === !!b)) params.set('deferred', display.show_deferred ? '1' : '0');
   return params.toString();
 }
 
@@ -186,6 +188,8 @@ export function decodeViewState(search: string): ViewStatePatch {
   if (empty === '1' || empty === '0') display.hide_empty = empty === '0';
   const hidden = params.get('hidden');
   if (hidden !== null) display.hidden_groups = [...new Set(hidden.split(',').filter((key) => key !== '' && key.length <= MAX_GROUP_KEY))];
+  const deferred = params.get('deferred');
+  if (deferred === '1' || deferred === '0') display.show_deferred = deferred === '1';
 
   if (Object.keys(display).length > 0) patch.display = display;
   return patch;

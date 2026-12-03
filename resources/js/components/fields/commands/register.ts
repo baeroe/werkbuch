@@ -7,12 +7,13 @@
  * command needs still load, its shortcut says so instead of acting, and the palette leaves it out.
  * Several targets (a selection) change together, only when the change is allowed for every one of them (A198): of a
  * mixed selection the palette leaves the command out and its key says why. Type and parent change for one item alone.
+ * "Zurückstellen" and "Zurückstellung aufheben" (WEBU-141) are for one item alone and have no key of their own.
  * `mod+backspace` archives a closed item and deletes any other; several only when it does the same to each of them
  * (`removalVerdict`), never archiving some and deleting the others.
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { Archive, CalendarArrowUp, CalendarClock, CircleDashed, CornerLeftUp, Shapes, Signal, Tag, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
+import { Archive, CalendarArrowUp, CalendarClock, CalendarOff, CircleDashed, CornerLeftUp, Hourglass, Shapes, Signal, Tag, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import { createElement } from 'react';
 import { toast } from '@/components/ui/toast';
 import { registerCommand, type CommandDef, type CommandOption } from '@/lib/commands';
@@ -21,7 +22,8 @@ import { SHORTCUTS, type ShortcutId } from '@/lib/shortcuts/catalog';
 import { registerShortcut } from '@/lib/shortcuts/registry';
 import { useUiStore } from '@/store/ui';
 import { removalVerdict, selectionVerdict } from '@/features/items/selection/bulk';
-import { archiveTargets, deleteManyWithUndo, deleteWithUndo } from './actions';
+import { askDefer } from '../ItemDialogs';
+import { apply, archiveTargets, deleteManyWithUndo, deleteWithUndo } from './actions';
 import { editReason, rulesOf, type ItemCommandContext, type ItemCommandSource } from './context';
 import {
   assign,
@@ -217,6 +219,34 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
       }),
     );
   }
+
+  // defer one item until a day, or end its deferral (WEBU-141)
+  const deferrable = () => {
+    const c = ctx();
+    return c.ready && c.targets.length === 1 && single(c) === null;
+  };
+  offs.push(
+    registerCommand({
+      id: 'item.defer',
+      label: t('items.commands.defer'),
+      group: source.group,
+      icon: createElement(Hourglass),
+      keywords: [t('items.commands.keywords.defer')],
+      when: deferrable,
+      run: () => askDefer(ctx().targets[0]!),
+    }),
+    registerCommand({
+      id: 'item.undefer',
+      label: t('items.commands.undefer'),
+      group: source.group,
+      icon: createElement(CalendarOff),
+      when: () => deferrable() && (ctx().targets[0]!.deferred_until ?? '') > ctx().today,
+      run: () => {
+        const c = ctx();
+        apply(c, t('items.commands.what.undeferred'), (target) => c.update.mutateAsync({ id: target.id, patch: { deferred_until: null } }), {});
+      },
+    }),
+  );
 
   // archive (closed item) or delete: one key; the palette shows it on the command it does
   offs.push(
