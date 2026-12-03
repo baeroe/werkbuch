@@ -41,7 +41,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
 /**
- * Brings the release tickets of a project in line with GitHub (spec `2026-12-03-release-tickets-design.md` 4, 5; A815).
+ * Brings the release tickets of a project in line with GitHub (spec `2026-12-03-release-tickets-design.md` 4, 5; A816).
  * Before any lock it asks GitHub: the state N (the highest tag that matches a pattern, or the head of the release
  * branch), what came since the last release (`released_sha...N`) and what is still open (`N...base branch`); commits
  * become items by their keys (LinkKeywords, `skip` does not count) and by the PR they name (its links, and the merged

@@ -252,7 +252,7 @@ final class SyncPullRequest
 
         $moves = $step === AgentStep::Review
             ? in_array($from->category, [StateCategory::Backlog, StateCategory::Unstarted], true)
-            // the open release ticket closes with its release, not with a PR at it (A815)
+            // the open release ticket closes with its release, not with a PR at it (A816)
             : ! $from->category->isClosed() && ! $otherOpen && ! ProjectRepository::isOpenRelease($locked->id);
 
         if (! $moves || $locked->archived_at !== null) {

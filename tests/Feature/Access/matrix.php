@@ -1904,7 +1904,7 @@ return [
         'system' => true,
         'event' => EventType::WorkItemLinkAdded,
     ],
-    // the work of SyncReleaseTicketsJob (A815): switched on with nothing unreleased, it takes the state and makes no ticket
+    // the work of SyncReleaseTicketsJob (A816): switched on with nothing unreleased, it takes the state and makes no ticket
     'SyncReleaseTickets' => [
         'action' => SyncReleaseTickets::class,
         'run' => function (Actor $a, MatrixWorld $w, string $column) {

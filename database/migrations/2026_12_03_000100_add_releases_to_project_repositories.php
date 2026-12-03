@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Release tickets (WEBU-100, spec `2026-12-03-release-tickets-design.md`, A814): the setting and the state live on the
+ * Release tickets (WEBU-100, spec `2026-12-03-release-tickets-design.md`, A815): the setting and the state live on the
  * repo of the project (1:1, gone with it). `release_tickets` names every ticket werkbuch made (it finds them only there,
  * never by label or title) and outlives the repo; `release_relations` the `relates` relations werkbuch made for one, the
  * only ones it ever removes.

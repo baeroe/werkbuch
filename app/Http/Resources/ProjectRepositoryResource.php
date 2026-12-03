@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * The repo of a project (spec 10.3): the repo (loaded with it), the base branch, whether a ruleset protects it (`null`:
  * not known), the guard against an unauthorized merge (`null` while none holds the project) and the release tickets
- * (setting and state, A814).
+ * (setting and state, A815).
  *
  * @mixin ProjectRepository
  */

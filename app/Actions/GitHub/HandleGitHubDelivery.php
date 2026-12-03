@@ -91,7 +91,7 @@ final class HandleGitHubDelivery
                 AgentThread::query()->where('project_id', $link->project_id)->where('status', AgentThread::OPEN)->whereNotNull('pr_number')->orderBy('id')->pluck('id')
                     ->each(fn (string $thread) => CheckPullRequestMergeability::dispatch($thread));
             }
-            // release tickets (A815): a push to the base or release branch, or of a matching tag (also its deletion)
+            // release tickets (A816): a push to the base or release branch, or of a matching tag (also its deletion)
             if ($link !== null && SyncReleaseTickets::counts($link, $ref)) {
                 SyncReleaseTicketsJob::dispatch($link->project_id);
             }

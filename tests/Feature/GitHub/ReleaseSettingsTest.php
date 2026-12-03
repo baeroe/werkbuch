@@ -20,7 +20,7 @@ use Tests\Support\FakeGitHub;
 
 /*
  * The setting of release tickets at the repo of a project (WEBU-101, spec `2026-12-03-release-tickets-design.md` 5.1,
- * 7, A814): off by default, tags with patterns or a release branch, keys not sent keep their value, another repo is off,
+ * 7, A815): off by default, tags with patterns or a release branch, keys not sent keep their value, another repo is off,
  * the label „Release“.
  */
 

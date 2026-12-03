@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * A `relates` relation werkbuch made for a release ticket (A814, A815): the only relations it ever removes.
+ * A `relates` relation werkbuch made for a release ticket (A815, A816): the only relations it ever removes.
  *
  * @property string $id
  * @property string $release_ticket_id

@@ -12,7 +12,7 @@ use Tests\Support\FakeGitHub;
 use Tests\Support\RaceConnections;
 
 /*
- * WEBU-102 (A815, acceptance 6): two syncs of the release tickets of a project at once (two pushes, the same delivery
+ * WEBU-102 (A816, acceptance 6): two syncs of the release tickets of a project at once (two pushes, the same delivery
  * twice) make one ticket: the second waits at the row of the project and finds the ticket the first made.
  */
 

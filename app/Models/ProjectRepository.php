@@ -27,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $guard_sha
  * @property string|null $guard_branch
  * @property list<array{run_id: string, item_id: string|null, bot_id: string}>|null $guard_runs
- * @property string $release_mode `off`, `tags` or `branches` (release tickets, A814)
+ * @property string $release_mode `off`, `tags` or `branches` (release tickets, A815)
  * @property list<string>|null $release_tag_patterns
  * @property string|null $release_branch
  * @property string|null $release_label_id
@@ -71,7 +71,7 @@ final class ProjectRepository extends Model
         return $this->belongsTo(GitHubRepository::class, 'repository_id');
     }
 
-    /** Whether an item is the open release ticket of a project (A815): its release closes it, never a merged PR. */
+    /** Whether an item is the open release ticket of a project (A816): its release closes it, never a merged PR. */
     public static function isOpenRelease(string $itemId): bool
     {
         return self::query()->where('release_open_item_id', $itemId)->exists();
