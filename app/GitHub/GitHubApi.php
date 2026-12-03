@@ -234,6 +234,49 @@ final class GitHubApi
         return is_string($sha) ? $sha : throw new GitHubUnavailable(GitHubUnavailable::GITHUB, 'GitHub answered git/ref without a sha.', GitHubUnavailable::MALFORMED);
     }
 
+    /**
+     * The tags of a repo with the commit each names (release tickets, A816): `GET /tags` answers the commit itself, an
+     * annotated tag resolved to the commit it tags.
+     *
+     * @return array<string, string> name → commit
+     */
+    public static function tags(string $token, string $fullName): array
+    {
+        $rows = self::pages(fn (int $page) => self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get('/repos/'.self::repoPath($fullName).'/tags', ['per_page' => 100, 'page' => $page]), 'tags'), null);
+        $tags = [];
+        foreach ($rows as $row) {
+            $sha = is_array($row['commit'] ?? null) ? ($row['commit']['sha'] ?? null) : null;
+            if (! is_string($row['name'] ?? null) || ! is_string($sha)) {
+                throw new GitHubUnavailable(GitHubUnavailable::GITHUB, 'GitHub answered tags without a name or commit.', GitHubUnavailable::MALFORMED);
+            }
+            $tags[$row['name']] = $sha;
+        }
+
+        return $tags;
+    }
+
+    /**
+     * The commits of `head` that `base` lacks (`base...head`, from their merge base), with their messages, all of them
+     * over every page: fewer than `total_commits` is GitHubUnavailable, never a shorter list. A base GitHub does not
+     * know is 404.
+     *
+     * @return list<array{sha: string, message: string}>
+     */
+    public static function compare(string $token, string $fullName, string $base, string $head): array
+    {
+        $path = '/repos/'.self::repoPath($fullName).'/compare/'.rawurlencode($base).'...'.rawurlencode($head);
+        $rows = self::pages(fn (int $page) => self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get($path, ['per_page' => 100, 'page' => $page]), 'compare'), 'commits', 'total_commits');
+
+        return array_map(function (array $row): array {
+            $message = is_array($row['commit'] ?? null) ? ($row['commit']['message'] ?? null) : null;
+
+            return is_string($row['sha'] ?? null) && is_string($message) ? ['sha' => $row['sha'], 'message' => $message]
+                : throw new GitHubUnavailable(GitHubUnavailable::GITHUB, 'GitHub answered compare without a sha or message.', GitHubUnavailable::MALFORMED);
+        }, $rows);
+    }
+
     /** Creates a branch at a commit (GitHub answers 422 when it exists). */
     public static function createBranch(string $token, string $fullName, string $branch, string $sha): void
     {
@@ -294,7 +337,7 @@ final class GitHubApi
      * @param  callable(int): Response  $page
      * @return list<array<string, mixed>>
      */
-    private static function pages(callable $page, ?string $key): array
+    private static function pages(callable $page, ?string $key, string $count = 'total_count'): array
     {
         $all = [];
         $total = null;
@@ -302,7 +345,7 @@ final class GitHubApi
             $data = self::json($page($number));
             $rows = $key === null ? $data : ($data[$key] ?? []);
             $rows = is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
-            $total = $key !== null && is_int($data['total_count'] ?? null) ? $data['total_count'] : $total;
+            $total = $key !== null && is_int($data[$count] ?? null) ? $data[$count] : $total;
             array_push($all, ...$rows);
             if (count($rows) < 100) {
                 if ($total !== null && count($all) < $total) {

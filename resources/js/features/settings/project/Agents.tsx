@@ -4,6 +4,8 @@
  * - Repository: the repo (1:1) and its base branch, the merge method, the review agent (a bot of the project; one that
  *   does not work as an agent or may not edit items stands greyed with the reason), reviews of PRs of persons, the
  *   comment at the PR. The repo goes through `PUT …/repository`, the rest through `PUT …/agents`: only what changed.
+ * - Release-Tickets (WEBU-104): off, tags (their patterns) or branches (the release branch), saved with the repo; where
+ *   the last update stands and the open release ticket.
  * - Worktree: the setup and teardown commands the runner runs around a worktree (spec 8.4).
  * - Status je Schritt: read only. The steps belong to the workflow (spec 7.4) and are set in the workflow editor.
  * - Bremsen: corrections and conflicts per strand before the item goes back to the bot's responsible person.
@@ -38,14 +40,14 @@ import { useProjectAgents, useSaveProjectAgents } from '@/hooks/agents';
 import { useLabels } from '@/hooks/catalog';
 import { useConfirmMergeGuard, useGitHub, useProjectRepository, useSetProjectRepository } from '@/hooks/github';
 import { useSettle } from '@/hooks/mutation';
-import { itemRefQuery } from '@/hooks/richText';
+import { itemRefQuery, useItemRef } from '@/hooks/richText';
 import { useWorkflows } from '@/hooks/workflows';
 import { notifyError } from '@/lib/errors';
 import { focusWhenLost } from '@/lib/focusOrigin';
 import { intlLocale, t, tx, type TranslationKey } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
-import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMethod, Project, ProjectAgents, ProjectRepository, RunType, StateCategory, Workflow } from '@/types';
+import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMethod, Project, ProjectAgents, ProjectRelease, ProjectRepository, ReleaseInput, ReleaseMode, RunType, StateCategory, Workflow } from '@/types';
 import { EffortField, ModelChoice } from '../agents/ModelField';
 import { runName } from '../agents/runTypes';
 import { SaveBar } from '../agents/SaveBar';
@@ -99,10 +101,39 @@ interface Fields {
   models: Record<RunType, string | null>;
   efforts: Record<RunType, string | null>;
   instructions: string;
+  release_mode: ReleaseMode;
+  /** One tag pattern per line. */
+  release_tag_patterns: string;
+  release_branch: string;
 }
 
 /** The fields that go through `PUT …/repository`; all others through `PUT …/agents`. */
-const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch'];
+const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch', 'release_mode', 'release_tag_patterns', 'release_branch'];
+
+/** Where a 422 of `PUT …/repository` is shown: its fields and the release fields by their path. */
+const REPO_PLACED = ['repository_id', 'base_branch', 'release', 'release.mode', 'release.tag_patterns', 'release.branch'];
+
+const RELEASE_MODES: ReleaseMode[] = ['off', 'tags', 'branches'];
+
+/** The release fields of a stored setting; a project without one (or another repo) starts off with the default patterns. */
+const releaseFieldsOf = (release: ProjectRelease | null | undefined) => ({
+  release_mode: release?.mode ?? ('off' as ReleaseMode),
+  release_tag_patterns: (release?.tag_patterns ?? DEFAULT_TAG_PATTERNS).join('\n'),
+  release_branch: release?.branch ?? '',
+});
+
+/** The default patterns of the server (`TagPatterns::DEFAULT`), shown for another repo before it is saved. */
+const DEFAULT_TAG_PATTERNS = ['v{major}.{minor}.{patch}', 'v{major}.{minor}.{patch}-rc.{n}'];
+
+/** The release setting as `PUT …/repository` takes it: only the field of the mode; no pattern is the default. */
+function releaseInput(value: Fields): ReleaseInput {
+  if (value.release_mode === 'tags') {
+    const patterns = value.release_tag_patterns.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+    return { mode: 'tags', tag_patterns: patterns.length > 0 ? patterns : null };
+  }
+  if (value.release_mode === 'branches') return { mode: 'branches', branch: textOrNull(value.release_branch.trim()) };
+  return { mode: 'off' };
+}
 
 const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents): Fields => ({
   repository_id: link?.repository.id ?? NO_REPO,
@@ -120,6 +151,7 @@ const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents): Fiel
   models: Object.fromEntries(RUN_TYPES.map((type) => [type, settings.models[type] ?? null])) as Record<RunType, string | null>,
   efforts: Object.fromEntries(RUN_TYPES.map((type) => [type, settings.efforts?.[type] ?? null])) as Record<RunType, string | null>,
   instructions: settings.instructions ?? '',
+  ...releaseFieldsOf(link?.release),
 });
 
 const textOrNull = (text: string) => (text.trim() === '' ? null : text);
@@ -282,6 +314,128 @@ function SwitchRow({ title, text, checked, readOnly, reason = null, onChange }: 
   );
 }
 
+/* ---------------------------------------------------------------------- release tickets */
+
+/** Where the last update of the release tickets stands: its time or its error, the last release and the open ticket. */
+function ReleaseState({ release }: { release: ProjectRelease }) {
+  const zone = useOrgZone();
+  const open = useItemRef(release.open_item_id);
+  return (
+    <div className="flex flex-col gap-1 text-sm text-pretty text-muted" data-release-state="">
+      {release.error ? (
+        <Banner tone="danger" icon={CircleAlert} title={t('settings.project.agents.release.error')}>
+          <Measure>
+            <span translate="no">{release.error}</span>{' '}
+            {release.synced_at ? t('settings.project.agents.release.error_since', { time: formatDateTime(release.synced_at, zone) }) : t('settings.project.agents.release.error_never')}
+          </Measure>
+        </Banner>
+      ) : (
+        <p>{release.synced_at ? t('settings.project.agents.release.synced', { time: formatDateTime(release.synced_at, zone) }) : t('settings.project.agents.release.pending')}</p>
+      )}
+      {release.released_name && <p>{t('settings.project.agents.release.released', { name: release.released_name })}</p>}
+      {open.data ? (
+        <p>
+          {tx('settings.project.agents.release.open', {
+            item: (
+              <Link href={paths.item(open.data.key)} className={linkClass}>
+                {`${open.data.key} ${open.data.title}`}
+              </Link>
+            ),
+          })}
+        </p>
+      ) : (
+        // an open ticket the reader does not see (or still loads) is not named
+        !release.open_item_id && <p>{t('settings.project.agents.release.no_open')}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The release tickets of the project (spec 5.1, 7): off, tags or branches, with the patterns or the release branch, and
+ * where the last update stands. Only with a repo; another repo in the draft starts off and shows no state yet.
+ */
+function ReleaseCard({
+  value,
+  stored,
+  canManage,
+  readOnlyReason,
+  errors,
+  onEdit,
+}: {
+  value: Fields;
+  stored: ProjectRelease | null;
+  canManage: boolean;
+  readOnlyReason: string | null;
+  errors: Record<string, string | undefined>;
+  onEdit: (patch: Partial<Fields>, ...paths: string[]) => void;
+}) {
+  const modeLabel = t('settings.project.agents.release.mode');
+  return (
+    <SettingsCard title={t('settings.project.agents.release.title')} description={t('settings.project.agents.release.description')}>
+      {value.repository_id === NO_REPO ? (
+        <p className="text-sm text-muted">{t('settings.project.agents.release.no_repo')}</p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5">
+            {readOnlyReason !== null ? (
+              <ReadOnlyValue label={modeLabel} value={t(`settings.project.agents.release.mode_${value.release_mode}`)} reason={readOnlyReason} />
+            ) : (
+              <>
+                <p className={labelClass}>{modeLabel}</p>
+                <div>
+                  <SegmentedControl
+                    label={modeLabel}
+                    value={value.release_mode}
+                    onValueChange={(release_mode) => onEdit({ release_mode }, 'release.mode', 'release.tag_patterns', 'release.branch', 'release')}
+                    options={RELEASE_MODES.map((mode) => ({ value: mode, label: t(`settings.project.agents.release.mode_${mode}`) }))}
+                  />
+                </div>
+                {(errors['release.mode'] ?? errors.release) && <p className="text-sm font-medium text-danger">{errors['release.mode'] ?? errors.release}</p>}
+              </>
+            )}
+            <Measure>
+              <span className="text-sm text-muted">{t(`settings.project.agents.release.hint_${value.release_mode}`)}</span>
+            </Measure>
+          </div>
+          {value.release_mode === 'tags' && (
+            <Textarea
+              label={t('settings.project.agents.release.tag_patterns')}
+              name="release_tag_patterns"
+              rows={3}
+              spellCheck={false}
+              translate="no"
+              autoCapitalize="none"
+              value={value.release_tag_patterns}
+              readOnly={!canManage}
+              className={cx(!canManage && readOnlyField)}
+              hint={t('settings.project.agents.release.tag_patterns_hint')}
+              error={errors['release.tag_patterns']}
+              onChange={(event) => onEdit({ release_tag_patterns: event.target.value }, 'release.tag_patterns')}
+            />
+          )}
+          {value.release_mode === 'branches' && (
+            <Input
+              label={t('settings.project.agents.release.branch')}
+              name="release_branch"
+              autoComplete="off"
+              spellCheck={false}
+              translate="no"
+              value={value.release_branch}
+              readOnly={!canManage}
+              className={cx(!canManage && readOnlyField)}
+              hint={t('settings.project.agents.release.branch_hint')}
+              error={errors['release.branch']}
+              onChange={(event) => onEdit({ release_branch: event.target.value }, 'release.branch')}
+            />
+          )}
+          {stored && stored.mode !== 'off' && <ReleaseState release={stored} />}
+        </>
+      )}
+    </SettingsCard>
+  );
+}
+
 /* ------------------------------------------------------------------------- the screen */
 
 type FormProps = ProjectSectionProps & { link: ProjectRepository | null; settings: ProjectAgents; github: GitHubStatus; workflow: Workflow; labels: Label[] };
@@ -344,15 +498,21 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
     const repoChanged = draft.changed.some((field) => REPO_FIELDS.includes(field));
     const settingsChanged = draft.changed.some((field) => !REPO_FIELDS.includes(field));
     setSaving(true);
-    let saved: Pick<Fields, 'repository_id' | 'base_branch'> | null = null;
+    let saved: Pick<Fields, 'repository_id' | 'base_branch' | 'release_mode' | 'release_tag_patterns' | 'release_branch'> | null = null;
     try {
       if (repoChanged) {
         const repository = value.repository_id === NO_REPO ? null : value.repository_id;
         try {
-          const answer = await saveRepo.mutateAsync({ project: project.id, repository_id: repository, base_branch: repository === null || value.base_branch.trim() === '' ? null : value.base_branch.trim() });
-          saved = { repository_id: answer?.repository.id ?? NO_REPO, base_branch: answer?.base_branch ?? '' };
+          const answer = await saveRepo.mutateAsync({
+            project: project.id,
+            repository_id: repository,
+            base_branch: repository === null || value.base_branch.trim() === '' ? null : value.base_branch.trim(),
+            // only when it changed (a key not sent keeps its value); without a repo there is no setting
+            ...(repository !== null && draft.changed.some((field) => field.startsWith('release_')) ? { release: releaseInput(value) } : {}),
+          });
+          saved = { repository_id: answer?.repository.id ?? NO_REPO, base_branch: answer?.base_branch ?? '', ...releaseFieldsOf(answer?.release) };
         } catch (error) {
-          return refused(error, REPO_FIELDS as string[]);
+          return refused(error, REPO_PLACED);
         }
       }
       if (settingsChanged) {
@@ -505,7 +665,11 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
               value={value.repository_id}
               error={problems.errors.repository_id}
               options={repoOptions}
-              onValueChange={(repository) => repository && edit({ repository_id: repository, base_branch: repository === link?.repository.id ? link.base_branch : '' })}
+              onValueChange={(repository) =>
+                repository &&
+                // another repo starts with release tickets off (spec 5.1); back to the stored one takes its setting again
+                edit({ repository_id: repository, base_branch: repository === link?.repository.id ? link.base_branch : '', ...releaseFieldsOf(repository === link?.repository.id ? link.release : null) })
+              }
             />
           )}
           <Input
@@ -580,6 +744,15 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
           />
         </div>
       </SettingsCard>
+
+      <ReleaseCard
+        value={value}
+        stored={link?.repository.id === value.repository_id ? (link?.release ?? null) : null}
+        canManage={canManage}
+        readOnlyReason={readOnlyReason}
+        errors={problems.errors}
+        onEdit={(patch, ...paths) => edit(patch, ...paths)}
+      />
 
       <SettingsCard title={t('settings.project.agents.worktree.title')} description={t('settings.project.agents.worktree.description')}>
         <div className="grid items-start gap-4 md:grid-cols-2">

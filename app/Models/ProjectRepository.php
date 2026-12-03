@@ -27,12 +27,25 @@ use Illuminate\Support\Carbon;
  * @property string|null $guard_sha
  * @property string|null $guard_branch
  * @property list<array{run_id: string, item_id: string|null, bot_id: string}>|null $guard_runs
+ * @property string $release_mode `off`, `tags` or `branches` (release tickets, A815)
+ * @property list<string>|null $release_tag_patterns
+ * @property string|null $release_branch
+ * @property string|null $release_label_id
+ * @property string|null $released_sha
+ * @property string|null $released_name
+ * @property string|null $released_previous_sha
+ * @property string|null $release_open_item_id
+ * @property string|null $release_last_item_id
+ * @property CarbonImmutable|null $release_synced_at
+ * @property string|null $release_error
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Project $project
  * @property-read GitHubRepository $repository
  */
-#[Fillable(['project_id', 'repository_id', 'base_branch', 'protected', 'protected_checked_at', 'guard_detected_at', 'guard_sha', 'guard_branch', 'guard_runs'])]
+#[Fillable(['project_id', 'repository_id', 'base_branch', 'protected', 'protected_checked_at', 'guard_detected_at', 'guard_sha', 'guard_branch', 'guard_runs',
+    'release_mode', 'release_tag_patterns', 'release_branch', 'release_label_id', 'released_sha', 'released_name', 'released_previous_sha',
+    'release_open_item_id', 'release_last_item_id', 'release_synced_at', 'release_error'])]
 final class ProjectRepository extends Model
 {
     /** @use HasFactory<ProjectRepositoryFactory> */
@@ -43,7 +56,7 @@ final class ProjectRepository extends Model
 
     protected function casts(): array
     {
-        return ['protected' => 'boolean', 'protected_checked_at' => 'immutable_datetime', 'guard_detected_at' => 'immutable_datetime', 'guard_runs' => 'array'];
+        return ['protected' => 'boolean', 'protected_checked_at' => 'immutable_datetime', 'guard_detected_at' => 'immutable_datetime', 'guard_runs' => 'array', 'release_tag_patterns' => 'array', 'release_synced_at' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<Project, $this> */
@@ -56,6 +69,12 @@ final class ProjectRepository extends Model
     public function repository(): BelongsTo
     {
         return $this->belongsTo(GitHubRepository::class, 'repository_id');
+    }
+
+    /** Whether an item is the open release ticket of a project (A816): its release closes it, never a merged PR. */
+    public static function isOpenRelease(string $itemId): bool
+    {
+        return self::query()->where('release_open_item_id', $itemId)->exists();
     }
 
     /** Whether the guard holds the project. */

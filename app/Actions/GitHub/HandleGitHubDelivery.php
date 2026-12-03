@@ -7,9 +7,11 @@ use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\StartReview;
 use App\Actions\Links\SyncChecks;
 use App\Actions\Links\SyncPullRequest;
+use App\Actions\Releases\SyncReleaseTickets;
 use App\GitHub\GitHubUnavailable;
 use App\Jobs\CheckPullRequestMergeability;
 use App\Jobs\LoadPullRequestChecks;
+use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
 use App\Models\GitHubApp;
@@ -27,7 +29,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * `ping` is fine; a `pull_request` links the PR to its items (SyncPullRequest: `linked`, `agent` for a PR of an agent,
  * where the flow of WEBU-26 takes over), a `check_run` goes to the links of its commit (SyncChecks); a PR of an
  * agent and the CI of a commit go on into the flow of the agents (HandleAgentPullRequest, HandleCheckResult, WEBU-26), a
- * completed `check_suite` too; a push to the base branch has the PRs of agents checked for conflicts.
+ * completed `check_suite` too; a push to the base branch has the PRs of agents checked for conflicts, a push that counts
+ * for release tickets syncs them (SyncReleaseTicketsJob).
  * The outcome is kept on the row; a delivery worked once is never worked again. A push the guard cannot judge yet
  * (`pending`) stays open: the job looks again later. Answers the outcome, null for a delivery worked already.
  */
@@ -87,6 +90,10 @@ final class HandleGitHubDelivery
             if ($link !== null && $ref === 'refs/heads/'.$link->base_branch) {
                 AgentThread::query()->where('project_id', $link->project_id)->where('status', AgentThread::OPEN)->whereNotNull('pr_number')->orderBy('id')->pluck('id')
                     ->each(fn (string $thread) => CheckPullRequestMergeability::dispatch($thread));
+            }
+            // release tickets (A816): a push to the base or release branch, or of a matching tag (also its deletion)
+            if ($link !== null && SyncReleaseTickets::counts($link, $ref)) {
+                SyncReleaseTicketsJob::dispatch($link->project_id);
             }
         }
 

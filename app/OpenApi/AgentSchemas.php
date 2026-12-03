@@ -197,7 +197,7 @@ final class AgentSchemas
             'efforts' => ['$ref' => '#/components/schemas/Efforts'],
             'max_corrections' => $brake('Corrections per strand before it pauses.'),
             'max_conflicts' => $brake('Conflicts per strand before it pauses.'),
-            'fresh_correction_session' => ['type' => 'boolean', 'description' => 'Whether a correction starts a new session instead of resuming the strand\'s; left out it stays.'],
+            'fresh_correction_session' => ['type' => 'boolean', 'description' => 'Corrections start a new session; left out it stays.'],
             'review_person_prs' => ['type' => 'boolean', 'description' => 'Whether PRs of persons get a review.'],
             'comment_on_pr' => ['type' => 'boolean', 'description' => 'Whether the app comments the linked items at a PR.'],
             'merge_method' => ['type' => 'string', 'enum' => AgentProjectSettings::MERGE_METHODS],

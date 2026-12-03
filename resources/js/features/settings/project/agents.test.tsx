@@ -1,7 +1,7 @@
 /*
  * Project → Agenten (spec 10.3, 11.3) against a fake server: the repo and its base branch, GitHub not connected, the
  * status per step to read with the way to the workflow, agents off without all steps, the guard against an
- * unauthorized merge and its confirmation, readers. The flows with a real server run in e2e/tests/github.spec.ts.
+ * unauthorized merge and its confirmation, readers, the release tickets (off, tags, branches, error, no repo, readers). The flows with a real server run in e2e/tests/github.spec.ts.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentToasts, resetToasts, runToastAction } from '@/components/ui/toast';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
 import { agency, ida, labels, lene, list, makeWorkItem, mara, organization, project, standard } from '@/test/fixtures';
-import type { GitHubApp, GitHubRepository, GitHubStatus, Label, MergeGuard, ProjectAgents, ProjectRepository, User, Workflow } from '@/types';
+import type { GitHubApp, GitHubRepository, GitHubStatus, Label, MergeGuard, ProjectAgents, ProjectRelease, ProjectRepository, ReleaseInput, User, Workflow } from '@/types';
 import { ProjectSettings } from './ProjectSettings';
 
 let signedIn: User = ida;
@@ -79,6 +79,19 @@ const github: GitHubStatus = {
   ],
 };
 
+const releaseOff: ProjectRelease = {
+  mode: 'off',
+  tag_patterns: ['v{major}.{minor}.{patch}', 'v{major}.{minor}.{patch}-rc.{n}'],
+  branch: null,
+  label_id: null,
+  released_sha: null,
+  released_name: null,
+  open_item_id: null,
+  last_item_id: null,
+  synced_at: null,
+  error: null,
+};
+
 const linkOf = (repository: GitHubRepository, changes: Partial<ProjectRepository> = {}): ProjectRepository => ({
   project_id: 'p_web',
   repository: { id: repository.id, full_name: repository.full_name, private: repository.private, default_branch: repository.default_branch, html_url: repository.html_url, removed_at: repository.removed_at },
@@ -86,6 +99,7 @@ const linkOf = (repository: GitHubRepository, changes: Partial<ProjectRepository
   protected: true,
   protected_checked_at: null,
   guard: null,
+  release: releaseOff,
   updated_at: null,
   ...changes,
 });
@@ -155,9 +169,11 @@ function renderAgents({
     'GET /api/v1/github': () => ({ body: { data: status } }),
     'GET /api/v1/projects/p_web/repository': () => ({ body: { data: current } }),
     'PUT /api/v1/projects/p_web/repository': (body) => {
-      const input = body as { repository_id: string | null; base_branch: string | null };
+      const input = body as { repository_id: string | null; base_branch: string | null; release?: ReleaseInput };
       const chosen = status.repositories.find((entry) => entry.id === input.repository_id);
-      current = chosen ? linkOf(chosen, { base_branch: input.base_branch ?? chosen.default_branch }) : null;
+      const kept = chosen && chosen.id === current?.repository.id ? current.release : releaseOff;
+      const release = { ...kept, ...input.release, tag_patterns: input.release?.tag_patterns ?? kept.tag_patterns };
+      current = chosen ? linkOf(chosen, { base_branch: input.base_branch ?? chosen.default_branch, release }) : null;
       return { body: { data: current } };
     },
     'POST /api/v1/projects/p_web/repository/confirm-guard': () => {
@@ -691,5 +707,161 @@ describe('Agents: settings (WEBU-32)', () => {
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Setup-Befehl/ }).readOnly).toBe(true);
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Korrekturen je Strang/ }).readOnly).toBe(true);
     expect(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }).getAttribute('aria-disabled') ?? (screen.getByRole('switch', { name: 'PRs von Personen reviewen' }) as HTMLButtonElement).disabled).toBeTruthy();
+  });
+});
+
+describe('Agents: release tickets', () => {
+  const tagged: ProjectRelease = { ...releaseOff, mode: 'tags', label_id: 'lb_release', released_sha: 'a41c9e7', released_name: 'v0.4.0', open_item_id: 'i_web47', synced_at: '2026-12-03T09:30:00.000Z' };
+  const sheet = () => screen.getByRole('heading', { name: 'Release-Tickets' }).closest('section')!;
+  const choose = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: string) => {
+    await user.click(screen.getByRole('combobox', { name: field }));
+    await user.click(await screen.findByRole('option', { name: option }));
+  };
+
+  it('starts off, switches to tags with the default patterns and saves them with the repo', async () => {
+    const user = userEvent.setup();
+    renderAgents();
+
+    await screen.findByRole('heading', { name: 'Release-Tickets' });
+    expect(within(sheet()).getByText(/werkbuch führt kein Release-Ticket/)).toBeTruthy();
+    expect(within(sheet()).queryByRole('textbox')).toBeNull();
+    expect(within(sheet()).queryByText(/Zuletzt aktualisiert/)).toBeNull();
+
+    await user.click(within(sheet()).getByRole('button', { name: 'Tags' }));
+    const patterns = within(sheet()).getByRole<HTMLTextAreaElement>('textbox', { name: /Tag-Muster/ });
+    expect(patterns.value).toBe('v{major}.{minor}.{patch}\nv{major}.{minor}.{patch}-rc.{n}');
+    await user.clear(patterns);
+    await user.type(patterns, '  v{{year}.{{month}.{{day}  \n\nv{{year}.{{month}.{{day}.{{n}');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(toastNamed('Agenten gespeichert')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[0].body).toEqual({
+      repository_id: 'r_web',
+      base_branch: 'main',
+      release: { mode: 'tags', tag_patterns: ['v{year}.{month}.{day}', 'v{year}.{month}.{day}.{n}'] },
+    });
+    expect(calls('PUT', '/api/v1/projects/p_web/agents')).toHaveLength(0);
+    // saved and not updated yet: the state says so
+    expect(await within(sheet()).findByText(/Noch nicht aktualisiert/)).toBeTruthy();
+  });
+
+  it('sends the default for no pattern and turns it off again', async () => {
+    const user = userEvent.setup();
+    renderAgents({ link: linkOf(github.repositories[0], { release: tagged }) });
+
+    const patterns = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: /Tag-Muster/ });
+    await user.clear(patterns);
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(calls('PUT', '/api/v1/projects/p_web/repository')).toHaveLength(1));
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[0].body).toMatchObject({ release: { mode: 'tags', tag_patterns: null } });
+
+    await user.click(within(sheet()).getByRole('button', { name: 'Aus' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(calls('PUT', '/api/v1/projects/p_web/repository')).toHaveLength(2));
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[1].body).toMatchObject({ release: { mode: 'off' } });
+  });
+
+  it('asks for the release branch with the hint on real merges and shows the refusal at its field', async () => {
+    const user = userEvent.setup();
+    let refuse = true;
+    renderAgents({
+      overrides: {
+        'PUT /api/v1/projects/p_web/repository': (body) => {
+          if (refuse) return problem(422, 'validation_failed', { errors: { 'release.branch': ['Nenne den Release-Branch.'] } });
+          const input = body as { release: ReleaseInput };
+          return { body: { data: linkOf(github.repositories[0], { release: { ...releaseOff, mode: 'branches', branch: input.release.branch ?? null } }) } };
+        },
+      },
+    });
+
+    await screen.findByRole('heading', { name: 'Release-Tickets' });
+    await user.click(within(sheet()).getByRole('button', { name: 'Branches' }));
+    expect(within(sheet()).getByText(/braucht echte Merges/)).toBeTruthy();
+    expect(within(sheet()).queryByRole('textbox', { name: /Tag-Muster/ })).toBeNull();
+    const branch = within(sheet()).getByRole<HTMLInputElement>('textbox', { name: /Release-Branch/ });
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Nenne den Release-Branch.')).toBeTruthy();
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[0].body).toMatchObject({ release: { mode: 'branches', branch: null } });
+    await waitFor(() => expect(document.activeElement).toBe(branch));
+
+    refuse = false;
+    await user.type(branch, ' release ');
+    expect(screen.queryByText('Nenne den Release-Branch.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(toastNamed('Agenten gespeichert')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[1].body).toMatchObject({ release: { mode: 'branches', branch: 'release' } });
+  });
+
+  it('shows the last update, the last release and the open release ticket', async () => {
+    renderAgents({
+      link: linkOf(github.repositories[0], { release: tagged }),
+      overrides: { 'GET /api/v1/references': () => ({ body: { data: { items: [makeWorkItem({ id: 'i_web47', key: 'WEB-47', title: 'Nächstes Release' })], pages: [] } } }) },
+    });
+
+    const link = await screen.findByRole('link', { name: 'WEB-47 Nächstes Release' });
+    expect(link.getAttribute('href')).toBe('/items/WEB-47');
+    expect(within(sheet()).getByText(/^Zuletzt aktualisiert /)).toBeTruthy();
+    expect(within(sheet()).getByText('Letztes Release: v0.4.0.')).toBeTruthy();
+    expect(within(sheet()).queryByText(/Kein offenes Release-Ticket/)).toBeNull();
+  });
+
+  it('says when nothing waits, and names no ticket the reader does not see', async () => {
+    renderAgents({ link: linkOf(github.repositories[0], { release: { ...tagged, open_item_id: null, released_name: null } }) });
+    expect(await screen.findByText('Kein offenes Release-Ticket: nichts wartet auf ein Release.')).toBeTruthy();
+    expect(within(sheet()).queryByText(/Letztes Release/)).toBeNull();
+  });
+
+  it('shows the error of the last update with the time of the last good one, or none', async () => {
+    const { unmount } = renderAgents({
+      link: linkOf(github.repositories[0], { release: { ...tagged, open_item_id: 'i_hidden', error: 'GitHub did not answer.' } }),
+      overrides: { 'GET /api/v1/references': () => ({ body: { data: { items: [], pages: [] } } }) },
+    });
+
+    expect(await screen.findByText('Die letzte Aktualisierung ist gescheitert')).toBeTruthy();
+    expect(within(sheet()).getByText('GitHub did not answer.')).toBeTruthy();
+    expect(within(sheet()).getByText(/Nichts geändert\. Zuletzt gelungen .+; werkbuch versucht es erneut\./)).toBeTruthy();
+    // the open ticket is hidden from the reader: neither named nor called missing
+    await waitFor(() => expect(api!.calls.some((call) => call.url.startsWith('/api/v1/references'))).toBe(true));
+    expect(within(sheet()).queryByText(/offenes Release-Ticket/i)).toBeNull();
+    unmount();
+    api!.restore();
+
+    renderAgents({ link: linkOf(github.repositories[0], { release: { ...tagged, mode: 'branches', branch: 'main', synced_at: null, error: 'Unknown commit.' } }) });
+    expect(await screen.findByText('Nichts geändert. werkbuch versucht es erneut.')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Release-Branch/ }).value).toBe('main');
+  });
+
+  it('has no setting without a repo, and another repo starts off', async () => {
+    const user = userEvent.setup();
+    renderAgents({ link: linkOf(github.repositories[0], { release: tagged }) });
+
+    await screen.findByRole('textbox', { name: /Tag-Muster/ });
+    await choose(user, /Repo/, 'feldwerk/kunden-app');
+    expect(within(sheet()).queryByRole('textbox', { name: /Tag-Muster/ })).toBeNull();
+    expect(within(sheet()).queryByText(/Zuletzt aktualisiert/)).toBeNull();
+    await choose(user, /Repo/, 'feldwerk/website');
+    expect(within(sheet()).getByRole('textbox', { name: /Tag-Muster/ })).toBeTruthy();
+
+    await choose(user, /Repo/, 'Kein Repo: Aufträge enden mit einer Zusammenfassung');
+    expect(within(sheet()).getByText('Erst mit einem Repo: werkbuch vergleicht seine Commits.')).toBeTruthy();
+    expect(within(sheet()).queryByRole('button', { name: 'Tags' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(calls('PUT', '/api/v1/projects/p_web/repository')).toHaveLength(1));
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[0].body).toEqual({ repository_id: null, base_branch: null });
+  });
+
+  it('reads the setting without a form', async () => {
+    renderAgents({ role: 'viewer', link: linkOf(github.repositories[0], { release: tagged }) });
+
+    expect(await screen.findByRole('button', { name: 'Release per: Tags' })).toBeTruthy();
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tag-Muster/ }).readOnly).toBe(true);
+    expect(within(sheet()).queryByRole('button', { name: 'Branches' })).toBeNull();
+  });
+
+  it('reads the release branch without a form', async () => {
+    renderAgents({ role: 'viewer', link: linkOf(github.repositories[0], { release: { ...tagged, mode: 'branches', branch: 'main' } }) });
+    expect(await screen.findByRole('button', { name: 'Release per: Branches' })).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Release-Branch/ }).readOnly).toBe(true);
   });
 });

@@ -131,6 +131,7 @@ const FLOWS = [
   'connect the app of a GitHub account', // 10.2, WEBU-27, WEBU-35
   'choose the repo of a project', // 10.3, WEBU-27
   'confirm an unauthorized merge', // 11.3, WEBU-27
+  'set the release tickets of a project', // release tickets 5.1, WEBU-104
   'disconnect the app of a GitHub account', // 10.2, WEBU-27, WEBU-35
   // no flow: "Neu einlesen" of Settings → GitHub (10.2). It asks GitHub itself for the installations and repos with a
   // token of the app, which no e2e run has (an app registered at github.com); a button and a toast, the same keys as the
