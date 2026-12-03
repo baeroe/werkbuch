@@ -5,7 +5,7 @@
  * merge (its admins).
  */
 
-import type { GitHubManifestStart, GitHubOwnerType, GitHubStatus, ProjectRepository } from '@/types';
+import type { GitHubManifestStart, GitHubOwnerType, GitHubStatus, ProjectRepository, ReleaseInput } from '@/types';
 import { del, get, one, post, put } from './http';
 
 export function getGitHub(): Promise<GitHubStatus> {
@@ -34,8 +34,8 @@ export function getProjectRepository(project: string): Promise<ProjectRepository
   return one(get<{ data: ProjectRepository | null }>(repositoryPath(project)));
 }
 
-/** Sets the repo of a project (its ULID or `owner/name`, `null` takes it away) and the base branch (`null`: the default branch). */
-export function setProjectRepository(project: string, input: { repository_id: string | null; base_branch: string | null }): Promise<ProjectRepository | null> {
+/** Sets the repo of a project (its ULID or `owner/name`, `null` takes it away), the base branch (`null`: the default branch) and the release tickets (left out: kept). */
+export function setProjectRepository(project: string, input: { repository_id: string | null; base_branch: string | null; release?: ReleaseInput }): Promise<ProjectRepository | null> {
   return one(put<{ data: ProjectRepository | null }>(repositoryPath(project), input));
 }
 
