@@ -71,6 +71,12 @@ final class ProjectRepository extends Model
         return $this->belongsTo(GitHubRepository::class, 'repository_id');
     }
 
+    /** Whether an item is the open release ticket of a project (A811): its release closes it, never a merged PR. */
+    public static function isOpenRelease(string $itemId): bool
+    {
+        return self::query()->where('release_open_item_id', $itemId)->exists();
+    }
+
     /** Whether the guard holds the project. */
     public function guarded(): bool
     {

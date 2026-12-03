@@ -6,6 +6,7 @@ use App\Domain\Catalog\Tone;
 use App\Domain\Releases\TagPatterns;
 use App\Events\EventType;
 use App\Exceptions\Problem;
+use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\GitHubRepository;
 use App\Models\Label;
 use App\Models\Project;
@@ -13,6 +14,7 @@ use App\Models\ProjectRepository;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeGitHub;
 
@@ -23,6 +25,8 @@ use Tests\Support\FakeGitHub;
  */
 
 beforeEach(function () {
+    // the sync after saving is ReleaseTicketsTest's
+    Queue::fake([SyncReleaseTicketsJob::class]);
     $this->github = FakeGitHub::connected();
     $this->admin = User::factory()->admin()->create();
     $this->project = Project::factory()->identifier('WEB')->create();
