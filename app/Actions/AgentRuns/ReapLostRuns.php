@@ -10,7 +10,9 @@ use App\Models\AgentRun;
 use App\Support\Actor;
 use App\Support\RunQueue;
 use App\Support\RunTokens;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -21,6 +23,12 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * it ends as `lost`; one being canceled ends as `canceled`. Waiting runs get their reason anew (`RunQueue::refreshReasons`): `agent_off` while the
  * agent is off, `no_cli` while no runner of the pool has the CLI, `runner_offline` while the runner of their strand is
  * offline, none once a runner could take them.
+ *
+ * werkbuch down (WEBU-97): a lease counts as lost only once a round of the reaper before saw it run out. The reaper
+ * notes when it ran (cache, `ALIVE_KEY`); a lease that ran out since (or without a round before: the first round after an
+ * update to this version) lapsed, maybe because werkbuch itself was down: the runner gets this round to beat again (its
+ * heartbeat moves time limit and run token by the time without one, RecordHeartbeat). However short the pause
+ * was, the first round after a start loses no run; a runner that stays quiet is reaped one round later than before.
  */
 final class ReapLostRuns
 {
@@ -29,22 +37,34 @@ final class ReapLostRuns
     /** The shortest time limit of a kind, after which a busy run may be past its own. */
     private const SHORTEST_LIMIT = 10;
 
+    /** When the reaper ran last (a Unix time in the cache). */
+    public const ALIVE_KEY = 'agent_runs.reaped_at';
+
     /**
-     * @return array{timed_out: int, canceled: int, requeued: int, lost: int, waiting: int}
+     * @return array{timed_out: int, canceled: int, requeued: int, lost: int, waiting: int, lapsed: int}
      */
     public function handle(Actor $actor): array
     {
-        $counts = ['timed_out' => 0, 'canceled' => 0, 'requeued' => 0, 'lost' => 0, 'waiting' => 0];
+        $counts = ['timed_out' => 0, 'canceled' => 0, 'requeued' => 0, 'lost' => 0, 'waiting' => 0, 'lapsed' => 0];
+        $last = Cache::get(self::ALIVE_KEY);
+        Cache::forever(self::ALIVE_KEY, now()->getTimestamp());
+        $since = is_int($last) ? CarbonImmutable::createFromTimestamp($last) : null;
 
         $suspects = AgentRun::query()->whereIn('status', [RunStatus::Running->value, RunStatus::Canceling->value])
             ->where(fn ($query) => $query->where('lease_expires_at', '<', now())->orWhere('started_at', '<', now()->subMinutes(self::SHORTEST_LIMIT)))
             ->pluck('id')->map(fn (mixed $id) => (string) $id);
 
         foreach ($suspects as $id) {
-            $outcome = DB::transaction(function () use ($id): ?string {
+            $outcome = DB::transaction(function () use ($id, $since): ?string {
                 $run = AgentRun::query()->lockForUpdate()->whereKey($id)->first();
                 if ($run === null || ! $run->status->busy()) {
                     return null;
+                }
+
+                // ran out since the last round: maybe werkbuch itself was down; the runner gets this round, its heartbeat the
+                // time without one (RecordHeartbeat), also when the time limit passed meanwhile
+                if ($run->lease_expires_at !== null && $run->lease_expires_at->isPast() && ($since === null || $run->lease_expires_at->gte($since))) {
+                    return 'lapsed';
                 }
 
                 if ($run->pastLimit()) {
@@ -96,7 +116,7 @@ final class ReapLostRuns
         $status = $waitUntil === null ? RunStatus::Queued : RunStatus::Waiting;
         $run->forceFill([
             'status' => $status, 'waiting_reason' => $waitUntil === null ? null : $reason, 'retry_at' => $waitUntil,
-            'attempt' => $run->attempt + ($newAttempt ? 1 : 0), 'runner_id' => null, 'lease_expires_at' => null, 'started_at' => null, 'error' => $reason,
+            'attempt' => $run->attempt + ($newAttempt ? 1 : 0), 'runner_id' => null, 'lease_expires_at' => null, 'paused_seconds' => 0, 'started_at' => null, 'error' => $reason,
         ])->save();
         RunTokens::revoke($run);
         EventRecorder::record(EventType::AgentRunQueued, Actor::agent($run->bot)->withReason($reason), $run, $run->project, [

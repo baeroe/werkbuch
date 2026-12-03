@@ -708,7 +708,9 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const hint = locked ? reasonText(locked) : t(manual ? 'items.board.hint_manual' : 'items.board.hint');
 
   return (
-    <div className="relative -mx-4" style={{ height: `max(22rem, calc(100dvh - ${top}px - 1rem))` }}>
+    // -mb-20 takes back the pb-24 of `main` (Shell) but the 1rem below: the page is no higher than the window and only
+    // the columns scroll (WEBU-106); the bulk bar stands in the sticky toolbar, the toasts float, nothing needs the room
+    <div className="relative -mx-4 -mb-20" style={{ height: `max(22rem, calc(100dvh - ${top}px - 1rem))` }}>
       <div
         ref={board}
         role="group"

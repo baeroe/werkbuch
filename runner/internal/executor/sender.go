@@ -64,8 +64,11 @@ func (s *sender) loop() {
 	}
 }
 
-// flush sends what waits; a batch is taken out before it is sent and goes back in front when the send failed.
-func (s *sender) flush() {
+// flush sends what waits; a batch is taken out before it is sent and goes back in front when the send failed. It
+// answers false only when werkbuch itself did not answer and may later (the net, a proxy in front, WEBU-97): what waits
+// is worth another try before the result. A problem werkbuch answered with, or a lasting refusal of a proxy (403, 413),
+// keeps the lines waiting but lets the result go.
+func (s *sender) flush() bool {
 	for {
 		s.mu.Lock()
 		n := min(len(s.pending), protocol.EventsPerBatch)
@@ -73,13 +76,13 @@ func (s *sender) flush() {
 		s.pending = s.pending[n:]
 		s.mu.Unlock()
 		if n == 0 {
-			return
+			return true
 		}
 		err := s.x.Client.Events(context.Background(), s.e.Run.ID, s.e.Run.Attempt, batch)
 		switch {
 		case client.Replaced(err) || client.Unauthorized(err):
 			s.l.decide(replaced)
-			return
+			return true
 		case err != nil:
 			s.x.Log.Warn("events failed", "run", s.e.Run.ID, "err", err)
 			s.mu.Lock()
@@ -88,18 +91,15 @@ func (s *sender) flush() {
 				s.pending = s.pending[len(s.pending)-Pending:]
 			}
 			s.mu.Unlock()
-			return
+			return !(transient(err) && unreachable(err))
 		}
 	}
 }
 
-// close stops the batching; with last it sends what still waits.
-func (s *sender) close(last bool) {
+// close stops the batching; what still waits goes with the result (Executor.deliver).
+func (s *sender) close() {
 	s.once.Do(func() {
 		close(s.done)
 		<-s.stopped
-		if last {
-			s.flush()
-		}
 	})
 }

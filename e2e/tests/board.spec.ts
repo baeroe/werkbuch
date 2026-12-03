@@ -380,4 +380,53 @@ test.describe('the wheel over a column', () => {
       await removeE2eProject(page, identifier);
     }
   });
+
+  /** The page is no higher than the window, and the wheel over a column and over the toolbar leaves it where it is. */
+  async function pageStays(page: Page, list: Locator) {
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
+    const box = (await list.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const before = await list.evaluate((el) => el.scrollTop);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+    // the column at its end: the wheel goes on to the page, which has nowhere to go
+    await page.mouse.wheel(0, 3000);
+    const toolbar = (await page.locator('[data-items-toolbar]').boundingBox())!;
+    await page.mouse.move(toolbar.x + toolbar.width / 2, toolbar.y + toolbar.height / 2);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+
+  /** Selects the first card of the list with x: the bulk bar stands below the toolbar. */
+  async function selectFirst(page: Page, list: Locator) {
+    await tabTo(page, list.getByRole('article').first(), { max: 80 });
+    await page.keyboard.press('x');
+    await expect(page.getByRole('group', { name: tr('en', 'items.bulk.label') })).toBeVisible();
+  }
+
+  test('scrolls only the columns, not the page, also with the filter bar and the selection (WEBU-106)', async ({ page }) => {
+    await page.goto('/my-items');
+    const { identifier, board, list } = await wideBoard(page, 'page');
+    try {
+      await pageStays(page, list);
+      await selectFirst(page, list);
+      await pageStays(page, list);
+
+      // a filter: the filter bar and the unsaved changes make the toolbar higher
+      const backlog = encodeURIComponent(JSON.stringify([{ field: 'state_category', op: 'in', value: ['backlog'] }]));
+      await page.goto(`/projects/${identifier}?layout=board&filter=${backlog}`);
+      await expect(page.getByText(tr('en', 'items.save.unsaved'), { exact: true }).first()).toBeVisible();
+      await pageStays(page, list);
+
+      // the filter and the selection together: on a phone the board keeps its least height (22rem) and the page scrolls,
+      // but never further than to the end of the board
+      await selectFirst(page, list);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => board.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight));
+      expect(await board.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(352);
+    } finally {
+      await removeE2eProject(page, identifier);
+    }
+  });
 });
