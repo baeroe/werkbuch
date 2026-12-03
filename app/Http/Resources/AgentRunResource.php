@@ -44,6 +44,8 @@ final class AgentRunResource extends JsonResource
             'thread_id' => $run->thread_id,
             'head_sha' => $run->head_sha,
             'attempt' => $run->attempt,
+            'retries' => $run->retries,
+            'retry_at' => $run->retry_at?->toJSON(),
             'lease_expires_at' => $run->lease_expires_at?->toJSON(),
             'started_at' => $run->started_at?->toJSON(),
             'deadline_at' => $run->deadline()?->toJSON(),
