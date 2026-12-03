@@ -238,6 +238,16 @@ type HeartbeatAnswer struct {
 	Cancel         bool       `json:"cancel"`
 	LeaseExpiresAt *time.Time `json:"lease_expires_at"`
 	DeadlineAt     *time.Time `json:"deadline_at"`
+	// Steer are comments werkbuch hands to the run (WEBU-95), only for a heartbeat that says it can steer.
+	Steer []Steer `json:"steer"`
+}
+
+// Steer is a comment of a person for a running code run (WEBU-95): the runner writes it into the session of the CLI
+// and confirms its ID with the next heartbeat.
+type Steer struct {
+	ID     string `json:"id"`
+	Author string `json:"author"`
+	Body   string `json:"body"`
 }
 
 // GitTokenAnswer is the answer of `POST runs/{id}/git-token`: a new installation token for the run (WEBU-31).
@@ -253,10 +263,13 @@ type Event struct {
 	At   time.Time `json:"at"`
 }
 
-// Usage is what the CLI reports it spent.
+// Usage is what the CLI reports it spent. Input is all input, cache reads and writes included; CacheRead and
+// CacheWrite are its parts from and into the prompt cache, left out when the CLI reports none (WEBU-107).
 type Usage struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
+	Input      int `json:"input"`
+	Output     int `json:"output"`
+	CacheRead  int `json:"cache_read,omitempty"`
+	CacheWrite int `json:"cache_write,omitempty"`
 }
 
 // Result ends a run (`POST runs/{id}/result`).

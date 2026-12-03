@@ -2,9 +2,11 @@
 
 namespace App\Actions\AgentRuns;
 
+use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\Agents\RunUsage;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -60,9 +62,11 @@ final class FinishRun
             'text' => ['sometimes', 'nullable', 'string', 'max:'.self::TEXT_MAX],
             'commit' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9a-f]{7,64}\z/'],
             'summary' => ['sometimes', 'nullable', 'string', 'max:'.self::SUMMARY_MAX],
-            'usage' => ['sometimes', 'nullable', 'array:input,output'],
+            'usage' => ['sometimes', 'nullable', 'array:'.implode(',', RunUsage::KEYS)],
             'usage.input' => ['required_with:usage', 'integer', 'min:0'],
             'usage.output' => ['required_with:usage', 'integer', 'min:0'],
+            'usage.cache_read' => ['sometimes', 'integer', 'min:0'],
+            'usage.cache_write' => ['sometimes', 'integer', 'min:0'],
             'error' => ['sometimes', 'nullable', 'string', 'max:'.self::ERROR_MAX],
             'error_kind' => ['sometimes', 'nullable', Rule::in(['transient', 'permanent'])],
             'retry_after' => ['sometimes', 'nullable', 'date'],
@@ -105,10 +109,17 @@ final class FinishRun
                 return $run;
             }
 
+            $usage = $valid['usage'] ?? null;
+            if ($usage !== null && $run->cli === AgentCli::Codex && $run->thread_id !== null && isset($valid['session_id'])) {
+                // Codex counts its whole thread: the earlier runs of a resumed session are in the total (WEBU-107, A810)
+                $usage = RunUsage::since($usage, AgentRun::query()->where('thread_id', $run->thread_id)->where('session_id', $valid['session_id'])
+                    ->whereKeyNot($run->id)->whereNotNull('usage')->pluck('usage')->all());
+            }
+
             self::end($run, $status, [
                 'result' => $result === [] ? null : $result,
                 'session_id' => $valid['session_id'] ?? null,
-                'usage' => $valid['usage'] ?? null,
+                'usage' => $usage,
                 'error' => $error,
             ]);
 

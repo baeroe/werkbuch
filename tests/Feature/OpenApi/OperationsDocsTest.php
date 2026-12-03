@@ -149,7 +149,7 @@ it('describes a template with its payload, its schedule and its runs', function 
     $run = $schema('TemplateRunResource')['properties'];
     $ran = $answer('POST', '/templates/{template}/run', 200)['properties']['data'];
 
-    expect($payload['required'])->toBe(['type_id', 'title', 'priority', 'assignee_id', 'label_ids', 'values', 'parent_id', 'start_offset_days', 'due_offset_days'])
+    expect($payload['required'])->toBe(['type_id', 'title', 'priority', 'assignee_id', 'label_ids', 'values', 'parent_id', 'start_offset_days', 'due_offset_days', 'state_id'])
         ->and($payload['properties']['priority']['enum'])->toBe(array_column(Priority::cases(), 'value'))
         ->and($payload['properties']['description_json']['anyOf'][0]['$ref'])->toBe('#/components/schemas/RichTextDocument')
         ->and($template['properties']['schedule']['anyOf'][0]['$ref'])->toBe('#/components/schemas/Schedule')

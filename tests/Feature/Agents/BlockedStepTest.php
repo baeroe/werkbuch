@@ -105,3 +105,16 @@ it('starts a correction when a person gives the item back to the agent', functio
     expect(AgentRun::query()->where('type', 'correction')->count())->toBe(1)
         ->and(AgentThread::query()->sole()->status)->toBe(AgentThread::OPEN);
 });
+
+it('leaves the line `Outcome: blocked` out of the comment, keeps one further down and says what follows (WEBU-99)', function () {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    UpdateWorkItem::run(actor($this->mara), $item, ['assignee_id' => $this->kira->id]);
+    $run = AgentRun::query()->sole();
+    $run->forceFill(['status' => 'succeeded', 'result' => ['outcome' => 'blocked', 'text' => "**Outcome: blocked**\n\nTried it.\n\nOutcome: blocked, quoted.\n\n## What I need\n\nAccess."]])->save();
+
+    HandleRunResult::run(actor($this->kira), $run);
+
+    $text = Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text;
+    expect($text)->toStartWith(__('agents.comment.needs_person', [], 'en'))->toContain('Outcome: blocked, quoted.')->toContain('What I need')
+        ->and(substr_count($text, 'Outcome:'))->toBe(1);
+});

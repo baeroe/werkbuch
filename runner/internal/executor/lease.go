@@ -24,6 +24,7 @@ type lease struct {
 
 	once    sync.Once
 	mu      sync.Mutex
+	beating sync.Mutex // one heartbeat at a time: the confirmations of comments go once
 	why     string
 	decided chan struct{}
 	quit    chan struct{}
@@ -87,9 +88,7 @@ func (l *lease) loop() {
 		case <-limit.C:
 			l.decide(protocol.TimedOut)
 		case <-beat.C:
-			ctx, cancel := context.WithTimeout(l.parent, 20*time.Second)
-			a, err := l.x.Client.Heartbeat(ctx, run.ID, run.Attempt, l.x.Report())
-			cancel()
+			a, err := l.beat(l.parent)
 			switch {
 			case client.Replaced(err) || client.Unauthorized(err):
 				l.decide(replaced)
@@ -108,6 +107,39 @@ func (l *lease) loop() {
 				}
 			}
 			beat.Reset(interval)
+		}
+	}
+}
+
+// beat sends one heartbeat. A steered CLI (WEBU-95) asks for the comments handed to the run, confirms the ones it wrote
+// and writes the new ones into the session.
+func (l *lease) beat(parent context.Context) (protocol.HeartbeatAnswer, error) {
+	l.beating.Lock()
+	defer l.beating.Unlock()
+	box := l.e.steering()
+	var steered []string
+	if box != nil {
+		steered = box.pending()
+	}
+	ctx, cancel := context.WithTimeout(parent, 20*time.Second)
+	defer cancel()
+	a, err := l.x.Client.Heartbeat(ctx, l.e.Run.ID, l.e.Run.Attempt, l.x.Report(), box != nil, steered)
+	if err == nil && box != nil {
+		box.done(steered)
+		box.deliver(a.Steer)
+		if len(a.Steer) > 0 {
+			l.log.Info("comments handed to the run", "count", len(a.Steer))
+		}
+	}
+	return a, err
+}
+
+// confirm sends the confirmations still open before the result: werkbuch makes a correction of what it thinks the
+// run never took.
+func (l *lease) confirm(ctx context.Context) {
+	if box := l.e.steering(); box != nil && len(box.pending()) > 0 {
+		if _, err := l.beat(ctx); err != nil {
+			l.log.Warn("confirming the comments failed", "err", err)
 		}
 	}
 }

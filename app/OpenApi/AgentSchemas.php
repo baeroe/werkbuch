@@ -276,7 +276,9 @@ final class AgentSchemas
                     'commit' => ['type' => 'string'],
                     'summary' => ['type' => 'string'],
                 ], [], false), ['type' => 'null']]],
-                'usage' => ['anyOf' => [self::object('Tokens, when the CLI reports them.', ['input' => ['type' => 'integer'], 'output' => ['type' => 'integer']], ['input', 'output'], false), ['type' => 'null']]],
+                'usage' => ['anyOf' => [self::object('Tokens, when the CLI reports them. `input` is all input, cache reads and writes included; `cache_read` and `cache_write` are its parts from and into the prompt cache, when the CLI reports them.', [
+                    'input' => ['type' => 'integer'], 'output' => ['type' => 'integer'], 'cache_read' => ['type' => 'integer'], 'cache_write' => ['type' => 'integer'],
+                ], ['input', 'output'], false), ['type' => 'null']]],
                 'created_at' => $nullTime, 'updated_at' => $nullTime,
             ],
             'AgentRunEventResource' => [

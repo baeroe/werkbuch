@@ -42,6 +42,7 @@ class TemplateFactory extends Factory
                 'parent_id' => null,
                 'start_offset_days' => null,
                 'due_offset_days' => null,
+                'state_id' => null,
             ],
             'run_count' => 0,
             'created_by' => fn (array $attributes) => self::member(self::project($attributes['project_id'])),

@@ -300,6 +300,8 @@ export interface Comment {
   reactions: { emoji: string; user_ids: string[] }[];
   /** The run of an agent whose result the comment is (a review, an answer); `null` for any other. */
   run_id?: string | null;
+  /** The running run of an agent this comment of a person was handed to (A808); `null` for any other. */
+  steered_run_id?: string | null;
 }
 
 export interface Attachment {
@@ -513,6 +515,8 @@ export interface TemplatePayload {
   parent_id: string | null;
   start_offset_days: number | null;
   due_offset_days: number | null;
+  /** The state the item begins in (a move from the start state); `null` is the start state. */
+  state_id: string | null;
 }
 
 export interface Template {
@@ -560,6 +564,8 @@ export interface TemplateDraft {
   parent_id: string | null;
   start_date: string | null;
   due_date: string | null;
+  /** The state the item begins in, one of the workflow of the project now; `null` is the start state. */
+  state_id: string | null;
 }
 
 /** The next terms of a schedule as the scheduler will run them, and a title rendered at the first of them. */
@@ -1097,8 +1103,8 @@ export interface AgentRun {
   finished_at: string | null;
   /** What came of it: `summary`, `commit`, `verdict` (`approve`, `changes`), as the runner reported it. */
   result?: { summary?: string | null; commit?: string | null; verdict?: 'approve' | 'changes' | null; [key: string]: unknown } | null;
-  /** Tokens, when the runner reported them. */
-  usage?: { input?: number; output?: number; [key: string]: unknown } | null;
+  /** Tokens, when the runner reported them: `input` with the cache, `cache_read` and `cache_write` its parts (newer runners). */
+  usage?: { input?: number; output?: number; cache_read?: number; cache_write?: number; [key: string]: unknown } | null;
   error?: string | null;
   canceled_by?: string | null;
   /** Lines of its log that went past the limits (2 000 lines, 1 MB), oldest first. */

@@ -239,6 +239,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   // templates, automations, webhooks
   { flow: 'create a template', file: 'templates.spec.ts', test: 'creates a template with the keyboard and runs it now' },
   { flow: 'run a template', file: 'templates.spec.ts', test: 'creates a template with the keyboard and runs it now' },
+  { flow: 'choose the status a template begins its items in', file: 'templates.spec.ts', test: 'creates a template with the keyboard and runs it now' },
   // changes a schedule that came over the API; the next test switches one on
   { flow: 'set a schedule', file: 'templates.spec.ts', test: 'shows the next five runs of a monthly schedule on the first Monday' },
   { flow: 'switch a schedule on', file: 'templates.spec.ts', test: 'switches a schedule on in the editor and saves it' },

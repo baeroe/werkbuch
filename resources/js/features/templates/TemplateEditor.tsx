@@ -95,6 +95,7 @@ function draftOf(template: Template | null, project: Project): Draft {
         parent_id: null,
         start_offset_days: null,
         due_offset_days: null,
+        state_id: null,
       },
       schedule: null,
     };
@@ -196,6 +197,7 @@ const FIELD_PATHS = new Set([
   'payload.priority',
   'payload.assignee_id',
   'payload.label_ids',
+  'payload.state_id',
   'payload.start_offset_days',
   'payload.due_offset_days',
 ]);

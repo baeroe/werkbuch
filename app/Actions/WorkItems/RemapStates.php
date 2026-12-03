@@ -8,6 +8,7 @@ use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Models\Project;
 use App\Models\Resolution;
+use App\Models\Template;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Support\Actor;
@@ -26,6 +27,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * state that goes keeps its name in the history). Items of a project being deleted (`deleting_at`, SaveWorkflow names
  * them: their foreign key holds the state) are moved as well, but record no event: the purge takes them, and the history
  * of an item nobody can open again is noise.
+ *
+ * Templates of the projects that begin their item in a state of the mapping take its new state (A809); one in a state
+ * the mapping does not name keeps it, and it falls away when the workflow has it no more.
  *
  * No right and no lock of its own: the callers have checked theirs and hold the organization `for update` (P1, P2), so
  * every change of an item waits until the items are moved. Runs synchronously in the transaction of the caller (P2),
@@ -87,6 +91,13 @@ final class RemapStates
                         $moved++;
                     }
                 });
+
+            foreach (Template::query()->whereIn('project_id', $projectIds)->get() as $template) {
+                $state = $template->payload['state_id'] ?? null;
+                if (is_string($state) && isset($mapping[$state])) {
+                    $template->update(['payload' => [...$template->payload, 'state_id' => $mapping[$state]]]);
+                }
+            }
 
             return $moved;
         });

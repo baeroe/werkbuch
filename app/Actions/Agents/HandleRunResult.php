@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
@@ -10,6 +11,7 @@ use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\Comment;
 use App\Models\Event;
 use App\Models\User;
 use App\Models\WorkItem;
@@ -30,6 +32,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   for it, SweepAgentThreads); a child of an epic hands over to the next child, the last makes the PR ready. Without a
  *   repo, or when the agent says the item needs no code (`Outcome: no_code`, WEBU-94), the summary becomes a comment and the item „Gemergt“ (spec 7.1; the full `text` when the runner sends it, WEBU-89). A run at a PR that pushed nothing merges
  *   nothing: findings that waited meanwhile make a correction, else the strand pauses for a person (A606, A607).
+ *   Comments of people handed to the run that never reached its session make a correction first (WEBU-95, A808).
  * - `failed`, `timed_out`, `lost`: a comment with the reason, the item to „Korrektur“, no new attempt (spec 7.2).
  * - `canceled`: nothing.
  */
@@ -124,24 +127,27 @@ final class HandleRunResult
     private static function answer(AgentRun $run): string
     {
         if ($run->workItem !== null) {
-            AgentFlow::comment($run->bot, $run->workItem, (string) ($run->result['text'] ?? $run->result['summary'] ?? __('agents.comment.no_answer', [], AgentFlow::locale())), $run->id);
+            AgentFlow::comment($run->bot, $run->workItem, self::report($run) ?? __('agents.comment.no_answer', [], AgentFlow::locale()), $run->id);
         }
 
         return 'answered';
     }
 
-    /** The full answer of a code run; a runner before WEBU-89 sends only the summary, cut at 2 000 characters. */
+    /**
+     * The full answer of a run as people read it, without the `Outcome:` line werkbuch read (WEBU-99); a runner before
+     * WEBU-89 sends only the summary, cut at 2 000 characters. Null without an answer, or when the line was all of it.
+     */
     private static function report(AgentRun $run): ?string
     {
-        $text = $run->result['text'] ?? $run->result['summary'] ?? null;
+        $text = Contract::forPeople((string) ($run->result['text'] ?? $run->result['summary'] ?? ''));
 
-        return $text === null ? null : (string) $text;
+        return $text === '' ? null : $text;
     }
 
     private static function review(Actor $actor, AgentRun $run): string
     {
         $verdict = $run->result['verdict'] ?? 'changes';
-        $text = (string) ($run->result['text'] ?? '');
+        $text = Contract::forPeople((string) ($run->result['text'] ?? ''));
 
         return DB::transaction(function () use ($actor, $run, $verdict, $text): string {
             $items = WorkItem::query()->whereIn('id', WorkItemLink::query()->select('work_item_id')
@@ -219,6 +225,15 @@ final class HandleRunResult
         $noCode = ($run->result['outcome'] ?? null) === 'no_code';
         if ($noCode && $thread->work_item_id === $item->id && $thread->pr_number === null) {
             return self::noCode($actor, $run, $thread, $item);
+        }
+
+        // comments handed to the run that never reached its session (a CLI that cannot be steered, a comment just
+        // before the end) become a correction (WEBU-95, A808)
+        if ($thread->work_item_id === $item->id && ($missed = self::missedComments($run, $thread)) !== null
+            && StartCorrection::run($actor, $thread, 'comments', $missed) !== null) {
+            $thread->forceFill(['pending_findings' => null])->save();
+
+            return 'correction';
         }
 
         // the run of the strand's own item at a PR: did it push (A606)? The head the strand knows, or the commit the runner
@@ -331,6 +346,28 @@ final class HandleRunResult
 
             return 'no_change';
         }, 3);
+    }
+
+    /**
+     * The comments handed to a run that the runner never confirmed (A808), as findings; null without any. Findings of CI
+     * or a review that waited at the strand join them when the run pushed nothing (they judged the head it left as it
+     * was, A607); after a push they judged something else and go.
+     */
+    private static function missedComments(AgentRun $run, AgentThread $thread): ?string
+    {
+        $comments = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
+        if ($comments->isEmpty()) {
+            return null;
+        }
+
+        $missed = __('agents.findings.steered', [], AgentFlow::locale())."\n\n"
+            .$comments->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n");
+        $fresh = $thread->fresh();
+        $pending = $fresh?->pending_findings;
+        $commit = $run->result['commit'] ?? null;
+        $pushed = (is_string($commit) && $commit !== '') || $fresh?->head_sha !== ($run->context['start_head'] ?? null);
+
+        return $pending !== null && ! $pushed && $pending['head'] === $fresh->head_sha ? $missed."\n\n".$pending['text'] : $missed;
     }
 
     /** Did the run set `resolution_proof` of the item (its token wrote the event while it ran)? */

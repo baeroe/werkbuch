@@ -11,16 +11,16 @@ use App\Models\User;
 use App\Support\Actor;
 
 /**
- * The flow of the agents (spec 7) hears the events of werkbuch: assignments to bots, mentions of bots in comments,
- * assignments and moves of people, the start and the end of runs, the confirmation of the guard (FollowEvent). In the
- * transaction of the claim it only writes the database; GitHub is asked in jobs after the commit. Every other event
- * passes at once without a query.
+ * The flow of the agents (spec 7) hears the events of werkbuch: assignments to bots, mentions of bots in comments, new
+ * comments (they steer a running code run, A808), assignments and moves of people, the start and the end of runs, the
+ * confirmation of the guard (FollowEvent). In the transaction of the claim it only writes the database; GitHub is
+ * asked in jobs after the commit. Every other event passes at once without a query.
  */
 final class AgentConsumer implements EventConsumer, RetriesConsumption
 {
     /** The events the flow looks at. */
     public const TYPES = [
-        EventType::BotAssigned, EventType::BotMentioned, EventType::WorkItemAssigned, EventType::WorkItemStateChanged,
+        EventType::BotAssigned, EventType::BotMentioned, EventType::CommentCreated, EventType::WorkItemAssigned, EventType::WorkItemStateChanged,
         EventType::WorkItemRelationRemoved, EventType::AgentRunStarted, EventType::AgentRunFinished, EventType::ProjectMergeGuardConfirmed,
     ];
 

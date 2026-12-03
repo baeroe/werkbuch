@@ -85,9 +85,10 @@ type line struct {
 		Message  string          `json:"message"`
 	} `json:"item"`
 	Usage *struct {
-		Input  int `json:"input_tokens"`
-		Cached int `json:"cached_input_tokens"`
-		Output int `json:"output_tokens"`
+		Input      int `json:"input_tokens"`
+		Cached     int `json:"cached_input_tokens"`
+		CacheWrite int `json:"cache_write_input_tokens"`
+		Output     int `json:"output_tokens"`
 	} `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
@@ -132,13 +133,10 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 			return []protocol.Event{ev(protocol.KindError, l.Item.Message)}
 		}
 	case "turn.completed":
+		// the usage is the total of the thread (`usage.total`), earlier runs of a resumed session included: the last one
+		// counts, werkbuch subtracts the earlier runs (WEBU-107); `input_tokens` already holds the cached tokens
 		if l.Usage != nil {
-			u := protocol.Usage{Input: l.Usage.Input + l.Usage.Cached, Output: l.Usage.Output}
-			if s.out.Usage != nil {
-				u.Input += s.out.Usage.Input
-				u.Output += s.out.Usage.Output
-			}
-			s.out.Usage = &u
+			s.out.Usage = &protocol.Usage{Input: l.Usage.Input, Output: l.Usage.Output, CacheRead: l.Usage.Cached, CacheWrite: l.Usage.CacheWrite}
 		}
 		return []protocol.Event{ev(protocol.KindResult, s.out.Answer)}
 	case "turn.failed", "error":

@@ -828,6 +828,7 @@ export function makeTemplate(overrides: Partial<Template> = {}): Template {
       parent_id: null,
       start_offset_days: null,
       due_offset_days: null,
+      state_id: null,
     },
     schedule: firstMonday,
     run_count: 2,

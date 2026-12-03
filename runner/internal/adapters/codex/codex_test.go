@@ -53,7 +53,16 @@ const sample = `{"type":"thread.started","thread_id":"th-9"}
 {"type":"item.completed","item":{"type":"file_change","changes":[{"path":"a.go"}]}}
 {"type":"item.completed","item":{"type":"agent_message","text":"Verdict: approve"}}
 {"type":"turn.completed","usage":{"input_tokens":3,"cached_input_tokens":2,"output_tokens":4}}
-garbage`
+garbage
+{"type":"turn.completed","usage":{"input_tokens":7,"cached_input_tokens":5,"cache_write_input_tokens":1,"output_tokens":6}}`
+
+func TestCachedTokensCountOnce(t *testing.T) {
+	s := Adapter{}.Stream()
+	s.Feed([]byte(`{"type":"turn.completed","usage":{"input_tokens":3,"cached_input_tokens":2,"output_tokens":4}}`))
+	if u := *s.Outcome().Usage; u != (protocol.Usage{Input: 3, Output: 4, CacheRead: 2}) {
+		t.Fatalf("usage %+v", u)
+	}
+}
 
 func TestStream(t *testing.T) {
 	s := Adapter{}.Stream()
@@ -63,15 +72,26 @@ func TestStream(t *testing.T) {
 			kinds = append(kinds, e.Kind)
 		}
 	}
-	if !slices.Equal(kinds, []string{"system", "tool", "tool", "tool", "text", "result", "system"}) {
+	if !slices.Equal(kinds, []string{"system", "tool", "tool", "tool", "text", "result", "system", "result"}) {
 		t.Fatalf("kinds %v", kinds)
 	}
+	// a second turn reports the total of the thread again: it replaces the first, nothing is summed
+	if u := *s.Outcome().Usage; u != (protocol.Usage{Input: 7, Output: 6, CacheRead: 5, CacheWrite: 1}) {
+		t.Fatalf("usage %+v", u)
+	}
 	o := s.Outcome()
-	if o.SessionID != "th-9" || o.Answer != "Verdict: approve" || o.Usage.Input != 5 || o.Usage.Output != 4 || !slices.Equal(o.Werkbuch, []string{"skilltri"}) {
+	if o.SessionID != "th-9" || o.Answer != "Verdict: approve" || !slices.Equal(o.Werkbuch, []string{"skilltri"}) {
 		t.Fatalf("%+v", o)
 	}
 	s.Feed([]byte(`{"type":"turn.failed","error":{"message":"model not found"}}`))
 	if o := s.Outcome(); !o.IsError || o.Error != "model not found" {
 		t.Fatalf("%+v", o)
+	}
+}
+
+func TestCodexCannotBeSteered(t *testing.T) {
+	// `codex exec` reads its prompt once: werkbuch makes a correction of the comments after the run (WEBU-95)
+	if _, ok := adapters.For("codex").(adapters.Steering); ok {
+		t.Fatal("codex claims it can be steered")
 	}
 }

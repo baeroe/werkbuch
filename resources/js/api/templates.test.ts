@@ -50,6 +50,7 @@ describe('templates', () => {
       parent_id: null,
       start_offset_days: null,
       due_offset_days: null,
+      state_id: null,
     };
 
     expect(await saveTemplate({ project_id: 'p_app', name: 'Monatsbericht', payload, schedule: firstMonday })).toEqual(template);
@@ -105,6 +106,7 @@ describe('templates', () => {
       parent_id: null,
       start_date: null,
       due_date: '2026-11-16',
+      state_id: null,
     };
     api = mockApi({ 'GET /api/v1/templates/tpl_app_report/draft': () => ({ body: { data: draft } }) });
 

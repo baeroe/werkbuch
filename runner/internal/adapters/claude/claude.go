@@ -2,7 +2,8 @@
 // standard input, the contract appended to the system prompt from a private file, `--model`, `--effort`, `--resume <session>`, the
 // server `werkbuch-run` through `--mcp-config` in addition to the machine's own servers (no `--strict-mcp-config`, spec
 // 8.1, 8.7). Runs that change code bypass the permission prompts; light runs (`review`, `comment`) only get reading
-// tools (A493).
+// tools (A493). A code run is steered (WEBU-95): `--input-format stream-json`, standard input stays open for comments
+// of people until the last message has its result.
 package claude
 
 import (
@@ -68,12 +69,50 @@ func (a Adapter) Command(job adapters.Job) *exec.Cmd {
 
 func (Adapter) Stream() adapters.Stream { return &stream{} }
 
+// SteerCommand is the call of a steered run (WEBU-95): `--input-format stream-json`, the prompt and the comments as
+// user messages on standard input, each echoed when Claude Code takes it (`--replay-user-messages`, a message during a
+// turn joins that turn); Claude Code ends when standard input does.
+func (Adapter) SteerCommand(job adapters.Job) *exec.Cmd {
+	cmd := exec.Command(job.Binary, append(Args(job), "--input-format", "stream-json", "--replay-user-messages")...)
+	cmd.Dir = job.Dir
+	return cmd
+}
+
+// SteerStream takes every result: each answers a message, the last is the outcome.
+func (Adapter) SteerStream() adapters.CountingStream { return &stream{steer: true} }
+
+// Message is a user message of stream-json, one line.
+func (Adapter) Message(text string) []byte {
+	type part struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	type message struct {
+		Role    string `json:"role"`
+		Content []part `json:"content"`
+	}
+	line, _ := json.Marshal(struct {
+		Type    string  `json:"type"`
+		Message message `json:"message"`
+	}{"user", message{"user", []part{{"text", text}}}})
+	return append(line, '\n')
+}
+
 type stream struct {
-	out  adapters.Outcome
-	done bool
+	out     adapters.Outcome
+	done    bool
+	steer   bool
+	results int
+	taken   int
 	// reset is when a window of the subscription that rejected requests resets (`rate_limit_event`)
 	reset *time.Time
 }
+
+// Results counts the results so far (a steered run).
+func (s *stream) Results() int { return s.results }
+
+// Taken counts the messages Claude Code echoed (a steered run).
+func (s *stream) Taken() int { return s.taken }
 
 // Done tells the first result is in: later ones (a background task waking the session) change nothing and the run ends.
 func (s *stream) Done() bool { return s.done }
@@ -89,6 +128,7 @@ type block struct {
 
 type line struct {
 	Type       string   `json:"type"`
+	IsReplay   bool     `json:"isReplay"`
 	Subtype    string   `json:"subtype"`
 	SessionID  string   `json:"session_id"`
 	Model      string   `json:"model"`
@@ -173,19 +213,34 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 			}
 		}
 	case "user":
+		// a message of the runner, echoed by --replay-user-messages; the prompt of a subagent is a user text without it
+		if s.steer && l.IsReplay {
+			s.taken++
+		}
 		for _, b := range l.Message.Content {
 			if b.Type == "tool_result" && b.IsError {
 				events = append(events, ev(protocol.KindError, adapters.Cut(contentText(b.Content), 500)))
 			}
 		}
 	case "result":
-		if s.done {
+		if s.done && !s.steer {
 			return nil
 		}
-		// the first result with content (or an error) is the final one
+		// the first result with content (or an error) is the final one; a steered run takes every result, the last decides
 		s.done = l.IsError || strings.TrimSpace(l.Result) != ""
+		s.results++
+		if s.steer {
+			s.out.IsError, s.out.Error = false, ""
+		}
 		if l.Usage != nil {
-			s.out.Usage = &protocol.Usage{Input: l.Usage.Input + l.Usage.CacheRead + l.Usage.CacheCreation, Output: l.Usage.Output}
+			usage := protocol.Usage{Input: l.Usage.Input + l.Usage.CacheRead + l.Usage.CacheCreation, Output: l.Usage.Output, CacheRead: l.Usage.CacheRead, CacheWrite: l.Usage.CacheCreation}
+			if s.steer && s.out.Usage != nil {
+				usage.Input += s.out.Usage.Input
+				usage.Output += s.out.Usage.Output
+				usage.CacheRead += s.out.Usage.CacheRead
+				usage.CacheWrite += s.out.Usage.CacheWrite
+			}
+			s.out.Usage = &usage
 		}
 		if t := strings.TrimSpace(l.Result); t != "" {
 			s.out.Answer = t

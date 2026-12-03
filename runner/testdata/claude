@@ -14,6 +14,10 @@
 #   second-access  shows a second MCP server with werkbuch's tools
 #   awaitrenew  waits until the runner renewed the git token (its file changes), then FAKE_PUSH_DELAY seconds
 #   usegh     runs the gh at $FAKE_GH by its path (gh reads the token of the run from GH_CONFIG_DIR)
+#   steer     waits for a further message on standard input before its result (a steered run, WEBU-95)
+#   steerlate  reads a further message before its result but takes it after: a second turn with its own result
+# With --input-format stream-json (a steered code run) the prompt is the first line of standard input; every message
+# is echoed (--replay-user-messages), FAKE_STEER gets the messages after the prompt and `eof` once standard input ends.
 # FAKE_ARGS (a file) gets the arguments of a run, FAKE_ENV its environment, FAKE_LS the files of --add-dir,
 # FAKE_GHDIR the files of GH_CONFIG_DIR, FAKE_LINES the number of text lines (default 3).
 case "$1" in
@@ -23,12 +27,15 @@ mcp) printf 'Checking MCP server health…\n\nplaywright: npx @playwright/mcp - 
 esac
 
 session="sess-new"
+# Claude Code echoes a message it took with "isReplay":true (--replay-user-messages)
+replay() { printf '%s\n' "$1" | sed 's/^{"type":"user",/{"type":"user","isReplay":true,/'; }
 mcp=""
 prev=""
 for a in "$@"; do
 	[ "$prev" = "--resume" ] && session="$a"
 	[ "$prev" = "--mcp-config" ] && mcp="$a"
 	[ "$prev" = "--add-dir" ] && adddir="$a"
+	[ "$prev" = "--input-format" ] && streaming=1
 	prev="$a"
 done
 [ -n "$FAKE_ARGS" ] && printf '%s\n' "$@" > "$FAKE_ARGS"
@@ -38,12 +45,18 @@ done
 [ -n "$FAKE_GHDIR" ] && ls -A "$GH_CONFIG_DIR" > "$FAKE_GHDIR"
 # the prepared context of a light run, kept for the test (the private folder goes with the run)
 [ -n "$FAKE_CONTEXT" ] && [ -n "$adddir" ] && cp "$adddir"/*.txt "$adddir"/*.diff "$FAKE_CONTEXT"/ 2>/dev/null
-prompt=$(cat | tr "[:upper:]" "[:lower:]")
+if [ -n "$streaming" ]; then
+	IFS= read -r first
+	prompt=$(printf '%s' "$first" | tr "[:upper:]" "[:lower:]")
+else
+	prompt=$(cat | tr "[:upper:]" "[:lower:]")
+fi
 [ -n "$FAKE_PROMPT" ] && printf '%s' "$prompt" > "$FAKE_PROMPT"
 
 tools='"Bash","mcp__werkbuch-run__manage-work-items"'
 case "$prompt" in *second-access*) tools="$tools"',"mcp__skilltri__werkbuch_manage-work-items"' ;; esac
 printf '{"type":"system","subtype":"init","session_id":"%s","model":"fake-model","tools":[%s],"mcp_servers":[{"name":"werkbuch-run","status":"connected"}]}\n' "$session" "$tools"
+[ -n "$streaming" ] && replay "$first"
 
 n=${FAKE_LINES:-3}
 i=1
@@ -104,6 +117,18 @@ case "$prompt" in
 *usegh*) "$FAKE_GH" pr view >/dev/null 2>&1 ;;
 esac
 case "$prompt" in
+*steerlate*)
+	# a comment comes during the turn, but Claude takes it only after its result: another turn
+	IFS= read -r late
+	;;
+*steer*)
+	# a comment comes during the turn and joins it
+	IFS= read -r message
+	replay "$message"
+	[ -n "$FAKE_STEER" ] && printf '%s\n' "$message" >> "$FAKE_STEER"
+	;;
+esac
+case "$prompt" in
 *commit*)
 	echo "work" > work.txt
 	git add work.txt >/dev/null 2>&1
@@ -132,6 +157,22 @@ case "$prompt" in
 	printf '{"type":"result","subtype":"success","is_error":false,"result":"Done: the change is pushed.","session_id":"%s","usage":{"input_tokens":1200,"cache_read_input_tokens":300,"output_tokens":450}}\n' "$session"
 	;;
 esac
+if [ -n "$late" ]; then
+	replay "$late"
+	[ -n "$FAKE_STEER" ] && printf '%s\n' "$late" >> "$FAKE_STEER"
+	printf '{"type":"result","subtype":"success","is_error":false,"result":"late turn","session_id":"%s"}\n' "$session"
+fi
+if [ -n "$streaming" ]; then
+	# Claude Code waits for further messages until standard input ends; each is a turn of its own
+	trap '' TERM
+	while IFS= read -r message; do
+		replay "$message"
+		[ -n "$FAKE_STEER" ] && printf '%s\n' "$message" >> "$FAKE_STEER"
+		printf '{"type":"result","subtype":"success","is_error":false,"result":"another turn","session_id":"%s"}\n' "$session"
+	done
+	[ -n "$FAKE_STEER" ] && echo eof >> "$FAKE_STEER"
+	trap - TERM
+fi
 case "$prompt" in
 *lateresult*)
 	# a background task wakes the session after its result

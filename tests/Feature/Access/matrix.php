@@ -50,6 +50,7 @@ use App\Actions\Agents\StartConflict;
 use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\StartReview;
 use App\Actions\Agents\StartTask;
+use App\Actions\Agents\SteerRun;
 use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\Attachments\DeleteAttachment;
 use App\Actions\Attachments\GetAttachment;
@@ -1748,6 +1749,15 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartReview::run($a, $w->project('project_admin'), [
             'repository_github_id' => 700_000_001, 'repository' => 'feldwerk/website', 'number' => 1, 'head_sha' => str_repeat('a', 40), 'base_branch' => 'main',
         ], null, null),
+        'system' => true,
+    ],
+    'SteerRun' => [
+        'action' => SteerRun::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $item = $w->item('project_admin');
+
+            return SteerRun::run($a, $item, Comment::factory()->for($item, 'workItem')->create());
+        },
         'system' => true,
     ],
     'StartComment' => [

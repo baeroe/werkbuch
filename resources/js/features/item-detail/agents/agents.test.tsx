@@ -252,7 +252,7 @@ describe('a run in the activity', () => {
   it('shows what a finished run reported: commit, verdict, tokens, summary, and an empty or failed log', async () => {
     runs = [
       makeRun({ id: 'run_1', result: { commit: 'a41c9e2d0b7f', summary: 'PR #214 geöffnet.' }, usage: { input: 412300, output: 18900 }, model_source: 'project', events_dropped: 3 }),
-      makeRun({ id: 'run_2', type: 'review', result: { verdict: 'approve' }, model_source: 'default', created_at: minutesAgo(15) }),
+      makeRun({ id: 'run_2', type: 'review', result: { verdict: 'approve' }, usage: { input: 2000, output: 10, cache_read: 1950 }, model_source: 'default', created_at: minutesAgo(15) }),
       makeRun({ id: 'run_3', type: 'review', result: { verdict: 'changes' }, model_source: 'label', model_label_id: 'lb_gone', created_at: minutesAgo(14), runner_online: false, runner_last_seen_at: null }),
       makeRun({ id: 'run_4', type: 'comment', status: 'queued', runner_id: null, runner_name: null, started_at: null, finished_at: null, created_at: minutesAgo(1) }),
     ];
@@ -272,6 +272,8 @@ describe('a run in the activity', () => {
     // newest first: the later review stands above the earlier one
     const [changes, approve] = await screen.findAllByRole('article', { name: 'Auftrag „Review“ von Kira' });
     expect(within(approve).getByText('Ohne Befunde')).toBeTruthy();
+    // a newer runner tells the cache apart: its share of the input, a missing part as 0
+    expect(within(approve).getByText('2.000 ein (97,5 % Cache-Lesen, 0 % Cache-Schreiben), 10 aus')).toBeTruthy();
     expect(within(approve).getByText('Standard')).toBeTruthy();
     await userEvent.click(within(approve).getByRole('button', { name: 'Protokoll' }));
     expect(await within(approve).findByText('Noch keine Zeile.')).toBeTruthy();
@@ -796,6 +798,23 @@ describe('review round of PR #77', () => {
     expect(screen.getAllByRole('button', { name: 'Ergebnis eines Auftrags' })).toHaveLength(1);
     await userEvent.click(link);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('article', { name: 'Auftrag „Review“ von Kira' })));
+  });
+
+  it('links a comment of a person that steered a running run to the run (A808)', async () => {
+    runs = [makeRun({ status: 'running', finished_at: null })];
+    events = { run_1: [] };
+    const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Bitte auch die Doku.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bitte auch die Doku.' }] }] }, created_at: minutesAgo(1), edited_at: null, reactions: [], run_id: null, steered_run_id: 'run_1' };
+    renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment]) }) });
+    expect(await screen.findByRole('button', { name: 'An den laufenden Auftrag übergeben' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ergebnis eines Auftrags' })).toBeNull();
+  });
+
+  it('says a comment steered a run also when that run is not on the page (A808)', async () => {
+    runs = [];
+    const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Bitte auch die Doku.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bitte auch die Doku.' }] }] }, created_at: minutesAgo(1), edited_at: null, reactions: [], run_id: null, steered_run_id: 'run_gone' };
+    renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment]) }) });
+    expect(await screen.findByText('An den laufenden Auftrag übergeben')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'An den laufenden Auftrag übergeben' })).toBeNull();
   });
 
   it('says how many lines came at most every few seconds', async () => {
