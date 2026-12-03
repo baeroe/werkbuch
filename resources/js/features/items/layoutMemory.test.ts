@@ -55,7 +55,7 @@ describe('the remembered layout of a list (WEBU-68)', () => {
 });
 
 describe('the remembered display of a list (WEBU-92)', () => {
-  const shown: Display = { layout: 'board', group_by: 'priority', sort: { field: 'due_date', direction: 'desc' }, fields: ['key', 'state'], show_sub_items: false, hide_empty: true };
+  const shown: Display = { layout: 'board', group_by: 'priority', sort: { field: 'due_date', direction: 'desc' }, fields: ['key', 'state'], show_sub_items: false, hide_empty: true, hidden_groups: ['urgent', 'none'] };
 
   it('keeps the display but the layout per person and list, in the form of the address', () => {
     const key = displayKey('u_lene', 'project:p_web');
@@ -63,7 +63,7 @@ describe('the remembered display of a list (WEBU-92)', () => {
     expect(readDisplay(key)).toBeNull();
 
     writeDisplay(key, shown);
-    expect(window.localStorage.getItem(key)).toBe('group=priority&sort=due_date%3Adesc&fields=key%2Cstate&sub=0&empty=0');
+    expect(window.localStorage.getItem(key)).toBe('group=priority&sort=due_date%3Adesc&fields=key%2Cstate&sub=0&empty=0&hidden=urgent%2Cnone');
     const { layout: _layout, ...rest } = shown;
     expect(readDisplay(key)).toEqual(rest);
     expect(readDisplay(displayKey('u_mara', 'project:p_web'))).toBeNull();

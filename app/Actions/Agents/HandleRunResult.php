@@ -301,7 +301,7 @@ final class HandleRunResult
      * of CI or a review that came meanwhile become a correction (the brake counts); without any the strand pauses, the
      * item goes to „Korrektur“ and to the responsible person with a comment that nothing changed. The correction after
      * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610); so is any
-     * task or correction on a head without a review whose CI is not red (A813).
+     * task or correction on a head without a review whose CI is not red (A814).
      */
     private static function unchanged(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
     {
@@ -343,7 +343,7 @@ final class HandleRunResult
             }
 
             // a head no review judged (a review StartReview would not start again) and whose CI is not red: CI and review
-            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A813). Not after a
+            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A814). Not after a
             // conflict: StartConflict makes one per head and the PR stays dirty, a recheck would hang in review
             $link = AgentFlow::linkOf($locked);
             $reviewed = AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
@@ -382,7 +382,7 @@ final class HandleRunResult
 
     /**
      * The commit the runner reports, null without one or when it is the head the run started on: a worktree behind its
-     * branch that pulled the head of the PR reports it as new (WEBU-105, A813).
+     * branch that pulled the head of the PR reports it as new (WEBU-105, A814).
      */
     private static function commit(AgentRun $run): ?string
     {

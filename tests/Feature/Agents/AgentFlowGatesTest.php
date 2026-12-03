@@ -588,7 +588,7 @@ it('sets no older head back from a delivery that comes late, and asks GitHub to 
     expect(OwnMerges::expect($repository, 12)->id)->not->toBe($first->id);
 });
 
-it('pauses a conflict run that reports the head it started on, even on a head no review judged (A813)', function () {
+it('pauses a conflict run that reports the head it started on, even on a head no review judged (A814)', function () {
     $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
     $sha = str_repeat('a', 40);
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);

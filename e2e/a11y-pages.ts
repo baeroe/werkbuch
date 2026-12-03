@@ -420,6 +420,15 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'board with a column hidden by hand',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB?group=priority&hidden=none',
+    state: async (page) => {
+      await onList(page, '1');
+      await expect(page.locator('[data-show-column]').first()).toBeVisible();
+    },
+  }),
+  state({
     name: 'table',
     page: 'Projects/Show',
     path: () => '/projects/WEB',

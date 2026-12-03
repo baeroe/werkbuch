@@ -33,6 +33,7 @@ final class SchemaMessages
     {
         return array_map(fn (string $code): string => match ($code) {
             'too_many' => __('field.display.too_many', ['max' => DisplaySchema::MAX_FIELDS]),
+            'too_many_hidden' => __('field.display.too_many_hidden', ['max' => DisplaySchema::MAX_HIDDEN_GROUPS]),
             'invalid' => __('field.display.invalid'),
             default => __('field.display.shape'),
         }, $invalid->errorsAt($at));

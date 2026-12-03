@@ -8,8 +8,11 @@
  *   &fields=key,state,property:customer&sub=0
  *
  * - `filter` is the JSON of the conditions (the filter JSON of the API without its version), `sort` is `field:dir`,
- *   `fields` a comma list, `sub` 1 or 0, `empty` 0 (a board hides its empty columns) or 1. Each part is written only when it differs from the base, so a plain link
- *   (`/projects/WEB`) is the base itself.
+ *   `fields` a comma list, `sub` 1 or 0, `empty` 0 (a board hides its empty columns) or 1, `hidden` the comma list of
+ *   the columns a board hides (WEBU-140; `hidden=` is none, so a view that hides some can show them all). Each part is
+ *   written only when it differs from the base, so a plain link (`/projects/WEB`) is the base itself.
+ * - The hidden columns belong to their grouping: an address whose grouping differs from the base and that has no
+ *   `hidden` hides none (`applyViewState`), else another grouping would take the keys of the saved one.
  * - The layout is no part of a view and never written (WEBU-68): each list remembers its own (`layoutMemory.ts`). A
  *   `?layout=board` someone shares is still read and wins over the remembered one.
  * - Reading never fails: a part that cannot be read is left out and the base shows instead.
@@ -44,7 +47,10 @@ export const GROUP_BYS = ['state', 'category', 'assignee', 'priority', 'type', '
 const OPS: readonly ConditionOp[] = ['is', 'is_not', 'in', 'not_in', 'is_empty', 'is_not_empty', 'before', 'after', 'between', 'contains', 'gt', 'lt', 'overdue'];
 
 /** The search params of the view state; anything else in the URL (e.g. `?create=1`) is left alone. */
-export const VIEW_STATE_PARAMS = ['filter', 'layout', 'group', 'sort', 'fields', 'sub', 'empty'] as const;
+export const VIEW_STATE_PARAMS = ['filter', 'layout', 'group', 'sort', 'fields', 'sub', 'empty', 'hidden'] as const;
+
+/** How long a key of a hidden group may be (`DisplaySchema::MAX_GROUP_KEY`). */
+const MAX_GROUP_KEY = 64;
 
 /** Field names: `due_date`, `property:customer`. */
 const FIELD_NAME = /^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)?$/;
@@ -88,10 +94,15 @@ export function sameFilter(a: Filter, b: Filter): boolean {
 
 const sameSort = (a: SortSpec, b: SortSpec) => a.field === b.field && a.direction === b.direction;
 const sameFields = (a: string[], b: string[]) => a.length === b.length && a.every((field, index) => field === b[index]);
+/** The hidden columns as a set: their order changes nothing, and none is the same as missing. */
+const sameHidden = (a: string[] | undefined, b: string[] | undefined) => {
+  const [left, right] = [new Set(a ?? []), new Set(b ?? [])];
+  return left.size === right.size && [...left].every((key) => right.has(key));
+};
 
 /** Whether two displays show the same; the layout does not count, it is no part of a view (WEBU-68). */
 export function sameDisplay(a: ViewDisplay, b: ViewDisplay): boolean {
-  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty;
+  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty && sameHidden(a.hidden_groups, b.hidden_groups);
 }
 
 /** Whether what is shown differs from the base: the filter or any part of the display. */
@@ -116,6 +127,7 @@ export function encodeViewState(state: ViewStatePatch, base?: ViewState): string
   if (differs('fields', sameFields)) params.set('fields', display.fields!.join(','));
   if (differs('show_sub_items', (a, b) => a === b)) params.set('sub', display.show_sub_items ? '1' : '0');
   if (differs('hide_empty', (a, b) => !!a === !!b)) params.set('empty', display.hide_empty ? '0' : '1');
+  if (differs('hidden_groups', sameHidden)) params.set('hidden', display.hidden_groups!.join(','));
   return params.toString();
 }
 
@@ -172,14 +184,21 @@ export function decodeViewState(search: string): ViewStatePatch {
   if (sub === '1' || sub === '0') display.show_sub_items = sub === '1';
   const empty = params.get('empty');
   if (empty === '1' || empty === '0') display.hide_empty = empty === '0';
+  const hidden = params.get('hidden');
+  if (hidden !== null) display.hidden_groups = [...new Set(hidden.split(',').filter((key) => key !== '' && key.length <= MAX_GROUP_KEY))];
 
   if (Object.keys(display).length > 0) patch.display = display;
   return patch;
 }
 
-/** What the list shows: the base with the changes from the URL. A copy, so nothing changes the cached base. */
+/**
+ * What the list shows: the base with the changes from the URL. A copy, so nothing changes the cached base. Another
+ * grouping than the base's without hidden columns of its own hides none (WEBU-140).
+ */
 export function applyViewState(base: ViewState, patch: ViewStatePatch): ViewState {
-  return structuredClone({ filter: patch.filter ?? base.filter, display: { ...base.display, ...patch.display } });
+  const regrouped =
+    !!base.display.hidden_groups?.length && patch.display?.group_by !== undefined && patch.display.group_by !== base.display.group_by && patch.display.hidden_groups === undefined;
+  return structuredClone({ filter: patch.filter ?? base.filter, display: { ...base.display, ...patch.display, ...(regrouped && { hidden_groups: [] }) } });
 }
 
 /* ------------------------------------------------------------------------ the bases */
