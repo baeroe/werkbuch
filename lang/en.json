@@ -7,7 +7,7 @@
     "agents.comment.gave_up.merge": "werkbuch could not merge the pull request :pr: GitHub refused or did not answer (the reason is in the log of the instance). Look at it on GitHub, or set the item back to have the agent go on.",
     "agents.comment.gave_up.ready": "werkbuch could not mark the pull request :pr ready for review: GitHub refused or did not answer (the reason is in the log of the instance). Mark it ready on GitHub, or assign the item to the bot again: werkbuch then marks it ready, also without a new commit.",
     "agents.comment.merge_refused": "GitHub refused the merge (:status). A ruleset may ask for an approval; merge it yourself or adjust the ruleset.",
-    "agents.comment.needs_person": "I could not do all of it: something is missing. What I need:",
+    "agents.comment.needs_person": "I am stuck and need a person. What is missing is below under “What I need”.",
     "agents.comment.no_answer": "I have no answer to that.",
     "agents.comment.no_change": "No change: the run ended without a new commit on the pull request, so nothing merges on the reviews of before. Look at it and assign me again to go on. What the agent said:",
     "agents.comment.no_pr": "The agent finished without opening a pull request.",
