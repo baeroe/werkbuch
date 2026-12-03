@@ -17,6 +17,8 @@
  * - `filtered` / `onResetFilter()`: the list is empty because of its filter, and the way back to all of it (as
  *   `ListEmpty`); `filterChanged` and `view` choose its words as `ListEmpty` does. Only the timeline uses them, the
  *   screen shows `ListEmpty` for the other layouts.
+ * - `onDisplayChange(patch)`: changes the display of the list as "Anzeige" does (the board hides and shows its columns
+ *   with it, WEBU-140).
  * - `selection` / `onSelect(ids)`: the selected ids. `onSelectAll()` (⌘A) selects every item of the list, also those of
  *   pages not loaded yet; pass it on to `useSelection`.
  * - `cursorId` / `onCursor(id, rescued?)`: the item under the keyboard cursor; the item commands of the list act on it.
@@ -80,6 +82,8 @@ export interface LayoutProps {
   view?: View;
   /** Back to the filter of the base (or none). */
   onResetFilter?(): void;
+  /** Changes the display of the list (a board hides its columns, WEBU-140). */
+  onDisplayChange?(patch: Partial<Display>): void;
   selection: string[];
   onSelect(ids: string[]): void;
   /** ⌘A: every item of the list, also those not loaded yet (the screen loads them first). */

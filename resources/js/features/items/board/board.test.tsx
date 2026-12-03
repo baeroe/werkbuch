@@ -951,3 +951,89 @@ describe('hiding empty columns (WEBU-79)', () => {
   });
 });
 
+
+describe('hiding single columns (WEBU-140)', () => {
+  const hiddenArea = () => screen.getByRole('region', { name: 'Ausgeblendet' });
+  const groupsAsked = () => new Set(sent('POST', '/api/v1/work-items/query').map((body) => (body as Body).group));
+
+  it('hides a column by its eye, lists it with its count under „Ausgeblendet“ and shows it again', async () => {
+    const user = userEvent.setup();
+    renderBoard('/projects/APP?layout=board');
+    await waitFor(() => cardIn('Todo', 'APP-16'));
+    expect(screen.queryByRole('region', { name: 'Ausgeblendet' })).toBeNull();
+
+    await user.click(within(column('Todo')).getByRole('button', { name: 'Spalte „Todo“ ausblenden' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Todo' })).toBeNull());
+    // a project remembers its display (WEBU-92): the address stays as it was
+    expect(inertia.url).toBe('/projects/APP?layout=board');
+    const restore = within(hiddenArea()).getByRole('button', { name: 'Todo, 3 Items – wieder einblenden' });
+    expect(restore.textContent).toBe('Todo 3');
+    expect(announced()).toContain('Spalte „Todo“ ausgeblendet.');
+    // the focus went to the next column, not to the page
+    await waitFor(() => expect(document.activeElement).toBe(within(column('In Progress')).getByRole('button', { name: 'Spalte „In Progress“ ausblenden' })));
+    // a hidden column counts not among the empty ones
+    expect(announced()).not.toContain('leere');
+
+    await user.click(restore);
+    await waitFor(() => expect(cardIn('Todo', 'APP-16')).toBeTruthy());
+    expect(screen.queryByRole('region', { name: 'Ausgeblendet' })).toBeNull();
+    expect(inertia.url).toBe('/projects/APP?layout=board');
+    await waitFor(() => expect(document.activeElement).toBe(within(column('Todo')).getByRole('button', { name: 'Spalte „Todo“ ausblenden' })));
+  });
+
+  it('loads nothing for a hidden column, keeps the list count, and lets the keys pass it over', async () => {
+    renderBoard('/projects/APP?layout=board&hidden=app_progress,gone');
+    const card = await waitFor(() => cardIn('Todo', 'APP-16'));
+    expect(screen.queryByRole('region', { name: 'In Progress' })).toBeNull();
+    // a key no group has is no error and not listed
+    expect(within(hiddenArea()).getAllByRole('button').map((button) => button.textContent)).toEqual(['In Progress 1']);
+    expect(groupsAsked().has('app_progress')).toBe(false);
+
+    // ← and → pass the hidden column over
+    act(() => card.focus());
+    press('ArrowRight');
+    await waitFor(() => expect(document.activeElement).toBe(cardIn('Kundenfreigabe', 'APP-15')));
+    // ⇧← reaches no hidden column: Kundenfreigabe → In Progress is the nearest allowed one, hidden
+    press('ArrowLeft', { shiftKey: true });
+    await waitFor(() => expect(lastToast()?.title).toBe('APP-15 nicht verschoben'));
+    expect(sent('POST', '/api/v1/work-items/wi_app_15/transition')).toEqual([]);
+  });
+
+  it('moves the cursor and the focus out of a column it hides', async () => {
+    const user = userEvent.setup();
+    renderBoard('/projects/APP?layout=board');
+    const card = await waitFor(() => cardIn('Kundenfreigabe', 'APP-15'));
+    act(() => card.focus());
+    const hide = within(column('Kundenfreigabe')).getByRole('button', { name: 'Spalte „Kundenfreigabe“ ausblenden' });
+    act(() => hide.focus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Kundenfreigabe' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(screen.getByRole('group', { name: 'Board' }).contains(document.activeElement)).toBe(true);
+    // the cursor went to a card shown
+    expect(document.querySelectorAll('[data-nav-target][tabindex="0"]')).toHaveLength(1);
+  });
+
+  it('keeps „Ausgeblendet“ when every column is hidden and gives it the focus', async () => {
+    const user = userEvent.setup();
+    const all = agency.states.map((state) => state.id).filter((id) => id !== 'app_backlog');
+    renderBoard(`/projects/APP?layout=board&hidden=${all.join(',')}`);
+    await waitFor(() => cardIn('Backlog', 'APP-13'));
+    await user.click(within(column('Backlog')).getByRole('button', { name: 'Spalte „Backlog“ ausblenden' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Backlog' })).toBeNull());
+    expect(within(hiddenArea()).getAllByRole('button')).toHaveLength(agency.states.length);
+    await waitFor(() => expect(document.activeElement).toBe(within(hiddenArea()).getByRole('button', { name: /^Backlog, / })));
+  });
+
+  it('shows a hidden column again even where „Leere Spalten ausblenden“ then leaves it out', async () => {
+    const user = userEvent.setup();
+    renderBoard('/projects/APP?layout=board&empty=0&hidden=app_review');
+    await waitFor(() => cardIn('Todo', 'APP-16'));
+    // Review is hidden by hand: it stands under „Ausgeblendet“ and counts not as empty
+    expect(announced()).toContain('2 leere Spalten ausgeblendet');
+    await user.click(within(hiddenArea()).getByRole('button', { name: /^Review, / }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Ausgeblendet' })).toBeNull());
+    await waitFor(() => expect(announced()).toContain('3 leere Spalten ausgeblendet'));
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+  });
+});
