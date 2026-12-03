@@ -54,6 +54,7 @@ Jedes Projekt hat höchstens ein Repo, und ein Repo gehört höchstens einem Pro
 - **Merge-Methode:** Squash (Standard: ein Commit je Pull Request), Merge-Commit oder Rebase.
 - **Kommentar am PR:** Bei einer neuen Verknüpfung schreibt die App einen Kommentar am Pull Request mit Links auf die Items und hält ihn aktuell (Standard an).
 - **PRs von Personen reviewen:** siehe [Pull Requests von Personen](/de/concepts/agents#pull-requests-von-personen).
+- **Release-Tickets:** aus, Tags oder Branches, siehe [Release-Tickets](#release-tickets).
 
 Ohne Repo arbeiten Agenten in einem eigenen Ordner und enden mit einer Zusammenfassung als Kommentar.
 
@@ -93,6 +94,30 @@ Ein Pull Request im Repo eines Projekts verknüpft sich mit den Items, die er ne
 Ein Wort darf einen Doppelpunkt tragen, mehrere Keys trennen Komma oder `and`: `Fixes: WEB-12, WEB-13 and WEB-14`. Ein Key, der aus Titel, Beschreibung und Branch verschwindet, behält seine Verknüpfung; nur `skip` nimmt sie zurück. Pull Requests der Agenten tragen `Fixes <KEY>` und sind über ihren Strang ohnehin verknüpft.
 
 Was eine Verknüpfung bewegt, legt der Workflow fest: [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten) und [Pull Requests](/de/concepts/workflows#pull-requests). Kurz: Ein Entwurf bewegt nichts; ein offener Pull Request bringt seine Items aus Backlog oder Unstarted auf **In Review**; in den Basis-Branch gemergt bringt er die Items, die er schließt, auf **Gemergt**, außer am Item ist noch ein anderer Pull Request offen. Der Abschnitt **Pull Requests** des Items zeigt jede Verknüpfung mit Zustand, den Checks des Head-Commits und dem Urteil des Reviews.
+
+## Release-Tickets
+
+„Done“ heißt gemergt, nicht released. Mit Release-Tickets führt werkbuch je Projekt ein offenes Ticket, das alle Items nennt, die in den Basis-Branch gemergt, aber noch nicht released sind. Projekt-Admins schalten es unter **Projekteinstellungen → Agenten → Release-Tickets** ein; es braucht das Repo des Projekts und ist standardmäßig aus.
+
+Das Ticket ist ein Item vom Standard-Typ des Projekts mit dem Label **Release** und heißt **Nächstes Release**. Es nennt seine Items über die Relation **relates**; ihr Status bleibt, wie er ist. werkbuch nimmt ein Item auf, wenn ein Commit seinen Key nennt (irgendwo in der Nachricht, außer nach `skip`) oder aus einem Pull Request kommt, der mit ihm verknüpft ist; ein per Squash gemergtes Epic mit eigenem Branch bringt seine Kinder mit. Ein Commit ohne Key und ohne verknüpften Pull Request erscheint nirgends. Relationen von Hand bleiben; werkbuch entfernt nur seine eigenen.
+
+Beim Release behält das offene Ticket genau, was released wurde, wird umbenannt (**Release v0.5.0** oder **Release 2026-12-03**) und geht auf den Schritt **Gemergt** des Workflows, sonst auf den ersten Status der Kategorie Completed. Was übrig ist, kommt sofort in ein neues Ticket. Ein Release ohne Items macht kein Ticket. Niemand bekommt davon eine Benachrichtigung; die History zeigt die Änderungen mit dem Grund **Release**. Ein Pull Request am offenen Ticket (etwa um die Version vorzubereiten) schließt es mit seinem Merge nicht.
+
+Es gibt zwei Arten:
+
+- **Tags:** Ein Tag, das ganz auf eines der Muster passt, ist ein Release. Eins bis zehn Muster, eins je Zeile, jedes mit mindestens einem Platzhalter: `{major}`, `{minor}`, `{patch}`, `{year}` (vier Ziffern), `{month}`, `{day}` und `{n}` (laufende Nummer); jeder steht für Ziffern. Standard sind `v{major}.{minor}.{patch}` und `v{major}.{minor}.{patch}-rc.{n}`. Releases nach Datum nehmen `v{year}.{month}.{day}` und `v{year}.{month}.{day}.{n}`. Es zählt das höchste Tag, verglichen ab dem ersten Platzhalter: `v0.5.0-rc.1` kommt vor `v0.5.0`. Jeder Release-Kandidat ist ein eigenes Release, und `v0.5.0` enthält nur, was nach dem letzten kam; ohne ein Muster mit `-rc` zählen sie nicht. Ein Tag unter dem letzten (ein Backport) ändert nichts. Dasselbe Tag noch einmal auf einem anderen Commit ist dasselbe Release: sein Ticket wird ergänzt, ein zweites entsteht nicht.
+- **Branches:** Released ist, was im Release-Branch liegt, etwa `main`, während Agenten nach `develop` (dem Basis-Branch) mergen. Der Release-Branch ist Pflicht und ein anderer als der Basis-Branch. Ein Merge des Basis-Branches dorthin schließt das offene Ticket; ein Hotfix direkt auf dem Release-Branch schließt nur sich selbst ab.
+
+werkbuch vergleicht die Commits über GitHub nach jedem Push, der zählt (Basis-Branch, Release-Branch, ein passendes Tag, auch dessen Löschen), und nach dem Speichern der Einstellung. Beim Einschalten übernimmt es den aktuellen Stand ohne Ticket für das Vergangene; im Tag-Modus ohne passendes Tag gilt der Kopf des Basis-Branches als Anfang. Ein Wechsel der Art, der Muster, des Release-Branches oder des Basis-Branches ist nie ein Release: das offene Ticket bleibt und wird neu abgeglichen. Die Einstellungen zeigen, wann werkbuch zuletzt aktualisiert hat, das letzte Release und einen Link zum offenen Ticket. Antwortet GitHub nicht, unvollständig oder kennt es das letzte Release nicht mehr, ändert werkbuch nichts, zeigt den Grund und versucht es erneut; Aus- und wieder Einschalten beginnt neu beim aktuellen Stand. Ausschalten oder das Repo trennen lässt die Tickets stehen; ein anderes Repo beginnt mit Release-Tickets aus.
+
+Bekannte Grenzen:
+
+- **Der Branch-Modus braucht echte Merges.** Squash oder Rebase vom Basis-Branch in den Release-Branch macht neue Commits, die alten bleiben offen.
+- Ein Cherry-Pick ist ein anderer Commit: sein Item steht im Release und bleibt als offen gelistet, bis der Basis-Branch released ist.
+- Ein gelöschtes Tag, dem kein neues folgt, nimmt sein Release nicht zurück.
+- Mehrere unabhängige Versionsstränge in einem Repo (`app-v…` und `api-v…`) zählen als einer.
+- Ein Revert nennt den Key und zählt das Item mit, ebenso ein Key, den eine Nachricht nur beiläufig erwähnt.
+- GitHub schickt kein Push-Ereignis, wenn mehr als drei Tags auf einmal kommen; das holt der nächste Push nach.
 
 ## Eigenmächtiger Merge
 
