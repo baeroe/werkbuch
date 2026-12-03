@@ -4,6 +4,8 @@ namespace App\OpenApi;
 
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\GitHub\StartManifest;
+use App\Domain\Releases\ReleaseMode;
+use App\Domain\Releases\TagPatterns;
 
 /**
  * The hand-written bodies and answers of the GitHub apps (one per GitHub account, A680) and the repo of a project (WEBU-24, spec 10.2, 10.3, 11.3):
@@ -75,8 +77,20 @@ final class GitHubSchemas
                     'bot_id' => ['type' => 'string', 'pattern' => self::ULID],
                 ], ['run_id', 'item_id', 'bot_id'])],
             ], ['detected_at', 'sha', 'branch', 'runs']), ['type' => 'null']]],
+            'release' => self::object('Release tickets (spec `2026-12-03-release-tickets-design.md`): the setting and what werkbuch last read.', [
+                'mode' => ['type' => 'string', 'enum' => ReleaseMode::VALUES, 'description' => '`off` (the default), `tags` or `branches`.'],
+                'tag_patterns' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The tag patterns (the default ones when none were saved).'],
+                'branch' => ['type' => ['string', 'null'], 'description' => 'The release branch of the mode `branches`.'],
+                'label_id' => ['type' => ['string', 'null'], 'description' => 'The label release tickets get; `null` after it was deleted until the setting is saved again.'],
+                'released_sha' => ['type' => ['string', 'null'], 'description' => 'The last released commit; `null` until werkbuch read it.'],
+                'released_name' => ['type' => ['string', 'null'], 'description' => 'Its tag, or the date of the branch release.'],
+                'open_item_id' => ['type' => ['string', 'null'], 'description' => 'The open release ticket.'],
+                'last_item_id' => ['type' => ['string', 'null'], 'description' => 'The release ticket closed last.'],
+                'synced_at' => [...self::time(), 'description' => 'The last update that worked.'],
+                'error' => ['type' => ['string', 'null'], 'description' => 'Why the last update failed; `null` when it worked.'],
+            ], ['mode', 'tag_patterns', 'branch', 'label_id', 'released_sha', 'released_name', 'open_item_id', 'last_item_id', 'synced_at', 'error']),
             'updated_at' => self::time(),
-        ], ['project_id', 'repository', 'base_branch', 'protected', 'protected_checked_at', 'guard', 'updated_at']);
+        ], ['project_id', 'repository', 'base_branch', 'protected', 'protected_checked_at', 'guard', 'release', 'updated_at']);
     }
 
     /**
@@ -179,6 +193,11 @@ final class GitHubSchemas
         return self::object('The admins of the project (`'.implode('`, `', LinkRepository::FIELDS).'`); every error comes in one 422. While the guard holds the project it is 409 `merge_guard_open`.', [
             'repository_id' => ['type' => ['string', 'null'], 'description' => 'A repo an app reaches, by its ULID or `owner/name`; another project having it is 422; `null` takes the repo away.'],
             'base_branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'The base branch; left out or `null`: the default branch of the repo.'],
+            'release' => self::object('Release tickets; a key left out keeps its value, another repo starts at `off`.', [
+                'mode' => ['type' => 'string', 'enum' => ReleaseMode::VALUES],
+                'tag_patterns' => ['type' => ['array', 'null'], 'minItems' => 1, 'maxItems' => TagPatterns::MAX, 'items' => ['type' => 'string', 'maxLength' => TagPatterns::LENGTH], 'description' => 'Text with at least one of `{'.implode('}`, `{', TagPatterns::PLACEHOLDERS).'}`; `null`: the default.'],
+                'branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'Required for `branches`, not the base branch.'],
+            ], [], true),
         ], ['repository_id'], true);
     }
 

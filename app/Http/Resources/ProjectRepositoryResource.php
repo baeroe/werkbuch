@@ -2,13 +2,15 @@
 
 namespace App\Http\Resources;
 
+use App\Domain\Releases\TagPatterns;
 use App\Models\ProjectRepository;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * The repo of a project (spec 10.3): the repo (loaded with it), the base branch, whether a ruleset protects it (`null`:
- * not known) and the guard against an unauthorized merge (`null` while none holds the project).
+ * not known), the guard against an unauthorized merge (`null` while none holds the project) and the release tickets
+ * (setting and state, A810).
  *
  * @mixin ProjectRepository
  */
@@ -41,6 +43,18 @@ final class ProjectRepositoryResource extends JsonResource
                 'sha' => $link->guard_sha,
                 'branch' => $link->guard_branch,
                 'runs' => $link->guard_runs ?? [],
+            ],
+            'release' => [
+                'mode' => $link->release_mode,
+                'tag_patterns' => $link->release_tag_patterns ?? TagPatterns::DEFAULT,
+                'branch' => $link->release_branch,
+                'label_id' => $link->release_label_id,
+                'released_sha' => $link->released_sha,
+                'released_name' => $link->released_name,
+                'open_item_id' => $link->release_open_item_id,
+                'last_item_id' => $link->release_last_item_id,
+                'synced_at' => $link->release_synced_at?->toJSON(),
+                'error' => $link->release_error,
             ],
             'updated_at' => $link->updated_at?->toJSON(),
         ];
