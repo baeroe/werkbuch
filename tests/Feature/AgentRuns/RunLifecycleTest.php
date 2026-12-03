@@ -81,6 +81,31 @@ it('extends the lease with every heartbeat and tells the runner of a cancel', fu
     $beat($run)->assertOk()->assertJsonPath('cancel', true);
 });
 
+it('stores the parts of the cache and takes the earlier runs of a Codex session out of its total', function () use ($finish) {
+    $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id]);
+    $run = fn (string $cli) => AgentWorld::run($this->agent, $this->project, RunType::Correction, [
+        'thread_id' => $thread->id, 'cli' => $cli, 'status' => RunStatus::Running, 'runner_id' => $this->runner->id, 'attempt' => 1,
+    ]);
+
+    // Claude: as reported, the parts of the cache kept
+    $claude = $run('claude');
+    $finish($claude, ['status' => 'succeeded', 'session_id' => 'sess-1', 'usage' => ['input' => 1000, 'output' => 50, 'cache_read' => 900, 'cache_write' => 40]])->assertOk();
+    expect($claude->fresh()->usage)->toBe(['input' => 1000, 'output' => 50, 'cache_read' => 900, 'cache_write' => 40]);
+
+    // Codex counts its whole thread: the second run of the session stores only what it added, never below 0
+    $first = $run('codex');
+    $finish($first, ['status' => 'succeeded', 'session_id' => 'th-1', 'usage' => ['input' => 300, 'output' => 20, 'cache_read' => 200]])->assertOk();
+    $second = $run('codex');
+    $finish($second, ['status' => 'succeeded', 'session_id' => 'th-1', 'usage' => ['input' => 1000, 'output' => 15, 'cache_read' => 700, 'cache_write' => 5]])->assertOk();
+    expect($first->fresh()->usage)->toBe(['input' => 300, 'output' => 20, 'cache_read' => 200])
+        ->and($second->fresh()->usage)->toBe(['input' => 700, 'output' => 0, 'cache_read' => 500, 'cache_write' => 5]);
+
+    // a new session starts from nothing; an old runner sends only input and output
+    $fresh = $run('codex');
+    $finish($fresh, ['status' => 'succeeded', 'session_id' => 'th-2', 'usage' => ['input' => 80, 'output' => 4]])->assertOk();
+    expect($fresh->fresh()->usage)->toBe(['input' => 80, 'output' => 4]);
+});
+
 it('stores the result as the runner reports it and ends the run', function () use ($claimed, $finish) {
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id]);
     $run = AgentWorld::run($this->agent, $this->project, RunType::Correction, ['thread_id' => $thread->id]);
@@ -103,8 +128,9 @@ it('stores the result as the runner reports it and ends the run', function () us
     expect($review->fresh()->result)->toBe(['verdict' => 'changes', 'text' => '- **Important** `a.php:3`']);
 
     [$failing] = $claimed();
-    $finish($failing, ['status' => 'done', 'verdict' => 'maybe', 'commit' => 'xyz', 'usage' => ['input' => -1], 'text' => 3])->assertUnprocessable()
-        ->assertJsonValidationErrors(['status', 'verdict', 'commit', 'usage.input', 'usage.output', 'text']);
+    $finish($failing, ['status' => 'done', 'verdict' => 'maybe', 'commit' => 'xyz', 'usage' => ['input' => -1, 'cache_read' => -1, 'cache_write' => 'a'], 'text' => 3])->assertUnprocessable()
+        ->assertJsonValidationErrors(['status', 'verdict', 'commit', 'usage.input', 'usage.output', 'usage.cache_read', 'usage.cache_write', 'text']);
+    $finish($failing, ['status' => 'failed', 'usage' => ['input' => 1, 'output' => 1, 'cache' => 1]])->assertUnprocessable()->assertJsonValidationErrors(['usage']);
     $finish($failing, ['status' => 'failed', 'error' => 'claude: model not found'])->assertOk();
     expect([$failing->fresh()->status, $failing->fresh()->error])->toBe([RunStatus::Failed, 'claude: model not found']);
 });

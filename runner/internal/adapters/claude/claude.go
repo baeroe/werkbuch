@@ -220,10 +220,12 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 			s.out.IsError, s.out.Error = false, ""
 		}
 		if l.Usage != nil {
-			usage := protocol.Usage{Input: l.Usage.Input + l.Usage.CacheRead + l.Usage.CacheCreation, Output: l.Usage.Output}
+			usage := protocol.Usage{Input: l.Usage.Input + l.Usage.CacheRead + l.Usage.CacheCreation, Output: l.Usage.Output, CacheRead: l.Usage.CacheRead, CacheWrite: l.Usage.CacheCreation}
 			if s.steer && s.out.Usage != nil {
 				usage.Input += s.out.Usage.Input
 				usage.Output += s.out.Usage.Output
+				usage.CacheRead += s.out.Usage.CacheRead
+				usage.CacheWrite += s.out.Usage.CacheWrite
 			}
 			s.out.Usage = &usage
 		}
