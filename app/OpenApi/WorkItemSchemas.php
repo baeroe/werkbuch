@@ -158,7 +158,7 @@ final class WorkItemSchemas
                 'label_ids' => self::labels('All labels of the item (replaces them); `null` removes all.'),
                 'start_date' => self::day('The start day, not after the due date.'),
                 'due_date' => self::day('The due day.'),
-                'deferred_until' => self::day('Out of the lists until this day (after today); `null` ends it.'),
+                'deferred_until' => self::day('Out of lists until this day (after today); `null` ends it.'),
                 'assignee_id' => self::ulid('Who works on it; `null` nobody.', true),
                 'parent_id' => ['type' => ['string', 'null'], 'description' => 'The epic it belongs to (ULID or key); `null` none.'],
                 'values' => self::values('Only the properties sent change.', false),

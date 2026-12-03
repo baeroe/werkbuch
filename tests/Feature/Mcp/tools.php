@@ -315,7 +315,7 @@ return [
     'manage-agents:set-repository' => ['arguments' => function (MatrixWorld $w) {
         $w->github();
 
-        return ['project' => 'WEB', 'input' => ['repository_id' => 'feldwerk/website', 'base_branch' => 'main']];
+        return ['project' => 'WEB', 'input' => ['repository_id' => 'feldwerk/website', 'base_branch' => 'main', 'release' => ['mode' => 'tags']]];
     }],
     'manage-agents:confirm-merge-guard' => ['arguments' => function (MatrixWorld $w) {
         $w->github('org_admin')?->forceFill(['guard_detected_at' => now(), 'guard_sha' => str_repeat('a', 40), 'guard_branch' => 'main'])->save();

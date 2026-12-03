@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { confirmMergeGuard, disconnectGitHub, getGitHub, getProjectRepository, setProjectRepository, startGitHubManifest, syncGitHub } from '@/api/github';
+import type { ReleaseInput } from '@/types';
 import { qk } from './keys';
 import { useApiMutation } from './mutation';
 
@@ -27,10 +28,10 @@ export function useProjectRepository(projectId: string | null | undefined) {
   return useQuery({ queryKey: qk.repository.detail(projectId ?? ''), queryFn: () => getProjectRepository(projectId!), enabled: !!projectId });
 }
 
-/** Variables: `{ project, repository_id, base_branch }`. */
+/** Variables: `{ project, repository_id, base_branch, release? }`. */
 export function useSetProjectRepository() {
   return useApiMutation(
-    ({ project, ...input }: { project: string; repository_id: string | null; base_branch: string | null }) => setProjectRepository(project, input),
+    ({ project, ...input }: { project: string; repository_id: string | null; base_branch: string | null; release?: ReleaseInput }) => setProjectRepository(project, input),
     [qk.repository.all, qk.github.all],
   );
 }

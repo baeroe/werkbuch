@@ -127,6 +127,35 @@ final class FakeGitHub
     /** @var array<string, list<array<string, mixed>>> the commit statuses of a commit as GET /commits/{sha}/status lists them */
     public array $statuses = [];
 
+    /** @var array<string, string> tag → commit as GET /tags lists them (release tickets); an empty commit is a tag GitHub answers without one */
+    public array $tags = [];
+
+    /** @var array<string, array{message: string, parents: list<string>}> the commits of the repo, oldest first; a commit not here has no parents */
+    public array $commits = [];
+
+    /** @var array<string, int> `base...head` → the `total_commits` GitHub claims instead of the real number */
+    public array $totalCommits = [];
+
+    /**
+     * A commit on a branch (after its head, or with the parents given) that moves the branch, as a push does.
+     *
+     * @param  list<string>|null  $parents
+     */
+    public function commit(string $message, string $branch = 'main', ?array $parents = null): string
+    {
+        $sha = sha1('commit-'.count($this->commits).'-'.$message);
+        $this->commits[$sha] = ['message' => $message, 'parents' => $parents ?? (isset($this->branches[$branch]) ? [$this->branches[$branch]] : [])];
+        $this->branches[$branch] = $sha;
+
+        return $sha;
+    }
+
+    /** A merge commit of one branch into another (a merge without squash). */
+    public function mergeBranch(string $from, string $into, string $message): string
+    {
+        return $this->commit($message, $into, [$this->branches[$into], $this->branches[$from]]);
+    }
+
     /**
      * The app of `feldwerk`, its installation and one repo `feldwerk/website` (default branch `main`), and the fake.
      */
@@ -230,10 +259,48 @@ final class FakeGitHub
             Str::is('/repos/*/*/git/refs/heads/*', $path) && $request->method() === 'DELETE' => $this->deleteBranch($path),
             Str::is('/repos/*/*/git/ref/heads/*', $path) && $request->method() === 'GET' => $this->branch($path),
             Str::is('/repos/*/*/git/refs', $path) && $request->method() === 'POST' => $this->createBranch($request),
+            Str::is('/repos/*/*/tags', $path) => Http::response($page === 1 ? array_map(fn (string $name, string $sha) => ['name' => $name, 'commit' => $sha === '' ? null : ['sha' => $sha, 'url' => '']], array_keys($this->tags), $this->tags) : [], 200),
+            Str::is('/repos/*/*/compare/*', $path) => $this->compare(rawurldecode((string) last(explode('/compare/', $path))), $page),
             Str::is('/repos/*/*/pulls', $path) && $request->method() === 'POST' => $this->openPull($request),
             Str::is('/repos/*/*/pulls', $path) && $request->method() === 'GET' => Http::response($this->openPullsOf((string) ($request->data()['head'] ?? '')), 200),
             default => Http::response(['message' => 'Not Found'], 404),
         };
+    }
+
+    /** `base...head` as GET /compare answers it: the commits of head its merge base with base lacks, oldest first, in pages of 100. */
+    private function compare(string $basehead, int $page): mixed
+    {
+        [$base, $head] = array_map(fn (string $ref) => $this->branches[$ref] ?? $this->tags[$ref] ?? (preg_match('/^[0-9a-f]{40}$/', $ref) === 1 ? $ref : null), explode('...', $basehead, 2));
+        if ($base === null || $head === null) {
+            return Http::response(['message' => 'Not Found'], 404);
+        }
+
+        $lacking = array_diff_key($this->ancestors($head), $this->ancestors($base));
+        $rows = [];
+        foreach (array_keys($this->commits) as $sha) {
+            if (isset($lacking[$sha])) {
+                $rows[] = ['sha' => $sha, 'commit' => ['message' => $this->commits[$sha]['message']]];
+            }
+        }
+
+        return Http::response(['status' => $rows === [] ? 'identical' : 'ahead', 'total_commits' => $this->totalCommits[$basehead] ?? count($rows),
+            'commits' => array_slice($rows, ($page - 1) * 100, 100)], 200);
+    }
+
+    /** @return array<string, true> a commit and everything before it */
+    private function ancestors(string $sha): array
+    {
+        $seen = [];
+        $todo = [$sha];
+        while ($todo !== []) {
+            $next = array_pop($todo);
+            if (! isset($seen[$next])) {
+                $seen[$next] = true;
+                array_push($todo, ...($this->commits[$next]['parents'] ?? []));
+            }
+        }
+
+        return $seen;
     }
 
     /** @return array<string, mixed> */

@@ -1275,5 +1275,29 @@ export interface ProjectRepository {
   protected: boolean | null;
   protected_checked_at: string | null;
   guard: MergeGuard | null;
+  /** The release tickets of the project (WEBU-100): the setting and where the last update stands. */
+  release: ProjectRelease;
   updated_at: string | null;
+}
+
+export type ReleaseMode = 'off' | 'tags' | 'branches';
+
+export interface ProjectRelease {
+  mode: ReleaseMode;
+  tag_patterns: string[];
+  branch: string | null;
+  label_id: string | null;
+  released_sha: string | null;
+  released_name: string | null;
+  open_item_id: string | null;
+  last_item_id: string | null;
+  synced_at: string | null;
+  error: string | null;
+}
+
+/** What `PUT …/repository` takes for the release tickets; a key not sent keeps its value. */
+export interface ReleaseInput {
+  mode: ReleaseMode;
+  tag_patterns?: string[] | null;
+  branch?: string | null;
 }
