@@ -234,7 +234,7 @@ Listen nach einer View und der Kurzform von `filter`, Abfragen mit einem Body, G
 | `query` | Eine Seite Items nach einem Filter in `input`. | – | `POST /work-items/query` |
 | `groups` | Die Gruppen einer Abfrage und ihre Zahlen. | `input` | `POST /work-items/groups` |
 | `counts` | Die Zahl der Items je benanntem Filter. | `input` | `POST /work-items/counts` |
-| `get` | Ein Item; `include` bettet mehr ein. | `item` | `GET /work-items/{item}` |
+| `get` | Ein Item; `include` bettet mehr ein. Die Items von `relations` kommen schlank (ohne Beschreibung und Rich-Text-Werte); `get` eines davon liest es ganz. | `item` | `GET /work-items/{item}` |
 | `history` | Die History eines Items, älteste zuerst. | `item` | `GET /work-items/{item}/history` |
 | `subscribers` | Wer ein Item beobachtet. | `item` | `GET /work-items/{item}/subscribers` |
 
@@ -463,7 +463,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 - **Referenzen** im Pfad des Zwillings sind Argumente in `snake_case`: `item` (ULID oder Key, auch ein früherer: das Item kommt mit seinem aktuellen Key, eine Umleitung gibt es nicht), `project` (ULID, Kennung oder frühere Kennung), `page`, `page_version`, `comment`, `template`, `view`, `webhook` usw. (ULIDs in jeder Schreibweise), `id` für einen Eintrag eines Katalogs, ein Konto oder ein Token, außer wo die Route das Konto neben einem Projekt als `{user}` nennt: `manage-projects` nimmt das Mitglied in `update-member` und `remove-member` als `user`.
 - **`input`** ist der Body des REST-Zwillings, mit denselben Schlüsseln und demselben Schema wie unter `/api/docs`. Rich Text geht als Markdown hinein (`description`, `body`, `content`) oder als Tiptap-JSON unter dem Schlüssel mit `_json`, wie über REST.
 - **Queries** eines `GET`-Zwillings sind eigene Argumente: `filter` ist ein Objekt (`{"assignee": ["me"]}`), Listen sind JSON-Listen (`["person", "bot"]`), Flags `true` und `false` oder `1` und `0`. Texte werden wie über REST getrimmt, auch Unicode-Leerraum.
-- **Seiten:** `cursor` ist das `meta.next_cursor` der Seite davor, `per_page` weggelassen 25 (REST: 100). Listen von Items sind schlank, wenn `lean` fehlt (`work-items:list`, `work-items:query`, `views:items`, `templates:list`): ohne Beschreibung und ohne Markdown der Rich-Text-Werte; mit `lean: false` kommen sie mit, oder das Item über `work-items:get`. Wer beides setzt, bekommt dieselbe Antwort wie über REST.
+- **Seiten:** `cursor` ist das `meta.next_cursor` der Seite davor, `per_page` weggelassen 25 (REST: 100). Listen von Items sind schlank, wenn `lean` fehlt (`work-items:list`, `work-items:query`, `views:items`, `templates:list`): ohne Beschreibung und ohne Rich-Text-Werte (auch ihr Tiptap-JSON fehlt); mit `lean: false` kommen sie mit, oder das Item über `work-items:get`. Wer beides setzt, bekommt dieselbe Antwort wie über REST. Ebenso schlank sind die Treffer von `search` und die verknüpften Items in `work-items:get` mit `include: ["relations"]` (Key, Titel, Status und die einfachen Werte; REST und das Tool `relations` geben sie ganz).
 
 ## Ergebnisse
 

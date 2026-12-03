@@ -34,6 +34,16 @@ it('puts the markdown of rich text values into values', function () {
         ->and(json_encode($object))->toBe('{"values":{"effort":3,"notes":"- eins"}}');
 });
 
+it('drops rich text values without markdown from a lean answer', function () {
+    $doc = ['type' => 'doc', 'content' => []];
+
+    // lean: neither description nor values_markdown
+    expect(Output::markdown(['values' => ['effort' => 3, 'notes' => $doc, 'tags' => ['a']]]))->toBe(['values' => ['effort' => 3, 'tags' => ['a']]])
+        ->and(json_encode(Output::markdown(json_decode('{"values": {"notes": {"type": "doc"}}}'))))->toBe('{"values":{}}')
+        // a full answer without values_markdown (a template draft) keeps them
+        ->and(Output::markdown(['description' => null, 'values' => ['notes' => $doc]]))->toBe(['description' => null, 'values' => ['notes' => $doc]]);
+});
+
 it('keeps a _json key without a sibling', function () {
     $doc = ['type' => 'doc'];
 

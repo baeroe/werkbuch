@@ -155,7 +155,7 @@ final class RunPrompts
         $tool = $t('tool', 'Tool');
 
         return $t("Before any work, read the item through `{$server}` with exactly these arguments:", "Lies vor jeder Arbeit das Item über `{$server}` mit genau diesen Argumenten:")."\n\n"
-            ."- {$tool} `work-items`: `{\"action\": \"get\", \"item\": {$key}, \"include\": [\"attachments\", \"relations\"]}` ".$t('(the item with its description, values, files and relations)', '(das Item mit Beschreibung, Werten, Dateien und Relationen)')."\n"
+            ."- {$tool} `work-items`: `{\"action\": \"get\", \"item\": {$key}, \"include\": [\"attachments\", \"relations\"]}` ".$t('(the item with its description, values, files and relations; the related items come without their texts, read one whole with `get`)', '(das Item mit Beschreibung, Werten, Dateien und Relationen; die verknüpften Items kommen ohne ihre Texte, eines ganz liest `get`)')."\n"
             .$epic
             ."- {$tool} `comments`: `{\"action\": \"list\", \"item\": {$key}, \"per_page\": 100}` ".$t('(its comments, oldest first), and while `meta.next_cursor` is set:', '(seine Kommentare, älteste zuerst), und solange `meta.next_cursor` gesetzt ist:')
             ." `{\"action\": \"list\", \"item\": {$key}, \"per_page\": 100, \"cursor\": \"<meta.next_cursor>\"}`\n"
