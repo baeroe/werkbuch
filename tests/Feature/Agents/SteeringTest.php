@@ -106,6 +106,22 @@ it('keeps the findings of CI that waited at the strand in that correction when t
         ->and($thread->fresh()->pending_findings)->toBeNull();
 });
 
+it('keeps the findings of CI in that correction when the run reports the head it started on as its commit', function () use ($start) {
+    $run = $start($this);
+    $head = str_repeat('b', 40);
+    $thread = AgentRun::query()->findOrFail($run['id'])->thread;
+    $thread->forceFill(['head_sha' => $head, 'pending_findings' => ['source' => 'ci', 'head' => $head, 'text' => 'CI: tests failed.']])->save();
+    AgentRun::query()->whereKey($run['id'])->update(['context' => json_encode(['start_head' => $head])]);
+    AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
+
+    // a worktree behind its branch pulled the head of the PR and reports it as new (WEBU-105): nothing was pushed
+    $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => 1, 'status' => 'succeeded', 'commit' => $head], AgentWorld::headers($this->token))->assertOk();
+
+    $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
+    expect($correction['prompt'])->toContain('Mara: Use the office number.')->toContain('CI: tests failed.')
+        ->and($thread->fresh()->only(['pending_findings', 'pushed_sha']))->toBe(['pending_findings' => null, 'pushed_sha' => null]);
+});
+
 it('never steers by a comment of a bot, an edit, a reader or a comment that answers a run', function () use ($start, $beat) {
     $run = $start($this);
     $other = AgentWorld::agent([$this->project], [], 'Otto');
