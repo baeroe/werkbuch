@@ -240,8 +240,7 @@ final class HandleRunResult
         // reports (the webhook of the push may come after the result)
         $start = $run->context['start_head'] ?? null;
         $own = $thread->repository_github_id !== null && $thread->work_item_id === $item->id && is_string($start);
-        $commit = $run->result['commit'] ?? null;
-        $commit = is_string($commit) && $commit !== '' ? $commit : null;
+        $commit = self::commit($run);
         $unmoved = $own && $thread->fresh()?->head_sha === $start;
         $recheck = false;
         if ($unmoved && $commit === null) {
@@ -301,7 +300,8 @@ final class HandleRunResult
      * A run that should change the code of a PR pushed nothing (A606, A607): no merge on the verdicts of before. Findings
      * of CI or a review that came meanwhile become a correction (the brake counts); without any the strand pauses, the
      * item goes to „Korrektur“ and to the responsible person with a comment that nothing changed. The correction after
-     * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610).
+     * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610); so is any
+     * task or correction on a head without a review whose CI is not red (A814).
      */
     private static function unchanged(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
     {
@@ -342,6 +342,17 @@ final class HandleRunResult
                 return 'ready_epic';
             }
 
+            // a head no review judged (a review StartReview would not start again) and whose CI is not red: CI and review
+            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A814). Not after a
+            // conflict: StartConflict makes one per head and the PR stays dirty, a recheck would hang in review
+            $link = AgentFlow::linkOf($locked);
+            $reviewed = AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
+                ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->whereNot('status', RunStatus::Canceled->value)->get()
+                ->contains(fn (AgentRun $review) => ! ($review->context['superseded'] ?? false));
+            if ($run->type !== RunType::Conflict && ! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
+                return 'recheck';
+            }
+
             PauseThread::run($actor, $locked, 'no_change', self::report($run), $run->id);
 
             return 'no_change';
@@ -364,10 +375,20 @@ final class HandleRunResult
             .$comments->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n");
         $fresh = $thread->fresh();
         $pending = $fresh?->pending_findings;
-        $commit = $run->result['commit'] ?? null;
-        $pushed = (is_string($commit) && $commit !== '') || $fresh?->head_sha !== ($run->context['start_head'] ?? null);
+        $pushed = self::commit($run) !== null || $fresh?->head_sha !== ($run->context['start_head'] ?? null);
 
         return $pending !== null && ! $pushed && $pending['head'] === $fresh->head_sha ? $missed."\n\n".$pending['text'] : $missed;
+    }
+
+    /**
+     * The commit the runner reports, null without one or when it is the head the run started on: a worktree behind its
+     * branch that pulled the head of the PR reports it as new (WEBU-105, A814).
+     */
+    private static function commit(AgentRun $run): ?string
+    {
+        $commit = $run->result['commit'] ?? null;
+
+        return is_string($commit) && $commit !== '' && $commit !== ($run->context['start_head'] ?? null) ? $commit : null;
     }
 
     /** Did the run set `resolution_proof` of the item (its token wrote the event while it ran)? */
