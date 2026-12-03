@@ -303,6 +303,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
       filterChanged,
       ...(view && { view }),
       onResetFilter: resetFilter,
+      onDisplayChange: (patch) => setState({ ...state, display: { ...state.display, ...patch } }),
       selection,
       onSelect: setSelection,
       onSelectAll: () => void selectAll(),

@@ -402,6 +402,8 @@ export interface Display {
   show_sub_items: boolean;
   /** A board leaves out its empty columns (WEBU-79); missing is `false`, the server stores it only when set. */
   hide_empty?: boolean;
+  /** The keys of the groups a board leaves out as columns (WEBU-140); missing is none, the server stores it only with keys. */
+  hidden_groups?: string[];
 }
 
 /** What a view saves of its display: everything but the layout (WEBU-68). */

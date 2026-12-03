@@ -16,12 +16,13 @@
  *   puts it.
  * - Quick add: the "+" in the header opens the form (`renderQuickAdd`) above the cards; where no item can start in the
  *   column it is blocked with the reason.
+ * - Hide (WEBU-140): the eye in the header hides the column (`onHide`); the board lists it under "Ausgeblendet".
  */
 
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
-import { Ban, Plus } from 'lucide-react';
+import { Ban, EyeOff, Plus } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
@@ -65,13 +66,15 @@ interface BoardColumnProps {
   addReason: string | null;
   adding: boolean;
   onAddChange(adding: boolean): void;
+  /** Hides the column (WEBU-140); without it the header has no button for it. */
+  onHide?(): void;
   /** The quick add form, shown while `adding`; `close` hides it and gives the focus back to the "+". */
   renderQuickAdd(close: () => void): ReactNode;
   /** The card of an item, inside its place in the column. */
   renderCard(item: ListedItem): ReactNode;
 }
 
-export function BoardColumn({ column, groupBy, keepIndex, sortable, drag, revealId, addReason, adding, onAddChange, renderQuickAdd, renderCard }: BoardColumnProps) {
+export function BoardColumn({ column, groupBy, keepIndex, sortable, drag, revealId, addReason, adding, onAddChange, onHide, renderQuickAdd, renderCard }: BoardColumnProps) {
   const headingId = useId();
   const box = useRef<HTMLDivElement>(null);
   const { setNodeRef } = useDroppable({ id: columnDropId(column.key), disabled: !sortable });
@@ -133,6 +136,7 @@ export function BoardColumn({ column, groupBy, keepIndex, sortable, drag, reveal
           <span className="sr-only">, {tn('items.group.count', column.count)}</span>
         </span>
         {dim && <Ban className="size-3.5 shrink-0 text-muted" aria-hidden="true" />}
+        {onHide && <IconButton icon={EyeOff} size="sm" label={t('items.board.hide_column', { column: column.label })} onClick={onHide} data-hide-column="" className="ml-auto" />}
         <IconButton
           ref={addButton}
           icon={Plus}
@@ -141,7 +145,7 @@ export function BoardColumn({ column, groupBy, keepIndex, sortable, drag, reveal
           aria-expanded={addReason ? undefined : adding}
           disabledReason={addReason}
           onClick={() => onAddChange(!adding)}
-          className="ml-auto"
+          className={onHide ? undefined : 'ml-auto'}
         />
       </header>
 
