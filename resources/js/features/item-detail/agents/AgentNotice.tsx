@@ -160,10 +160,20 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
         </Banner>,
       );
     } else {
+      // a retry after a transient error may start at once (WEBU-96)
+      const retryNow = active.waiting_reason === 'retry' && (
+        <div className="flex flex-wrap gap-1">
+          <Button variant="secondary" size="sm" icon={RotateCw} pending={retrying} disabledReason={editReason} onClick={() => runRetry(active)}>
+            {t('items.agents.waiting.retry_now')}
+          </Button>
+          {show}
+        </div>
+      );
       parts.push(
-        <Banner key="waiting" tone="info" icon={Hourglass} title={t('items.agents.waiting.title', { run: runName(active.type) })} action={show}>
+        <Banner key="waiting" tone="info" icon={Hourglass} title={t('items.agents.waiting.title', { run: runName(active.type) })} action={retryNow || show}>
           <span className="block max-w-[65ch]">
-            {waitingText(active)} {active.waiting_reason === 'no_cli' && t('items.agents.waiting.no_cli_hint')}
+            {waitingText(active, zone)} {active.waiting_reason === 'no_cli' && t('items.agents.waiting.no_cli_hint')}
+            {active.waiting_reason === 'retry' && active.error}
           </span>
         </Banner>,
       );

@@ -70,7 +70,9 @@ Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Proj
 
 ## Wenn ein Auftrag scheitert
 
-Ein Auftrag, der scheitert, sein Zeitlimit reißt oder zweimal verloren geht, hinterlässt einen Kommentar mit dem Grund, und nichts startet von selbst neu. Nach einem Auftrag, der Code ändert, oder einem Review des Pull Requests eines Agenten geht das Item auf **Korrektur**; eine gescheiterte Antwort lässt das Item, wo es ist. **Erneut starten** am Auftrag startet denselben Typ im selben Strang; die Bremsen zählen weiter.
+Ein Auftrag, der an einem **vorübergehenden Fehler** scheitert (Nutzungslimit des Abos, Rate-Limit, überlastete oder gestörte API, keine Verbindung), wartet und läuft von selbst im selben Strang mit seiner Session noch einmal: nach 1, 5 und 15 Minuten, oder zu der Zeit, die das CLI für das Ende seines Nutzungslimits nennt (höchstens 6 Stunden später). Am Item steht **Wartet auf erneuten Versuch um 14:05 (1 von 3)**; **Jetzt erneut starten** startet ihn sofort, **Abbrechen** hält ihn an. Jeder Versuch ist eine Zeile im Protokoll des Auftrags, kein Kommentar; das Zeitlimit beginnt neu, die Bremsen zählen ihn nicht.
+
+Ein Auftrag, der anders scheitert (unbekanntes Modell, CLI nicht angemeldet, Tests, die nicht durchgehen), nach dem dritten Versuch, sein Zeitlimit reißt oder zweimal verloren geht, hinterlässt einen Kommentar mit dem Grund, und nichts startet von selbst neu. Nach einem Auftrag, der Code ändert, oder einem Review des Pull Requests eines Agenten geht das Item auf **Korrektur**; eine gescheiterte Antwort lässt das Item, wo es ist. **Erneut starten** am Auftrag startet denselben Typ im selben Strang; die Bremsen zählen weiter.
 
 ## Personen greifen ein
 

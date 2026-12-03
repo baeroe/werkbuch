@@ -7,7 +7,7 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { Ban, CircleCheck, CircleDot, CircleStop, CircleX, Clock, Hourglass, TimerOff, Unplug } from 'lucide-react';
-import { statusLabel } from '@/features/settings/org/runners/runnerParts';
+import { clockTime, statusLabel } from '@/features/settings/org/runners/runnerParts';
 import { Badge } from '@/features/settings/frame/parts';
 import { t } from '@/lib/i18n';
 import type { AgentCli, AgentRun, ItemAgentState, Label, ListedItem, RunStatus } from '@/types';
@@ -89,9 +89,14 @@ export function offsetText(seconds: number): string {
   return hours > 0 ? `+${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `+${minutes}:${rest}`;
 }
 
-/** Why a run waits, as a sentence; the runner of a strand that is offline names itself. */
-export function waitingText(run: Pick<AgentRun, 'waiting_reason' | 'cli' | 'runner_name'>): string {
+/** How often a run that failed with a transient error runs again (`Protocol::MAX_RETRIES`, WEBU-96). */
+export const MAX_RETRIES = 3;
+
+/** Why a run waits, as a sentence; the runner of a strand that is offline names itself, a retry its time in `zone`. */
+export function waitingText(run: Pick<AgentRun, 'waiting_reason' | 'cli' | 'runner_name' | 'retries' | 'retry_at'>, zone: string): string {
   switch (run.waiting_reason) {
+    case 'retry':
+      return t('items.agents.waiting.retry', { time: run.retry_at ? clockTime(run.retry_at, zone) : '?', n: run.retries ?? 1, max: MAX_RETRIES });
     case 'no_cli':
       return t('items.agents.waiting.no_cli', { cli: CLI_NAMES[run.cli] });
     case 'runner_offline':

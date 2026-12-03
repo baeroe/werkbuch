@@ -44,6 +44,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $trigger_event_id
  * @property array<string, mixed> $context
  * @property int $attempt
+ * @property int $retries
  * @property CarbonImmutable|null $lease_expires_at
  * @property CarbonImmutable|null $retry_at
  * @property CarbonImmutable|null $started_at
@@ -65,7 +66,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'type', 'status', 'waiting_reason', 'bot_id', 'cli', 'model', 'model_source', 'model_label_id', 'effort', 'effort_source', 'runner_id', 'project_id',
-    'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'attempt', 'lease_expires_at', 'retry_at', 'started_at',
+    'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'attempt', 'retries', 'lease_expires_at', 'retry_at', 'started_at',
     'finished_at', 'result', 'session_id', 'usage', 'error', 'canceled_by', 'events_dropped',
 ])]
 final class AgentRun extends Model
@@ -84,13 +85,13 @@ final class AgentRun extends Model
     public const MODEL_SOURCES = ['label', 'project', 'bot', 'default'];
 
     /** Why a run waits (A486): no runner of the pool has the CLI, or the runner of its strand is offline. */
-    public const WAITING_REASONS = ['agent_off', 'no_cli', 'runner_offline', 'usage_limit'];
+    public const WAITING_REASONS = ['agent_off', 'no_cli', 'runner_offline', 'usage_limit', 'retry'];
 
     /** What werkbuch writes into `error` itself; a runner's failure has its own sentence. */
     public const LOST = 'lost';
 
-    /** @var array<string, mixed> */
-    protected $attributes = ['paused_seconds' => 0];
+    /** @var array<string, mixed> the columns' defaults, also on a new instance before it is read again */
+    protected $attributes = ['paused_seconds' => 0, 'retries' => 0];
 
     protected function casts(): array
     {
@@ -102,6 +103,7 @@ final class AgentRun extends Model
             'repository_github_id' => 'integer',
             'pr_number' => 'integer',
             'attempt' => 'integer',
+            'retries' => 'integer',
             'lease_expires_at' => 'immutable_datetime',
             'retry_at' => 'immutable_datetime',
             'started_at' => 'immutable_datetime',
