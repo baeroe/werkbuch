@@ -305,9 +305,12 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     path: () => '/items/WEB-47',
     state: async (page) => {
       await expect(page.locator('[data-item-title]')).toBeVisible();
+      await expect(page.getByRole('complementary', { name: en('items.detail.fields.label') }).getByRole('combobox', { name: new RegExp(`^${en('items.fields.state.label')}: `) })).toBeVisible();
       await pressMod(page, 'k');
+      const palette = page.getByRole('dialog', { name: en('palette.title') });
+      await expect(palette.getByRole('combobox', { name: en('palette.input') })).toBeFocused();
       await page.keyboard.type('Defer');
-      await expect(page.getByRole('dialog', { name: en('palette.title') }).getByRole('option', { name: new RegExp(`^${en('items.commands.defer')}`) })).toBeVisible();
+      await expect(palette.getByRole('option', { name: new RegExp(`^${en('items.commands.defer')}`) })).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: en('items.defer.title', { key: 'WEB-47' }) })).toBeVisible();
     },

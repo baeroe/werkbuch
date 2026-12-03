@@ -4,11 +4,12 @@ import { api, createE2eProject, createE2eView, createItem, pressMod, removeE2ePr
 
 // Deferring an item (WEBU-141) with the keyboard only, signed in as the e2e person (playwright.config.ts), in English.
 // Each test works in a project of its own (`E2E …`, removed in `finally`); its items come over the API. The day lies
-// far ahead, so it is after today on every day the suite runs; the date field of en-GB takes it as day, month, year.
+// far ahead, so it is after today on every day the suite runs; day and month are the same, so the date field takes it
+// whatever order the browser gives its parts.
 
 const name = (what: string) => `E2E defer ${what} ${variant()} ${runId()}`;
-const DAY = '2099-04-01';
-const TYPED = '01042099';
+const DAY = '2099-04-04';
+const TYPED = '04042099';
 
 /** The hint of a list that leaves deferred items out: "<n> deferred" (other specs may defer items of the e2e person too). */
 const hint = (page: Page) => page.getByRole('button', { name: /^\d+ deferred$/ });
@@ -25,17 +26,20 @@ test('defers an item from the palette, leaves Meine Items, shows it with ":count
     await expect(heading).toBeVisible();
 
     // the palette: "Defer …" opens the dialog
+    // the item commands act once the fields of the item are there
+    await expect(page.getByRole('complementary', { name: tr('en', 'items.detail.fields.label') }).getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.state.label')}: `) })).toBeVisible();
     await pressMod(page, 'k');
     const palette = page.getByRole('dialog', { name: tr('en', 'palette.title') });
+    await expect(palette.getByRole('combobox', { name: tr('en', 'palette.input') })).toBeFocused();
     await page.keyboard.type(tr('en', 'items.commands.defer').replace(' …', ''));
-    await expect(palette.getByRole('option', { name: new RegExp(`^${tr('en', 'items.commands.defer')}`) })).toBeVisible();
+    await expect(palette.getByRole('option', { name: new RegExp(`^${tr('en', 'items.commands.defer')}`) })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: tr('en', 'items.defer.title', { key }) });
     const until = dialog.getByLabel(tr('en', 'items.defer.until'));
     await tabTo(page, until);
     await page.keyboard.type(TYPED);
     await expect(until).toHaveValue(DAY);
-    await page.keyboard.press('Tab');
+    await tabTo(page, dialog.getByRole('textbox', { name: tr('en', 'items.defer.reason') }));
     await page.keyboard.type('The customer has a budget again in spring');
     await pressMod(page, 'Enter');
     await expect(dialog).toBeHidden();

@@ -99,6 +99,7 @@ use App\Actions\Links\SyncPullRequest;
 use App\Actions\Media\ShowMedia;
 use App\Actions\Notifications\DeleteNotification;
 use App\Actions\Notifications\DispatchDueMails;
+use App\Actions\Notifications\EndDeferrals;
 use App\Actions\Notifications\GetNotificationPreferences;
 use App\Actions\Notifications\ListNotifications;
 use App\Actions\Notifications\MarkNotificationsRead;
@@ -1425,6 +1426,12 @@ return [
     'SendDueReminders' => [
         'action' => SendDueReminders::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => SendDueReminders::run($a, now()->utc()->startOfHour()->toImmutable()),
+        'system' => true,
+    ],
+    // the hourly end of the deferrals whose day came (SendDueRemindersJob, WEBU-141); no item of the world is deferred
+    'EndDeferrals' => [
+        'action' => EndDeferrals::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => EndDeferrals::run($a, now()->utc()->startOfHour()->toImmutable()),
         'system' => true,
     ],
     // the hourly tidying up of notifications and collections (PruneNotificationsJob, A276), without an event

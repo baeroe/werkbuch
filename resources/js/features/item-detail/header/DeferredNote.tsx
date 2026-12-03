@@ -28,7 +28,8 @@ export function DeferredNote({ item }: { item: WorkItem }) {
     settle(update.mutateAsync({ id: item.id, patch: { deferred_until: null } }), {
       onSuccess: () => toast({ title: t('items.defer.lifted', { key: item.key }), tone: 'success' }),
     });
-    focusWhenLost(() => detail?.querySelector<HTMLElement>('[data-item-title]'));
+    // the note goes when the change is drawn, which may wait for more than a frame: watch for a while
+    focusWhenLost(() => detail?.querySelector<HTMLElement>('[data-item-title]'), 2000);
   };
   return (
     <div role="status" data-deferred-note="" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-ctl bg-sunken px-3 py-2">
