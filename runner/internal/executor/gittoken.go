@@ -46,7 +46,7 @@ func (g *gitToken) release() {
 // renewer keeps the git token of a run fresh (A532): RenewBefore its `expires_at` it asks werkbuch for a new one
 // (`POST runs/{id}/git-token`) and replaces the files at once. A 5xx, 408, 429 or a network error tries again (from
 // RenewRetry, doubling up to a minute, also past the expiry: a later token still helps the next git, until GiveUpAfter
-// failures after the expiry); 409 `run_replaced`, 404 and 401 stop the run as a heartbeat would; every other refusal
+// failures of werkbuch after the expiry, or Retry after it while werkbuch does not answer at all); 409 `run_replaced`, 404 and 401 stop the run as a heartbeat would; every other refusal
 // (`no_repository`, `repository_unavailable`, `run_canceling`, `merge_guard_open`, …) only ends the renewal, the run goes
 // on with the token it has.
 type renewer struct {
@@ -113,7 +113,13 @@ func (r *renewer) try(ctx context.Context) renewal {
 		return giveUp
 	}
 	if r.expires != nil && time.Now().After(*r.expires) {
-		if r.late++; r.late >= GiveUpAfter {
+		// werkbuch not reachable (an update) counts by time, as long as a result waits for it (WEBU-97)
+		if unreachable(err) {
+			if time.Since(*r.expires) > r.x.Retry {
+				r.end("git token not renewed", fmt.Errorf("werkbuch unreachable for %s after it ran out, last: %w", r.x.Retry, err))
+				return giveUp
+			}
+		} else if r.late++; r.late >= GiveUpAfter {
 			r.end("git token not renewed", fmt.Errorf("%d failures after it ran out, last: %w", r.late, err))
 			return giveUp
 		}
@@ -164,12 +170,18 @@ func (r *renewer) loop(ctx context.Context, floor time.Duration) {
 
 var errNoToken = errors.New("werkbuch answered without a token")
 
-// final says a renewal will not succeed by asking again: a refusal below 500 other than 408 and 429, or an answer
-// without a token.
+// unreachable says werkbuch itself did not answer: no answer at all, or a status without its problem (a proxy in front).
+func unreachable(err error) bool {
+	var p *client.ProblemError
+	return !errors.As(err, &p) || p.Reason == ""
+}
+
+// final says a renewal will not succeed by asking again: a refusal below 500 other than 408, 429 and a bare 404 (a proxy
+// without its route while werkbuch restarts), or an answer without a token.
 func final(err error) bool {
 	var p *client.ProblemError
 	if errors.As(err, &p) {
-		return p.Status < 500 && p.Status != http.StatusTooManyRequests && p.Status != http.StatusRequestTimeout
+		return p.Status < 500 && p.Status != http.StatusTooManyRequests && p.Status != http.StatusRequestTimeout && !(p.Status == http.StatusNotFound && p.Reason == "")
 	}
 	return errors.Is(err, errNoToken)
 }
