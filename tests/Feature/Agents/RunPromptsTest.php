@@ -37,7 +37,7 @@ it('names the calls that read the item, its comments and its pictures to every k
 
     expect($prompt($item, $type, $more))
         ->toContain("Before any work, read the item through `werkbuch-run` with exactly these arguments:\n\n"
-            ."- tool `work-items`: `{\"action\": \"get\", \"item\": \"{$key}\", \"include\": [\"attachments\", \"relations\"]}` (the item with its description, values, files and relations)\n"
+            ."- tool `work-items`: `{\"action\": \"get\", \"item\": \"{$key}\", \"include\": [\"attachments\", \"relations\"]}` (the item with its description, values, files and relations; the related items come without their texts, read one whole with `get`)\n"
             ."- tool `comments`: `{\"action\": \"list\", \"item\": \"{$key}\", \"per_page\": 100}` (its comments, oldest first), and while `meta.next_cursor` is set: `{\"action\": \"list\", \"item\": \"{$key}\", \"per_page\": 100, \"cursor\": \"<meta.next_cursor>\"}`\n"
             .'- tool `attachments`: `{"action": "content", "attachment": "<id>"}` for every `attachment:<id>` in the item (description, values) or the comments and every file in its `attachments`')
         ->not->toContain('the epic it belongs to')

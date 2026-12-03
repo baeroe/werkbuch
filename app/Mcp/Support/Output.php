@@ -8,7 +8,9 @@ use stdClass;
  * Rich text in the result of a tool only as Markdown: an agent reads Markdown, and the Tiptap JSON next to it would
  * double the tokens. In every object of the answer, `<x>_json` goes where `<x>` stands next to it (`description`,
  * `content`, `body`), and the rich text values in `values` become the Markdown of `values_markdown`, which goes. A
- * `_json` key without its sibling (a lean answer, a value that is only JSON) stays. Objects stay objects (`stdClass`),
+ * `_json` key without its sibling (a lean answer, a value that is only JSON) stays. A lean item or template (`values`
+ * without `values_markdown` and without `description`) loses its rich text values: no Markdown stands for them, and their
+ * Tiptap JSON is far larger (WEBU-108); the simple values stay. Objects stay objects (`stdClass`),
  * so an empty one (`values: {}`) stays `{}` in the JSON of the result.
  */
 final class Output
@@ -38,6 +40,9 @@ final class Output
             $merged = array_replace((array) $values, (array) $markdown);
             $object['values'] = $values instanceof stdClass ? (object) $merged : $merged;
             unset($object['values_markdown']);
+        } elseif (self::isObject($values) && ! array_key_exists('values_markdown', $object) && ! array_key_exists('description', $object)) {
+            $simple = array_filter((array) $values, fn (mixed $value) => ! self::isDoc($value));
+            $object['values'] = $values instanceof stdClass ? (object) $simple : $simple;
         }
 
         $object = array_map(self::value(...), $object);
@@ -48,6 +53,11 @@ final class Output
     private static function value(mixed $value): mixed
     {
         return is_array($value) || $value instanceof stdClass ? self::markdown($value) : $value;
+    }
+
+    private static function isDoc(mixed $value): bool
+    {
+        return (is_array($value) || $value instanceof stdClass) && (((array) $value)['type'] ?? null) === 'doc';
     }
 
     private static function isObject(mixed $value): bool

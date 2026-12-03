@@ -59,6 +59,11 @@ type Server struct {
 	Lease time.Duration
 	// FailResults answers this many results with 503 first.
 	FailResults int
+	// FailEvents answers every batch of log lines with this status (0: never): 5xx as a problem of werkbuch (it fails to
+	// store them), below as a bare page of a proxy (403, 413).
+	FailEvents int
+	downUntil  time.Time
+	downStatus int
 	// ClosedThreads is what every claim names as worktrees of ended strands.
 	ClosedThreads []string
 	// RenewGit answers `git-token` of a running run in its attempt (n counts from 1): a token, or a problem with status
@@ -83,6 +88,16 @@ func (s *Server) Queue(run protocol.Run) {
 	}
 	s.runs[run.ID] = &RunState{Run: run, Status: "queued"}
 	s.queue = append(s.queue, run.ID)
+}
+
+// Down answers every request of a runner with 502 until then, as a proxy in front of a werkbuch being updated.
+func (s *Server) Down(until time.Time) { s.DownWith(until, http.StatusBadGateway) }
+
+// DownWith answers every request of a runner with a bare status until then (404: Traefik without the container's route).
+func (s *Server) DownWith(until time.Time, status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.downUntil, s.downStatus = until, status
 }
 
 // Cancel marks a running run `canceling`: the next heartbeat says it.
@@ -179,6 +194,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Write(s.Binary)
+		return
+	}
+	if time.Now().Before(s.downUntil) {
+		w.WriteHeader(s.downStatus)
 		return
 	}
 	if r.Method != http.MethodPost || !strings.HasPrefix(r.URL.Path, "/api/runner/") {
@@ -278,6 +297,15 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		deadline := st.Run.Deadline(time.Now())
 		json.NewEncoder(w).Encode(merge(s.answer(), map[string]any{"cancel": st.Canceled, "deadline_at": deadline, "lease_expires_at": time.Now().Add(time.Minute), "steer": offered}))
 	case "events":
+		if s.FailEvents >= 500 {
+			problem(w, s.FailEvents, "server_error", "")
+			return
+		}
+		if s.FailEvents > 0 {
+			w.WriteHeader(s.FailEvents)
+			fmt.Fprint(w, "<html>refused</html>")
+			return
+		}
 		var events []protocol.Event
 		json.Unmarshal(body["events"], &events)
 		if len(events) == 0 || len(events) > protocol.EventsPerBatch {

@@ -1,13 +1,19 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Domain\Properties\FieldType;
 use App\Models\Project;
+use App\Models\Property;
 use App\Models\Template;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Models\WorkItemRelation;
+use App\Models\WorkItemType;
+use App\Search\SearchIndexer;
 use Tests\Support\Mcp\McpClient;
 use Tests\Support\OpenApi\Document;
+use Tests\TestCase;
 
 /*
  * The pair `work-items` / `manage-work-items` (phase 13, task 7a; K6, K7, K8, K12): work items over MCP. That every
@@ -240,4 +246,71 @@ it('says once that an empty filter is no condition and that the short form of a 
         ->and($tool['inputSchema']['properties']['filter']['properties']['state']['type'])->toBe('array')
         ->and($query['properties']['shorthand']['properties']['state']['type'])->toBe(['string', 'null'])
         ->and($query['properties']['shorthand']['description'])->toContain('several values are one text separated by commas, never a list');
+});
+
+/** WEB with Mara, a rich text `notes` and a number `effort` on Task, and WEB-1 and WEB-2 with both, related (WEBU-108). */
+$rich = function (TestCase $t) use ($web): array {
+    [$project, $mara] = $web();
+    $task = WorkItemType::query()->where('name', 'Task')->firstOrFail();
+    $task->typeProperties()->delete();
+    foreach ([['notes', FieldType::RichText], ['customer', FieldType::Text]] as $position => [$key, $type]) {
+        $property = Property::factory()->create(['key' => $key, 'label' => $key, 'field_type' => $type]);
+        $task->typeProperties()->create(['property_id' => $property->id, 'required' => false, 'position' => $position]);
+    }
+    foreach (['Eins', 'Zwei'] as $title) {
+        $t->actingAs($mara)->postJson('/api/v1/work-items', [
+            'project_id' => $project->id, 'type_id' => $task->id, 'title' => $title, 'description' => "Lange **{$title}**",
+            'values' => ['notes' => '_Wichtig_', 'customer' => 'Feldwerk'],
+        ])->assertCreated();
+    }
+    WorkItemRelation::factory()->create(['source_id' => WorkItem::query()->where('number', 1)->value('id'), 'target_id' => WorkItem::query()->where('number', 2)->value('id')]);
+
+    return [$project, $mara];
+};
+
+it('leaves rich text values without markdown out of lean answers', function () use ($rich) {
+    searchEngine();
+    [, $mara] = $rich($this);
+    app(SearchIndexer::class)->rebuild();
+    $mcp = McpClient::for($this, apiToken($mara, ['read', 'mcp']));
+
+    $list = $mcp->call('work-items', ['action' => 'list', 'filter' => ['project' => 'WEB']]);
+    $query = $mcp->call('work-items', ['action' => 'query', 'input' => ['shorthand' => ['project' => 'WEB']]]);
+    $search = $mcp->call('search', ['q' => 'Eins', 'types' => ['items']]);
+    $get = $mcp->call('work-items', ['action' => 'get', 'item' => 'WEB-1']);
+
+    foreach ([$list, $query] as $answer) {
+        expect($answer['isError'])->toBeFalse((string) json_encode($answer))
+            ->and(array_column($answer['structuredContent']['data'], 'values'))->toBe([['customer' => 'Feldwerk'], ['customer' => 'Feldwerk']]);
+    }
+    expect($search['structuredContent']['data']['items'][0]['values'] ?? null)->toBe(['customer' => 'Feldwerk'])
+        ->and(json_encode([$list, $query, $search]))->not->toContain('"type":"doc"')
+        // the full item keeps the Markdown
+        ->and($get['structuredContent']['data']['values'])->toBe(['notes' => '*Wichtig*', 'customer' => 'Feldwerk']);
+});
+
+it('embeds the related items lean over mcp and full over REST', function () use ($rich) {
+    [$project, $mara] = $rich($this);
+    // an end Mara does not see stays hidden, as before
+    $ops = Project::factory()->identifier('OPS')->create(['visibility' => 'private']);
+    WorkItemRelation::factory()->create(['source_id' => WorkItem::factory()->for($ops)->create()->id, 'target_id' => WorkItem::query()->where('project_id', $project->id)->where('number', 1)->value('id')]);
+    $plain = apiToken($mara, ['read', 'mcp']);
+
+    $mcp = McpClient::for($this, $plain)->call('work-items', ['action' => 'get', 'item' => 'WEB-1', 'include' => ['relations']]);
+    forgetApiAuth();
+    $rest = $this->getJson('/api/v1/work-items/WEB-1?include=relations', ['Authorization' => 'Bearer '.$plain])->assertOk()->json('data');
+
+    $relations = collect($mcp['structuredContent']['data']['relations']);
+    $other = $relations->firstWhere('hidden', false)['other'];
+    $rest = collect($rest['relations'])->firstWhere('hidden', false);
+    expect($mcp['isError'])->toBeFalse((string) json_encode($mcp))
+        ->and($other['key'])->toBe('WEB-2')
+        ->and($other['title'])->toBe('Zwei')
+        ->and($other)->not->toHaveKey('description')
+        ->and($other['values'])->toBe(['customer' => 'Feldwerk'])
+        // the item itself stays whole
+        ->and($mcp['structuredContent']['data']['description'])->toBe('Lange **Eins**')
+        ->and($relations->firstWhere('hidden', true)['other'])->toBeNull()
+        ->and($rest['other']['description'])->toBe('Lange **Zwei**')
+        ->and($rest['other']['values_markdown'])->toBe(['notes' => '*Wichtig*']);
 });

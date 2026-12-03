@@ -55,6 +55,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $error
  * @property string|null $canceled_by
  * @property int $events_dropped
+ * @property int $paused_seconds
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $bot
@@ -76,9 +77,6 @@ final class AgentRun extends Model
     /** With microseconds (`created_at`, `updated_at` are timestamp(6)): the activity orders runs among events by moment. */
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    /** A new run has no retry yet (the column's default, also on the instance before it is read again). */
-    protected $attributes = ['retries' => 0];
-
     public const TYPES = RunType::VALUES;
 
     public const STATUSES = RunStatus::VALUES;
@@ -91,6 +89,9 @@ final class AgentRun extends Model
 
     /** What werkbuch writes into `error` itself; a runner's failure has its own sentence. */
     public const LOST = 'lost';
+
+    /** @var array<string, mixed> the columns' defaults, also on a new instance before it is read again */
+    protected $attributes = ['paused_seconds' => 0, 'retries' => 0];
 
     protected function casts(): array
     {
@@ -110,6 +111,7 @@ final class AgentRun extends Model
             'result' => 'array',
             'usage' => 'array',
             'events_dropped' => 'integer',
+            'paused_seconds' => 'integer',
         ];
     }
 
@@ -123,10 +125,10 @@ final class AgentRun extends Model
         $query->whereIn('agent_runs.project_id', Visibility::projectIds($user));
     }
 
-    /** When the run has to end at the latest: its start and the fixed limit of its kind (spec 6.4). */
+    /** When the run has to end at the latest: its start, the fixed limit of its kind (spec 6.4) and the time werkbuch was down meanwhile (WEBU-97). */
     public function deadline(): ?CarbonImmutable
     {
-        return $this->started_at?->addMinutes($this->type->timeoutMinutes());
+        return $this->started_at?->addMinutes($this->type->timeoutMinutes())->addSeconds($this->paused_seconds);
     }
 
     /** Whether werkbuch gives up on it: past its limit and one more lease without a result. */

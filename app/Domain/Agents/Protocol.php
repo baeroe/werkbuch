@@ -23,6 +23,9 @@ final class Protocol
     /** How often the runner should send a heartbeat (a hint in every answer). */
     public const HEARTBEAT_SECONDS = 15;
 
+    /** How long werkbuch may be down without costing a running run; the most time without heartbeat a run is credited (WEBU-97). */
+    public const PAUSE_MAX_SECONDS = 900;
+
     /** After this long offline, another runner of the pool takes over a strand (spec 9). */
     public const TAKEOVER_MINUTES = 30;
 
