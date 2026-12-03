@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { api, artisanEval, createE2eProject, pressMod, PEOPLE, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { api, arrowTo, artisanEval, createE2eProject, pressMod, PEOPLE, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 
 // Settings → GitHub and Project → Agenten (spec 10.2, 10.3, 11.3) as the e2e person (Erik Ende, org admin), in English.
 // One private GitHub app per account (A680): every test makes the app of an account of its own variant and run
@@ -156,6 +156,51 @@ test('confirms an unauthorized merge with the keyboard', async ({ page }) => {
     await expect(banner).toHaveCount(0);
     // the banner went with the button: the focus is on the first sheet under it
     await expect(page.getByRole('heading', { name: label('settings.project.agents.repository.title') })).toBeFocused();
+  } finally {
+    await removeE2eProject(page, project.identifier);
+    disconnect(connection);
+  }
+});
+
+test('sets the release tickets of a project with the keyboard: tags with a pattern, then branches', async ({ page }) => {
+  const connection = connect('release');
+  const project = await createE2eProject(page, `E2E ${variant()} ${runId()} agents release`);
+  try {
+    artisanEval(
+      [`App\\Models\\ProjectRepository::query()->create(['project_id' => '${project.id}', 'repository_id' => '${connection.repository}', 'base_branch' => 'develop']);`, "echo 'ok', PHP_EOL;"].join('\n'),
+    );
+    const stored = async () => ((await (await api(page, 'GET', `/api/v1/projects/${project.id}/repository`)).json()) as { data: { release: { mode: string; tag_patterns: string[]; branch: string | null } } }).data.release;
+
+    await page.goto(`/projects/${project.identifier}/settings/agents`);
+    await expect(page.getByRole('heading', { name: label('settings.project.agents.release.title') })).toBeVisible();
+
+    // the modes: one tab stop, the arrows move
+    const modes = page.getByRole('group', { name: label('settings.project.agents.release.mode'), exact: true });
+    await tabTo(page, modes.getByRole('button', { name: label('settings.project.agents.release.mode_off') }), { max: 80 });
+    const tags = modes.getByRole('button', { name: label('settings.project.agents.release.mode_tags') });
+    await arrowTo(page, tags, 'ArrowRight', 3);
+    await page.keyboard.press('Enter');
+    await expect(tags).toHaveAttribute('aria-pressed', 'true');
+
+    const patterns = page.getByRole('textbox', { name: new RegExp(`^${label('settings.project.agents.release.tag_patterns')}`) });
+    await tabTo(page, patterns);
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('v{year}.{month}.{day}');
+    await pressMod(page, 'Enter');
+    await expect(page.getByText(label('settings.project.agents.saved'), { exact: true })).toBeVisible();
+    expect(await stored()).toMatchObject({ mode: 'tags', tag_patterns: ['v{year}.{month}.{day}'] });
+
+    const branches = modes.getByRole('button', { name: label('settings.project.agents.release.mode_branches') });
+    await tabTo(page, tags, { backwards: true });
+    await arrowTo(page, branches, 'ArrowRight', 3);
+    await page.keyboard.press('Enter');
+    await expect(branches).toHaveAttribute('aria-pressed', 'true');
+    const branch = page.getByRole('textbox', { name: new RegExp(`^${label('settings.project.agents.release.branch')}`) });
+    await tabTo(page, branch);
+    await page.keyboard.type('main');
+    await pressMod(page, 'Enter');
+    await expect.poll(async () => (await stored()).mode).toBe('branches');
+    expect((await stored()).branch).toBe('main');
   } finally {
     await removeE2eProject(page, project.identifier);
     disconnect(connection);

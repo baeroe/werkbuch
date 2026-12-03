@@ -728,6 +728,32 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: disconnectGitHub,
   }),
   state({
+    name: 'project agents release tags with error',
+    page: 'Projects/Settings',
+    path: () => '/projects/WEB/settings/agents',
+    // release tickets by tags (the default patterns) whose last update failed: the error with the time of the last good one
+    state: async (page) => {
+      const identifier = await connectGitHub(page, "'release_mode' => 'tags', 'released_name' => 'v0.4.0', 'release_synced_at' => now()->subHour(), 'release_error' => 'GitHub did not answer.'");
+      await page.goto(`/projects/${identifier}/settings/agents`);
+      await expect(page.getByText(en('settings.project.agents.release.error'))).toBeVisible();
+      await expect(page.getByRole('textbox', { name: new RegExp(`^${en('settings.project.agents.release.tag_patterns')}`) })).toBeVisible();
+    },
+    cleanup: disconnectGitHub,
+  }),
+  state({
+    name: 'project agents release branches',
+    page: 'Projects/Settings',
+    path: () => '/projects/WEB/settings/agents',
+    // release tickets by branches: the release branch with the hint on real merges, updated, nothing open
+    state: async (page) => {
+      const identifier = await connectGitHub(page, "'release_mode' => 'branches', 'release_branch' => 'release', 'release_synced_at' => now()");
+      await page.goto(`/projects/${identifier}/settings/agents`);
+      await expect(page.getByText(en('settings.project.agents.release.no_open'))).toBeVisible();
+      await expect(page.getByRole('textbox', { name: new RegExp(`^${en('settings.project.agents.release.branch')}`) })).toBeVisible();
+    },
+    cleanup: disconnectGitHub,
+  }),
+  state({
     name: 'workflow editor with agent steps',
     page: 'Settings/Organization',
     path: () => '/settings/workflows',
@@ -802,9 +828,9 @@ let a11yGitHub: { apps: string[]; identifier: string; login: string } | null = n
 /**
  * Two GitHub apps of this variant (A680: one per account), an organization with a suspended installation (werkbuch asks
  * GitHub nothing), a repo of an E2E project with the guard on and a free one, and an own account without installation.
- * Answers the identifier of the project.
+ * Answers the identifier of the project. `release` adds columns of the release tickets to the link (PHP array entries).
  */
-async function connectGitHub(page: Page): Promise<string> {
+async function connectGitHub(page: Page, release = ''): Promise<string> {
   const project = await createE2eProject(page, e2eName());
   const login = `e2e-${variant()}-${runId()}`;
   const repo = `${login}/a11y`;
@@ -817,7 +843,7 @@ async function connectGitHub(page: Page): Promise<string> {
         `$installation = App\\Models\\GitHubInstallation::factory()->create(['github_app_id' => $org->id, 'account_login' => '${login}', 'suspended_at' => now()]);`,
         `$site = App\\Models\\GitHubRepository::factory()->create(['installation_id' => $installation->id, 'full_name' => '${repo}-site']);`,
         `App\\Models\\GitHubRepository::factory()->create(['installation_id' => $installation->id, 'full_name' => '${repo}-docs', 'private' => false]);`,
-        `App\\Models\\ProjectRepository::query()->create(['project_id' => '${project.id}', 'repository_id' => $site->id, 'base_branch' => 'main', 'protected' => false, 'guard_detected_at' => now(), 'guard_sha' => 'a41c9e7d00ff11', 'guard_branch' => 'main']);`,
+        `App\\Models\\ProjectRepository::query()->create(['project_id' => '${project.id}', 'repository_id' => $site->id, 'base_branch' => 'main', 'protected' => false, 'guard_detected_at' => now(), 'guard_sha' => 'a41c9e7d00ff11', 'guard_branch' => 'main', ${release}]);`,
         "echo json_encode(['apps' => [$org->id, $own->id]]), PHP_EOL;",
       ].join('\n'),
     ),

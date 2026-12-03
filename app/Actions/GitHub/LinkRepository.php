@@ -3,12 +3,17 @@
 namespace App\Actions\GitHub;
 
 use App\Access\Authorize;
+use App\Domain\Catalog\Tone;
+use App\Domain\Releases\ReleaseMode;
+use App\Domain\Releases\TagPatterns;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
+use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\GitHubRepository;
+use App\Models\Label;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Support\Actor;
@@ -27,12 +32,25 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * branch (only a hint, A513; null when GitHub does not say). While the guard holds the project the repo stays (409
  * `merge_guard_open`: a project admin confirms first). `project.repository_changed` names the repo and branch, old and new.
  * The admins of the project (`project.manage`); an archived project stays changeable for them.
+ *
+ * The release tickets (WEBU-101, A815): `release` with `mode`, `tag_patterns` and `branch`; a key not sent keeps its
+ * value, another repo starts at `off`. Switched on, it takes the label „Release“ (or makes it) when it has none. A change
+ * of mode, patterns, release branch or base branch while on forgets the released state (taken anew without a release,
+ * spec 5.1) and keeps the open ticket; off forgets the state and the tickets.
  */
 final class LinkRepository
 {
     use AsAction;
 
-    public const FIELDS = ['repository_id', 'base_branch'];
+    public const FIELDS = ['repository_id', 'base_branch', 'release'];
+
+    public const LABEL = 'Release';
+
+    /** What a change of the setting forgets: the released state (spec 5.1). */
+    private const RELEASED = ['released_sha' => null, 'released_name' => null, 'released_previous_sha' => null, 'release_last_item_id' => null];
+
+    /** What switching off forgets as well (spec 5.5: on again starts anew). */
+    private const RELEASE_STATE = [...self::RELEASED, 'release_open_item_id' => null, 'release_synced_at' => null, 'release_error' => null];
 
     public const BRANCH_MAX = 255;
 
@@ -52,8 +70,9 @@ final class LinkRepository
         $protected = $repository === null ? null : self::protects($repository, (string) $branch);
 
         try {
-            return DB::transaction(function () use ($actor, $project, $repository, $branch, $protected): ?ProjectRepository {
-                CatalogLock::share();
+            return DB::transaction(function () use ($actor, $project, $repository, $branch, $protected, $input): ?ProjectRepository {
+                // exclusive: switching release tickets on may make the label „Release“ (a unique name of the catalog)
+                CatalogLock::take();
                 $locked = ProjectLock::lock($project);
                 $current = ProjectRepository::query()->with('repository')->lockForUpdate()->where('project_id', $locked->id)->first();
 
@@ -65,9 +84,17 @@ final class LinkRepository
                     throw ValidationException::withMessages(['repository_id' => __('field.repository_id.taken')]);
                 }
 
-                $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch];
-                $after = ['repository' => $repository?->full_name, 'base_branch' => $branch];
-                if ($before === $after) {
+                $kept = $current !== null && $current->repository_id === $repository?->id ? $current : null;
+                $release = $repository === null ? null : self::release($input['release'] ?? null, $kept, (string) $branch);
+
+                $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, ...self::releaseOf($current)];
+                $after = ['repository' => $repository?->full_name, 'base_branch' => $branch, ...($release ?? self::releaseOf(null))];
+                $label = $release === null || $release['release_mode'] === ReleaseMode::Off->value ? null : self::label($actor, $current);
+                // every save while on syncs the release tickets (A816), also one that changes nothing (a retry by hand)
+                if ($release !== null && $release['release_mode'] !== ReleaseMode::Off->value) {
+                    SyncReleaseTicketsJob::dispatch($locked->id)->afterCommit();
+                }
+                if ($before === $after && $label === $current?->release_label_id) {
                     return $current;
                 }
 
@@ -75,9 +102,14 @@ final class LinkRepository
                     $current?->delete();
                     $link = null;
                 } else {
+                    $state = match (true) {
+                        $kept === null || $after['release_mode'] === ReleaseMode::Off->value => self::RELEASE_STATE,
+                        $before !== $after => self::RELEASED,
+                        default => [],
+                    };
                     $link = ProjectRepository::query()->updateOrCreate(['project_id' => $locked->id], [
                         'repository_id' => $repository->id, 'base_branch' => (string) $branch, 'protected' => $protected,
-                        'protected_checked_at' => $protected === null ? null : now(),
+                        'protected_checked_at' => $protected === null ? null : now(), ...(array) $release, 'release_label_id' => $label, ...$state,
                     ])->load('repository');
                 }
 
@@ -87,7 +119,9 @@ final class LinkRepository
                         $changes[$key] = ['old' => $before[$key], 'new' => $value];
                     }
                 }
-                EventRecorder::record(EventType::ProjectRepositoryChanged, $actor, $locked, $locked, $changes);
+                if ($changes !== []) {
+                    EventRecorder::record(EventType::ProjectRepositoryChanged, $actor, $locked, $locked, $changes);
+                }
 
                 return $link;
             }, 3);
@@ -95,6 +129,98 @@ final class LinkRepository
             // another project took the repo at the same moment
             throw ValidationException::withMessages(['repository_id' => __('field.repository_id.taken')]);
         }
+    }
+
+    /**
+     * The release setting of a link as the event compares it; `off` without a link.
+     *
+     * @return array{release_mode: string, release_tag_patterns: list<string>|null, release_branch: string|null}
+     */
+    private static function releaseOf(?ProjectRepository $link): array
+    {
+        return ['release_mode' => $link->release_mode ?? ReleaseMode::Off->value, 'release_tag_patterns' => $link?->release_tag_patterns, 'release_branch' => $link?->release_branch];
+    }
+
+    /**
+     * The release setting after the input: what is sent, else what the link had (`off` for a new repo). The patterns
+     * of the tag mode default to {@see TagPatterns::DEFAULT}; the release branch is required for the branch mode and
+     * differs from the base branch. Every error comes in one 422.
+     *
+     * @return array{release_mode: string, release_tag_patterns: list<string>|null, release_branch: string|null}
+     *
+     * @throws ValidationException
+     */
+    private static function release(mixed $sent, ?ProjectRepository $kept, string $base): array
+    {
+        if ($sent !== null && ! is_array($sent)) {
+            throw ValidationException::withMessages(['release' => __('field.release.invalid')]);
+        }
+        $sent ??= [];
+        $setting = self::releaseOf($kept);
+        $errors = [];
+
+        $mode = array_key_exists('mode', $sent) ? $sent['mode'] : $setting['release_mode'];
+        if (! in_array($mode, ReleaseMode::VALUES, true)) {
+            $errors['release.mode'] = __('field.release_mode.invalid');
+        }
+
+        $patterns = array_key_exists('tag_patterns', $sent) ? self::patterns($sent['tag_patterns']) : $setting['release_tag_patterns'];
+        if ($patterns === false) {
+            $errors['release.tag_patterns'] = __('field.release_tag_patterns.invalid', ['max' => TagPatterns::MAX]);
+        }
+
+        $release = array_key_exists('branch', $sent) ? $sent['branch'] : $setting['release_branch'];
+        $release = is_string($release) ? Str::trim($release) : $release;
+        $release = $release === '' ? null : $release;
+        if ($release !== null && (! is_string($release) || ! self::validBranch($release))) {
+            $errors['release.branch'] = __('field.base_branch.invalid');
+        } elseif ($mode === ReleaseMode::Branches->value && $release === null) {
+            $errors['release.branch'] = __('field.release_branch.required');
+        } elseif ($mode === ReleaseMode::Branches->value && $release === $base) {
+            $errors['release.branch'] = __('field.release_branch.base');
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        /** @var string $mode */
+        /** @var list<string>|null $patterns */
+        /** @var string|null $release */
+        return ['release_mode' => $mode, 'release_tag_patterns' => $mode === ReleaseMode::Tags->value ? ($patterns ?? TagPatterns::DEFAULT) : $patterns, 'release_branch' => $release];
+    }
+
+    /**
+     * The tag patterns sent: one to ten valid ones, trimmed, each once; `null` for the default; false when not.
+     *
+     * @return list<string>|null|false
+     */
+    private static function patterns(mixed $patterns): array|null|false
+    {
+        if ($patterns === null) {
+            return null;
+        }
+        if (! is_array($patterns) || ! array_is_list($patterns)) {
+            return false;
+        }
+        $trimmed = array_values(array_unique(array_map(fn (mixed $pattern) => is_string($pattern) ? Str::trim($pattern) : '', $patterns)));
+
+        return $trimmed !== [] && count($trimmed) <= TagPatterns::MAX && array_all($trimmed, TagPatterns::valid(...)) ? $trimmed : false;
+    }
+
+    /** The label of release tickets: the one the link names, else the one called „Release“, else a new one. */
+    private static function label(Actor $actor, ?ProjectRepository $current): string
+    {
+        $label = ($current?->release_label_id === null ? null : Label::query()->find($current->release_label_id))
+            ?? Label::query()->where('name', self::LABEL)->first();
+        if ($label !== null) {
+            return $label->id;
+        }
+
+        $label = Label::query()->create(['name' => self::LABEL, 'color' => Tone::Ochre]);
+        EventRecorder::record(EventType::LabelCreated, $actor, $label, null, ['name' => ['old' => null, 'new' => $label->name], 'color' => ['old' => null, 'new' => $label->color->value]]);
+
+        return $label->id;
     }
 
     /** The repo named by its ULID or `owner/name`, one the app still reaches; null for none. */
@@ -121,13 +247,17 @@ final class LinkRepository
             return $repository->default_branch;
         }
 
-        $valid = is_string($branch) && mb_strlen($branch) <= self::BRANCH_MAX
+        return is_string($branch) && self::validBranch($branch) ? $branch : throw ValidationException::withMessages(['base_branch' => __('field.base_branch.invalid')]);
+    }
+
+    /** Whether git takes the name for a branch. */
+    private static function validBranch(string $branch): bool
+    {
+        return mb_strlen($branch) <= self::BRANCH_MAX
             && preg_match('/[\x00-\x20~^:?*\[\\\\\x7f]/', $branch) !== 1
             && ! str_starts_with($branch, '-') && ! str_starts_with($branch, '/')
             && ! str_ends_with($branch, '/') && ! str_ends_with($branch, '.') && ! str_ends_with($branch, '.lock')
             && ! str_contains($branch, '..') && ! str_contains($branch, '//') && ! str_contains($branch, '@{') && ! str_contains($branch, '/.');
-
-        return $valid ? $branch : throw ValidationException::withMessages(['base_branch' => __('field.base_branch.invalid')]);
     }
 
     /** Whether a ruleset protects the branch; null when GitHub cannot say (installation away, no answer). */

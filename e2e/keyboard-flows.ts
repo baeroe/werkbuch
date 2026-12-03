@@ -299,6 +299,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'connect the app of a GitHub account', file: 'github.spec.ts', test: 'posts the manifest of another account to GitHub, with the keyboard' },
   { flow: 'choose the repo of a project', file: 'github.spec.ts', test: 'chooses the repo of a project with the keyboard' },
   { flow: 'confirm an unauthorized merge', file: 'github.spec.ts', test: 'confirms an unauthorized merge with the keyboard' },
+  { flow: 'set the release tickets of a project', file: 'github.spec.ts', test: 'sets the release tickets of a project with the keyboard: tags with a pattern, then branches' },
   { flow: 'disconnect the app of a GitHub account', file: 'github.spec.ts', test: 'disconnects the app of one account with the keyboard' },
   { flow: 'set up a bot as agent', file: 'agents-bot.spec.ts', test: 'sets up a bot as an agent with the keyboard: on, one runner as its pool, Codex, saved with mod+enter' },
   { flow: 'set the agent steps of a workflow', file: 'agents-bot.spec.ts', test: 'sets the steps of the agents in a workflow with the keyboard: takes the proposal and saves it' },

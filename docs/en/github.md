@@ -54,6 +54,7 @@ Each project has at most one repo, and a repo belongs to one project at most. Pr
 - **Merge method:** squash (default: one commit per pull request), merge commit or rebase.
 - **Comment at the PR:** with a new link, the app writes one comment at the pull request with links to the items and keeps it up to date (default on).
 - **Review PRs of people:** see [pull requests of people](/en/concepts/agents#pull-requests-of-people).
+- **Release tickets:** off, tags or branches, see [release tickets](#release-tickets).
 
 Without a repo, agents work in a folder of their own and end with a summary as a comment.
 
@@ -93,6 +94,30 @@ A pull request in the repo of a project links to the items it names, in its titl
 A word may take a colon, several keys go by comma or `and`: `Fixes: WEB-12, WEB-13 and WEB-14`. A key that disappears from title, description and branch keeps its link; only `skip` takes it back. Pull requests of agents carry `Fixes <KEY>` and are linked by their strand anyway.
 
 What a link moves is set in the workflow: [steps of the agents](/en/concepts/workflows#steps-of-the-agents) and [pull requests](/en/concepts/workflows#pull-requests). In short: a draft moves nothing; an open pull request moves its items from Backlog or Unstarted to **In review**; merged into the base branch, it moves the items it closes to **Merged**, unless another pull request at the item is still open. The section **Pull requests** of the item shows each link with its state, the checks of the head commit and the verdict of the review.
+
+## Release tickets
+
+"Done" means merged, not released. With release tickets on, werkbuch keeps one open ticket per project that lists every item merged into the base branch but not released yet. Project admins switch it on under **Project settings → Agents → Release tickets**; it needs the repo of the project and is off by default.
+
+The ticket is an item of the default type of the project with the label **Release**, called **Next release**. It names its items with the relation **relates**; their status stays as it is. werkbuch takes an item into the ticket when a commit names its key (anywhere in the message, `skip` aside) or comes from a pull request linked to it; a squash-merged epic with its own branch brings its children. A commit without a key and without a linked pull request shows nowhere. Relations you add by hand stay; werkbuch removes only its own.
+
+On a release, the open ticket keeps exactly what was released, is renamed (**Release v0.5.0** or **Release 2026-12-03**) and moves to the step **Merged** of the workflow, else to the first status of the category Completed. What is left goes into a new ticket right away. A release without items makes no ticket. Nobody gets a notification about it; the history shows the changes with the reason **Release**. A pull request linked to the open ticket (to prepare the version, say) does not close it when merged.
+
+There are two modes:
+
+- **Tags:** a tag that matches one of the patterns whole is a release. One to ten patterns, one per line, each with at least one placeholder: `{major}`, `{minor}`, `{patch}`, `{year}` (four digits), `{month}`, `{day}` and `{n}` (a running number); each stands for digits. The default is `v{major}.{minor}.{patch}` and `v{major}.{minor}.{patch}-rc.{n}`. Releases by date take `v{year}.{month}.{day}` and `v{year}.{month}.{day}.{n}`. The highest tag counts, compared from the first placeholder on: `v0.5.0-rc.1` comes before `v0.5.0`. Each release candidate is a release of its own, and `v0.5.0` holds only what came after the last one; without an `-rc` pattern they do not count. A tag lower than the last one (a backport) changes nothing. The same tag set again on another commit is the same release: its ticket is updated, no second one comes.
+- **Branches:** what lies in the release branch is released, for example `main` while agents merge into `develop` (the base branch). The release branch is required and differs from the base branch. Merging the base branch into it closes the open ticket; a hotfix directly on the release branch closes only itself.
+
+werkbuch compares the commits through GitHub after each push that counts (base branch, release branch, a matching tag, also deleting one) and after you save the setting. When switched on, it takes the current state without a ticket for the past; in tag mode without a matching tag, the head of the base branch counts as the start. Changing the mode, the patterns, the release branch or the base branch is never a release: the open ticket stays and is compared anew. The settings show when werkbuch last updated, the last release and a link to the open ticket. When GitHub does not answer, answers incompletely or no longer knows the last release, werkbuch changes nothing, shows the reason and tries again; switching off and on starts anew from the current state. Switching off or taking the repo away leaves the tickets as they are; another repo starts with release tickets off.
+
+Known limits:
+
+- **Branch mode needs real merges.** A squash or rebase from the base branch into the release branch makes new commits, and the old ones stay open.
+- A cherry-pick is another commit: its item is in the release and stays listed as open until the base branch is released.
+- A deleted tag that no new one follows does not take its release back.
+- Several independent version lines in one repo (`app-v…` and `api-v…`) count as one.
+- A revert names the key and counts the item too, as does a key a message mentions only in passing.
+- GitHub sends no push event when more than three tags come at once; the next push catches up.
 
 ## Unauthorized merge
 
