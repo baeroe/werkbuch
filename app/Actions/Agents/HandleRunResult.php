@@ -301,7 +301,7 @@ final class HandleRunResult
      * of CI or a review that came meanwhile become a correction (the brake counts); without any the strand pauses, the
      * item goes to „Korrektur“ and to the responsible person with a comment that nothing changed. The correction after
      * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610); so is any
-     * run on a head without a review whose CI is not red (A813).
+     * task or correction on a head without a review whose CI is not red (A813).
      */
     private static function unchanged(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
     {
@@ -343,12 +343,13 @@ final class HandleRunResult
             }
 
             // a head no review judged (a review StartReview would not start again) and whose CI is not red: CI and review
-            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A813)
+            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A813). Not after a
+            // conflict: StartConflict makes one per head and the PR stays dirty, a recheck would hang in review
             $link = AgentFlow::linkOf($locked);
             $reviewed = AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
                 ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->whereNot('status', RunStatus::Canceled->value)->get()
                 ->contains(fn (AgentRun $review) => ! ($review->context['superseded'] ?? false));
-            if (! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
+            if ($run->type !== RunType::Conflict && ! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
                 return 'recheck';
             }
 
