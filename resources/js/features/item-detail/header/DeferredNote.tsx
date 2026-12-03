@@ -38,7 +38,8 @@ export function DeferredNote({ item }: { item: WorkItem }) {
         <span className="font-semibold">{t('items.deferred.mark', { day: formatDay(item.deferred_until) })}</span> {t('items.deferred.description')}
       </p>
       {!editReason && (
-        <span className="flex shrink-0 gap-2">
+        // on a phone the buttons take a line of their own: beside them the sentence would be a column of single words
+        <span className="flex shrink-0 gap-2 max-sm:basis-full max-sm:pl-7">
           <button type="button" onClick={() => askDefer(item)} className={BUTTON}>
             <Pencil className="size-4 text-muted" aria-hidden="true" />
             {t('items.defer.change')}
