@@ -76,6 +76,9 @@ final class AgentRun extends Model
     /** With microseconds (`created_at`, `updated_at` are timestamp(6)): the activity orders runs among events by moment. */
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
+    /** A new run has no retry yet (the column's default, also on the instance before it is read again). */
+    protected $attributes = ['retries' => 0];
+
     public const TYPES = RunType::VALUES;
 
     public const STATUSES = RunStatus::VALUES;
