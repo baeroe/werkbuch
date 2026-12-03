@@ -402,6 +402,8 @@ export interface Display {
   show_sub_items: boolean;
   /** A board leaves out its empty columns (WEBU-79); missing is `false`, the server stores it only when set. */
   hide_empty?: boolean;
+  /** The keys of the groups a board leaves out as columns (WEBU-140); missing is none, the server stores it only with keys. */
+  hidden_groups?: string[];
 }
 
 /** What a view saves of its display: everything but the layout (WEBU-68). */
@@ -1065,8 +1067,8 @@ export interface ProjectAgents {
   updated_at: string | null;
 }
 
-/** Why a run waits (spec 7.5): its agent is off, the guard holds its project, GitHub gave no token, no CLI, runner offline. */
-export type RunWaitingReason = 'agent_off' | 'merge_guard' | 'github_unavailable' | 'no_cli' | 'runner_offline' | 'usage_limit';
+/** Why a run waits (spec 7.5): its agent is off, the guard holds its project, GitHub gave no token, no CLI, runner offline, a retry after a transient error (WEBU-96). */
+export type RunWaitingReason = 'agent_off' | 'merge_guard' | 'github_unavailable' | 'no_cli' | 'runner_offline' | 'usage_limit' | 'retry';
 
 /** Where the model of a run came from (spec 7.7). */
 export type ModelSource = 'label' | 'project' | 'bot' | 'default';
@@ -1095,13 +1097,16 @@ export interface AgentRun {
   thread_id?: string | null;
   head_sha?: string | null;
   attempt?: number;
+  /** How often it went back into the queue after a transient error, and when it may start again (WEBU-96). */
+  retries?: number;
+  retry_at?: string | null;
   started_at: string | null;
   deadline_at?: string | null;
   finished_at: string | null;
   /** What came of it: `summary`, `commit`, `verdict` (`approve`, `changes`), as the runner reported it. */
   result?: { summary?: string | null; commit?: string | null; verdict?: 'approve' | 'changes' | null; [key: string]: unknown } | null;
-  /** Tokens, when the runner reported them. */
-  usage?: { input?: number; output?: number; [key: string]: unknown } | null;
+  /** Tokens, when the runner reported them: `input` with the cache, `cache_read` and `cache_write` its parts (newer runners). */
+  usage?: { input?: number; output?: number; cache_read?: number; cache_write?: number; [key: string]: unknown } | null;
   error?: string | null;
   canceled_by?: string | null;
   /** Lines of its log that went past the limits (2 000 lines, 1 MB), oldest first. */

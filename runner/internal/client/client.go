@@ -63,9 +63,10 @@ func Reason(err error, status int, reason string) bool {
 }
 
 // Replaced says werkbuch took the run away: another attempt, another runner, or no such run (the runner stops the CLI
-// and reports nothing, A475).
+// and reports nothing, A475). Only werkbuch's own 404 (`not_found`) counts: a bare 404 is a proxy that lost its route
+// while werkbuch restarts (Traefik with Docker labels, WEBU-97).
 func Replaced(err error) bool {
-	return Reason(err, http.StatusConflict, "run_replaced") || Reason(err, http.StatusNotFound, "")
+	return Reason(err, http.StatusConflict, "run_replaced") || Reason(err, http.StatusNotFound, "not_found")
 }
 
 // Unauthorized says the token was refused (revoked runner): the runner has to be paired again.

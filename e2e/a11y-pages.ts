@@ -114,16 +114,18 @@ async function removeA11yRunners(page: Page): Promise<void> {
  * Three items of a project of the state with what agents do at them (WEBU-28), written into the database: one with a
  * running run (its log open), a review with findings and a pull request with red CI; one the brake took from the agent
  * (a failed run, given back from its line) with a merged pull request; one assigned to a bot that is no agent here, with
- * a run that waits for its offline runner. The runner is `E2E … a11y agents`; `removeA11yRunners` takes everything away.
+ * a run that waits for its offline runner; one whose run waits for its retry after a transient error (WEBU-96). The runner
+ * is `E2E … a11y agents`; `removeA11yRunners` takes everything away.
  */
-async function a11yAgentItems(page: Page): Promise<{ running: string; braked: string; refused: string; ci: string }> {
+async function a11yAgentItems(page: Page): Promise<{ running: string; braked: string; refused: string; ci: string; retry: string }> {
   const project = await createE2eProject(page, e2eName());
   const running = await createItem(page, { project_id: project.id, title: 'E2E a11y running' });
   const braked = await createItem(page, { project_id: project.id, title: 'E2E a11y braked' });
   const refused = await createItem(page, { project_id: project.id, title: 'E2E a11y refused' });
   const ci = await createItem(page, { project_id: project.id, title: 'E2E a11y CI' });
+  const retry = await createItem(page, { project_id: project.id, title: 'E2E a11y retry' });
   const runner = createE2eRunnerRow('a11y agents');
-  const ids = JSON.stringify({ running: running.id, braked: braked.id, refused: refused.id, ci: ci.id, runner: runner.id, email: PEOPLE.e2e.email });
+  const ids = JSON.stringify({ running: running.id, braked: braked.id, refused: refused.id, ci: ci.id, retry: retry.id, runner: runner.id, email: PEOPLE.e2e.email });
   artisanEval(
     [
       `$p = json_decode('${ids}', true);`,
@@ -151,10 +153,13 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
       "$d = $item($p['ci']); App\\Models\\WorkItem::query()->whereKey($d->id)->update(['assignee_id' => $kira->id]); $td = $thread($d, ['pr_number' => 9]); $run($d, $td, []);",
       "$wait = $link($d, ['number' => 9, 'thread_id' => $td->id, 'author' => 'werkbuch[bot]']);",
       "foreach ([['tests', 'completed', 'success'], ['e2e', 'in_progress', null]] as $n => [$name, $status, $conclusion]) DB::table('work_item_link_checks')->insert(['id' => strtolower((string) Str::ulid()), 'work_item_link_id' => $wait->id, 'kind' => 'check', 'check_run_id' => 10 + $n, 'name' => $name, 'app' => 'github-actions', 'status' => $status, 'conclusion' => $conclusion, 'url' => 'https://github.com/example/site/runs/'.(10 + $n), 'head_sha' => str_repeat('a', 40), 'created_at' => now(), 'updated_at' => now()]);",
+      // a run that waits for its retry after a transient error (WEBU-96)
+      "$e = $item($p['retry']); App\\Models\\WorkItem::query()->whereKey($e->id)->update(['assignee_id' => $kira->id]); $te = $thread($e);",
+      "$run($e, $te, ['status' => 'waiting', 'waiting_reason' => 'retry', 'retries' => 1, 'retry_at' => now()->addHour(), 'error' => 'claude: API Error: 529 Overloaded', 'runner_id' => null, 'started_at' => null, 'finished_at' => null]);",
       "echo json_encode([$a->key, $b->key, $c->key, $d->key]), PHP_EOL;",
     ].join('\n'),
   );
-  return { running: running.key, braked: braked.key, refused: refused.key, ci: ci.key };
+  return { running: running.key, braked: braked.key, refused: refused.key, ci: ci.key, retry: retry.key };
 }
 
 /**
@@ -310,6 +315,19 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: (page) => removeA11yRunners(page),
   }),
   state({
+    name: 'item with a run waiting for its retry',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    // a run that failed with a transient error waits for its retry and may start at once (WEBU-96)
+    state: async (page) => {
+      const { retry } = await a11yAgentItems(page);
+      await page.goto(`/items/${retry}`);
+      await expect(page.locator('[data-agent-notice]').getByText(/Waiting for a retry at \d\d:\d\d \(1 of 3\)/)).toBeVisible();
+      await expect(page.getByRole('button', { name: en('items.agents.waiting.retry_now') })).toBeVisible();
+    },
+    cleanup: (page) => removeA11yRunners(page),
+  }),
+  state({
     name: 'item with agent stopped by GitHub',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -399,6 +417,15 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     state: async (page) => {
       await onList(page, '1');
       await expect(page.locator('[data-board-list]').first()).toBeVisible();
+    },
+  }),
+  state({
+    name: 'board with a column hidden by hand',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB?group=priority&hidden=none',
+    state: async (page) => {
+      await onList(page, '1');
+      await expect(page.locator('[data-show-column]').first()).toBeVisible();
     },
   }),
   state({

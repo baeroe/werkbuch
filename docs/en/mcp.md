@@ -234,7 +234,7 @@ Lists by a view and the short form of `filter`, queries by a body, groups and co
 | `query` | A page of items by a filter in `input`. | – | `POST /work-items/query` |
 | `groups` | The groups of a query and their numbers. | `input` | `POST /work-items/groups` |
 | `counts` | The number of items of each named filter. | `input` | `POST /work-items/counts` |
-| `get` | One item; `include` embeds more. | `item` | `GET /work-items/{item}` |
+| `get` | One item; `include` embeds more. The items of `relations` come lean (without description and rich text values); `get` of one reads it whole. | `item` | `GET /work-items/{item}` |
 | `history` | The history of an item, oldest first. | `item` | `GET /work-items/{item}/history` |
 | `subscribers` | Who watches an item. | `item` | `GET /work-items/{item}/subscribers` |
 
@@ -463,7 +463,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 - **References** in the path of the twin are arguments in `snake_case`: `item` (ULID or key, also a former key: the item is read with its current key, there is no redirect), `project` (ULID, identifier or a former identifier), `page`, `page_version`, `comment`, `template`, `view`, `webhook` and so on (ULIDs in any case), `id` for an entry of a catalog, an account or a token, except where the route names the account as `{user}` next to a project: `manage-projects` takes the member as `user` in `update-member` and `remove-member`.
 - **`input`** is the body of the REST twin, with the same keys and the same schema as in `/api/docs`. Rich text goes in as Markdown (`description`, `body`, `content`), or as Tiptap JSON under the `_json` key, as over REST.
 - **Queries** of a `GET` twin are arguments of their own: `filter` is an object (`{"assignee": ["me"]}`), lists are JSON lists (`["person", "bot"]`), flags `true` and `false` or `1` and `0`. Strings are trimmed like over REST, with Unicode whitespace.
-- **Pages:** `cursor` is the `meta.next_cursor` of the page before, `per_page` 25 when left out (REST: 100). Lists of items are lean when `lean` is left out (`work-items:list`, `work-items:query`, `views:items`, `templates:list`): no description and no Markdown of rich-text values; pass `lean: false` for them, or read the item with `work-items:get`. Set both and a tool answers like REST.
+- **Pages:** `cursor` is the `meta.next_cursor` of the page before, `per_page` 25 when left out (REST: 100). Lists of items are lean when `lean` is left out (`work-items:list`, `work-items:query`, `views:items`, `templates:list`): no description and no rich-text values (their Tiptap JSON is left out too); pass `lean: false` for them, or read the item with `work-items:get`. Set both and a tool answers like REST. Hits of `search` are lean the same way, and so are the related items in `work-items:get` with `include: ["relations"]` (key, title, state and the simple values; REST and the tool `relations` give them whole).
 
 ## Results
 

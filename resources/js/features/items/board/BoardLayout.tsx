@@ -25,12 +25,16 @@
  *   of the list, else in one of the projects on the board (the most cards first). The new card lights up and comes into
  *   view; one the filter leaves out says so in a toast.
  * - "Leere Spalten ausblenden" of the display leaves out the columns without cards, except while a card is dragged.
+ * - Hidden columns (WEBU-140, `display.hidden_groups`): the eye in the header of a column hides it, the area
+ *   "Ausgeblendet" at the right end lists each with its name and count and shows it again. A hidden column is gone: it
+ *   loads nothing, takes no drop, the keys pass it over, and it counts not among the empty ones. The focus goes to the
+ *   next column (else to the area), and back to the column that shows again.
  * - Exactly one card is the tab stop: the cursor's, else the first card of the first column with cards.
  */
 
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban } from 'lucide-react';
+import { Ban, Eye, EyeOff } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { archivedReason } from '@/components/fields/itemData';
 import { ItemCard } from '@/components/items/ItemCard';
@@ -45,11 +49,12 @@ import { useWorkflows } from '@/hooks/workflows';
 import { useRedistributeRanks, useTransitionWorkItem, useUpdateWorkItem } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { notifyError } from '@/lib/errors';
-import { t, tn } from '@/lib/i18n';
+import { intlLocale, t, tn } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem, Project, WorkItem } from '@/types';
-import type { LayoutProps } from '../layouts';
+import { GroupIcon } from '../display/GroupIcon';
+import type { GroupData, LayoutProps } from '../layouts';
 import { focusIsNeutral, revealBelowToolbar, useSelection } from '../selection/useSelection';
 import { BoardCard } from './BoardCard';
 import { BoardColumn } from './BoardColumn';
@@ -89,8 +94,15 @@ function moved(ids: readonly string[], from: number, to: number): string[] {
   return next;
 }
 
-export function BoardLayout({ groups, groupBy, display, project, createDefaults, selection, onSelect, onSelectAll, onOpen, onPeek, cursorId, onCursor }: LayoutProps) {
-  const served = useBoardColumns({ groups });
+export function BoardLayout({ groups, groupBy, display, project, createDefaults, onDisplayChange, selection, onSelect, onSelectAll, onOpen, onPeek, cursorId, onCursor }: LayoutProps) {
+  // a hidden column is gone (WEBU-140): it loads nothing, and nothing below knows it
+  const hiddenKeys = display.hidden_groups ?? [];
+  const hiddenText = hiddenKeys.join(',');
+  const [shownGroups, hiddenGroups] = useMemo(() => {
+    const hiding = new Set(hiddenText.split(','));
+    return [groups.filter((group) => !hiding.has(group.key)), groups.filter((group) => hiding.has(group.key))];
+  }, [groups, hiddenText]);
+  const served = useBoardColumns({ groups: shownGroups });
   const projects = useProjects({ include_archived: true }).data?.items;
   const workflows = useWorkflows().data?.items;
   const types = useWorkItemTypes().data?.items;
@@ -103,6 +115,7 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const peekItemId = useUiStore((state) => state.peekItemId);
   const flashIds = useUiStore((state) => state.flashIds);
   const hintId = useId();
+  const hiddenId = useId();
 
   // a child card names its epic before its key, except where the columns are the epics
   const showParent = groupBy !== 'parent';
@@ -686,6 +699,39 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
     });
   }
 
+  /* ------------------------------------------------------------------ hidden columns */
+
+  /** Focuses the first element of `selector` once it is rendered, else the first of `fallback` (WEBU-140). */
+  const focusLater = (selector: string, fallback: string) => {
+    let attempts = 0;
+    const attempt = () => {
+      if (!alive.current) return;
+      const element = board.current?.querySelector<HTMLElement>(selector) ?? (attempts >= 12 ? board.current?.querySelector<HTMLElement>(fallback) : null);
+      if (element) element.focus({ preventScroll: true });
+      else if (attempts++ < 12) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  };
+  const hideButton = (key: string) => `[data-column-key="${CSS.escape(key)}"] [data-hide-column]`;
+  const showButton = (key: string) => `[data-show-column="${CSS.escape(key)}"]`;
+  const tabStop = '[data-nav-target][tabindex="0"], [data-hide-column], [data-show-column]';
+
+  function hideColumn(column: BoardColumnData) {
+    const index = columns.findIndex((entry) => entry.key === column.key);
+    const neighbour = columns[index + 1] ?? columns[index - 1];
+    onDisplayChange!({ hidden_groups: [...hiddenKeys, column.key] });
+    setAnnouncement(t('items.board.column_hidden', { column: column.label }));
+    if (adding === column.key) setAdding(null);
+    focusLater(neighbour ? hideButton(neighbour.key) : showButton(column.key), showButton(column.key));
+  }
+
+  function showColumn(group: GroupData) {
+    onDisplayChange!({ hidden_groups: hiddenKeys.filter((key) => key !== group.key) });
+    setAnnouncement(t('items.board.column_shown', { column: group.label }));
+    // a column "Leere Spalten ausblenden" leaves out does not come back: the focus goes to the next place
+    focusLater(hideButton(group.key), tabStop);
+  }
+
   /* --------------------------------------------------------------------------- layout */
 
   // the board fills the window below the bars of the screen; its columns scroll on their own
@@ -708,7 +754,9 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const hint = locked ? reasonText(locked) : t(manual ? 'items.board.hint_manual' : 'items.board.hint');
 
   return (
-    <div className="relative -mx-4" style={{ height: `max(22rem, calc(100dvh - ${top}px - 1rem))` }}>
+    // -mb-20 takes back the pb-24 of `main` (Shell) but the 1rem below: the page is no higher than the window and only
+    // the columns scroll (WEBU-106); the bulk bar stands in the sticky toolbar, the toasts float, nothing needs the room
+    <div className="relative -mx-4 -mb-20" style={{ height: `max(22rem, calc(100dvh - ${top}px - 1rem))` }}>
       <div
         ref={board}
         role="group"
@@ -746,6 +794,7 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
                   addReason={quick.reason}
                   adding={adding === column.key}
                   onAddChange={(open) => setAdding(open ? column.key : null)}
+                  {...(onDisplayChange && { onHide: () => hideColumn(column) })}
                   renderQuickAdd={(close) => (
                     <QuickAdd
                       columnLabel={column.label}
@@ -791,6 +840,34 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
                 />
               );
             })}
+            {hiddenGroups.length > 0 && onDisplayChange && (
+              <section aria-labelledby={hiddenId} className="flex h-full w-[min(70vw,14rem)] shrink-0 snap-start flex-col sm:w-52">
+                <header className="flex h-11 shrink-0 items-center gap-1.5 px-1.5 md:h-9">
+                  <EyeOff className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+                  <h2 id={hiddenId} className="min-w-0 truncate text-ui font-semibold text-ink">
+                    {t('items.board.hidden_columns')}
+                  </h2>
+                </header>
+                <ul aria-labelledby={hiddenId} className="flex min-h-0 flex-col gap-1 overflow-y-auto px-1.5 pb-4">
+                  {hiddenGroups.map((group) => (
+                    <li key={group.key}>
+                      <button
+                        type="button"
+                        data-show-column={group.key}
+                        aria-label={tn('items.board.show_column', group.count, { column: group.label })}
+                        onClick={() => showColumn(group)}
+                        className="flex h-11 w-full cursor-pointer items-center gap-1.5 rounded-ctl border border-dashed border-line-strong px-2 text-left text-ui text-ink transition-colors duration-120 hover:bg-hover md:h-8"
+                      >
+                        <GroupIcon groupBy={groupBy} groupKey={group.key} />
+                        <span className="min-w-0 truncate font-semibold">{group.label}</span>{' '}
+                        <span className="shrink-0 text-sm text-muted tabular-nums">{new Intl.NumberFormat(intlLocale()).format(group.count)}</span>
+                        <Eye className="ml-auto size-3.5 shrink-0 text-muted" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
           <DragOverlay dropAnimation={dragging.dropAnimation} zIndex={40} className="cursor-grabbing">
             {dragging.dragItem ? (

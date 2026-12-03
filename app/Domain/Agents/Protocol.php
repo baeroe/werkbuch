@@ -23,11 +23,25 @@ final class Protocol
     /** How often the runner should send a heartbeat (a hint in every answer). */
     public const HEARTBEAT_SECONDS = 15;
 
+    /** How long werkbuch may be down without costing a running run; the most time without heartbeat a run is credited (WEBU-97). */
+    public const PAUSE_MAX_SECONDS = 900;
+
     /** After this long offline, another runner of the pool takes over a strand (spec 9). */
     public const TAKEOVER_MINUTES = 30;
 
     /** A run lost this often ends as `lost`; before, it goes back to the queue (spec 6.4, A475). */
     public const MAX_ATTEMPTS = 2;
+
+    /**
+     * A run that failed with a transient error (rate limit, overload, 5xx, no connection) waits and runs again this
+     * often, apart from MAX_ATTEMPTS and the brakes (WEBU-96); the waits before each retry in minutes, and the longest
+     * wait for the reset of a usage limit the CLI names.
+     */
+    public const MAX_RETRIES = 3;
+
+    public const RETRY_MINUTES = [1, 5, 15];
+
+    public const RETRY_AFTER_MAX_MINUTES = 360;
 
     /** Run events: at most this many rows and bytes per run, kept this many days (spec 7.5, A481). */
     public const EVENTS_MAX_ROWS = 2000;

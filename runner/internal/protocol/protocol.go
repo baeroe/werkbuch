@@ -263,10 +263,13 @@ type Event struct {
 	At   time.Time `json:"at"`
 }
 
-// Usage is what the CLI reports it spent.
+// Usage is what the CLI reports it spent. Input is all input, cache reads and writes included; CacheRead and
+// CacheWrite are its parts from and into the prompt cache, left out when the CLI reports none (WEBU-107).
 type Usage struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
+	Input      int `json:"input"`
+	Output     int `json:"output"`
+	CacheRead  int `json:"cache_read,omitempty"`
+	CacheWrite int `json:"cache_write,omitempty"`
 }
 
 // Result ends a run (`POST runs/{id}/result`).
@@ -281,4 +284,14 @@ type Result struct {
 	Summary   *string `json:"summary,omitempty"`
 	Usage     *Usage  `json:"usage,omitempty"`
 	Error     *string `json:"error,omitempty"`
+	// ErrorKind says whether the error of a failed run may pass by itself (`transient`) or not (`permanent`), RetryAfter
+	// when to try again at the earliest (WEBU-96).
+	ErrorKind  *string    `json:"error_kind,omitempty"`
+	RetryAfter *time.Time `json:"retry_after,omitempty"`
 }
+
+// Kinds of error of a failed run (WEBU-96).
+const (
+	Transient = "transient"
+	Permanent = "permanent"
+)

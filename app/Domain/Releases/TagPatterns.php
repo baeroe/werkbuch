@@ -7,7 +7,7 @@ namespace App\Domain\Releases;
  * one of the placeholders `{major}`, `{minor}`, `{patch}`, `{year}`, `{month}`, `{day}`, `{n}`; each stands for digits,
  * `{year}` for four. A tag counts when it matches a pattern as a whole. Tags compare by `version_compare` from the first
  * placeholder of their pattern on, so `v0.5.0-rc.1` comes before `v0.5.0` and `v2026.12.01` before `v2026.12.01.2`;
- * equal versions (`v1.0.0` and `1.0.0` under two patterns) by their name, byte for byte (A810).
+ * equal versions (`v1.0.0` and `1.0.0` under two patterns) by their name, byte for byte (A814).
  */
 final class TagPatterns
 {

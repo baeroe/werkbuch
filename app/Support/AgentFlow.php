@@ -173,7 +173,7 @@ final class AgentFlow
         $category = $locked->state->category;
         if ($state === null || $locked->archived_at !== null || $locked->state_id === $state || $category === StateCategory::Canceled
             || ($step !== AgentStep::Merged && $category->isClosed())
-            // the open release ticket closes with its release, not with a PR at it (A811)
+            // the open release ticket closes with its release, not with a PR at it (A815)
             || ($step === AgentStep::Merged && ProjectRepository::isOpenRelease($locked->id))) {
             return;
         }

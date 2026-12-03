@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * A release ticket werkbuch made (A810, A811): the only way it knows its tickets, never by label or title.
+ * A release ticket werkbuch made (A814, A815): the only way it knows its tickets, never by label or title.
  *
  * @property string $id
  * @property string $project_id

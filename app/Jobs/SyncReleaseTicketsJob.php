@@ -10,7 +10,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 /**
- * Brings the release tickets of a project in line with GitHub (A811) after a push that counts and after the setting was
+ * Brings the release tickets of a project in line with GitHub (A815) after a push that counts and after the setting was
  * saved: one at a time per project (WithoutOverlapping, a second waits), quiet, as the default bot with the reason
  * `release`. GitHub refusing or not answering throws: the job tries again with the backoff, the error stays on the repo.
  */

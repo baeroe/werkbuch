@@ -108,6 +108,7 @@ const FLOWS = [
   'create a child item', // 4.8
   'restore an archived item', // 4.8
   'create an item on the board', // 4.11
+  'hide a column of the board', // 4.11, WEBU-140
   'change the display of a list', // 4.11, 5.2 Item-Listen
   'star a view', // 4.11, 5.2 Seitenleiste
   'paste an image into a wiki page', // 4.15, 4.16

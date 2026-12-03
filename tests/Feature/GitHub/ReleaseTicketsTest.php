@@ -36,7 +36,7 @@ use Tests\Support\FakeGitHub;
 use Tests\Support\WorkflowFixtures;
 
 /*
- * The sync of release tickets with GitHub (WEBU-102, spec `2026-12-03-release-tickets-design.md` 4, 5, 8; A811): a push
+ * The sync of release tickets with GitHub (WEBU-102, spec `2026-12-03-release-tickets-design.md` 4, 5, 8; A815): a push
  * that counts compares the last release with the state and the base branch, and the tickets follow.
  */
 

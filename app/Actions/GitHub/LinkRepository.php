@@ -33,7 +33,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * `merge_guard_open`: a project admin confirms first). `project.repository_changed` names the repo and branch, old and new.
  * The admins of the project (`project.manage`); an archived project stays changeable for them.
  *
- * The release tickets (WEBU-101, A810): `release` with `mode`, `tag_patterns` and `branch`; a key not sent keeps its
+ * The release tickets (WEBU-101, A814): `release` with `mode`, `tag_patterns` and `branch`; a key not sent keeps its
  * value, another repo starts at `off`. Switched on, it takes the label „Release“ (or makes it) when it has none. A change
  * of mode, patterns, release branch or base branch while on forgets the released state (taken anew without a release,
  * spec 5.1) and keeps the open ticket; off forgets the state and the tickets.
@@ -90,7 +90,7 @@ final class LinkRepository
                 $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, ...self::releaseOf($current)];
                 $after = ['repository' => $repository?->full_name, 'base_branch' => $branch, ...($release ?? self::releaseOf(null))];
                 $label = $release === null || $release['release_mode'] === ReleaseMode::Off->value ? null : self::label($actor, $current);
-                // every save while on syncs the release tickets (A811), also one that changes nothing (a retry by hand)
+                // every save while on syncs the release tickets (A815), also one that changes nothing (a retry by hand)
                 if ($release !== null && $release['release_mode'] !== ReleaseMode::Off->value) {
                     SyncReleaseTicketsJob::dispatch($locked->id)->afterCommit();
                 }

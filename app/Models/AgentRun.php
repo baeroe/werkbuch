@@ -44,6 +44,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $trigger_event_id
  * @property array<string, mixed> $context
  * @property int $attempt
+ * @property int $retries
  * @property CarbonImmutable|null $lease_expires_at
  * @property CarbonImmutable|null $retry_at
  * @property CarbonImmutable|null $started_at
@@ -54,6 +55,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $error
  * @property string|null $canceled_by
  * @property int $events_dropped
+ * @property int $paused_seconds
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $bot
@@ -64,7 +66,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'type', 'status', 'waiting_reason', 'bot_id', 'cli', 'model', 'model_source', 'model_label_id', 'effort', 'effort_source', 'runner_id', 'project_id',
-    'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'attempt', 'lease_expires_at', 'retry_at', 'started_at',
+    'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'attempt', 'retries', 'lease_expires_at', 'retry_at', 'started_at',
     'finished_at', 'result', 'session_id', 'usage', 'error', 'canceled_by', 'events_dropped',
 ])]
 final class AgentRun extends Model
@@ -83,10 +85,13 @@ final class AgentRun extends Model
     public const MODEL_SOURCES = ['label', 'project', 'bot', 'default'];
 
     /** Why a run waits (A486): no runner of the pool has the CLI, or the runner of its strand is offline. */
-    public const WAITING_REASONS = ['agent_off', 'no_cli', 'runner_offline', 'usage_limit'];
+    public const WAITING_REASONS = ['agent_off', 'no_cli', 'runner_offline', 'usage_limit', 'retry'];
 
     /** What werkbuch writes into `error` itself; a runner's failure has its own sentence. */
     public const LOST = 'lost';
+
+    /** @var array<string, mixed> the columns' defaults, also on a new instance before it is read again */
+    protected $attributes = ['paused_seconds' => 0, 'retries' => 0];
 
     protected function casts(): array
     {
@@ -98,6 +103,7 @@ final class AgentRun extends Model
             'repository_github_id' => 'integer',
             'pr_number' => 'integer',
             'attempt' => 'integer',
+            'retries' => 'integer',
             'lease_expires_at' => 'immutable_datetime',
             'retry_at' => 'immutable_datetime',
             'started_at' => 'immutable_datetime',
@@ -105,6 +111,7 @@ final class AgentRun extends Model
             'result' => 'array',
             'usage' => 'array',
             'events_dropped' => 'integer',
+            'paused_seconds' => 'integer',
         ];
     }
 
@@ -118,10 +125,10 @@ final class AgentRun extends Model
         $query->whereIn('agent_runs.project_id', Visibility::projectIds($user));
     }
 
-    /** When the run has to end at the latest: its start and the fixed limit of its kind (spec 6.4). */
+    /** When the run has to end at the latest: its start, the fixed limit of its kind (spec 6.4) and the time werkbuch was down meanwhile (WEBU-97). */
     public function deadline(): ?CarbonImmutable
     {
-        return $this->started_at?->addMinutes($this->type->timeoutMinutes());
+        return $this->started_at?->addMinutes($this->type->timeoutMinutes())->addSeconds($this->paused_seconds);
     }
 
     /** Whether werkbuch gives up on it: past its limit and one more lease without a result. */

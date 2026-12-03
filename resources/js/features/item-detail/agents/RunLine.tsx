@@ -106,6 +106,10 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
   // the way back is a new assignment; a strand paused with the item still at the bot says its own way (AgentNotice)
   const backWay = needsGiveBack(run, runs, item, thread) && item.assignee_id !== run.bot_id;
   const numbers = new Intl.NumberFormat(intlLocale());
+  const percent = new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 1 });
+  // the share of the input from and into the prompt cache; runs of older runners have neither (WEBU-107)
+  const cached = run.usage && (typeof run.usage.cache_read === 'number' || typeof run.usage.cache_write === 'number');
+  const share = (part: number | undefined) => percent.format(run.usage?.input ? (part ?? 0) / run.usage.input : 0);
   const name = runName(run.type);
   // the item or its project was deleted: the log would answer 404
   const gone = useLiveGone(item.id, item.project_id);
@@ -227,7 +231,11 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
             )}
             {typeof run.usage?.input === 'number' && typeof run.usage.output === 'number' && (
               <Fact term={t('items.agents.run.tokens')}>
-                <span className="tabular-nums">{t('items.agents.run.tokens_value', { input: numbers.format(run.usage.input), output: numbers.format(run.usage.output) })}</span>
+                <span className="tabular-nums">
+                  {cached
+                    ? t('items.agents.run.tokens_value_cache', { input: numbers.format(run.usage.input), output: numbers.format(run.usage.output), read: share(run.usage.cache_read), write: share(run.usage.cache_write) })
+                    : t('items.agents.run.tokens_value', { input: numbers.format(run.usage.input), output: numbers.format(run.usage.output) })}
+                </span>
               </Fact>
             )}
           </dl>
@@ -237,7 +245,7 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
           </Button>
         </div>
 
-        {run.status === 'waiting' && <p className="mt-2 max-w-[65ch] text-sm text-pretty text-muted">{waitingText(run)}</p>}
+        {run.status === 'waiting' && <p className="mt-2 max-w-[65ch] text-sm text-pretty text-muted">{waitingText(run, zone)}</p>}
         {run.status === 'queued' && <p className="mt-2 max-w-[65ch] text-sm text-pretty text-muted">{t('items.agents.waiting.place')}</p>}
         {typeof run.result?.summary === 'string' && run.result.summary !== '' && <p className="mt-2 max-w-[65ch] text-ui text-pretty whitespace-pre-line text-ink">{run.result.summary}</p>}
         {run.error && (

@@ -70,7 +70,9 @@ So no strand burns tokens without end, each strand has two brakes (**Project set
 
 ## When a run fails
 
-A run that fails, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. After a run that changes code or a review of an agent's pull request the item goes to **Correction**; a failed answer leaves the item where it is. **Start again** at the run starts the same kind on the same strand; the brakes keep counting.
+A run that fails with a **transient error** (the usage limit of the subscription, a rate limit, an overloaded or failing API, no connection) waits and runs again by itself in its strand, with its session: after 1, 5 and 15 minutes, or at the time the CLI names for the reset of its usage limit (at most 6 hours later). The item says **Waiting for a retry at 14:05 (1 of 3)**; **Retry now** starts it at once, **Cancel** stops it. Each retry is a line in the log of the run, not a comment; the time limit starts anew, the brakes do not count it.
+
+A run that fails otherwise (unknown model, CLI not signed in, tests that do not pass), after its third retry, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. After a run that changes code or a review of an agent's pull request the item goes to **Correction**; a failed answer leaves the item where it is. **Start again** at the run starts the same kind on the same strand; the brakes keep counting.
 
 ## People step in
 

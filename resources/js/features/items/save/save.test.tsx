@@ -233,6 +233,13 @@ describe('unsaved changes', () => {
     await waitFor(() => expect(api.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ display: { ...display(), hide_empty: true } }));
   });
 
+  it('saves the hidden columns of a board with the view, and none once shown again (WEBU-140)', async () => {
+    await openView(ownView(), '?layout=board&hidden=backlog,canceled');
+    expect(screen.getByText('Ungespeicherte Änderungen')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(api.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ display: { ...display(), hidden_groups: ['backlog', 'canceled'] } }));
+  });
+
   it('says what failed when a view cannot be saved', async () => {
     await openView(ownView(), '?group=priority');
     saveFails = true;
@@ -536,7 +543,7 @@ describe('the display menu', () => {
     const { menu, onChange } = renderMenu();
     await user.click(within(menu).getByRole('combobox', { name: /^Gruppierung/ }));
     await user.click(await screen.findByRole('option', { name: 'Assignee' }));
-    expect(onChange).toHaveBeenLastCalledWith(shown({ group_by: 'assignee' }));
+    expect(onChange).toHaveBeenLastCalledWith(shown({ group_by: 'assignee', hidden_groups: [] }));
   });
 
   it('sorts by a number property', async () => {
@@ -607,6 +614,14 @@ describe('the display menu', () => {
     const { menu, onChange } = renderMenu({ display: shown({ layout: 'board' }) });
     fireEvent.click(within(menu).getByRole('switch', { name: 'Leere Spalten ausblenden' }));
     expect(onChange).toHaveBeenLastCalledWith(shown({ layout: 'board', hide_empty: true }));
+  });
+
+  it('shows every column again with another grouping (WEBU-140)', async () => {
+    const user = userEvent.setup();
+    const { menu, onChange } = renderMenu({ display: shown({ layout: 'board', hidden_groups: ['backlog'] }) });
+    await user.click(within(menu).getByRole('combobox', { name: /^Gruppierung/ }));
+    await user.click(await screen.findByRole('option', { name: 'Priorität' }));
+    expect(onChange).toHaveBeenLastCalledWith(shown({ layout: 'board', group_by: 'priority', hidden_groups: [] }));
   });
 
   it('shows and hides fields, properties included, and leaves the layout to the header', () => {

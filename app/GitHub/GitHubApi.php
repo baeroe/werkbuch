@@ -235,7 +235,7 @@ final class GitHubApi
     }
 
     /**
-     * The tags of a repo with the commit each names (release tickets, A811): `GET /tags` answers the commit itself, an
+     * The tags of a repo with the commit each names (release tickets, A815): `GET /tags` answers the commit itself, an
      * annotated tag resolved to the commit it tags.
      *
      * @return array<string, string> name → commit
