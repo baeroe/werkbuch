@@ -263,10 +263,13 @@ type Event struct {
 	At   time.Time `json:"at"`
 }
 
-// Usage is what the CLI reports it spent.
+// Usage is what the CLI reports it spent. Input is all input, cache reads and writes included; CacheRead and
+// CacheWrite are its parts from and into the prompt cache, left out when the CLI reports none (WEBU-107).
 type Usage struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
+	Input      int `json:"input"`
+	Output     int `json:"output"`
+	CacheRead  int `json:"cache_read,omitempty"`
+	CacheWrite int `json:"cache_write,omitempty"`
 }
 
 // Result ends a run (`POST runs/{id}/result`).

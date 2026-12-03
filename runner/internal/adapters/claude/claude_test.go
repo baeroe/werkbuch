@@ -123,7 +123,7 @@ func TestStream(t *testing.T) {
 		t.Fatalf("texts %v", texts)
 	}
 	o := s.Outcome()
-	if o.SessionID != "s-42" || o.Answer != "Done: added a test." || o.IsError || o.Usage.Input != 16 || o.Usage.Output != 7 || !slices.Equal(o.Werkbuch, []string{"skilltri"}) {
+	if o.SessionID != "s-42" || o.Answer != "Done: added a test." || o.IsError || o.Usage.Input != 16 || o.Usage.Output != 7 || o.Usage.CacheRead != 5 || o.Usage.CacheWrite != 1 || !slices.Equal(o.Werkbuch, []string{"skilltri"}) {
 		t.Fatalf("outcome %+v", o)
 	}
 }
@@ -170,10 +170,10 @@ func TestASteeredRunTakesEveryResultAndCountsTheMessagesItTook(t *testing.T) {
 	// the prompt of a subagent and a tool result are no message the runner wrote
 	s.Feed([]byte(`{"type":"user","parent_tool_use_id":"toolu_1","agent_id":"a1","message":{"role":"user","content":[{"type":"text","text":"reply with PING"}]}}`))
 	s.Feed([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}`))
-	s.Feed([]byte(`{"type":"result","subtype":"error_max_turns","is_error":true,"usage":{"input_tokens":10,"output_tokens":1}}`))
+	s.Feed([]byte(`{"type":"result","subtype":"error_max_turns","is_error":true,"usage":{"input_tokens":10,"cache_read_input_tokens":20,"output_tokens":1}}`))
 	s.Feed(replay)
-	s.Feed([]byte(`{"type":"result","subtype":"success","result":"second","usage":{"input_tokens":5,"output_tokens":2}}`))
-	if o := s.Outcome(); s.Results() != 2 || s.Taken() != 2 || o.Answer != "second" || o.IsError || o.Usage.Input != 15 || o.Usage.Output != 3 {
+	s.Feed([]byte(`{"type":"result","subtype":"success","result":"second","usage":{"input_tokens":5,"cache_read_input_tokens":4,"cache_creation_input_tokens":3,"output_tokens":2}}`))
+	if o := s.Outcome(); s.Results() != 2 || s.Taken() != 2 || o.Answer != "second" || o.IsError || o.Usage.Input != 42 || o.Usage.Output != 3 || o.Usage.CacheRead != 24 || o.Usage.CacheWrite != 3 {
 		t.Fatalf("results %d taken %d outcome %+v", s.Results(), s.Taken(), o)
 	}
 	if adapters.SteerText(protocol.Steer{ID: "c", Author: "Mara", Body: "hi"}) != "Comment from Mara:\n\nhi" {

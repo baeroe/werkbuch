@@ -1100,8 +1100,8 @@ export interface AgentRun {
   finished_at: string | null;
   /** What came of it: `summary`, `commit`, `verdict` (`approve`, `changes`), as the runner reported it. */
   result?: { summary?: string | null; commit?: string | null; verdict?: 'approve' | 'changes' | null; [key: string]: unknown } | null;
-  /** Tokens, when the runner reported them. */
-  usage?: { input?: number; output?: number; [key: string]: unknown } | null;
+  /** Tokens, when the runner reported them: `input` with the cache, `cache_read` and `cache_write` its parts (newer runners). */
+  usage?: { input?: number; output?: number; cache_read?: number; cache_write?: number; [key: string]: unknown } | null;
   error?: string | null;
   canceled_by?: string | null;
   /** Lines of its log that went past the limits (2 000 lines, 1 MB), oldest first. */
