@@ -11,6 +11,7 @@ use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
+use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\GitHubRepository;
 use App\Models\Label;
 use App\Models\Project;
@@ -89,6 +90,10 @@ final class LinkRepository
                 $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, ...self::releaseOf($current)];
                 $after = ['repository' => $repository?->full_name, 'base_branch' => $branch, ...($release ?? self::releaseOf(null))];
                 $label = $release === null || $release['release_mode'] === ReleaseMode::Off->value ? null : self::label($actor, $current);
+                // every save while on syncs the release tickets (A811), also one that changes nothing (a retry by hand)
+                if ($release !== null && $release['release_mode'] !== ReleaseMode::Off->value) {
+                    SyncReleaseTicketsJob::dispatch($locked->id)->afterCommit();
+                }
                 if ($before === $after && $label === $current?->release_label_id) {
                     return $current;
                 }

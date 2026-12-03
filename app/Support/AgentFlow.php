@@ -172,7 +172,9 @@ final class AgentFlow
         // a canceled item stays canceled, also when its PR is merged after all (a person decided, A595)
         $category = $locked->state->category;
         if ($state === null || $locked->archived_at !== null || $locked->state_id === $state || $category === StateCategory::Canceled
-            || ($step !== AgentStep::Merged && $category->isClosed())) {
+            || ($step !== AgentStep::Merged && $category->isClosed())
+            // the open release ticket closes with its release, not with a PR at it (A811)
+            || ($step === AgentStep::Merged && ProjectRepository::isOpenRelease($locked->id))) {
             return;
         }
 

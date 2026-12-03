@@ -143,6 +143,7 @@ use App\Actions\RelationTypes\DeleteRelationType;
 use App\Actions\RelationTypes\GetRelationType;
 use App\Actions\RelationTypes\ListRelationTypes;
 use App\Actions\RelationTypes\SaveRelationType;
+use App\Actions\Releases\SyncReleaseTickets;
 use App\Actions\Resolutions\DeleteResolution;
 use App\Actions\Resolutions\GetResolution;
 use App\Actions\Resolutions\ListResolutions;
@@ -1902,6 +1903,16 @@ return [
         },
         'system' => true,
         'event' => EventType::WorkItemLinkAdded,
+    ],
+    // the work of SyncReleaseTicketsJob (A811): switched on with nothing unreleased, it takes the state and makes no ticket
+    'SyncReleaseTickets' => [
+        'action' => SyncReleaseTickets::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $w->github('project_admin')?->update(['release_mode' => 'tags']);
+
+            return SyncReleaseTickets::run($a, $w->project('project_admin')->id);
+        },
+        'system' => true,
     ],
     'SyncChecks' => [
         'action' => SyncChecks::class,
