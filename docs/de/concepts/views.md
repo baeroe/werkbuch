@@ -189,9 +189,13 @@ Archivierte Items bleiben aus jeder Liste draußen, außer eine Bedingung auf `a
 
 <!-- reference:end -->
 
+## Zurückgestellte Items
+
+Ein [zurückgestelltes Item](./work-items.md#zuruckstellen) fehlt bis zu seinem Tag in jeder Liste, in jedem Layout und in den Zahlen der Liste und ihrer Gruppen, außer die Liste zeigt Zurückgestellte. Lässt eine Liste welche aus, sagt sie unter der Filterleiste, wie viele („2 zurückgestellt“); ein Klick darauf zeigt sie. **Anzeige → Zurückgestellte zeigen** schaltet das an und aus; eingeblendet trägt ein zurückgestelltes Item ein Zeichen mit seinem Tag in der Zeile, auf der Karte und in der Tabelle. Eine View speichert den Schalter für alle (`show_deferred` in ihrer Anzeige, nur wenn an); Meine Items, Erstellt, Beobachtet und die Projekte merken ihn sich für dich, wie den Rest ihrer Anzeige. Ab seinem Tag steht ein Item allein durch das Datum wieder in jeder Liste.
+
 ## Zustand in der Adresse
 
-Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus), `hidden` (die ausgeblendeten Spalten des Boards, durch Kommas getrennt; `hidden=` zeigt alle) und in der Timeline `zoom`. Eine Adresse mit anderer Gruppierung als der gespeicherten und ohne `hidden` blendet keine Spalte aus. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. Meine Items, Erstellt, Beobachtet und jedes Projekt merken sich auch den Rest ihrer Anzeige, für dich und in diesem Browser: Gruppierung, Sortierung, Felder, Kind-Items, leere und ausgeblendete Spalten, die du dort änderst, bleiben, wenn du wiederkommst, und verlassen die Adresse; nur der Filter steht dann noch darin. Eine View nicht: sie zeigt, was sie gespeichert hat, und eine Änderung bleibt ungespeichert, bis du speicherst oder verwirfst. **Verwerfen** kehrt zum gespeicherten Stand zurück.
+Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus), `hidden` (die ausgeblendeten Spalten des Boards, durch Kommas getrennt; `hidden=` zeigt alle), `deferred` (`1` zeigt zurückgestellte Items, `0` lässt sie aus) und in der Timeline `zoom`. Eine Adresse mit anderer Gruppierung als der gespeicherten und ohne `hidden` blendet keine Spalte aus. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. Meine Items, Erstellt, Beobachtet und jedes Projekt merken sich auch den Rest ihrer Anzeige, für dich und in diesem Browser: Gruppierung, Sortierung, Felder, Kind-Items, leere und ausgeblendete Spalten, die du dort änderst, bleiben, wenn du wiederkommst, und verlassen die Adresse; nur der Filter steht dann noch darin. Eine View nicht: sie zeigt, was sie gespeichert hat, und eine Änderung bleibt ungespeichert, bis du speicherst oder verwirfst. **Verwerfen** kehrt zum gespeicherten Stand zurück.
 
 ## Tastatur
 
@@ -295,7 +299,7 @@ Die Kurzform nimmt diese Schlüssel; mehrere Werte stehen durch Kommas getrennt 
 
 ### Mit einem Filter abfragen
 
-`POST /api/v1/work-items/query` nimmt einen Filter im Body. Neben `filter` nimmt es `view_id`, `shorthand` (die Kurzform als Objekt), `q`, `sort` (`{"field", "direction"}`), `show_sub_items`, `group_by` und `group` (eine Gruppe einer Gruppierung, etwa eine Spalte eines Boards), `include_archived`, `lean`, `cursor` und `per_page`. Jeder andere Schlüssel ist ein `422`.
+`POST /api/v1/work-items/query` nimmt einen Filter im Body. Neben `filter` nimmt es `view_id`, `shorthand` (die Kurzform als Objekt), `q`, `sort` (`{"field", "direction"}`), `show_sub_items`, `show_deferred` (`false` lässt die über heute hinaus zurückgestellten Items aus; standardmäßig wie die View, sonst `true`), `group_by` und `group` (eine Gruppe einer Gruppierung, etwa eine Spalte eines Boards), `include_archived`, `lean`, `cursor` und `per_page`. Jeder andere Schlüssel ist ein `422`.
 
 ```bash
 curl -X POST https://werkbuch.example.com/api/v1/work-items/query \
@@ -331,7 +335,7 @@ Die Antwort ist eine Seite wie in jeder Liste, mit den Items in `data`. Einen Fi
 
 ### Gruppen
 
-`POST /api/v1/work-items/groups` nimmt `view_id`, `filter`, `q`, `sort`, `show_sub_items`, `include_archived` und `group_by` (Pflicht) und antwortet mit der Gruppierung, die gilt, der Zahl aller Items und den Gruppen in ihrer Reihenfolge:
+`POST /api/v1/work-items/groups` nimmt `view_id`, `filter`, `q`, `sort`, `show_sub_items`, `show_deferred`, `include_archived` und `group_by` (Pflicht) und antwortet mit der Gruppierung, die gilt, der Zahl aller Items und den Gruppen in ihrer Reihenfolge:
 
 ```bash
 curl -X POST https://werkbuch.example.com/api/v1/work-items/groups \
@@ -406,4 +410,4 @@ curl -X POST https://werkbuch.example.com/api/v1/views \
   }'
 ```
 
-Alle vier Teile sind Pflicht, auch beim `PUT`, das die View ganz ersetzt; eine Antwort unverändert zurückgeschickt ändert nichts. `display` nimmt `group_by` (`state`, `category`, `assignee`, `priority`, `type`, `label`, `project`, `parent`, `none`), `sort`, `fields` (bis zu 30: `key`, `title`, `state`, `assignee`, `priority`, `labels`, `start_date`, `due_date`, `project`, `created_at`, `updated_at` und `property:<key>`) und `show_sub_items`. Ein `layout`, wie ältere Clients es schicken, wird übergangen; Views haben keins.
+Alle vier Teile sind Pflicht, auch beim `PUT`, das die View ganz ersetzt; eine Antwort unverändert zurückgeschickt ändert nichts. `display` nimmt `group_by` (`state`, `category`, `assignee`, `priority`, `type`, `label`, `project`, `parent`, `none`), `sort`, `fields` (bis zu 30: `key`, `title`, `state`, `assignee`, `priority`, `labels`, `start_date`, `due_date`, `project`, `created_at`, `updated_at` und `property:<key>`), `show_sub_items` und, optional, `hide_empty`, `hidden_groups` und `show_deferred`. Ein `layout`, wie ältere Clients es schicken, wird übergangen; Views haben keins.

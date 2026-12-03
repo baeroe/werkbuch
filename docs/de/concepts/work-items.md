@@ -87,6 +87,20 @@ Wer ein Item beobachtet, erfährt von Kommentaren, Statuswechseln und anderen Ä
 
 `mod+backspace` an einem Item archiviert es, wenn es geschlossen ist, und löscht es sonst, beides mit Rückgängig. Auf eine Auswahl wirkt es nur, wenn das für jedes Item dasselbe ist (alle geschlossen zum Archivieren oder keins geschlossen zum Löschen).
 
+## Zurückstellen
+
+Manche Items sind erst in Monaten wieder dran, etwa wenn ein Kunde interessiert ist, aber gerade kein Budget hat. **Zurückstellen** räumt so ein Item aus dem Weg und bringt es von selbst zurück. Anders als ein Due-Date ist es keine Frist: Nichts erinnert daran als überfällig.
+
+- **Zurückstellen:** am Item über das Menü **⋯ → Zurückstellen …** oder die Palette (`mod+k`, „Zurückstellen“). Unter **Bis** einen Tag nach heute wählen und, wenn du magst, einen **Grund**, der dein Kommentar am Item wird. Wer das Item ändern darf, darf es zurückstellen.
+- **Das Item bleibt in seinem Status.** Es fehlt bis zu dem Tag in jeder Liste und jedem Layout: Meine Items, Projekte und Views. Auch die Zahlen der Liste und ihrer Gruppen zählen es nicht mit. Eine Liste sagt, wie viele sie auslässt („2 zurückgestellt“); ein Klick darauf zeigt sie, und **Anzeige → Zurückgestellte zeigen** schaltet es an und aus (siehe [Views](/de/concepts/views#zuruckgestellte-items)). Eingeblendet trägt ein zurückgestelltes Item ein Zeichen mit seinem Tag.
+- **Immer da:** in der Suche, über seinen Link, in Relationen und unter den Kindern auf der Seite seines Epics.
+- **Am Item:** „Zurückgestellt bis 01.04.2027“ mit **Ändern** und **Aufheben**.
+- **Der Tag kommt:** Ab diesem Tag (Kalender der Organisation, wie `today` im Filter) steht das Item allein durch das Datum wieder in den Listen. Morgens um 08:00 in seiner Zeitzone erfährt es der Assignee einmal in der Inbox; ohne Assignee, oder wenn er ein Bot ist, wer das Item angelegt hat. Der Lauf leert danach das Feld, die History zeigt das als Änderung von werkbuch. War der Server um 08:00 aus, holt der nächste Lauf es nach, ohne zweite Nachricht.
+- **Solange es zurückgestellt ist,** bekommt das Item keine [Due-Erinnerungen](/de/concepts/notifications#erinnerungen), und [Auto-Close](/de/concepts/automations#auto-close) übergeht es. Das Ende der Zurückstellung zählt als Aktivität, Auto-Close schließt das Item also nicht gleich in der nächsten Nacht.
+- **Schließen und Archivieren** beenden die Zurückstellung ohne Nachricht. Andere Statuswechsel ändern sie nicht.
+
+Das Feld heißt `deferred_until` (ein Tag oder `null`). `PATCH /api/v1/work-items/{item}` setzt es (`422` an `deferred_until` für heute oder einen Tag davor), `null` hebt es auf; das Filterfeld `deferred_until` findet die zurückgestellten Items (`is_not_empty`) und die, die noch fehlen (`after today`). Listen über die API ohne View zeigen Zurückgestellte; mit einer View entscheidet ihre Anzeige, und `show_deferred` im Body von `POST /work-items/query` und `/groups` sagt es für die eine Anfrage.
+
 ## Mehrfachbearbeitung
 
 Mehrere Items können dieselbe Änderung auf einmal bekommen: Status, Resolution, Assignee, Priorität, Labels (setzen, hinzufügen oder entfernen), Daten, Archivieren und Wiederherstellen. Für jedes Item gelten seine eigenen Regeln: sein Workflow, sein Projekt, deine Rolle darin. Was bei einem Item abgelehnt wird, hält die anderen nicht auf; die Antwort nennt die abgelehnten mit ihrem Grund. In der Oberfläche wählst du Items in einer [Liste](/de/concepts/views) aus (`x`, `shift+x`, `mod+a`): Die Leiste über der Liste ändert alle, die Item-Kürzel wirken auf die Auswahl, und ein Toast nennt, was abgelehnt wurde. Die Oberfläche bietet eine Aktion für eine Auswahl nur an, wenn sie für jedes ausgewählte Item erlaubt ist; sie ändert also nie nur einen Teil, weil Rechte fehlen oder Items archiviert sind.

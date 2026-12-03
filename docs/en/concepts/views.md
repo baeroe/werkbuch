@@ -189,9 +189,13 @@ Archived items stay out of every list, unless a condition on `archived` asks for
 
 <!-- reference:end -->
 
+## Deferred items
+
+A [deferred item](./work-items.md#deferring) is out of every list until its day, in every layout and with the numbers of the list and its groups, unless the list shows deferred items. When a list leaves some out, it says how many under the filter bar ("2 deferred"); a click on it shows them. **Display → Show deferred** switches it on and off; shown, a deferred item carries a mark with its day in the row, on the card and in the table. A view saves the switch for everyone (`show_deferred` in its display, only when on); My items, Created, Subscribed and the projects remember it for you, like the rest of their display. From its day on, an item is back in every list by its date alone.
+
 ## State in the address
 
-Everything you change in a list stands in its address, as far as it differs from the saved view or the built-in list: `filter` (the conditions as JSON), `group`, `sort` (`due_date:desc`), `fields` (comma-separated), `sub` (`0` hides child items), `empty` (`0` hides the empty columns of the board), `hidden` (the columns hidden on the board, comma-separated; `hidden=` shows them all) and, in the timeline, `zoom`. An address with another grouping than the saved one and no `hidden` hides no column. A link shows the same list to someone else, and reloading the page keeps it. The layout is remembered instead (see Layouts); a `layout` in a link you open is read and wins. My items, Created, Subscribed and every project also remember the rest of their display, for you and in this browser: grouping, sort, fields, child items, empty and hidden columns you change there stay when you come back, and leave the address; only the filter stays in it. A view does not: it shows what it saved, and a change stays unsaved until you save or discard it. **Discard** goes back to the saved state.
+Everything you change in a list stands in its address, as far as it differs from the saved view or the built-in list: `filter` (the conditions as JSON), `group`, `sort` (`due_date:desc`), `fields` (comma-separated), `sub` (`0` hides child items), `empty` (`0` hides the empty columns of the board), `hidden` (the columns hidden on the board, comma-separated; `hidden=` shows them all), `deferred` (`1` shows deferred items, `0` leaves them out) and, in the timeline, `zoom`. An address with another grouping than the saved one and no `hidden` hides no column. A link shows the same list to someone else, and reloading the page keeps it. The layout is remembered instead (see Layouts); a `layout` in a link you open is read and wins. My items, Created, Subscribed and every project also remember the rest of their display, for you and in this browser: grouping, sort, fields, child items, empty and hidden columns you change there stay when you come back, and leave the address; only the filter stays in it. A view does not: it shows what it saved, and a change stays unsaved until you save or discard it. **Discard** goes back to the saved state.
 
 ## Keyboard
 
@@ -295,7 +299,7 @@ The short form takes these keys; several values are separated by commas and mean
 
 ### Query with a filter
 
-`POST /api/v1/work-items/query` takes a filter in the body. Besides `filter` it takes `view_id`, `shorthand` (the short form as an object), `q`, `sort` (`{"field", "direction"}`), `show_sub_items`, `group_by` and `group` (one group of a grouping, for example one column of a board), `include_archived`, `lean`, `cursor` and `per_page`. Any other key is a `422`.
+`POST /api/v1/work-items/query` takes a filter in the body. Besides `filter` it takes `view_id`, `shorthand` (the short form as an object), `q`, `sort` (`{"field", "direction"}`), `show_sub_items`, `show_deferred` (`false` leaves out the items deferred past today; by default as the view says, otherwise `true`), `group_by` and `group` (one group of a grouping, for example one column of a board), `include_archived`, `lean`, `cursor` and `per_page`. Any other key is a `422`.
 
 ```bash
 curl -X POST https://werkbuch.example.com/api/v1/work-items/query \
@@ -331,7 +335,7 @@ The answer is a page as in every list, with the items in `data`. A filter that d
 
 ### Groups
 
-`POST /api/v1/work-items/groups` takes `view_id`, `filter`, `q`, `sort`, `show_sub_items`, `include_archived` and `group_by` (required), and answers with the grouping that applies, the number of all items and the groups in their order:
+`POST /api/v1/work-items/groups` takes `view_id`, `filter`, `q`, `sort`, `show_sub_items`, `show_deferred`, `include_archived` and `group_by` (required), and answers with the grouping that applies, the number of all items and the groups in their order:
 
 ```bash
 curl -X POST https://werkbuch.example.com/api/v1/work-items/groups \
@@ -406,4 +410,4 @@ curl -X POST https://werkbuch.example.com/api/v1/views \
   }'
 ```
 
-All four parts are required, also for `PUT`, which replaces the view as a whole; sending back an answer unchanged changes nothing. `display` takes `group_by` (`state`, `category`, `assignee`, `priority`, `type`, `label`, `project`, `parent`, `none`), `sort`, `fields` (up to 30: `key`, `title`, `state`, `assignee`, `priority`, `labels`, `start_date`, `due_date`, `project`, `created_at`, `updated_at` and `property:<key>`) and `show_sub_items`. A `layout`, as older clients send it, is passed over; views have none.
+All four parts are required, also for `PUT`, which replaces the view as a whole; sending back an answer unchanged changes nothing. `display` takes `group_by` (`state`, `category`, `assignee`, `priority`, `type`, `label`, `project`, `parent`, `none`), `sort`, `fields` (up to 30: `key`, `title`, `state`, `assignee`, `priority`, `labels`, `start_date`, `due_date`, `project`, `created_at`, `updated_at` and `property:<key>`), `show_sub_items` and, optional, `hide_empty`, `hidden_groups` and `show_deferred`. A `layout`, as older clients send it, is passed over; views have none.
