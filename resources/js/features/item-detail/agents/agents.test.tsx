@@ -20,7 +20,7 @@ import { ItemPage } from '../ItemPage';
 import { focusNewRun, showRun } from './runFocus';
 import { clearLiveGone, markLiveGone } from '@/lib/liveGone';
 import { ANNOUNCE_MS, RunLog } from './RunLog';
-import { canRetry, effortOrigin, formatDuration, modelOrigin, needsGiveBack, offsetText, waitingText } from './runParts';
+import { canRetry, causeText, effortOrigin, formatDuration, modelOrigin, needsGiveBack, offsetText, runLabel, waitingText } from './runParts';
 
 let signedIn: User = mara;
 let address = '/items/WEB-51';
@@ -482,7 +482,7 @@ describe('a run that waits', () => {
     expect(within(notice()!).getByText(/mac-mini-alt ist seit \d\d:\d\d offline\. .* Ab \d\d:\d\d übernimmt/)).toBeTruthy();
     const card = await runCard('Auftrag „Arbeit“ von Kira');
     expect(within(card).getByText(/offline seit \d\d:\d\d/)).toBeTruthy();
-    expect(within(card).getByText(/Wartet auf mac-mini-alt: Korrekturen laufen auf dem Runner ihres Strangs/)).toBeTruthy();
+    expect(within(card).getByText(/Wartet auf mac-mini-alt: Arbeit an einem Strang/)).toBeTruthy();
 
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Auftrag zeigen' }));
     await waitFor(() => expect(document.activeElement).toBe(card));
@@ -534,6 +534,67 @@ describe('an item in the backlog of a bot that begins in Todo', () => {
     agent = state({ thread: null, ready_state: 'Todo' });
     renderItem();
     expect(await screen.findByText('Kira beginnt, sobald das Item auf „Todo“ steht')).toBeTruthy();
+  });
+});
+
+describe('an item its agent put on blocked', () => {
+  it('says which blockers it waits for and that a comment wakes it too', async () => {
+    agent = state({ waits_for: ['WEB-12'] });
+    renderItem();
+    expect(await screen.findByText('Kira wartet auf WEB-12')).toBeTruthy();
+    expect(screen.getByText('Kira macht weiter, sobald WEB-12 erledigt ist oder du hier kommentierst.')).toBeTruthy();
+  });
+
+  it('says it waits for an answer without blockers, and nothing while a run is at work', async () => {
+    agent = state({ waits_for: [] });
+    renderItem();
+    expect(await screen.findByText('Kira wartet auf eine Antwort')).toBeTruthy();
+    expect(screen.getByText(/sobald du hier kommentierst/)).toBeTruthy();
+  });
+
+  it('says nothing of waiting while a run is at work', async () => {
+    agent = state({ waits_for: [] });
+    runs = [makeRun({ status: 'running', finished_at: null, causes: [{ kind: 'comment', comment_ids: ['c_1'] }] })];
+    renderItem();
+    expect(await screen.findByRole('button', { name: /Kira arbeitet: Arbeit · Kommentar/ })).toBeTruthy();
+    // the line in the activity names the cause after the kind; its name stays the kind
+    expect(within(await runCard('Auftrag „Arbeit“ von Kira')).getByText('· Kommentar')).toBeTruthy();
+    expect(screen.queryByText('Kira wartet auf eine Antwort')).toBeNull();
+  });
+});
+
+describe('the causes of a run', () => {
+  it('says each cause in a few words, after the kind of the run', () => {
+    expect(runLabel({ type: 'review', causes: [] })).toBe('Review');
+    expect(runLabel({ type: 'work' })).toBe('Arbeit');
+    expect(runLabel({ type: 'work', causes: [{ kind: 'pull_request', reason: 'review', pr_number: 143 }, { kind: 'pull_request', reason: 'review', pr_number: 143 }, { kind: 'retry' }] })).toBe('Arbeit · Review-Befunde zu #143, erneut gestartet');
+    expect([
+      { kind: 'assigned' },
+      { kind: 'pull_request', reason: 'ci', pr_number: 7 },
+      { kind: 'pull_request', reason: 'conflict', pr_number: 7 },
+      { kind: 'pull_request', reason: 'comments', pr_number: 7 },
+      { kind: 'pull_request', reason: 'guard' },
+      { kind: 'unblocked', keys: ['WEB-12'] },
+      { kind: 'unblocked', keys: [] },
+      { kind: 'comment', comment_ids: ['c_1', 'c_2'] },
+      { kind: 'comment' },
+      { kind: 'epic', keys: ['WEB-3', 'WEB-4'] },
+      { kind: 'epic', keys: [] },
+      { kind: 'unfinished', reason: 'no_pr' },
+    ].map((cause) => causeText(cause as Parameters<typeof causeText>[0]))).toEqual([
+      'zugewiesen',
+      'CI rot an #7',
+      'Konflikt an #7',
+      'Kommentare zu #7',
+      'Pull Request #?',
+      'WEB-12 erledigt',
+      'Blocker erledigt',
+      '2 Kommentare',
+      'Kommentar',
+      'Kinder geändert: WEB-3, WEB-4',
+      'Epic übernommen',
+      'Session ohne klares Ende',
+    ]);
   });
 });
 

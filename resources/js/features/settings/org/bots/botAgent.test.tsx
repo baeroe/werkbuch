@@ -215,8 +215,8 @@ describe('BotAgent', () => {
     expect(await screen.findByRole('switch', { name: 'Als Agent arbeiten' })).toBeTruthy();
     const studioBox = await screen.findByRole('checkbox', { name: 'mac-studio' });
     expect(studioBox.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('Online, 2 Plätze, 2 für Reviews und Antworten')).toBeTruthy();
-    expect(screen.getByText('Offline seit 29.10.2026, 19:00, 1 Platz, 1 für Reviews und Antworten')).toBeTruthy();
+    expect(screen.getByText('Online, 2 Plätze, 2 für Reviews und leichte Arbeit')).toBeTruthy();
+    expect(screen.getByText('Offline seit 29.10.2026, 19:00, 1 Platz, 1 für Reviews und leichte Arbeit')).toBeTruthy();
     expect(screen.getByText(/Keiner gewählt: Der Agent arbeitet auf allen Runnern/)).toBeTruthy();
 
     // the CLI per runner of the pool, which is every runner
@@ -329,7 +329,7 @@ describe('BotAgent', () => {
     renderAgent({ runners: [box, fresh] });
 
     expect(await screen.findByText('Claude Code: auf keinem Runner verfügbar (installiert und angemeldet). Speichern geht; Aufträge warten, bis ein Runner es meldet.')).toBeTruthy();
-    expect(screen.getByText('Offline, 2 Plätze, 2 für Reviews und Antworten')).toBeTruthy();
+    expect(screen.getByText('Offline, 2 Plätze, 2 für Reviews und leichte Arbeit')).toBeTruthy();
 
     await user.click(screen.getByRole('combobox', { name: /Standard-Modell/ }));
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['haiku', 'sonnet', 'opus', 'fable']);

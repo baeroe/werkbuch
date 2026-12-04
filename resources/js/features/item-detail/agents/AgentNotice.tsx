@@ -10,7 +10,9 @@
  *   repo again), or somebody else has the item; the way back is to give it to the bot again;
  * - the last run failed, ran out of time, was canceled or lost its runner: why, and "Erneut starten";
  * - the assignee is a bot that does not work as an agent here: why, and where to change it;
- * - an epic on its own branch: the child whose strand is at work now.
+ * - an epic on its own branch: the child whose strand is at work now;
+ * - the agent put its item on `blocked`: what it waits for and what wakes it (its blockers done, a comment).
+ * The chip names the run with its causes ("Arbeit · Review-Befunde zu #143", spec Agenten 10).
  */
 
 import { Bot, CircleDot, CircleX, ExternalLink, Hourglass, OctagonPause, Play, RotateCw, TriangleAlert, UserRound } from 'lucide-react';
@@ -32,7 +34,7 @@ import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
 import type { AgentRefusal, AgentRun, ItemAgentState, WorkItem, WorkItemLink } from '@/types';
 import { checksUrl, ciProgress } from './PullRequests';
-import { canRetry, isActive, waitingText } from './runParts';
+import { canRetry, isActive, runLabel, waitingText } from './runParts';
 import { focusNewRun, runIds, showRun } from './runFocus';
 import { useGiveBack, useRetry } from './RunLine';
 
@@ -87,10 +89,10 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
   if (active && active.status !== 'waiting') {
     const words =
       active.status === 'running'
-        ? t('items.agents.chip.running', { bot: botName, run: runName(active.type) })
+        ? t('items.agents.chip.running', { bot: botName, run: runLabel(active) })
         : active.status === 'canceling'
-          ? t('items.agents.chip.canceling', { bot: botName, run: runName(active.type) })
-          : t('items.agents.chip.queued', { run: runName(active.type) });
+          ? t('items.agents.chip.canceling', { bot: botName, run: runLabel(active) })
+          : t('items.agents.chip.queued', { run: runLabel(active) });
     parts.push(
       <button
         key="chip"
@@ -311,6 +313,17 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     parts.push(
       <Banner key="ready" tone="neutral" icon={Hourglass} title={t('items.agents.ready.title', { bot: assignee.name, state: agent.ready_state })}>
         <span className="block max-w-[65ch]">{t('items.agents.ready.text', { bot: assignee.name, state: agent.ready_state })}</span>
+      </Banner>,
+    );
+  }
+
+  // the agent put its item on `blocked`: what wakes it (spec Agenten 7.2, 10)
+  const waitsFor = agent?.waits_for;
+  if (waitsFor && !active && bot) {
+    const keys = waitsFor.join(', ');
+    parts.push(
+      <Banner key="waits" data-agent-waits="" tone="neutral" icon={Hourglass} title={keys ? t('items.agents.waits.blockers_title', { bot: bot.name, keys }) : t('items.agents.waits.answer_title', { bot: bot.name })}>
+        <span className="block max-w-[65ch]">{keys ? t('items.agents.waits.blockers', { bot: bot.name, keys }) : t('items.agents.waits.answer', { bot: bot.name })}</span>
       </Banner>,
     );
   }

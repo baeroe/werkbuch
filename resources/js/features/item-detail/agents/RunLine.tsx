@@ -31,7 +31,7 @@ import type { AgentRun, ItemAgentState, User, WorkItem } from '@/types';
 import { Actor, When } from '../activity/EventLine';
 import { RunLog } from './RunLog';
 import { focusNewRun, QUEUED_WATCH_MS, runIds } from './runFocus';
-import { canRetry, effortOrigin, formatDuration, isActive, isBusy, modelOrigin, needsGiveBack, runDuration, RunStatusBadge, waitingText } from './runParts';
+import { canRetry, causesText, effortOrigin, formatDuration, isActive, isBusy, modelOrigin, needsGiveBack, runDuration, RunStatusBadge, waitingText } from './runParts';
 
 type Thread = ItemAgentState['thread'] | undefined;
 
@@ -113,6 +113,7 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
   const cached = run.usage && (typeof run.usage.cache_read === 'number' || typeof run.usage.cache_write === 'number');
   const share = (part: number | undefined) => percent.format(run.usage?.input ? (part ?? 0) / run.usage.input : 0);
   const name = runName(run.type);
+  const causes = causesText(run);
   // the item or its project was deleted: the log would answer 404
   const gone = useLiveGone(item.id, item.project_id);
 
@@ -172,6 +173,7 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
           </span>
           <span className="text-muted">{t('items.agents.run.word')}</span>
           <span className="font-semibold text-ink">{name}</span>
+          {causes && <span className="text-muted" data-run-causes="">· {causes}</span>}
           <RunStatusBadge status={run.status} />
           {run.created_at && (
             <span className="ml-auto">
