@@ -881,18 +881,18 @@ describe('Workflow', () => {
     const user = userEvent.setup();
     const { unmount } = renderSettings('workflow', switchable());
 
-    // Standard has no steps, Agentur-Freigabe all four
+    // Standard has no steps, Agentur-Freigabe all three
     await chooseAgency(user);
     await user.click(screen.getByRole('button', { name: /Workflow wechseln …/ }));
     let dialog = await screen.findByRole('dialog');
     const steps = within(dialog).getByText(/^Die Status je Schritt kommen aus/);
-    expect(steps.textContent).toBe('Die Status je Schritt kommen aus „Agentur-Freigabe“: In Arbeit „In Progress“, In Review „Review“, Korrektur „Todo“ und Gemergt „Done“.');
+    expect(steps.textContent).toBe('Die Status je Schritt kommen aus „Agentur-Freigabe“: In Arbeit „In Progress“, In Review „Review“ und Gemergt „Done“.');
     expect(steps.closest('[role="status"]')!.textContent).toContain('Agenten');
     unmount();
     api?.restore();
 
     // from Agentur-Freigabe to Standard, which has none, and to a workflow with only some
-    const some: WorkflowRecord = { ...standard, id: 'wf_some', name: 'Halb', is_default: false, agent_states: { working: 'std_progress', review: null, correction: null, merged: null } };
+    const some: WorkflowRecord = { ...standard, id: 'wf_some', name: 'Halb', is_default: false, agent_states: { working: 'std_progress', review: null, merged: null } };
     const onAgency = { ...web, workflow_id: 'wf_agency' };
     const view = renderSettings('workflow', { 'GET /api/v1/workflows': () => ({ body: list([standard, agency, some]) }) }, { project: onAgency });
     await user.click(await screen.findByRole('combobox', { name: /Neuer Workflow/ }));

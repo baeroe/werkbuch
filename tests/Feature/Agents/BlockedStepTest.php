@@ -34,7 +34,7 @@ beforeEach(function () {
     WorkflowState::query()->create(['workflow_id' => $workflow->id, 'name' => 'In Review', 'icon' => StateIcon::Circle, 'category' => StateCategory::Started, 'position' => 9]);
     $this->states = $workflow->fresh()->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['In Review'], 'correction' => $this->states['Backlog'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['In Review'], 'merged' => $this->states['Done'],
         'blocked' => $this->states['Pending'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);

@@ -46,7 +46,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     [$this->runner, $this->token] = AgentWorld::runner();
@@ -94,9 +94,9 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
     expect($item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(AgentThread::query()->sole()->only(['pr_number', 'head_sha']))->toBe(['pr_number' => 12, 'head_sha' => $a]);
 
-    // CI is red: a correction with the failed check, the item to „Korrektur“
+    // CI is red: a correction with the failed check; the item keeps its state, the agent moves it (Agenten 7.1)
     $ci($this, $a, 'failure');
-    expect($item->fresh()->state_id)->toBe($this->states['Todo']);
+    expect($item->fresh()->state_id)->toBe($this->states['Pending']);
     $correction = $claim($this);
     expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
         ->and($correction['prompt'])->toContain('from ci')->toContain('tests: failure')

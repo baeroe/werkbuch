@@ -357,8 +357,8 @@ final class CatalogSchemas
 
         return [
             'type' => ['object', 'null'],
-            'description' => 'An id of `states` or `null` per step. Started: `working`, `review`, `blocked` (optional, not on `review`); backlog/unstarted: `correction`; completed: `merged`; unstarted: `ready` (optional). Kept when left out; a removed state passes its step along `state_mapping` if it fits.',
-            'properties' => ['working' => $state, 'review' => $state, 'correction' => $state, 'merged' => $state, 'ready' => $state, 'blocked' => $state],
+            'description' => 'An id of `states` or `null` per step. Started: `working`, `review`, `blocked` (optional, not on `review`); completed: `merged`; unstarted: `ready` (optional). Kept when left out; a removed state passes its step along `state_mapping` if it fits.',
+            'properties' => ['working' => $state, 'review' => $state, 'merged' => $state, 'ready' => $state, 'blocked' => $state],
             'additionalProperties' => false,
         ];
     }

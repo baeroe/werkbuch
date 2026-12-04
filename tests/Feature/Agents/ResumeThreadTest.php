@@ -31,7 +31,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     FakeGitHub::connected();
@@ -74,7 +74,7 @@ it('resumes the strand with a correction of what people wrote since its last run
         ->and($thread->pause_reason)->toBeNull()
         // the brakes keep counting
         ->and($thread->corrections)->toBe(2)
-        ->and($this->item->fresh()->state_id)->toBe($this->states['Todo'])
+        ->and($this->item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(eventsOf(EventType::AgentRunQueued, $resumed['run'])->sole()->actor_id)->toBe($this->mara->id);
 });
 

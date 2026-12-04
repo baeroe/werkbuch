@@ -70,8 +70,7 @@ final class AgentFlow
 
     /**
      * Whether an agent may begin an item now (WEBU-44, A772): without the step `ready` always; with it only an item in
-     * that state or in the state of the correction (an item of the bot set back without a strand begins like one in
-     * Todo, A772). In the backlog it waits.
+     * that state (spec Agenten 7.1: there is no step „Korrektur“ any more). Elsewhere it waits.
      */
     public static function readyToBegin(WorkItem $item): bool
     {
@@ -80,7 +79,7 @@ final class AgentFlow
             return true;
         }
 
-        return in_array($item->state_id, [$steps['ready'], $steps['correction']], true);
+        return $item->state_id === $steps['ready'];
     }
 
     /**

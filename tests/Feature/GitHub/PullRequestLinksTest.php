@@ -40,7 +40,7 @@ beforeEach(function () {
     FakeGitHub::link($this->project);
     $workflow = Workflow::default();
     $ids = $workflow->states->pluck('id', 'name');
-    $workflow->forceFill(['agent_states' => ['working' => $ids['In Progress'], 'review' => $ids['Pending'], 'correction' => $ids['Todo'], 'merged' => $ids['Done']]])->save();
+    $workflow->forceFill(['agent_states' => ['working' => $ids['In Progress'], 'review' => $ids['Pending'], 'merged' => $ids['Done']]])->save();
     $this->states = $ids;
 });
 
@@ -179,7 +179,7 @@ it('only links when the workflow does not name every step, or the item or projec
 it('leaves the state when the workflow does not allow the move and says so at the item', function () {
     $actor = actor(User::factory()->admin()->create());
     $input = WorkflowFixtures::agencyInput('Streng');
-    $input['agent_states'] = ['working' => 'app_progress', 'review' => 'app_review', 'correction' => 'app_todo', 'merged' => 'app_done'];
+    $input['agent_states'] = ['working' => 'app_progress', 'review' => 'app_review', 'merged' => 'app_done'];
     $workflow = SaveWorkflow::run($actor, null, $input);
     $this->project->forceFill(['workflow_id' => $workflow->id])->save();
     $backlog = WorkItem::factory()->for($this->project)->create(['state_id' => $workflow->initial_state_id]);
@@ -195,7 +195,7 @@ it('leaves the state when the workflow does not allow the move and says so at th
 it('reports a comment at the item it cannot write and keeps the link', function () {
     $actor = actor(User::factory()->admin()->create());
     $input = WorkflowFixtures::agencyInput('Streng 2');
-    $input['agent_states'] = ['working' => 'app_progress', 'review' => 'app_review', 'correction' => 'app_todo', 'merged' => 'app_done'];
+    $input['agent_states'] = ['working' => 'app_progress', 'review' => 'app_review', 'merged' => 'app_done'];
     $workflow = SaveWorkflow::run($actor, null, $input);
     $this->project->forceFill(['workflow_id' => $workflow->id])->save();
     $backlog = WorkItem::factory()->for($this->project)->create(['state_id' => $workflow->initial_state_id]);

@@ -155,7 +155,7 @@ final class StartTask
     }
 
     /**
-     * The states a child of the epic may begin from (`ready` and the correction state), null without the step `ready`.
+     * The states a child of the epic may begin from (`ready`), null without the step `ready`.
      *
      * @return list<string>|null
      */
@@ -163,7 +163,7 @@ final class StartTask
     {
         $steps = Workflow::query()->find($epic->project->workflow_id)?->agentStates();
 
-        return $steps === null || $steps['ready'] === null ? null : array_values(array_filter([$steps['ready'], $steps['correction']]));
+        return $steps === null || $steps['ready'] === null ? null : [$steps['ready']];
     }
 
     /**

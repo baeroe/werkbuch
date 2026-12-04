@@ -6,7 +6,7 @@ use App\Domain\Workflow\AgentStates;
  * Which states of a workflow an agent may set (spec 5.3): the states of the steps, the start state and the ticked ones.
  */
 
-$steps = ['working' => 'st_progress', 'review' => 'st_review', 'correction' => 'st_reopened', 'merged' => 'st_done', 'ready' => 'st_todo', 'blocked' => 'st_pending'];
+$steps = ['working' => 'st_progress', 'review' => 'st_review', 'merged' => 'st_done', 'ready' => 'st_todo', 'blocked' => 'st_pending'];
 
 it('always allows the states of the steps and the start state, never the one of the correction alone', function () use ($steps) {
     expect(AgentStates::allowed($steps, 'st_backlog', []))->toBe(['st_todo', 'st_progress', 'st_review', 'st_pending', 'st_done', 'st_backlog'])

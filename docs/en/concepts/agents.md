@@ -18,7 +18,7 @@ An item an agent works on looks like any other: the same history, the same notif
 3. **The setup command**, for projects with code: under **Project settings → Agents**, so that each worktree gets its dependencies and its own test environment, with DDEV a project name of its own per strand ([setup and teardown](/en/runner#setup-and-teardown)). It runs before every run that changes code, so write it so it can run again. An optional stop command (with DDEV `ddev stop`) runs after every such run and keeps idle strands from eating CPU.
 4. **The ruleset of the base branch:** if it requires an approval, put the app in its bypass list, for pull requests only; otherwise werkbuch cannot merge ([approval required](/en/github#approval-required)).
 5. **A bot as agent:** **Settings → Bots → Set up agent**: on, the runner pool (none ticked: every runner), the CLI, the default model and a model per kind of run. The bot needs a responsible person, has to be active and a member of the project with the right to edit items. The default bot cannot be an agent.
-6. **The steps of the workflow:** the workflow of the project names a state for each of the four [steps of the agents](/en/concepts/workflows#steps-of-the-agents): In progress, In review, Correction, Merged. Without all four, agents work on no item in its projects, and assigning a bot stays a plain assignment; they still answer mentions (an answer moves no item).
+6. **The steps of the workflow:** the workflow of the project names a state for each of the three [steps of the agents](/en/concepts/workflows#steps-of-the-agents): In progress, In review, Merged. Without all three, agents work on no item in its projects, and assigning a bot stays a plain assignment; they still answer mentions (an answer moves no item).
 
 Where something is missing, the item says why under its title, and **Project settings → Agents** says it for the project.
 
@@ -30,7 +30,7 @@ Bot assigned ─► work: agent sets In progress
        ├─ conflict with the base ─► conflict ─► push ─► (CI …)
        ├─ CI red ─────────────┐
        ├─ CI green ─► review   │
-       │    ├─ findings ───────┴─► Correction ─► correction ─► In progress ─► push ─► (CI …)
+       │    ├─ findings ───────┴─► correction ─► agent sets In progress ─► push ─► (CI …)
        │    └─ no findings ─► werkbuch merges ─► Merged
        └─ brake (3 corrections / 2 conflicts) ─► strand paused, item to the responsible person
 ```
@@ -39,7 +39,7 @@ Bot assigned ─► work: agent sets In progress
 2. **Pull request:** the agent works in a worktree on the branch `agent/<KEY>-<slug>`, tests, commits, pushes and opens a pull request with `Fixes <KEY>`. werkbuch links it; the agent sets the item to **In review** and ends its session. If an earlier strand of the item already used that name (a closed pull request, then a new assignment), the new strand gets `-2`, `-3` … so the old worktree does not hold it; names made by hand or left on the remote are not checked.
 3. **CI:** werkbuch hears the checks of the head commit. Green means every check run, every workflow run of GitHub Actions and every commit status of that commit is done and none failed; red as soon as one fails, even while others still run. A repo without any check counts as green when GitHub has none for the commit two minutes after the push.
 4. **Review:** on green CI the review agent of the project reviews the pull request, always with a fresh session and without the context of the implementation; without a review agent, the bot of the strand reviews it itself. Once per head commit; a new push makes a running review void.
-5. **Correction:** red CI or findings in the review move the item to **Correction** and start a **correction** on the same strand, continuing its session (or with a new session, see [Brakes](#brakes)). werkbuch names the failed checks with links; the agent reads their logs itself. Then CI and review run again.
+5. **Correction:** red CI or findings in the review start a **correction** on the same strand; werkbuch moves no state, the agent sets the item back to **In progress** itself. The correction continues the session of the strand (or starts a new one, see [Brakes](#brakes)). werkbuch names the failed checks with links; the agent reads their logs itself. Then CI and review run again.
 6. **Merge:** with a review without findings and green CI on the same head commit, and a mergeable pull request, werkbuch merges with the merge method of the project and deletes the branch. The item goes to **Merged**. The verdict of the review stands as a comment at the pull request (the app cannot approve its own pull request).
 
 Done comes only after the merge: done sets the resolution, closes a parent epic through [automations](/en/concepts/automations) and starts the clock of auto-archive.

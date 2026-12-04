@@ -3,12 +3,12 @@ import { agency, standard } from '@/test/fixtures';
 import { agentProjectReason, alwaysAllowed, botModels, boundStates, isModelLabel, missingSteps, modelLabelName, modelsFor, modelValue, NO_STEPS, parseModel, RUN_TYPES, stepsComplete, suggestSteps, whyNotAgent } from './agents';
 
 describe('suggestSteps', () => {
-  it('proposes the first started status, a review by name, an unstarted correction and the first completed one', () => {
-    expect(suggestSteps(agency.states)).toEqual({ working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done', ready: null, blocked: null });
+  it('proposes the first started status, a review by name and the first completed one', () => {
+    expect(suggestSteps(agency.states)).toEqual({ working: 'app_progress', review: 'app_review', merged: 'app_done', ready: null, blocked: null });
   });
 
   it('takes the second started status for the review when none is named so', () => {
-    expect(suggestSteps(standard.states)).toEqual({ working: 'std_progress', review: 'std_pending', correction: 'std_todo', merged: 'std_done', ready: null, blocked: null });
+    expect(suggestSteps(standard.states)).toEqual({ working: 'std_progress', review: 'std_pending', merged: 'std_done', ready: null, blocked: null });
   });
 
   it('proposes a pending status for blocked only when it is neither working nor review (spec 5.3)', () => {
@@ -20,17 +20,17 @@ describe('suggestSteps', () => {
     expect(suggestSteps(states)).toMatchObject({ working: 'a', review: 'b', blocked: 'c' });
   });
 
-  it('falls back to the one started status and to a backlog one, and leaves a step without a fitting status empty', () => {
+  it('falls back to the one started status and leaves a step without a fitting status empty', () => {
     const states = [
       { id: 'a', name: 'Backlog', category: 'backlog' as const },
       { id: 'b', name: 'Doing', category: 'started' as const },
     ];
-    expect(suggestSteps(states)).toEqual({ working: 'b', review: 'b', correction: 'a', merged: null, ready: null, blocked: null });
+    expect(suggestSteps(states)).toEqual({ working: 'b', review: 'b', merged: null, ready: null, blocked: null });
   });
 });
 
 describe('alwaysAllowed', () => {
-  it('names the start status and the statuses of every step but the correction (spec 5.3)', () => {
+  it('names the start status and the statuses of every step (spec 5.3)', () => {
     const steps = { ...suggestSteps(agency.states), ready: 'app_todo', blocked: null };
     expect([...alwaysAllowed(steps, 'app_backlog')].sort()).toEqual(['app_backlog', 'app_done', 'app_progress', 'app_review', 'app_todo']);
     expect([...alwaysAllowed(NO_STEPS, 'app_backlog')]).toEqual(['app_backlog']);
@@ -38,14 +38,14 @@ describe('alwaysAllowed', () => {
 });
 
 describe('stepsComplete and missingSteps', () => {
-  it('needs all four steps on fitting statuses of the workflow', () => {
+  it('needs all three steps on fitting statuses of the workflow', () => {
     const steps = suggestSteps(agency.states);
     expect(stepsComplete(agency.states, steps)).toBe(true);
     expect(stepsComplete(agency.states, { ...steps, merged: null })).toBe(false);
     expect(stepsComplete(agency.states, { ...steps, merged: 'gone' })).toBe(false);
     expect(stepsComplete(agency.states, { ...steps, merged: 'app_todo' })).toBe(false);
     expect(missingSteps({ ...steps, review: null, merged: null })).toEqual(['review', 'merged']);
-    expect(missingSteps(NO_STEPS)).toHaveLength(4);
+    expect(missingSteps(NO_STEPS)).toHaveLength(3);
   });
 });
 
@@ -106,7 +106,7 @@ describe('models of agents', () => {
 describe('agentProjectReason', () => {
   it('says why an agent does not work in a project of its', () => {
     const live = { archived_at: null };
-    const complete = { ...standard, agent_states: { working: 'std_progress', review: 'std_pending', correction: 'std_todo', merged: 'std_done' } };
+    const complete = { ...standard, agent_states: { working: 'std_progress', review: 'std_pending', merged: 'std_done' } };
     expect(agentProjectReason('viewer', live, complete)).toBe('viewer');
     expect(agentProjectReason('member', { archived_at: '2026-11-01T00:00:00Z' }, complete)).toBe('archived');
     expect(agentProjectReason('member', live, { ...standard, agent_states: NO_STEPS })).toBe('steps');

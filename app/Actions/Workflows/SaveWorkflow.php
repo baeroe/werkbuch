@@ -225,7 +225,7 @@ final class SaveWorkflow
     /**
      * What an event compares: the fields, the states in order and the transitions as sorted pairs.
      *
-     * @return array{name: string, description: string, is_default: bool, is_free: bool, initial_state_id: ?string, states: list<array{id: string, name: string, icon: string, category: string}>, transitions: list<array{0: string, 1: string}>, agent_states: array{working: ?string, review: ?string, correction: ?string, merged: ?string, ready: ?string, blocked: ?string}, agent_extra_states: list<string>}
+     * @return array{name: string, description: string, is_default: bool, is_free: bool, initial_state_id: ?string, states: list<array{id: string, name: string, icon: string, category: string}>, transitions: list<array{0: string, 1: string}>, agent_states: array{working: ?string, review: ?string, merged: ?string, ready: ?string, blocked: ?string}, agent_extra_states: list<string>}
      */
     private static function snapshot(Workflow $workflow): array
     {

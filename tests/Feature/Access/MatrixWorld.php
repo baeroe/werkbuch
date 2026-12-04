@@ -184,7 +184,7 @@ final class MatrixWorld
         $workflow = Workflow::query()->findOrFail($this->project($column)->workflow_id);
         $states = $workflow->states->pluck('id', 'name');
         $workflow->forceFill(['agent_states' => [
-            'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'],
+            'working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done'],
         ]])->save();
         $item->forceFill(['assignee_id' => $this->account('run_token')->id])->save();
         AgentThread::factory()->create([

@@ -4,6 +4,7 @@ use App\Actions\Agents\ApproveAndMerge;
 use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
+use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\PostReviewVerdict;
 use App\Actions\Agents\StartComment;
 use App\Actions\Agents\StartConflict;
@@ -54,7 +55,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     [$this->runner, $this->token] = AgentWorld::runner();
@@ -495,7 +496,7 @@ it('keeps the findings of CI and a review that come while a correction runs and 
     expect(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(2)
         ->and($next->context['findings'])->toContain('Important: the form has no label.')->toContain('lint: failure')
         ->and($thread->fresh()->only(['corrections', 'pending_findings', 'status']))->toBe(['corrections' => 2, 'pending_findings' => null, 'status' => 'open'])
-        ->and($item->fresh()->state_id)->toBe($this->states['Todo']);
+        ->and($item->fresh()->state_id)->toBe($this->states['In Progress']);
 
     // findings while the next correction runs, which pushes: dropped, the new commit is judged anew
     $run = $claim($this);
@@ -629,7 +630,7 @@ it('leaves a strand that a person paused meanwhile to her when a run of it ends 
         ->and(AgentRun::query()->count())->toBe(1);
 });
 
-it('sets an item back when a commit a run reported never reaches the PR', function () use ($claim, $finish, $assign, $pr, $ci) {
+it('holds the strand for a person when a commit a run reported never reaches the PR (Agenten 7.3)', function () use ($claim, $finish, $assign, $pr, $ci) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     [$a, $b, $c] = [str_repeat('a', 40), str_repeat('b', 40), str_repeat('c', 40)];
     $assign($this, $item, $this->kira);
@@ -646,13 +647,13 @@ it('sets an item back when a commit a run reported never reaches the PR', functi
     expect(SweepAgentThreads::run($this->system))->toBe(0);
     $this->travel(2)->minutes();
     expect(SweepAgentThreads::run($this->system))->toBe(1)
-        ->and($thread->fresh()->only(['pushed_sha', 'pushed_at']))->toBe(['pushed_sha' => null, 'pushed_at' => null])
-        ->and($item->fresh()->state_id)->toBe($this->states['Todo'])
+        ->and($thread->fresh()->only(['pushed_sha', 'pushed_at', 'status', 'pause_reason']))->toBe(['pushed_sha' => null, 'pushed_at' => null, 'status' => 'paused', 'pause_reason' => PauseThread::REASON])
+        ->and($item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('bbbbbbb')->toContain('not pushed')
-        ->and(SweepAgentThreads::noPush($thread))->toBe(0);
+        ->and(SweepAgentThreads::noPush($this->system, $thread))->toBe(0);
 
     // a push that comes clears the wait
-    $thread->forceFill(['pushed_sha' => $c, 'pushed_at' => now()])->save();
+    $thread->forceFill(['pushed_sha' => $c, 'pushed_at' => now(), 'status' => AgentThread::OPEN, 'pause_reason' => null])->save();
     $pr($this, 'synchronize', $c);
     expect($thread->fresh()->pushed_sha)->toBeNull();
 });

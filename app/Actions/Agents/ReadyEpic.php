@@ -22,7 +22,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * in „In Review“, every other child is Completed or Canceled. Then werkbuch notes it (`ready_requested_at`: CI and review
  * count from there, A594), marks a draft PR ready and the epic goes to „In Review“; a PR the agent opened as no draft
  * has its CI looked at at once. Without a repo, or on its own branch with only children that needed no code (WEBU-94),
- * the epic is done („Gemergt“). Without a PR the agent never opened one: a comment and „Korrektur“. Answers what it did.
+ * the epic is done („Gemergt“). Without a PR the agent never opened one: the strand pauses for a person with a comment (spec Agenten 7.3). Answers what it did.
  */
 final class ReadyEpic
 {
@@ -50,8 +50,7 @@ final class ReadyEpic
             }
 
             if ($locked->pr_number === null) {
-                AgentFlow::comment($bot, $epic, __('agents.comment.no_pr', [], AgentFlow::locale()));
-                AgentFlow::move($bot, $epic, AgentStep::Correction);
+                PauseThread::run($actor, $locked, 'person', __('agents.comment.no_pr', [], AgentFlow::locale()));
 
                 return 'no_pr';
             }

@@ -118,7 +118,7 @@ export const standard: Workflow = {
     { id: 'std_cancelled', name: 'Cancelled', icon: 'cross', category: 'canceled', position: 5 },
   ],
   transitions: [],
-  agent_states: { working: null, review: null, correction: null, merged: null, ready: null, blocked: null },
+  agent_states: { working: null, review: null, merged: null, ready: null, blocked: null },
   agent_extra_states: [],
 };
 
@@ -157,7 +157,7 @@ export const agency: Workflow = {
     ['app_done', 'app_todo'],
     ['app_cancelled', 'app_backlog'],
   ],
-  agent_states: { working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done', ready: null, blocked: null },
+  agent_states: { working: 'app_progress', review: 'app_review', merged: 'app_done', ready: null, blocked: null },
   agent_extra_states: [],
 };
 

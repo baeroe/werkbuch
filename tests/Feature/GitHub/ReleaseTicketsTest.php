@@ -251,7 +251,7 @@ it('makes one ticket for the same delivery twice and for the sync run twice (acc
 it('never closes the open ticket with a merged PR, of a person or an agent, and keeps a relation by hand (acceptance 7)', function () {
     $workflow = Workflow::default();
     $ids = $workflow->states->pluck('id', 'name');
-    $workflow->forceFill(['agent_states' => ['working' => $ids['In Progress'], 'review' => $ids['Pending'], 'correction' => $ids['Todo'], 'merged' => $ids['Done']]])->save();
+    $workflow->forceFill(['agent_states' => ['working' => $ids['In Progress'], 'review' => $ids['Pending'], 'merged' => $ids['Done']]])->save();
     [$a, $b, $manual] = [($this->item)('A'), ($this->item)('B'), ($this->item)('By hand')];
     ($this->enable)(['mode' => 'tags']);
     $this->github->commit("feat: {$a->key}");

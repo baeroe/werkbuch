@@ -5,7 +5,6 @@ namespace App\Actions\Agents;
 use App\Actions\Links\LoadChecks;
 use App\Domain\GitHub\CiState;
 use App\Domain\GitHub\RepoPermissions;
-use App\Domain\Workflow\AgentStep;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
@@ -13,7 +12,6 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
 use App\Models\GitHubMerge;
 use App\Models\ProjectRepository;
-use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -30,7 +28,7 @@ use RuntimeException;
  * green (its check runs read again, A591) stops it. The merge goes at the head commit decided on (GitHub refuses
  * when the head moved); werkbuch notes it as its own before it asks (OwnMerges, so the push of the merge never wakes the
  * guard) and its commit after. Then the strand is merged (CompleteThread) and the branch goes. A merge GitHub refuses
- * otherwise (a ruleset that wants an approval) is a comment and „Korrektur“. The PR of a child of an epic opened into
+ * otherwise (a ruleset that wants an approval) pauses the strand for a person (spec Agenten 7.3). The PR of a child of an epic opened into
  * another base than the branch of the epic goes there before it merges (WEBU-71). When the answer to a merge got lost, the
  * next attempt finds the PR merged at that head and finishes (A600). Right before the merge, under the locks of item and
  * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), else it is `held`. No HTTP
@@ -171,12 +169,8 @@ final class MergeThread
             return 'moved';
         }
 
-        DB::transaction(function () use ($thread, $e): void {
-            $bot = User::query()->findOrFail($thread->bot_id);
-            $item = WorkItem::query()->findOrFail($thread->work_item_id);
-            AgentFlow::comment($bot, $item, __('agents.comment.merge_refused', ['status' => (string) $e->status], AgentFlow::locale()));
-            AgentFlow::move($bot, $item, AgentStep::Correction);
-        }, 3);
+        // spec Agenten 7.3: `blocked`, to the responsible person of the bot, with the reason
+        PauseThread::run($actor, $thread, 'person', __('agents.comment.merge_refused', ['status' => (string) $e->status], AgentFlow::locale()));
 
         return 'refused';
     }

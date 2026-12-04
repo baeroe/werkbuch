@@ -496,7 +496,7 @@ describe('BotAgent', () => {
   });
 
   it('says that an org admin bot reviews in every project, and its role as a member does not hold it back', async () => {
-    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done' } };
+    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', merged: 'app_done' } };
     const boss = bot('u_kira', 'Kira', { org_role: 'admin' });
     renderAgent({
       bots: [boss, otto, automation, orphan],
@@ -517,7 +517,7 @@ describe('BotAgent', () => {
   });
 
   it('lists the projects of the agent with whether it works there and why not', async () => {
-    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done' } };
+    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', merged: 'app_done' } };
     const member = (role: 'member' | 'viewer') => [{ project_id: 'x', user_id: 'u_kira', role }];
     const projects = [
       project('WEB', 'admin', { id: 'p_web', name: 'Website', workflow_id: standard.id, members: member('member') }),

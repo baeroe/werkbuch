@@ -2,7 +2,6 @@
 
 namespace App\Actions\Agents;
 
-use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\LoadPullRequestChecks;
 use App\Models\AgentRun;
@@ -53,7 +52,7 @@ final class SweepAgentThreads
         // a run reported a commit the PR never got (committed, not pushed, A610)
         foreach (AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('pushed_sha')->where('pushed_at', '<=', now()->subMinutes(self::PUSH_MINUTES))
             ->orderBy('pushed_at')->orderBy('id')->limit(200)->get() as $thread) {
-            $count += self::noPush($thread);
+            $count += self::noPush($actor, $thread);
         }
 
         // an epic on its own branch with no child at work: its next child, its PR, or ready (WEBU-71)
@@ -119,10 +118,10 @@ final class SweepAgentThreads
     /** How long a commit a run reported may take to reach the PR. */
     public const PUSH_MINUTES = 5;
 
-    /** A commit a run reported that never reached the PR: a comment and „Korrektur“; read again under its lock. */
-    public static function noPush(AgentThread $thread): int
+    /** A commit a run reported that never reached the PR: the strand pauses for a person with a comment (spec Agenten 7.3); read again under its lock. */
+    public static function noPush(Actor $actor, AgentThread $thread): int
     {
-        return DB::transaction(function () use ($thread): int {
+        return DB::transaction(function () use ($actor, $thread): int {
             $item = WorkItem::query()->findOrFail($thread->work_item_id);
             ItemLock::take($item);
             [, $locked] = AgentFlow::lockStrand($thread);
@@ -132,9 +131,7 @@ final class SweepAgentThreads
 
             $sha = $locked->pushed_sha;
             $locked->forceFill(['pushed_sha' => null, 'pushed_at' => null])->save();
-            $bot = User::query()->findOrFail($locked->bot_id);
-            AgentFlow::comment($bot, $item, __('agents.comment.no_push', ['sha' => substr($sha, 0, 7)], AgentFlow::locale()));
-            AgentFlow::move($bot, $item, AgentStep::Correction);
+            PauseThread::run($actor, $locked, 'person', __('agents.comment.no_push', ['sha' => substr($sha, 0, 7)], AgentFlow::locale()));
 
             return 1;
         }, 3);

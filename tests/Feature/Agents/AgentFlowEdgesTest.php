@@ -69,7 +69,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     $this->system = Actor::system(User::defaultBot(), 'test');
@@ -362,7 +362,7 @@ it('moves only where the workflow lets it and says so otherwise', function () {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $matrix = Workflow::factory()->matrix([[0, 1]])->create();
     $states = $matrix->states->pluck('id', 'name');
-    $matrix->forceFill(['agent_states' => ['working' => $states['Doing'], 'review' => $states['Doing'], 'correction' => $states['Backlog'], 'merged' => $states['Done']]])->save();
+    $matrix->forceFill(['agent_states' => ['working' => $states['Doing'], 'review' => $states['Doing'], 'merged' => $states['Done']]])->save();
     $strict = Project::factory()->create(['workflow_id' => $matrix->id]);
     $stuck = WorkItem::factory()->for($strict)->create(['state_id' => $states['Doing']]);
     app(RoleAssignments::class)->setProjectRole($this->kira, $strict, ProjectRole::Member);
@@ -379,7 +379,7 @@ it('moves only where the workflow lets it and says so otherwise', function () {
 
     // closed items stay (only „Gemergt“ moves a closed one), archived ones too
     $item->forceFill(['state_id' => $this->states['Done']])->save();
-    DB::transaction(fn () => AgentFlow::move($this->kira, $item, AgentStep::Correction));
+    DB::transaction(fn () => AgentFlow::move($this->kira, $item, AgentStep::Working));
     expect($item->fresh()->state_id)->toBe($this->states['Done']);
 });
 
@@ -538,7 +538,7 @@ it('merges at the commit decided on and handles what GitHub answers', function (
     $thread = $make();
     expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('refused')
         ->and(Comment::query()->where('work_item_id', $thread->work_item_id)->sole()->body_text)->toContain('405')
-        ->and(WorkItem::query()->find($thread->work_item_id)->state_id)->toBe($this->states['Todo']);
+        ->and($thread->fresh()->pause_reason)->toBe(PauseThread::REASON);
 
     $github->refuse = ['/repos/*/*/pulls/12/merge' => 502];
     $thread = $make();
@@ -618,7 +618,9 @@ it('makes an epic ready only when no child is open and says when there is no PR'
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['assignee_id' => $this->kira->id]);
     $thread = $strand(['repository_github_id' => 700_000_001], $epic);
     expect(ReadyEpic::run($this->system, $thread))->toBe('no_pr')
-        ->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
+        ->and($thread->fresh()->pause_reason)->toBe(PauseThread::REASON)
+        ->and(Comment::query()->where('work_item_id', $epic->id)->sole()->body_text)->toBe(__('agents.comment.no_pr'));
+    $thread->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
 
     WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
     expect(ReadyEpic::run($this->system, $thread))->toBe('waiting');
