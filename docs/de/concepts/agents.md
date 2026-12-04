@@ -46,7 +46,9 @@ Erledigt erst nach dem Merge: Erledigt setzt die Resolution, schließt über [Au
 
 Ein **Konflikt** mit dem Basis-Branch geht vor CI und Review: werkbuch prüft die offenen Pull Requests der Agenten nach jedem Push auf ihre Basis und vor jedem Merge und startet einen **Konflikt**-Auftrag. Der Agent mergt die Basis in den Branch (kein Rebase, kein Force-Push), löst die Konflikte, lässt die betroffenen Tests laufen und pusht.
 
-Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Review nichts; ihre Befunde warten am Strang. Endet der Auftrag ohne neuen Commit, werden wartende Befunde eine Korrektur, sonst pausiert der Strang (keine Änderung), außer eine Korrektur setzte nur den Nachweis des Items (`resolution_proof`): dann wird derselbe Head-Commit erneut reviewt. Mit neuem Commit fallen sie weg.
+Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Review nichts; ihre Befunde warten am Strang. Endet der Auftrag ohne neuen Commit, werden wartende Befunde eine Korrektur, sonst pausiert der Strang (keine Änderung), außer das Item steht wieder auf **In Review** (der Agent oder eine Person hat es zurückgestellt, etwa weil die Befunde keine Änderung am Code brauchten): dann wird derselbe Head-Commit erneut reviewt, und neue Befunde machen eine weitere Korrektur, die die Bremse zählt. Mit neuem Commit fallen sie weg.
+
+CI, Review und Merge laufen nur weiter, solange das Item auf **In Review** steht und dem Bot des Strangs zugewiesen ist. Ziehst du es auf einen anderen Status oder nimmst es dir, mergt werkbuch nichts, auch wenn die Freigabe schon da ist; ziehst du es zurück auf **In Review**, sieht werkbuch den Pull Request neu an (Konflikt, CI, Urteil) und mergt, sobald alles passt.
 
 ## Auftragstypen
 

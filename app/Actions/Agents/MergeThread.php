@@ -11,11 +11,13 @@ use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
+use App\Models\GitHubMerge;
 use App\Models\ProjectRepository;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
+use App\Support\ItemLock;
 use App\Support\OwnMerges;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -30,7 +32,9 @@ use RuntimeException;
  * guard) and its commit after. Then the strand is merged (CompleteThread) and the branch goes. A merge GitHub refuses
  * otherwise (a ruleset that wants an approval) is a comment and „Korrektur“. The PR of a child of an epic opened into
  * another base than the branch of the epic goes there before it merges (WEBU-71). When the answer to a merge got lost, the
- * next attempt finds the PR merged at that head and finishes (A600). No HTTP under a lock.
+ * next attempt finds the PR merged at that head and finishes (A600). Right before the merge, under the locks of item and
+ * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), else it is `held`. No HTTP
+ * under a lock.
  */
 final class MergeThread
 {
@@ -105,7 +109,20 @@ final class MergeThread
             return 'ci';
         }
 
-        $merge = DB::transaction(fn () => OwnMerges::expect($link->repository_id, (int) $thread->pr_number), 3);
+        // the last look under the locks of item and strand (Agenten 7.1): a person who moved the item off `review` or took
+        // it holds the merge; the decision of this head is void, a move back decides again
+        $merge = DB::transaction(function () use ($thread, $sha, $link): ?GitHubMerge {
+            $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
+            $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
+
+            return $locked->merge_sha === $sha && AgentFlow::onReview($locked, $item) ? OwnMerges::expect($link->repository_id, (int) $thread->pr_number) : null;
+        }, 3);
+        if ($merge === null) {
+            self::forget($thread, $sha);
+
+            return 'held';
+        }
+
         try {
             $merged = GitHubApi::mergePullRequest($token, $repository, (int) $thread->pr_number, $sha, AgentProjectSettings::of($thread->project_id)->merge_method);
         } catch (GitHubUnavailable $e) {

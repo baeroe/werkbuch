@@ -656,17 +656,19 @@ it('takes a commit a run reports that is the head it started on as no commit (WE
     $finish($this, $task, ['commit' => $a]);
     $thread = AgentThread::query()->sole();
 
-    // a correction while CI waits: green comes while it runs, it reports the head it started on; no review judged the
-    // head, so CI and review look at it
+    // a correction while CI waits: green comes while it runs, the agent puts the item back on review (nothing to change)
+    // and reports the head it started on: CI and review look at it (Agenten 7.1)
     StartCorrection::run($this->system, $thread, 'comments', 'Rename it.');
     $correction = $claim($this);
     $ci($this, $a, 'success');
+    UpdateWorkItem::run(actor($this->kira), $item->fresh(), ['state_id' => $this->states['Pending']]);
     expect($heads('review'))->toBe([]);
     $finish($this, $correction, ['commit' => $a]);
     expect($thread->fresh()->only(['status', 'pushed_sha']))->toBe(['status' => 'open', 'pushed_sha' => null])
         ->and($heads('review'))->toBe([$a])->and($item->fresh()->state_id)->toBe($this->states['Pending']);
 
-    // the review asks for changes: a correction of the head it judged that reports it again pauses (`no_change`)
+    // the review asks for changes: a correction of the head it judged that reports it again and leaves the item off
+    // review pauses (`no_change`)
     $finish($this, $claim($this), ['verdict' => 'changes', 'text' => 'Verdict: changes. Rename it.']);
     $finish($this, $claim($this), ['commit' => $a]);
     expect($thread->fresh()->only(['status', 'pause_reason', 'pushed_sha']))->toBe(['status' => 'paused', 'pause_reason' => 'no_change', 'pushed_sha' => null])
@@ -676,6 +678,58 @@ it('takes a commit a run reports that is the head it started on as no commit (WE
     $this->travel(6)->minutes();
     SweepAgentThreads::run($this->system);
     expect(Comment::query()->where('work_item_id', $item->id)->get()->contains(fn (Comment $comment) => str_contains($comment->body_text, 'not pushed')))->toBeFalse();
+});
+
+it('reviews and merges only while the item stands on review with the bot, and looks again when it comes back (Agenten 7.1)', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    $move = fn (string $state) => UpdateWorkItem::run(actor($this->mara), $item->fresh(), ['state_id' => $this->states[$state]]);
+
+    // a person pulls the item off review: green CI starts no review; back on review, werkbuch looks again
+    $move('In Progress');
+    $ci($this, $a, 'success');
+    expect($heads('review'))->toBe([]);
+    $move('Pending');
+    expect($heads('review'))->toBe([$a]);
+
+    // pulled off while the review runs: its approve merges nothing; back on review, the approve of the head merges
+    $review = $claim($this);
+    $move('In Progress');
+    $finish($this, $review, ['verdict' => 'approve', 'text' => 'Verdict: approve']);
+    expect($this->github->merges)->toBe([])->and(AgentThread::query()->sole()->review_verdict)->toBe('approve');
+    $move('Pending');
+    expect($this->github->merges)->toHaveCount(1)->and(AgentThread::query()->sole()->status)->toBe(AgentThread::MERGED)
+        ->and($heads('review'))->toBe([$a]);
+});
+
+it('merges nothing while a person has taken the item, and goes on once it is given back (Agenten 7.1)', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    $ci($this, $a, 'success');
+
+    // the person takes the item while the review runs: the approve merges nothing, nor does a move back to review
+    $review = $claim($this);
+    $assign($this, $item->fresh(), $this->mara);
+    $finish($this, $review, ['verdict' => 'approve', 'text' => 'Verdict: approve']);
+    UpdateWorkItem::run(actor($this->mara), $item->fresh(), ['state_id' => $this->states['Pending']]);
+    expect($this->github->merges)->toBe([])->and(ApproveAndMerge::run($this->system, AgentThread::query()->sole()))->toBeFalse();
+
+    // given back, the agent wakes; it puts the item on review without a new commit: the head is reviewed again, merged
+    $assign($this, $item->fresh(), $this->kira);
+    $correction = $claim($this);
+    UpdateWorkItem::run(actor($this->kira), $item->fresh(), ['state_id' => $this->states['Pending']]);
+    $finish($this, $correction, ['summary' => 'Nothing to change.']);
+    expect($heads('review'))->toBe([$a, $a]);
+    $finish($this, $claim($this), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
+    expect($this->github->merges)->toHaveCount(1)->and(AgentThread::query()->sole()->status)->toBe(AgentThread::MERGED);
 });
 
 it('pauses a run that reports the head it started on when no review judged it and its CI is red', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
@@ -717,7 +771,7 @@ it('asks GitHub again for the workflow runs of a head when a suite of GitHub Act
     expect(count($this->github->checkRunCalls))->toBe($calls + 1);
 });
 
-it('reviews the same head again when a correction only set the proof of the item', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
+it('reviews the same head again when the item comes back to review after findings without a new commit', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
     $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
     $property = Property::factory()->create(['key' => 'resolution_proof', 'field_type' => 'rich_text', 'label' => 'Proof']);
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
@@ -733,11 +787,15 @@ it('reviews the same head again when a correction only set the proof of the item
 
     $correction = $claim($this);
     expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction');
-    UpdateWorkItem::run(actor($this->kira), $item->fresh(), ['values' => ['resolution_proof' => 'Better proof']]);
+    UpdateWorkItem::run(actor($this->kira), $item->fresh(), ['values' => ['resolution_proof' => 'Better proof'], 'state_id' => $this->states['Pending']]);
     $finish($this, $correction, ['summary' => 'Proof set.']);
 
     expect(AgentThread::query()->sole()->pause_reason)->toBeNull()
         ->and($heads('review'))->toBe([$b, $b]);
+
+    // findings again on the same head: a correction again, the brake counts it
+    $finish($this, $claim($this), ['verdict' => 'changes', 'text' => 'Verdict: changes. Still thin.']);
+    expect($heads('correction'))->toBe([$b, $b])->and(AgentThread::query()->sole()->corrections)->toBe(2);
 });
 
 it('marks an epic ready again when the correction after giving up on it has nothing to push (WEBU-70)', function () use ($claim, $finish, $assign, $pr) {
@@ -779,6 +837,7 @@ it('goes on with the next child after a conflict at the epic that ran while a ch
     // the task of the first child runs; the PR of the epic gets a conflict with the base meanwhile
     $task = $claim($this);
     $pr($this, 'opened', $a);
+    $epic->forceFill(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])->save();
     expect(StartConflict::run($this->system, $thread->fresh(), $a))->not->toBeNull();
 
     // the task ends while the conflict waits: nothing starts yet

@@ -84,8 +84,9 @@ final class StartCorrection
                 return null;
             }
 
+            // a correction a move back to `review` superseded counts no more (HandleCheckResult::recheck)
             if ($headSha !== null && AgentRun::query()->where('thread_id', $locked->id)->wokeBy('pull_request', ...self::SOURCES)->where('head_sha', $headSha)
-                ->whereNot('status', RunStatus::Canceled->value)->exists()) {
+                ->whereNot('status', RunStatus::Canceled->value)->get()->contains(fn (AgentRun $run) => ! ($run->context['superseded'] ?? false))) {
                 return null;
             }
 

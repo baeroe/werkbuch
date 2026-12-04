@@ -46,7 +46,9 @@ Done comes only after the merge: done sets the resolution, closes a parent epic 
 
 A **conflict** with the base branch goes before CI and review: werkbuch checks the open pull requests of agents after every push to their base and before every merge, and starts a **conflict** run. The agent merges the base into the branch (no rebase, no force push), resolves the conflicts, runs the affected tests and pushes.
 
-While a run that changes code is waiting or running, CI and review decide nothing; their findings wait at the strand. If the run ends without a new commit, waiting findings become a correction, otherwise the strand pauses (no change), unless a correction only set the proof of the item (`resolution_proof`): then the same head commit is reviewed again. With a new commit they are void.
+While a run that changes code is waiting or running, CI and review decide nothing; their findings wait at the strand. If the run ends without a new commit, waiting findings become a correction, otherwise the strand pauses (no change), unless the item stands in **In review** again (the agent or a person moved it back, say because the findings needed no change of the code): then the same head commit is reviewed again, and new findings make another correction that the brake counts. With a new commit they are void.
+
+CI, review and merge go on only while the item stands in **In review** and is assigned to the bot of the strand. Move it to another state or take it yourself, and werkbuch merges nothing, also with an approval already there; move it back to **In review** and werkbuch looks at the pull request again (conflict, CI, verdict) and merges once everything fits.
 
 ## Kinds of runs
 

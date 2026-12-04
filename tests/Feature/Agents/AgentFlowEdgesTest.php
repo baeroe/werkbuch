@@ -78,7 +78,7 @@ beforeEach(function () {
 /** A strand of Kira at a new item (or the item given) with these attributes. */
 $strand = fn (array $attributes = [], ?WorkItem $item = null) => AgentThread::factory()->create([
     'bot_id' => test()->kira->id, 'project_id' => test()->project->id,
-    'work_item_id' => ($item ?? WorkItem::factory()->for(test()->project)->create(['state_id' => test()->states['Todo'], 'assignee_id' => test()->kira->id]))->id,
+    'work_item_id' => ($item ?? WorkItem::factory()->for(test()->project)->create(['state_id' => test()->states['Pending'], 'assignee_id' => test()->kira->id]))->id,
     ...$attributes,
 ]);
 
@@ -133,6 +133,7 @@ it('works the children of an epic without a repo one by one and then the epic', 
 it('says why a run failed and sets the item back, a light run only comments', function () use ($strand, $ended) {
     $thread = $strand();
     $item = WorkItem::query()->find($thread->work_item_id);
+    $item->forceFill(['state_id' => $this->states['In Progress']])->save();
 
     expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::TimedOut)))->toBe('failed')
         ->and($item->fresh()->state_id)->toBe($this->states['Todo'])
@@ -249,6 +250,11 @@ it('reviews with the review agent of the project and falls back to the bot of th
     $settings = AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'review_bot_id' => $rita->id]);
     $pr = ['repository_github_id' => 700_000_001, 'repository' => 'feldwerk/website', 'number' => 3, 'head_sha' => str_repeat('a', 40), 'base_branch' => 'main'];
     $thread = $strand();
+
+    // the item off review (a person pulled it away just now): no review (Agenten 7.1)
+    WorkItem::query()->whereKey($thread->work_item_id)->update(['state_id' => $this->states['In Progress']]);
+    expect(StartReview::run($this->system, $this->project, $pr, $thread, null))->toBeNull();
+    WorkItem::query()->whereKey($thread->work_item_id)->update(['state_id' => $this->states['Pending']]);
 
     $first = StartReview::run($this->system, $this->project, $pr, $thread, null);
     expect($first->bot_id)->toBe($rita->id)
@@ -420,7 +426,7 @@ it('lets the CI of an old head or a draft of an agent pass', function () use ($s
 it('asks for no conflict of an epic on its own branch before its end, but of an epic of rule A', function () use ($strand) {
     $github = FakeGitHub::connected();
     FakeGitHub::link($this->project);
-    $epic = WorkItem::factory()->for($this->project)->epic()->create();
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id]);
     WorkItem::factory()->for($this->project)->childOf($epic)->create();
     $github->pulls[12] = ['mergeable' => true];
 
@@ -488,6 +494,16 @@ it('merges at the commit decided on and handles what GitHub answers', function (
     $github->refuse = ['/repos/*/*/pulls/12/merge' => 502];
     $thread = $make();
     expect(fn () => MergeThread::run($this->system, $thread->id, $sha))->toThrow(GitHubUnavailable::class);
+
+    // a person took the item or moved it off review after the decision: held under the locks, the decision is void
+    // (Agenten 7.1)
+    $github->refuse = [];
+    $thread = $make();
+    WorkItem::query()->whereKey($thread->work_item_id)->update(['state_id' => $this->states['In Progress']]);
+    $taken = $make();
+    WorkItem::query()->whereKey($taken->work_item_id)->update(['assignee_id' => User::factory()->create()->id]);
+    expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('held')->and($thread->fresh()->merge_sha)->toBeNull()
+        ->and(MergeThread::run($this->system, $taken->id, $sha))->toBe('held')->and($github->merges)->toBe([]);
 
     // a branch GitHub does not delete after the merge is reported
     $github->refuse = ['/repos/*/*/git/refs/heads/*' => 422];
