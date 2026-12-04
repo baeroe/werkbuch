@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work goes on (AdvanceEpic, WEBU-71); a strand whose task ended two minutes ago without a PR never got one (a comment and
- * „Korrektur“), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
+ * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work goes on (AdvanceEpic, WEBU-71); a strand whose run ended two minutes ago with commits but without a PR never got one
+ * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose workflow runs or
  * commit statuses still waited when GitHub was last asked (A608). Looks back a day at most, the oldest first. Answers how
  * many it handled.
@@ -47,7 +47,7 @@ final class SweepAgentThreads
 
         foreach (AgentThread::query()->where('status', AgentThread::OPEN)->whereNull('pr_number')->where('awaiting_pr_since', '<=', $settled)
             ->orderBy('awaiting_pr_since')->orderBy('id')->limit(200)->get() as $thread) {
-            $count += self::noPr($thread);
+            $count += self::noPr($actor, $thread);
         }
 
         // a run reported a commit the PR never got (committed, not pushed, A610)
@@ -140,10 +140,10 @@ final class SweepAgentThreads
         }, 3);
     }
 
-    /** A strand without a PR two minutes after its task: a comment and „Korrektur“; read again under its lock. */
-    public static function noPr(AgentThread $thread): int
+    /** A strand without a PR two minutes after its run reported commits (spec Agenten 7.2): `unfinished`; read again under its lock. */
+    public static function noPr(Actor $actor, AgentThread $thread): int
     {
-        return DB::transaction(function () use ($thread): int {
+        return DB::transaction(function () use ($actor, $thread): int {
             $item = WorkItem::query()->findOrFail($thread->work_item_id);
             ItemLock::take($item);
             $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
@@ -152,9 +152,7 @@ final class SweepAgentThreads
             }
 
             $locked->forceFill(['awaiting_pr_since' => null])->save();
-            $bot = User::query()->findOrFail($locked->bot_id);
-            AgentFlow::comment($bot, $item, __('agents.comment.no_pr', [], AgentFlow::locale()));
-            AgentFlow::move($bot, $item, AgentStep::Correction);
+            HandleRunResult::unfinished($actor, $locked, $item, 'no_pr');
 
             return 1;
         }, 3);

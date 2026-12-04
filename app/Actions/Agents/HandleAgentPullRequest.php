@@ -84,6 +84,7 @@ final class HandleAgentPullRequest
             }
 
             $moved = $locked->head_sha !== $head['sha'];
+            $awaited = $locked->awaiting_pr_since !== null;
             $readied = $locked->pr_draft && ! $draft;
             $locked->forceFill([
                 'pr_number' => $number, 'repository_github_id' => $repositoryId, 'head_sha' => $head['sha'], 'pr_draft' => $draft,
@@ -95,8 +96,10 @@ final class HandleAgentPullRequest
                 CancelRun::stop($actor, $stale);
             }
 
-            // the end of a run that changes code moves the item itself (A593): a push of it in between moves nothing
-            if (! $draft && $locked->status === AgentThread::OPEN && ! $item->type->is_epic && ! AgentFlow::coding($locked)) {
+            // the PR a session that ended with commits left awaited: the agent only forgot `review` when the item is still
+            // on `working` or `ready` (spec Agenten 7.2); a push while a run is at work moves nothing (A593)
+            if ($awaited && ! $draft && $locked->status === AgentThread::OPEN && ! $item->type->is_epic && ! AgentFlow::coding($locked)
+                && in_array($item->state_id, [$item->project->workflow?->agentState(AgentStep::Working), $item->project->workflow?->agentState(AgentStep::Ready)], true)) {
                 AgentFlow::move(User::query()->findOrFail($locked->bot_id), $item, AgentStep::Review);
             }
 

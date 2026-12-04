@@ -78,7 +78,10 @@ it('tells the cause of the run in one line', function (string $type, array $caus
     'conflict' => ['conflict', [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 has conflicts with its base branch `main`: merge the base into your branch (no rebase), resolve them and push.'],
     'comments' => ['correction', [['kind' => 'pull_request', 'reason' => 'comments', 'pr_number' => null, 'head_sha' => null]], 'Comments of people at the ticket of the pull request #7.'],
     'other reason' => ['correction', [['kind' => 'pull_request', 'reason' => 'guard', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 needs you (`guard`).'],
-    'other kind' => ['task', [['kind' => 'unblocked']], 'werkbuch woke you (`unblocked`).'],
+    'other kind' => ['task', [['kind' => 'epic']], 'werkbuch woke you (`epic`).'],
+    'unblocked' => ['task', [['kind' => 'unblocked', 'keys' => ['WEBU-3', 'WEBU-4']]], 'What your ticket waited for is done (WEBU-3, WEBU-4): go on.'],
+    'unfinished without a PR' => ['task', [['kind' => 'unfinished', 'reason' => 'no_pr']], 'Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.'],
+    'unfinished' => ['task', [['kind' => 'unfinished', 'reason' => 'open']], 'Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).'],
     'the same twice' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null], ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null]], 'CI is red at the pull request #7.'],
 ]);
 

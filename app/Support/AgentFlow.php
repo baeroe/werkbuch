@@ -169,9 +169,10 @@ final class AgentFlow
 
     /**
      * Moves an item to the state of a step as the agent, with the check of the transition (spec 7.2): an item already
-     * there, archived or closed stays; a move the workflow refuses leaves the state and says so in a comment.
+     * there, archived or closed stays (a completed one goes back only with `$reopen`, Agenten 7.2); a move the workflow
+     * refuses leaves the state and says so in a comment.
      */
-    public static function move(User $bot, WorkItem $item, AgentStep $step): void
+    public static function move(User $bot, WorkItem $item, AgentStep $step, bool $reopen = false): void
     {
         $locked = ItemLock::take($item);
         $workflow = Workflow::query()->with('states')->find($locked->project->workflow_id);
@@ -180,7 +181,7 @@ final class AgentFlow
         // a canceled item stays canceled, also when its PR is merged after all (a person decided, A595)
         $category = $locked->state->category;
         if ($state === null || $locked->archived_at !== null || $locked->state_id === $state || $category === StateCategory::Canceled
-            || ($step !== AgentStep::Merged && $category->isClosed())
+            || ($step !== AgentStep::Merged && ! $reopen && $category->isClosed())
             // the open release ticket closes with its release, not with a PR at it (A816)
             || ($step === AgentStep::Merged && ProjectRepository::isOpenRelease($locked->id))) {
             return;

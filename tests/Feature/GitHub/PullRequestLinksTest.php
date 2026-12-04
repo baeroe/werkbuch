@@ -217,10 +217,11 @@ it('leaves a check suite to the flow', function () {
 
 it('links a PR of an agent with its strand and leaves what it sets off to the flow', function () use ($item, $deliver, $stateOf) {
     $a = $item($this, 'Todo');
-    $b = $item($this, 'Todo');
+    $b = $item($this, 'In Progress');
     $c = $item($this, 'Todo');
     $strand = ['project_id' => $this->project->id, 'repository_github_id' => 700_000_001];
-    $thread = AgentThread::factory()->create([...$strand, 'work_item_id' => $b->id, 'branch' => "agent/WEBU-{$b->number}-thing"]);
+    // the session of the agent ended with commits, werkbuch awaits the PR (spec Agenten 7.2)
+    $thread = AgentThread::factory()->create([...$strand, 'work_item_id' => $b->id, 'branch' => "agent/WEBU-{$b->number}-thing", 'awaiting_pr_since' => now()]);
     // by its number before a branch, and only open or paused strands of the repo of the PR
     $numbered = AgentThread::factory()->create([...$strand, 'work_item_id' => $b->id, 'branch' => 'agent/other', 'pr_number' => 19, 'status' => AgentThread::PAUSED]);
     AgentThread::factory()->create([...$strand, 'work_item_id' => $c->id, 'branch' => 'agent/closed', 'status' => AgentThread::MERGED]);
@@ -229,7 +230,8 @@ it('links a PR of an agent with its strand and leaves what it sets off to the fl
     expect($deliver($this, 'opened', 18, ['author' => 'feldwerk-werkbuch[bot]', 'body' => "Fixes WEBU-{$a->number}"]))->toBe('agent')
         ->and($deliver($this, 'opened', 19, ['body' => "Fixes WEBU-{$b->number}", 'head' => ['ref' => "agent/WEBU-{$b->number}-thing", 'sha' => str_repeat('d', 40)]]))->toBe('agent')
         ->and($deliver($this, 'opened', 20, ['body' => "Fixes WEBU-{$b->number}", 'head' => ['ref' => "agent/WEBU-{$b->number}-thing", 'sha' => str_repeat('d', 40)]]))->toBe('agent')
-        // the link moves nothing; the flow puts the item of the strand to „In Review“ (HandleAgentPullRequest, WEBU-26)
+        // the link moves nothing; the flow puts the item of the strand whose PR it awaited from `working` to „In Review“
+        // (HandleAgentPullRequest, spec Agenten 7.2: the agent only forgot it)
         ->and([$stateOf($this, $a), $stateOf($this, $b)])->toBe(['Todo', 'Pending'])
         ->and(WorkItemLink::query()->where('number', 19)->value('thread_id'))->toBe($numbered->id)
         ->and(WorkItemLink::query()->where('number', 20)->value('thread_id'))->toBe($thread->id)

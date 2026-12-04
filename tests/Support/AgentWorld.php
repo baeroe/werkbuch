@@ -5,13 +5,17 @@ namespace Tests\Support;
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\Agents\StartTask;
+use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Agents\Protocol;
+use App\Domain\Workflow\AgentStep;
 use App\Models\AgentConfig;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\Runner;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -84,6 +88,37 @@ final class AgentWorld
         }
 
         return $thread;
+    }
+
+    /**
+     * The agent sets the state of an item in its session, as through the token of its run (spec Agenten 7.1): the event
+     * names the run. The run as claimed (the array of the protocol), as a model or by its ID.
+     *
+     * @param  array<string, mixed>|AgentRun|string  $run
+     */
+    public static function sets(array|AgentRun|string $run, WorkItem $item, string $stateId): void
+    {
+        $run = $run instanceof AgentRun ? $run : AgentRun::query()->findOrFail(is_array($run) ? $run['id'] : $run);
+        $token = PersonalAccessToken::query()->where('agent_run_id', $run->id)->latest('id')->first();
+        UpdateWorkItem::run(new Actor($run->bot, Actor::VIA_API, token: $token), $item->fresh() ?? $item, ['state_id' => $stateId]);
+    }
+
+    /**
+     * The agent begins as its contract says (spec Agenten 9.2): work with a place to write sets its ticket to `working`;
+     * werkbuch moves nothing at the start (7.1). Answers the run as claimed.
+     *
+     * @param  array<string, mixed>|null  $run
+     * @return array<string, mixed>|null
+     */
+    public static function begins(?array $run): ?array
+    {
+        $item = $run !== null && $run['type'] === 'work' && ! $run['light'] && $run['item'] !== null ? WorkItem::query()->find($run['item']['id']) : null;
+        $working = $item === null ? null : Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Working);
+        if ($item !== null && $working !== null && $item->state_id !== $working) {
+            self::sets($run, $item, $working);
+        }
+
+        return $run;
     }
 
     /** The plain text of a new token of the run. */

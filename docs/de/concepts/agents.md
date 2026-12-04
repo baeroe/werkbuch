@@ -25,8 +25,8 @@ Wo etwas fehlt, sagt das Item unter seinem Titel warum, und **Projekteinstellung
 ## Der Ablauf
 
 ```
-Bot zugewiesen ─► Umsetzen (In Arbeit)
-  └─ Pull Request offen ─► In Review
+Bot zugewiesen ─► Arbeit: Agent setzt In Arbeit
+  └─ Pull Request offen, Agent setzt In Review, Session endet
        ├─ Konflikt mit der Basis ─► Konflikt ─► Push ─► (CI …)
        ├─ CI rot ─────────────┐
        ├─ CI grün ─► Review    │
@@ -35,8 +35,8 @@ Bot zugewiesen ─► Umsetzen (In Arbeit)
        └─ Bremse (3 Korrekturen / 2 Konflikte) ─► Strang pausiert, Item an die verantwortliche Person
 ```
 
-1. **Zugewiesen:** Jemand weist dem Bot das Item zu (auch eine Vorlage, deren Assignee der Bot ist). werkbuch reiht einen Auftrag **Umsetzen** ein; sobald er startet, geht das Item auf **In Arbeit**.
-2. **Pull Request:** Der Agent arbeitet in einem Worktree auf dem Branch `agent/<KEY>-<slug>`, testet, committet, pusht und öffnet einen Pull Request mit `Fixes <KEY>`. werkbuch verknüpft ihn und setzt das Item auf **In Review**. Hat ein früherer Strang des Items den Namen schon benutzt (Pull Request geschlossen, dann neu zugewiesen), bekommt der neue Strang `-2`, `-3` …, damit der alte Worktree ihn nicht hält; von Hand angelegte oder auf dem Remote gebliebene Namen werden nicht geprüft.
+1. **Zugewiesen:** Jemand weist dem Bot das Item zu (auch eine Vorlage, deren Assignee der Bot ist). werkbuch reiht einen Auftrag **Arbeit** ein. Beim Start setzt werkbuch keinen Status: der Agent setzt das Item selbst auf **In Arbeit**.
+2. **Pull Request:** Der Agent arbeitet in einem Worktree auf dem Branch `agent/<KEY>-<slug>`, testet, committet, pusht und öffnet einen Pull Request mit `Fixes <KEY>`. werkbuch verknüpft ihn; der Agent setzt das Item auf **In Review** und beendet seine Session. Hat ein früherer Strang des Items den Namen schon benutzt (Pull Request geschlossen, dann neu zugewiesen), bekommt der neue Strang `-2`, `-3` …, damit der alte Worktree ihn nicht hält; von Hand angelegte oder auf dem Remote gebliebene Namen werden nicht geprüft.
 3. **CI:** werkbuch hört die Checks des Head-Commits. Grün heißt: Jeder Check-Run, jeder Workflow-Lauf von GitHub Actions und jeder Commit-Status dieses Commits ist fertig, und keiner ist gescheitert; rot, sobald einer scheitert, auch wenn andere noch laufen. Ein Repo ohne jeden Check gilt als grün, wenn GitHub zwei Minuten nach dem Push keinen für den Commit hat.
 4. **Review:** Bei grüner CI reviewt der Review-Agent des Projekts den Pull Request, immer mit frischer Session und ohne den Kontext der Umsetzung; ohne Review-Agent reviewt der Bot des Strangs selbst. Einmal je Head-Commit; ein neuer Push macht ein laufendes Review hinfällig.
 5. **Korrektur:** Rote CI oder Befunde im Review setzen das Item auf **Korrektur** und starten eine **Korrektur** im selben Strang, mit fortgesetzter Session (oder mit neuer Session, siehe [Bremsen](#bremsen)). werkbuch nennt die gescheiterten Checks mit Links; deren Logs liest der Agent selbst. Danach laufen CI und Review erneut.
@@ -46,9 +46,27 @@ Erledigt erst nach dem Merge: Erledigt setzt die Resolution, schließt über [Au
 
 Ein **Konflikt** mit dem Basis-Branch geht vor CI und Review: werkbuch prüft die offenen Pull Requests der Agenten nach jedem Push auf ihre Basis und vor jedem Merge und startet einen **Konflikt**-Auftrag. Der Agent mergt die Basis in den Branch (kein Rebase, kein Force-Push), löst die Konflikte, lässt die betroffenen Tests laufen und pusht.
 
-Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Review nichts; ihre Befunde warten am Strang. Endet der Auftrag ohne neuen Commit, werden wartende Befunde eine Korrektur, sonst pausiert der Strang (keine Änderung), außer das Item steht wieder auf **In Review** (der Agent oder eine Person hat es zurückgestellt, etwa weil die Befunde keine Änderung am Code brauchten): dann wird derselbe Head-Commit erneut reviewt, und neue Befunde machen eine weitere Korrektur, die die Bremse zählt. Mit neuem Commit fallen sie weg.
+Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Review nichts; ihre Befunde warten am Strang. Endet der Auftrag ohne neuen Commit, werden wartende Befunde eine Korrektur; mit neuem Commit fallen sie weg. Sonst richtet sich werkbuch nach dem Status des Items ([Wenn eine Session endet](#wenn-eine-session-endet)): auf **In Review** wird derselbe Head-Commit erneut reviewt, auch ohne neuen Commit (etwa weil die Befunde keine Änderung am Code brauchten), und neue Befunde machen eine weitere Korrektur, die die Bremse zählt.
 
 CI, Review und Merge laufen nur weiter, solange das Item auf **In Review** steht und dem Bot des Strangs zugewiesen ist. Ziehst du es auf einen anderen Status oder nimmst es dir, mergt werkbuch nichts, auch wenn die Freigabe schon da ist; ziehst du es zurück auf **In Review**, sieht werkbuch den Pull Request neu an (Konflikt, CI, Urteil) und mergt, sobald alles passt.
+
+## Wenn eine Session endet
+
+werkbuch liest keine Zeile der Antwort des Agenten. Endet eine Session an einem Item mit Strang, sieht werkbuch nach, wie das Item steht:
+
+| Das Item nach der Session | werkbuch |
+|---|---|
+| am Strang warten Kommentare oder Befunde | weckt den Agenten damit, sonst nichts |
+| gehört nicht mehr dem Bot | nichts |
+| **In Review** mit offenem Pull Request | CI und Review laufen |
+| `blocked` (meist **Pending**) | nichts; es wartet auf einen Kommentar oder seinen Blocker. Ist der letzte Blocker während der Session zugegangen, weckt werkbuch den Agenten sofort |
+| geschlossen, ohne neuen Commit und ohne offenen Pull Request | der Strang endet |
+| nur etwas gefragt, Status unverändert, kein neuer Commit | nichts, die Frage ist beantwortet |
+| ein anderer Status, den Agenten setzen dürfen ([Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) | nichts, der Agent hat es dorthin gestellt |
+| **In Arbeit** oder **Todo**, ein offener, bereiter Pull Request und ein neuer Commit | werkbuch setzt **In Review** im Namen des Bots |
+| alles andere (Commits, aber nach ein paar Minuten kein Pull Request, **In Review** ohne Pull Request, keine Änderung) | weckt den Agenten noch einmal (`unfinished`); endet auch diese Session so, geht das Item auf **Pending** und an die verantwortliche Person des Bots, mit einem Kommentar, was fehlt, und der Strang pausiert |
+
+Der Schlusstext der Session bleibt im Protokoll des Auftrags. Ein Kommentar des Bots wird er nur, wenn die Session am Item selbst keinen Kommentar schrieb und sie entweder ein Kommentar weckte oder das Item jetzt wartet (`blocked`) oder geschlossen ist. So bekommt jede Frage eine Antwort und jedes Warten einen Grund, ohne doppelte Kommentare.
 
 ## Auftragstypen
 
@@ -68,7 +86,7 @@ Was ein Auftrag darf, erzwingen die Tokens, nicht nur der Prompt; siehe [was ein
 
 ## Ohne Repo
 
-In einem Projekt ohne Repo arbeitet ein Auftrag **Umsetzen** in einem eigenen Ordner und endet mit einer Zusammenfassung als Kommentar des Bots. Das Item geht direkt auf den Schritt **Gemergt**: Es gibt keinen Pull Request, keine CI und kein Review.
+In einem Projekt ohne Repo arbeitet ein Auftrag **Arbeit** in einem eigenen Ordner. Es gibt keinen Pull Request, keine CI und kein Review: ist der Agent fertig, setzt er das Item selbst auf **Gemergt**, und der Strang endet.
 
 ## Bremsen
 
@@ -101,11 +119,11 @@ Kommentare von Bots, Bearbeitungen eines Kommentars, Kommentare von Konten, die 
 
 ## Wenn der Agent nicht weiterkommt
 
-Kann der Agent ein Item oder einen Teil davon nicht umsetzen, weil etwas fehlt (Information, Zugriff, Entscheidung), beginnt er seine Antwort mit `Outcome: blocked` und nennt, was er braucht. werkbuch schreibt das als Kommentar des Bots (die Zeile `Outcome:` ist für werkbuch und steht in keinem Kommentar, ebenso `Verdict:` eines Reviews), setzt das Item auf den optionalen Schritt `blocked` (meist **Pending**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) und gibt es der verantwortlichen Person des Bots. Der Strang pausiert: kein Review, kein Merge. Antworte in den Kommentaren und weise das Item wieder dem Bot zu; dann beginnt eine Korrektur mit den Kommentaren seit dem letzten Auftrag. Ein gepushter Teil bleibt auf dem Branch. Bei einem Kind eines Epics läuft der Strang mit dem nächsten Kind weiter; das Epic wird nicht bereit, solange ein Kind auf eine Person wartet. Ohne den Schritt `blocked` behält das Item seinen Status; Kommentar, Zuweisung und Pause bleiben.
+Braucht der Agent etwas von einer Person (Information, Zugriff, Entscheidung), legt er ein Item für sie an, weist es ihr zu und verknüpft es als Blocker mit seinem; für eine kurze Frage reicht ein Kommentar. Dann setzt er sein Item auf den Schritt `blocked` (meist **Pending**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) und beendet seine Session. werkbuch stellt seinen Schlusstext als Kommentar ein, wenn er keinen schrieb; solange das Item wartet, laufen kein Review und kein Merge. Der Agent macht weiter, wenn der Blocker zugeht oder jemand kommentiert. Bei einem Kind eines Epics läuft der Strang mit dem nächsten Kind weiter; das Epic wird nicht bereit, solange ein Kind wartet. Ohne den Schritt `blocked` gibt der Agent das Item stattdessen mit einem Kommentar der Person.
 
 ## Items ohne Code
 
-Manche Items verlangen keine Änderung am Code: eine Prüfung, eine Recherche, einen Test. Der Agent beginnt seine Antwort dann mit `Outcome: no_code` statt `Outcome: done`. Solange der Strang keinen Pull Request hat, schließt werkbuch ihn ab wie ein Item [ohne Repo](#ohne-repo): die Antwort wird ein Kommentar des Bots, das Item geht auf **Gemergt**, es wartet kein Pull Request und es läuft kein Review. Ein Kind eines Epics ist erledigt, und das Epic geht mit dem nächsten Kind weiter; ein Epic, dessen Kinder alle keinen Code brauchten, ist ohne Pull Request fertig. Mit Pull Request zählt `no_code` wie `done`. Ein Agent, der Code ändern sollte und es nicht konnte, antwortet `Outcome: blocked`, nie `no_code`.
+Manche Items verlangen keine Änderung am Code: eine Prüfung, eine Recherche, einen Test. Der Agent setzt das Item dann selbst auf **Gemergt**, mit dem Ergebnis als Kommentar oder im Nachweis. Ohne Pull Request endet der Strang; ein Kind eines Epics ist erledigt, und das Epic geht mit dem nächsten Kind weiter; ein Epic, dessen Kinder alle keinen Code brauchten, ist ohne Pull Request fertig.
 
 ## Beginnen in Todo
 

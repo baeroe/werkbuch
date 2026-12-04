@@ -88,7 +88,7 @@ $ended = fn (AgentThread $thread, string $type, RunStatus $status, array $attrib
     'status' => $status, 'finished_at' => now(), ...$attributes,
 ]);
 
-it('works an item of a project without a repo to „Gemergt“ with its summary as a comment', function () use ($ended) {
+it('ends the strand of an item of a project without a repo that the agent closed, with its summary as a comment', function () use ($ended) {
     consumers(AgentConsumer::class);
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     UpdateWorkItem::run(actor(User::factory()->admin()->create()), $item, ['assignee_id' => $this->kira->id]);
@@ -97,7 +97,9 @@ it('works an item of a project without a repo to „Gemergt“ with its summary 
         ->and(RunPrompts::for(AgentRun::query()->sole())['prompt'])->not->toContain('Work on the branch')
         ->and(RunPrompts::for(AgentRun::query()->sole())['system_prompt'])->toContain('This project has no repository');
 
+    // the agent sets Done itself (spec Agenten 7.2: without a repo no PR, no CI, no review)
     $run = AgentRun::query()->sole();
+    AgentWorld::sets($run, $item, $this->states['Done']);
     $run->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now(), 'result' => ['summary' => 'Wrote the letter.']])->save();
     expect(HandleRunResult::run($this->system, $run))->toBe('done')
         ->and($item->fresh()->state_id)->toBe($this->states['Done'])
@@ -105,14 +107,22 @@ it('works an item of a project without a repo to „Gemergt“ with its summary 
         ->and(Comment::query()->where('author_id', $this->kira->id)->sole()->body_text)->toBe('Wrote the letter.');
 
     // the full text of a newer runner wins over the summary (WEBU-89)
-    $texted = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]);
-    expect(HandleRunResult::run($this->system, $ended($texted, 'task', RunStatus::Succeeded, ['result' => ['summary' => 'Wrote…', 'text' => 'Wrote the whole letter.']])))->toBe('done')
+    $texted = $ended(AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]), 'task', RunStatus::Succeeded, ['result' => ['summary' => 'Wrote…', 'text' => 'Wrote the whole letter.']]);
+    $texted->workItem->forceFill(['assignee_id' => $this->kira->id, 'state_id' => $this->states['Done']])->save();
+    expect(HandleRunResult::run($this->system, $texted))->toBe('done')
         ->and(Comment::query()->where('work_item_id', $texted->work_item_id)->sole()->body_text)->toBe('Wrote the whole letter.');
 
-    // no summary: „Erledigt“
-    $other = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]);
-    expect(HandleRunResult::run($this->system, $ended($other, 'task', RunStatus::Succeeded)))->toBe('done')
-        ->and(Comment::query()->where('work_item_id', $other->work_item_id)->sole()->body_text)->toBe(__('agents.comment.done'));
+    // no summary: no comment; one the session wrote itself: none of werkbuch besides
+    $other = $ended(AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]), 'task', RunStatus::Succeeded);
+    $other->workItem->forceFill(['assignee_id' => $this->kira->id, 'state_id' => $this->states['Done']])->save();
+    expect(HandleRunResult::run($this->system, $other))->toBe('done')
+        ->and(Comment::query()->where('work_item_id', $other->work_item_id)->count())->toBe(0);
+    $wrote = $ended(AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]), 'task', RunStatus::Succeeded, ['result' => ['text' => 'Done, see above.']]);
+    $wrote->workItem->forceFill(['assignee_id' => $this->kira->id, 'state_id' => $this->states['Cancelled']])->save();
+    AddComment::run(actor($this->kira), $wrote->workItem, ['body' => 'The letter is in the wiki.'], $wrote->id);
+    expect(HandleRunResult::run($this->system, $wrote))->toBe('closed')
+        ->and($wrote->thread->fresh()->status)->toBe(AgentThread::CLOSED)
+        ->and(Comment::query()->where('work_item_id', $wrote->work_item_id)->sole()->body_text)->toBe('The letter is in the wiki.');
 });
 
 it('works the children of an epic without a repo one by one and then the epic', function () {
@@ -152,19 +162,55 @@ it('says why a run failed and sets the item back, a light run only comments', fu
         ->and(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded, ['thread_id' => null])))->toBe('nothing');
 });
 
-it('waits two minutes for the PR of a task, then says there is none', function () use ($strand, $ended) {
+it('waits two minutes for the PR of a run that reported a commit, then wakes the agent once and then a person', function () use ($strand, $ended) {
+    $this->kira->forceFill(['owner_id' => User::factory()->admin()->create()->id])->save();
     $thread = $strand(['repository_github_id' => 700_000_001]);
-    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('awaiting_pr');
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    $item->forceFill(['state_id' => $this->states['In Progress']])->save();
+    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded, ['result' => ['commit' => str_repeat('a', 40)]])))->toBe('awaiting_pr');
 
     expect(SweepAgentThreads::run($this->system))->toBe(0);
     $this->travel(3)->minutes();
     expect(SweepAgentThreads::run($this->system))->toBe(1)
-        ->and(WorkItem::query()->find($thread->work_item_id)->state_id)->toBe($this->states['Todo'])
+        ->and($item->fresh()->state_id)->toBe($this->states['In Progress'])
         ->and($thread->fresh()->awaiting_pr_since)->toBeNull()
-        ->and(Comment::query()->sole()->body_text)->toBe(__('agents.comment.no_pr'));
+        ->and(AgentRun::query()->wokeBy('unfinished')->sole()->causes)->toBe([['kind' => 'unfinished', 'reason' => 'no_pr']]);
+
+    // the session it woke ends without a PR again: a person gets the item, the strand waits for her
+    $woken = AgentRun::query()->wokeBy('unfinished')->sole();
+    $woken->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now(), 'result' => ['commit' => str_repeat('b', 40)]])->save();
+    expect(HandleRunResult::run($this->system, $woken))->toBe('awaiting_pr');
+    $this->travel(3)->minutes();
+    expect(SweepAgentThreads::run($this->system))->toBe(1)
+        ->and($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
+        ->and($item->fresh()->assignee_id)->toBe($this->kira->owner_id)
+        ->and(Comment::query()->where('work_item_id', $item->id)->sole()->body_text)->toContain(__('agents.comment.unfinished.no_pr'));
 
     (new SweepAgentThreadsJob)->handle();
     expect(collect(app(Schedule::class)->events())->contains(fn ($event) => $event->description === SweepAgentThreadsJob::class))->toBeTrue();
+});
+
+it('leaves an item the agent put on another state it may set, the start state too, and else wakes it once more (spec Agenten 5.3, 7.2)', function () use ($strand, $ended) {
+    $workflow = Workflow::default();
+    $workflow->forceFill(['agent_extra_states' => [$this->states['Todo']]])->save();
+    $thread = $strand();
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    foreach ([$this->states['Todo'], $workflow->initial_state_id] as $state) {
+        $item->forceFill(['state_id' => $state])->save();
+        expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('nothing');
+    }
+
+    // on `working` without anything else: once `unfinished`; with the agent switched off nothing is queued
+    $item->forceFill(['state_id' => $this->states['In Progress']])->save();
+    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
+    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('nothing');
+    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => true]);
+    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('unfinished')
+        ->and(AgentRun::query()->wokeBy('unfinished')->sole()->causes)->toBe([['kind' => 'unfinished', 'reason' => 'open']])
+        ->and(Comment::query()->count())->toBe(0);
+
+    // a run of work that lost its item does nothing
+    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded, ['work_item_id' => null])))->toBe('nothing');
 });
 
 it('counts a PR without any check as green two minutes after its head came', function () use ($strand) {
@@ -691,7 +737,7 @@ it('decides again under the lock: a strand that ended meanwhile or got its PR', 
 
     $waiting = $strand(['awaiting_pr_since' => now()->subMinutes(5)]);
     $meanwhile($waiting, ['pr_number' => 30]);
-    expect(SweepAgentThreads::noPr($waiting))->toBe(0);
+    expect(SweepAgentThreads::noPr($this->system, $waiting))->toBe(0);
 });
 
 it('takes a merge GitHub answers without its commit as refused', function () use ($strand) {

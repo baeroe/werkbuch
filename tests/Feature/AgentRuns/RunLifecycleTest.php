@@ -441,21 +441,12 @@ it('takes the token of a run with the run when a project is purged (A489)', func
         ->and(PersonalAccessToken::query()->where('tokenable_id', test()->agent->id)->exists())->toBeFalse();
 });
 
-it('keeps the outcome of a task or correction, refuses an unknown one and drops it for a review (WEBU-50)', function () use ($claimed, $finish) {
+it('passes over the outcome of an older runner, whatever it says, never a 422 (spec Agenten 11)', function () use ($claimed, $finish) {
     [$run] = $claimed();
-    $finish($run, ['status' => 'succeeded', 'outcome' => 'maybe'])->assertUnprocessable();
-    $finish($run, ['status' => 'succeeded', 'outcome' => 'blocked', 'summary' => 'x'])->assertOk();
-    expect($run->fresh()->result['outcome'])->toBe('blocked');
+    $finish($run, ['status' => 'succeeded', 'outcome' => 'maybe', 'summary' => 'x'])->assertOk();
+    expect($run->fresh()->result)->toBe(['summary' => 'x']);
 
     [$review] = $claimed('review');
     $finish($review, ['status' => 'succeeded', 'verdict' => 'approve', 'outcome' => 'blocked'])->assertOk();
-    expect($review->fresh()->result['outcome'] ?? null)->toBeNull();
-
-    // `no_code` (WEBU-94) likewise: kept for a task, dropped for a review
-    [$task] = $claimed();
-    $finish($task, ['status' => 'succeeded', 'outcome' => 'no_code', 'summary' => 'x'])->assertOk();
-    expect($task->fresh()->result['outcome'])->toBe('no_code');
-    [$other] = $claimed('review');
-    $finish($other, ['status' => 'succeeded', 'verdict' => 'approve', 'outcome' => 'no_code'])->assertOk();
-    expect($other->fresh()->result['outcome'] ?? null)->toBeNull();
+    expect($review->fresh()->result)->toBe(['verdict' => 'approve']);
 });
