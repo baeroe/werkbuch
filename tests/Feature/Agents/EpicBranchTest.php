@@ -4,6 +4,7 @@ use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\EnsureEpicBranch;
+use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Agents\RunStatus;
@@ -115,6 +116,18 @@ it('opens no epic PR without a repo link and retries a PR GitHub refused', funct
     $this->github->refuse = [];
     AdvanceEpic::run($this->system, $strand->id);
     expect($this->github->openedPulls)->toBe([]);
+});
+
+it('lets the sweep take an epic with every child merged to its PR and to review', function () {
+    $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Done']]);
+    $strand = ($this->strand)();
+    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED, 'pr_number' => 7]);
+
+    expect(SweepAgentThreads::run($this->system))->toBe(1)
+        ->and($strand->fresh()->only(['status', 'pause_reason']))->toBe(['status' => AgentThread::OPEN, 'pause_reason' => null])
+        ->and($strand->fresh()->pr_number)->not->toBeNull()
+        ->and($strand->fresh()->ready_requested_at)->not->toBeNull()
+        ->and($this->epic->fresh()->state_id)->toBe($this->states['Pending']);
 });
 
 it('takes the open PR of the branch of the epic that a person opened', function () {
