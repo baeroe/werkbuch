@@ -346,6 +346,23 @@ it('starts the long jobs that are no required check after the Pest shards', func
     }
 });
 
+/** The condition of the long jobs: on main and on pull requests against main only, not into the branch of an epic (A821). */
+$mainOnly = " && (github.event_name == 'push' || github.base_ref == 'main')";
+
+it('runs the long jobs on main and on pull requests against main only, the gate on every pull request', function () use ($mainOnly) {
+    $workflow = RepoFiles::yaml('.github/workflows/tests.yml');
+    $jobs = $workflow['jobs'];
+
+    // a child of an epic waits for the gate alone, the pull request of the epic against main runs everything (WEBU-143)
+    expect($workflow['on']['push']['branches'])->toBe(['main']);
+    foreach (['e2e', 'e2e-coverage', 'load', 'image', 'clickdummy'] as $id) {
+        expect($jobs[$id]['if'])->toEndWith($mainOnly, $id);
+    }
+    foreach (['changes', 'lint', 'pest', 'e2e-build', 'tests', 'docs', 'runner'] as $id) {
+        expect($jobs[$id]['if'] ?? '')->not->toContain('base_ref', $id);
+    }
+});
+
 it('lints without coverage', function () use ($stepUsing, $runs) {
     $lint = RepoFiles::yaml('.github/workflows/tests.yml')['jobs']['lint'];
 
@@ -368,12 +385,12 @@ $changes = function (array $paths, array $arguments = []): array {
         ->all();
 };
 
-it('runs the image and the load suite only for what concerns them, and always on main', function () use ($changes) {
+it('runs the image and the load suite only for what concerns them, and always on main', function () use ($changes, $mainOnly) {
     $jobs = RepoFiles::yaml('.github/workflows/tests.yml')['jobs'];
 
     foreach (['image' => 'image', 'load' => 'load'] as $job => $output) {
         expect($jobs[$job]['needs'])->toBe(['changes', 'pest'])
-            ->and($jobs[$job]['if'])->toBe("!cancelled() && needs.changes.outputs.{$output} == 'true'");
+            ->and($jobs[$job]['if'])->toBe("!cancelled() && needs.changes.outputs.{$output} == 'true'".$mainOnly);
     }
 
     $detect = collect($jobs['changes']['steps'])->firstWhere('id', 'paths');
@@ -406,7 +423,7 @@ it('runs the image and the load suite only for what concerns them, and always on
     }
 });
 
-it('runs the e2e suite once per Playwright project', function () use ($playwrightProjects, $stepUsing, $runs) {
+it('runs the e2e suite once per Playwright project', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
     $jobs = RepoFiles::yaml('.github/workflows/tests.yml')['jobs'];
     $e2e = $jobs['e2e'];
 
@@ -414,7 +431,7 @@ it('runs the e2e suite once per Playwright project', function () use ($playwrigh
         ->and($e2e['strategy']['fail-fast'])->toBeFalse()
         ->and($e2e['timeout-minutes'])->toBeLessThanOrEqual(60)
         ->and($e2e['needs'])->toBe(['e2e-build', 'pest'])
-        ->and($e2e['if'])->toBe("!cancelled() && needs.e2e-build.result == 'success'")
+        ->and($e2e['if'])->toBe("!cancelled() && needs.e2e-build.result == 'success'".$mainOnly)
         ->and($e2e['env']['E2E_PROJECT'])->toBe('${{ matrix.project }}');
 
     // the build of the job e2e-build, never one of its own
@@ -454,12 +471,12 @@ it('uploads one remapped coverage file per project', function () use ($stepUsing
     expect($stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-results-${{ matrix.project }}'])['if'])->toBe('failure()');
 });
 
-it('merges the coverage of every project by name with the gate', function () use ($playwrightProjects, $stepUsing, $runs) {
+it('merges the coverage of every project by name with the gate', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
     $merge = RepoFiles::yaml('.github/workflows/tests.yml')['jobs']['e2e-coverage'];
 
     // needs.e2e-build is only readable for a job that needs it
     expect($merge['needs'])->toEqualCanonicalizing(['e2e-build', 'e2e'])
-        ->and($merge['if'])->toBe("!cancelled() && needs.e2e-build.result == 'success'");
+        ->and($merge['if'])->toBe("!cancelled() && needs.e2e-build.result == 'success'".$mainOnly);
 
     expect($stepUsing($merge, 'actions/download-artifact', ['name' => 'unit-coverage'])['with']['path'])->toBe('coverage/unit');
     expect($stepUsing($merge, 'actions/download-artifact', ['pattern' => 'e2e-coverage-*'])['with'])
