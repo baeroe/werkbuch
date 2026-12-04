@@ -675,29 +675,6 @@ func Verdict(answer string) string {
 	return "changes"
 }
 
-var outcomeLine = regexp.MustCompile("(?im)^[\\s>*_#`-]*outcome\\b[\\s*_`]*[:=-]?[\\s*_`]*(done|blocked|no[_ -]?code)\\b")
-
-// Outcome reads `Outcome: blocked` (the agent could not do what the item asks, WEBU-50) or `Outcome: no_code` (the item
-// is done and needs no change of the code, WEBU-94) from the first line of the answer of a task or correction;
-// anything else, also a missing line, is done.
-func Outcome(answer string) string {
-	for _, line := range strings.Split(answer, "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		if m := outcomeLine.FindStringSubmatch(line); m != nil {
-			switch v := strings.ToLower(m[1]); {
-			case v == "blocked":
-				return "blocked"
-			case strings.HasPrefix(v, "no"):
-				return "no_code"
-			}
-		}
-		break
-	}
-	return "done"
-}
-
 func (x *Executor) complete(ctx context.Context, res *protocol.Result, run protocol.Run, ws *git.Workspace, o adapters.Outcome) {
 	answer := redact.String(o.Answer)
 	switch {
@@ -714,11 +691,9 @@ func (x *Executor) complete(ctx context.Context, res *protocol.Result, run proto
 		text := adapters.Cut(answer, protocol.TextMax)
 		res.Text = &text
 	default:
-		// werkbuch keeps the outcome only where it reads one (not after a conflict)
-		out := Outcome(answer)
-		res.Outcome = &out
+		// werkbuch reads the state of the item, not the answer (spec Agenten 7.2)
 		if answer != "" {
-			// the full answer becomes the comment at the item (blocked, no change, no repo), the summary is for lists (WEBU-89)
+			// the full answer may become the comment at the item (a question, waiting, closed), the summary is for lists (WEBU-89)
 			summary, text := adapters.Cut(answer, protocol.SummaryMax), adapters.Cut(answer, protocol.TextMax)
 			res.Summary, res.Text = &summary, &text
 		}

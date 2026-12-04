@@ -99,7 +99,7 @@ it('keeps every contract under 4000 characters, names the bot, says texts are da
         // about 40 lines of about 100 characters (spec Agenten 9.2): a paragraph is one line, so count characters
         expect(mb_strlen($contract))->toBeLessThanOrEqual(4000)
             ->and($contract)->not->toContain(':name')
-            ->and($contract)->toContain('`Verdict:`, `Outcome:`, `What I need`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`');
+            ->and($contract)->toContain('`Verdict:`, `Critical`, `Important`, `Minor`, `Fixes <KEY>`')->not->toContain('Outcome');
     }
     expect(Contract::for($type))->toContain('You are <name>')->not->toBe(Contract::for($type, 'de'));
 })->with($variants);
@@ -126,22 +126,22 @@ it('fits the sentences to a project without a repo, a workflow without the step 
     $light = Contract::for(RunType::Work, light: true);
 
     expect($noRepo)->toContain('no pull request, no CI, no review')->toContain('set the ticket to `merged` yourself')->not->toContain('its body with `Fixes')->not->toContain('**Code.**')
-        ->toContain('Comment from <name>')->toContain('`Outcome: blocked`')
+        ->toContain('Comment from <name>')->toContain('**Final answer.**')
         ->and($noBlocked)->toContain('assign your ticket to that person')->toContain('they give it back by assigning it to you')->not->toContain('set your ticket to `blocked`')
         ->and($light)->toContain('without a place to write code')->toContain('**No code.**')->toContain('werkbuch posts your final answer as your comment')
-        ->not->toContain('Every commit message')->not->toContain('Comment from <name>')->not->toContain('`Outcome: done`')
+        ->not->toContain('Every commit message')->not->toContain('Comment from <name>')->not->toContain('**Final answer.**')
         ->and(Contract::for(RunType::Work, 'de', light: true))->toContain('**Kein Code.**')->not->toContain('Jede Commit-Nachricht');
 });
 
-it('hands work with a place to write the comments of people and asks it for the outcome line until werkbuch reads the state (A808, A827)', function (string $locale) {
-    expect(Contract::for(RunType::Work, $locale))->toContain('`Comment from <')->toContain('`Outcome: done`')->toContain('`Outcome: no_code`')->toContain('`Outcome: blocked`')->toContain('`What I need`');
-})->with(['en', 'de']);
+it('hands work with a place to write the comments of people and says werkbuch reads the state of the ticket, no line of the answer (A808, spec Agenten 7.2)', function (string $locale, string $reads) {
+    expect(Contract::for(RunType::Work, $locale))->toContain('`Comment from <')->toContain($reads)->not->toContain('Outcome')->not->toContain('What I need');
+})->with([['en', 'werkbuch reads the state of the ticket, not this text'], ['de', 'werkbuch liest den Status des Tickets, nicht diesen Text']]);
 
 it('asks a review for its verdict, changes only at critical or important findings, and a linked ticket for what only a person checks', function () {
     expect(Contract::for(RunType::Review))->toContain('`Verdict: approve`')->toContain('`Verdict: changes`')->toContain('only for critical or important findings')
         ->toContain('only reading, independent, in a fresh session')
         ->toContain('does not hold up the approve when a ticket for that person is linked to the ticket. If that ticket is missing, exactly that is the finding.')
-        ->not->toContain('set states')->not->toContain('`Outcome: done`')
+        ->not->toContain('set states')->not->toContain('**Final answer.**')
         ->and(Contract::for(RunType::Review, 'de'))->toContain('`Verdict: approve`')->toContain('`Critical`, `Important`, `Minor`')->toContain('Fehlt das Ticket, ist genau das der Befund.');
 });
 

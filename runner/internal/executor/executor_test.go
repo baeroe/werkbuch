@@ -634,25 +634,6 @@ func TestAFailedSetupEndsTheRunWithItsMessage(t *testing.T) {
 	}
 }
 
-func TestOutcome(t *testing.T) {
-	for answer, want := range map[string]string{
-		"Outcome: blocked\n\nWhat I need": "blocked",
-		"**Outcome:** Blocked":            "blocked",
-		"Outcome: done":                   "done",
-		"Outcome: no_code\n\nChecked.":    "no_code",
-		"**Outcome:** `no_code`":          "no_code",
-		"> outcome: No-Code":              "no_code",
-		"Summary\nOutcome: no_code":       "done",
-		"no line at all":                  "done",
-		"Summary\nOutcome: blocked":       "done",
-		"\n\nOutcome: blocked":            "blocked",
-	} {
-		if got := Outcome(answer); got != want {
-			t.Errorf("Outcome(%q) = %s, want %s", answer, got, want)
-		}
-	}
-}
-
 func TestTheRunEndsWithTheFirstResult(t *testing.T) {
 	w := newWorld(t)
 	envFile := filepath.Join(t.TempDir(), "env")

@@ -116,6 +116,12 @@ final class RunPrompts
             ['assigned', null] => $t('The ticket is yours and ready to start.', 'Das Ticket gehört dir und ist bereit zum Start.'),
             ['comment', null] => $t('A person wrote you a comment.', 'Eine Person hat dir einen Kommentar geschrieben.'),
             ['retry', null] => $t('A person started the last run again.', 'Eine Person hat den letzten Auftrag neu gestartet.'),
+            ['unblocked', null] => $t('What your ticket waited for is done ('.implode(', ', (array) ($cause['keys'] ?? [])).'): go on.', 'Worauf dein Ticket wartete, ist erledigt ('.implode(', ', (array) ($cause['keys'] ?? [])).'): mach weiter.'),
+            // what is missing after a session that ended unclear (spec Agenten 7.2, 9.4)
+            ['unfinished', 'no_pr'] => $t('Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.',
+                'Deine letzte Session endete ohne Pull Request, obwohl sie Commits hinterließ: öffne ihn oder sag am Ticket, warum es keinen gibt.'),
+            ['unfinished', 'open'] => $t('Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).',
+                'Deine letzte Session endete ohne einen Status, der sagt, wie es mit dem Ticket weitergeht: bring die Arbeit zu Ende und setz den Status (`review` mit Pull Request, `blocked`, `merged` oder einen anderen Status, den du setzen darfst).'),
             ['pull_request', 'ci'] => $t("CI is red at the pull request {$pr}{$at}.", "Die CI ist rot am Pull Request {$pr}{$at}."),
             ['pull_request', 'review'] => $t("Review findings on the pull request {$pr}{$at}.", "Review-Befunde zum Pull Request {$pr}{$at}."),
             ['pull_request', 'conflict'] => $t("The pull request {$pr} has conflicts with its base branch `{$run->thread?->base_branch}`: merge the base into your branch (no rebase), resolve them and push.",

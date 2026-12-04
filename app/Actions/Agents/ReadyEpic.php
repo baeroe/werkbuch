@@ -8,6 +8,7 @@ use App\Jobs\MarkPullRequestReady;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -76,7 +77,7 @@ final class ReadyEpic
         return $outcome;
     }
 
-    /** Whether the children of an epic on its own branch merged and none of them with a PR (all `Outcome: no_code`). */
+    /** Whether the children of an epic on its own branch merged and none of them with a PR (all needed no code). */
     public static function withoutCode(AgentThread $thread): bool
     {
         $merged = AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::MERGED);
@@ -109,14 +110,11 @@ final class ReadyEpic
 
         $did = AgentRun::query()->where('thread_id', $thread->id)->wokeBy('assigned')->where('status', 'succeeded')->pluck('work_item_id')->all();
 
-        // a child whose last run said `Outcome: blocked` waits for a person (WEBU-50) and keeps the epic from being ready,
-        // with or without the step blocked at the workflow; closed by a person, it no longer waits
-        $last = [];
-        foreach (AgentRun::query()->where('thread_id', $thread->id)->coding()->whereNot(fn ($query) => $query->wokeBy('pull_request', 'conflict'))->where('status', 'succeeded')->orderBy('id')->get(['work_item_id', 'result']) as $run) {
-            $last[$run->work_item_id] = ($run->result['outcome'] ?? null) === 'blocked';
-        }
-        $waiting = array_keys(array_filter($last));
-        if ($waiting !== [] && WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at')->whereIn('id', $waiting)
+        // a child the agent did that waits for a person (on `blocked`, or given to someone, spec Agenten 7.2) keeps the
+        // epic from being ready; closed, it no longer waits
+        $blocked = Workflow::query()->find($epic->project->workflow_id)?->agentState(AgentStep::Blocked);
+        if (WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at')->whereIn('id', $did)
+            ->where(fn ($waits) => $waits->where('state_id', $blocked)->orWhere(fn ($other) => $other->whereNot('assignee_id', $thread->bot_id)->orWhereNull('assignee_id')))
             ->whereHas('state', fn ($query) => $query->whereNotIn('category', [StateCategory::Completed->value, StateCategory::Canceled->value]))->exists()) {
             return false;
         }

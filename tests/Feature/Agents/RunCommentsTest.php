@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->mara = User::factory()->create(['name' => 'Mara']);
     $this->project = Project::factory()->identifier('WEB')->member($this->mara, ProjectRole::Member)->create();
     $workflow = Workflow::default();
-    $states = $workflow->states->pluck('id', 'name');
+    $states = $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
         'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'],
     ]])->save();
@@ -48,13 +48,14 @@ it('names the run whose answer a comment of the bot is', function () use ($ended
         ->and(eventsOf(EventType::CommentCreated, $this->item)->sole()->meta['run_id'])->toBe($run->id);
 });
 
-it('names the run that failed, and the run whose summary ends an item without a repo', function () use ($ended) {
+it('names the run that failed, and the run whose summary ends an item without a repo the agent closed', function () use ($ended) {
     $failed = $ended('task', RunStatus::TimedOut);
     expect(HandleRunResult::run($this->system, $failed))->toBe('failed')
         ->and(Comment::query()->latest('id')->firstOrFail()->run_id)->toBe($failed->id);
 
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $this->item->id]);
     $done = $ended('task', RunStatus::Succeeded, ['thread_id' => $thread->id, 'result' => ['summary' => 'Wrote the letter.']]);
+    $this->item->forceFill(['state_id' => $this->states['Done']])->save();
     expect(HandleRunResult::run($this->system, $done))->toBe('done')
         ->and(Comment::query()->latest('id')->firstOrFail()->only(['body_text', 'run_id']))->toBe(['body_text' => 'Wrote the letter.', 'run_id' => $done->id]);
 });

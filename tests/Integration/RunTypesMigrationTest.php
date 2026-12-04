@@ -59,9 +59,9 @@ it('turns old runs, own rules, models and efforts into work and review, and take
         ->and(AgentConfig::query()->where('bot_id', $agent->id)->sole()->only(['models', 'efforts']))->toBe(['models' => ['work' => 'opus', 'review' => 'sonnet'], 'efforts' => []])
         ->and(AgentProjectSettings::query()->findOrFail($settings->id)->only(['models', 'efforts']))->toBe(['models' => [], 'efforts' => null]);
 
-    // the run that ran on ends as before: an `outcome` of a runner of before is taken, never a 422
+    // the run that ran on ends: an `outcome` of a runner of before is passed over, never a 422 (spec Agenten 11)
     $this->postJson("/api/runner/runs/{$running}/result", ['attempt' => 1, 'status' => 'succeeded', 'outcome' => 'no_code', 'text' => 'Outcome: no_code'], AgentWorld::headers($token))->assertOk();
-    expect(AgentRun::query()->findOrFail($running)->only(['status', 'result']))->toBe(['status' => RunStatus::Succeeded, 'result' => ['outcome' => 'no_code', 'text' => 'Outcome: no_code']]);
+    expect(AgentRun::query()->findOrFail($running)->only(['status', 'result']))->toBe(['status' => RunStatus::Succeeded, 'result' => ['text' => 'Outcome: no_code']]);
 });
 
 it('leaves the rules alone when nobody changed one of the merged kinds, and gives the new standard under own texts of the others', function () {

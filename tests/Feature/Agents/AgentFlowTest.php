@@ -53,8 +53,8 @@ beforeEach(function () {
     $this->mara = User::factory()->admin()->create(['name' => 'Mara']);
 });
 
-/** The runner of the test claims; the run it got (as an array of the protocol) or null. */
-$claim = fn (TestCase $test): ?array => $test->postJson('/api/runner/claim', [], AgentWorld::headers($test->token))->assertOk()->json('run');
+/** The runner of the test claims; the run it got (as an array of the protocol) or null. The agent sets its ticket to `working` as it begins. */
+$claim = fn (TestCase $test): ?array => AgentWorld::begins($test->postJson('/api/runner/claim', [], AgentWorld::headers($test->token))->assertOk()->json('run'));
 
 /** The runner reports the end of a run. */
 $finish = fn (TestCase $test, array $run, array $result) => $test->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => $run['attempt'], 'status' => 'succeeded', ...$result], AgentWorld::headers($test->token))->assertOk();
@@ -127,6 +127,15 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
     expect(eventsOf(EventType::WorkItemStateChanged, $item)->last()->changes['state_id']['new'])->toBe($this->states['Done'])
         ->and(OwnMerges::explain(ProjectRepository::query()->sole()->repository_id, $this->github->mergeSha))->toBe(OwnMerges::OWN)
         ->and(ProjectRepository::query()->sole()->guard_detected_at)->toBeNull();
+});
+
+it('moves no state when a run starts: the agent sets it (spec Agenten 7.1)', function () use ($assign) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $assign($this, $item, $this->kira);
+
+    $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->assertJsonPath('run.item.key', $item->key);
+    expect($item->fresh()->state_id)->toBe($this->states['Todo'])
+        ->and(eventsOf(EventType::WorkItemStateChanged, $item))->toHaveCount(0);
 });
 
 it('runs a conflict before the review', function () use ($claim, $finish, $assign, $pr, $ci) {
@@ -330,7 +339,8 @@ it('works an epic on its own branch: a PR per child into it, Done at its merge, 
             ->and($task['thread']['branch'])->toStartWith('agent/'.$item->key)->and($task['thread']['base_branch'])->toBe($epicBranch)
             ->and($task['prompt'])->toContain("child of the epic {$epic->key}")->toContain("into `{$epicBranch}`")
             ->and($item->fresh()->assignee_id)->toBe($this->kira->id)
-            ->and($epic->fresh()->state_id)->toBe($this->states['In Progress']);
+            // werkbuch moves no state at the start (spec Agenten 7.1), the epic neither
+            ->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
 
         $pr($this, 'opened', $sha, ['base' => ['ref' => $epicBranch, 'sha' => str_repeat('c', 40)]], $number);
         $finish($this, $task, ['commit' => $sha]);
@@ -355,7 +365,7 @@ it('works an epic on its own branch: a PR per child into it, Done at its merge, 
 
     // the blocker is done: the map goes next, then the copy; never ready before
     $child($map, 13, str_repeat('d', 40));
-    expect($this->github->ready)->toBe([])->and($epic->fresh()->state_id)->toBe($this->states['In Progress']);
+    expect($this->github->ready)->toBe([])->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
     // a new main meanwhile asks for no conflict of the epic PR (only at its end)
     FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('9', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
     $child($copy, 14, str_repeat('e', 40));
@@ -452,11 +462,11 @@ it('works an epic of before WEBU-71 by rule A to its end and leaves the child of
     expect($first['item']['key'])->toBe($form->key)->and($first['thread']['branch'])->toStartWith('agent/'.$epic->key)
         ->and($first['prompt'])->toContain("child of the epic {$epic->key}")->toContain('open a draft pull request')
         ->and($form->fresh()->assignee_id)->toBe($this->kira->id)
-        ->and($epic->fresh()->state_id)->toBe($this->states['In Progress']);
+        ->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
 
     $pr($this, 'opened', str_repeat('a', 40), ['draft' => true]);
     $finish($this, $first, []);
-    expect($form->fresh()->state_id)->toBe($this->states['Pending'])->and($epic->fresh()->state_id)->toBe($this->states['In Progress']);
+    expect($form->fresh()->state_id)->toBe($this->states['Pending'])->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
 
     $second = $claim($this);
     expect($second['item']['key'])->toBe($map->key)->and($second['thread']['id'])->toBe($first['thread']['id'])
@@ -498,10 +508,12 @@ it('picks up the work the guard held back once a project admin confirms', functi
 
     // one at a time (one place per repo): the correction of the strand first, then the task held back
     $first = $claim($this);
+    AgentWorld::sets($first, $item, $this->states['Pending']);
     $finish($this, $first, []);
     expect([AgentRun::query()->findOrFail($first['id'])->step(), AgentRun::query()->findOrFail($claim($this)['id'])->step()])->toBe(['correction', 'task'])
         ->and($first['prompt'])->toContain('from guard')
-        // nothing to change after the guard: the head no review judged is looked at, the strand does not pause (A610)
+        // nothing to change after the guard, the agent puts the item back on review: the head no review judged is looked
+        // at, the strand does not pause (A610)
         ->and(AgentThread::query()->where('work_item_id', $item->id)->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'open', 'pause_reason' => null])
         ->and($item->fresh()->state_id)->toBe($this->states['Pending']);
 });
@@ -591,18 +603,20 @@ it('ends in the sweep a paused or waiting strand of before whose item is done or
         ->and($done->fresh()->state_id)->toBe(WorkItem::query()->find($done->id)->state_id);
 });
 
-it('finishes a task that needs no code (`Outcome: no_code`) without a PR like one without a repo', function () use ($claim, $finish, $assign) {
+it('ends the strand of a task the agent set done without code and a PR, with its final text as a comment', function () use ($claim, $finish, $assign) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.', 'text' => "Outcome: no_code\n\nThe setup runs.\nOutcome: further down stays."]);
+    AgentWorld::sets($task, $item, $this->states['Done']);
+    // an `Outcome:` of an older runner is passed over (spec Agenten 11), the line stays in the text
+    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.', 'text' => "The setup runs.\nOutcome: no_code"]);
 
     $comments = Comment::query()->where('work_item_id', $item->id)->get();
     expect($item->fresh()->state_id)->toBe($this->states['Done'])
+        ->and(AgentRun::query()->findOrFail($task['id'])->result)->not->toHaveKey('outcome')
         ->and(AgentThread::query()->sole()->only(['status', 'awaiting_pr_since']))->toBe(['status' => AgentThread::MERGED, 'awaiting_pr_since' => null])
         ->and($comments)->toHaveCount(1)->and($comments->sole()->run_id)->toBe($task['id'])
-        // the line werkbuch reads is gone, one further down stays (WEBU-99)
-        ->and($comments->sole()->body_text)->toStartWith('The setup runs.')->toContain('Outcome: further down stays.')
+        ->and($comments->sole()->body_text)->toContain('The setup runs.')->toContain('Outcome: no_code')
         ->and(AgentRun::query()->where('type', RunType::Review->value)->exists())->toBeFalse();
 
     // no sweep after the settle time: the strand ended
@@ -611,30 +625,32 @@ it('finishes a task that needs no code (`Outcome: no_code`) without a PR like on
     expect($item->fresh()->state_id)->toBe($this->states['Done'])->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe(1);
 });
 
-it('leaves an item a person took meanwhile where it is at `Outcome: no_code`', function () use ($claim, $finish, $assign) {
+it('does nothing at the end of a session whose item a person took meanwhile', function () use ($claim, $finish, $assign) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $assign($this, $item, $this->kira);
     $task = $claim($this);
     WorkItem::query()->whereKey($item->id)->update(['assignee_id' => $this->mara->id]);
-    $finish($this, $task, ['outcome' => 'no_code', 'summary' => 'Checked.']);
+    $finish($this, $task, ['summary' => 'Checked.']);
 
     expect($item->fresh()->state_id)->toBe($this->states['In Progress'])
         ->and(AgentThread::query()->sole()->status)->toBe(AgentThread::OPEN)
-        ->and(Comment::query()->where('work_item_id', $item->id)->sole()->body_text)->toContain('Checked.');
+        ->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe(0)
+        ->and(AgentRun::query()->count())->toBe(1);
 });
 
-it('counts `Outcome: no_code` at a strand with a PR as done', function () use ($claim, $finish, $assign, $pr) {
+it('sets an item the agent closed with commits but no PR back to working and awaits the PR', function () use ($claim, $finish, $assign) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    $pr($this, 'opened', str_repeat('a', 40));
-    $finish($this, $task, ['outcome' => 'no_code', 'commit' => str_repeat('a', 40)]);
+    AgentWorld::sets($task, $item, $this->states['Done']);
+    $finish($this, $task, ['commit' => str_repeat('a', 40)]);
 
-    expect($item->fresh()->state_id)->toBe($this->states['Pending'])
-        ->and(AgentThread::query()->sole()->only(['status', 'pr_number']))->toBe(['status' => AgentThread::OPEN, 'pr_number' => 12]);
+    expect($item->fresh()->state_id)->toBe($this->states['In Progress'])
+        ->and(AgentThread::query()->sole()->only(['status', 'pr_number']))->toBe(['status' => AgentThread::OPEN, 'pr_number' => null])
+        ->and(AgentThread::query()->sole()->awaiting_pr_since)->not->toBeNull();
 });
 
-it('goes on with the next child after a child with `Outcome: no_code` and ends an epic without code without a PR', function () use ($claim, $finish, $assign) {
+it('goes on with the next child after a child the agent set done without code and ends an epic without code without a PR', function () use ($claim, $finish, $assign) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Checks', 'state_id' => $this->states['Todo']]);
     $setup = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Setup', 'state_id' => $this->states['Todo']]);
     $stop = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Stop', 'state_id' => $this->states['Todo']]);
@@ -643,13 +659,15 @@ it('goes on with the next child after a child with `Outcome: no_code` and ends a
 
     $first = $claim($this);
     expect($first['item']['key'])->toBe($setup->key);
-    $finish($this, $first, ['outcome' => 'no_code', 'summary' => 'Setup runs.']);
+    AgentWorld::sets($first, $setup, $this->states['Done']);
+    $finish($this, $first, ['summary' => 'Setup runs.']);
     expect($setup->fresh()->state_id)->toBe($this->states['Done'])
         ->and(AgentThread::query()->where('work_item_id', $setup->id)->sole()->status)->toBe(AgentThread::MERGED);
 
     $second = $claim($this);
     expect($second['item']['key'])->toBe($stop->key);
-    $finish($this, $second, ['outcome' => 'no_code', 'summary' => 'Stop works.']);
+    AgentWorld::sets($second, $stop, $this->states['Done']);
+    $finish($this, $second, ['summary' => 'Stop works.']);
 
     // the branch of the epic has no commit: no PR (GitHub would refuse it), the epic is done as one without a repo
     expect($this->github->openedPulls)->toBe([])
@@ -658,14 +676,15 @@ it('goes on with the next child after a child with `Outcome: no_code` and ends a
         ->and($epicStrand->fresh()->status)->toBe(AgentThread::MERGED);
 });
 
-it('sets a child of an epic by rule A with `Outcome: no_code` done and goes on with the next', function () use ($claim, $finish) {
+it('goes on with the next child after a child of an epic by rule A the agent set done', function () use ($claim, $finish) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Checks', 'state_id' => $this->states['Todo']]);
     $setup = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Setup', 'state_id' => $this->states['Todo']]);
     $stop = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Stop', 'state_id' => $this->states['Todo']]);
 
     AgentWorld::ruleAEpic($this->kira, $epic);
     $first = $claim($this);
-    $finish($this, $first, ['outcome' => 'no_code']);
+    AgentWorld::sets($first, $setup, $this->states['Done']);
+    $finish($this, $first, []);
 
     expect($setup->fresh()->state_id)->toBe($this->states['Done'])
         ->and($claim($this)['item']['key'])->toBe($stop->key);

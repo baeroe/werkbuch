@@ -44,13 +44,13 @@ it('fits code runs in all and per repo, and light runs only in their own pot', f
         ->and(Places::used([]))->toBe(['total' => 0, 'per_repo' => 0, 'light' => 0]);
 });
 
-it('takes the line werkbuch reads off the first line of an answer, never further down (WEBU-99)', function () {
-    expect(Contract::forPeople("Outcome: blocked\n\nIch brauche den Zugang.\n\n## What I need\n\n- Zugang"))->toBe("Ich brauche den Zugang.\n\n## What I need\n\n- Zugang")
-        ->and(Contract::forPeople("\n**Outcome:** `no_code`\nGeprüft, alles gut."))->toBe('Geprüft, alles gut.')
-        ->and(Contract::forPeople("Outcome: done\n"))->toBe('')
-        ->and(Contract::forPeople("Verdict: changes\n\n## Important\n\nfoo"))->toBe("## Important\n\nfoo")
+it('takes the line `Verdict:` werkbuch reads off the first line of an answer, never further down and no `Outcome:` (WEBU-99, spec Agenten 7.2)', function () {
+    expect(Contract::forPeople("Verdict: changes\n\n## Important\n\nfoo"))->toBe("## Important\n\nfoo")
+        ->and(Contract::forPeople("\n**Verdict:** `approve`\nGeprüft, alles gut."))->toBe('Geprüft, alles gut.')
+        ->and(Contract::forPeople("Verdict: approve\n"))->toBe('')
         ->and(Contract::forPeople('Verdict: changes. Proof is thin.'))->toBe('Proof is thin.')
-        ->and(Contract::forPeople("Outcome: done\n\n    code"))->toBe('    code')
-        ->and(Contract::forPeople("Fertig.\n\nOutcome: blocked"))->toBe("Fertig.\n\nOutcome: blocked")
-        ->and(Contract::forPeople('Outcome of the check: fine'))->toBe('Outcome of the check: fine');
+        ->and(Contract::forPeople("Verdict: approve\n\n    code"))->toBe('    code')
+        ->and(Contract::forPeople("Fertig.\n\nVerdict: changes"))->toBe("Fertig.\n\nVerdict: changes")
+        ->and(Contract::forPeople("Outcome: blocked\n\nIch brauche den Zugang."))->toBe("Outcome: blocked\n\nIch brauche den Zugang.")
+        ->and(Contract::forPeople('Verdict of the check: fine'))->toBe('Verdict of the check: fine');
 });

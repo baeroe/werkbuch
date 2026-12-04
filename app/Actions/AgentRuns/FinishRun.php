@@ -30,11 +30,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * The result of a run as its runner reports it (spec 6.4): `succeeded`, `failed`, `canceled` or `timed_out`, the session
- * of the CLI, and by kind the verdict and findings (`review`), the answer (`comment`), the pushed commit and a summary
- * (`task`, `correction`, `conflict`), the usage when the CLI tells it, the error of a failure. What werkbuch does with it
+ * of the CLI, the verdict and findings of a review, the answer, the pushed commit and a summary of work, the usage when the CLI tells it, the error of a failure. What werkbuch does with it
  * comes with the flow (WEBU-26). `end` is how every run ends, also for the reaper, a cancel and a revocation. A failure
  * the runner calls `transient` (rate limit, overload, 5xx, no connection) does not end the run while it has retries left
- * (`Protocol::MAX_RETRIES`, WEBU-96): it waits (`retry`) until `retry_at`, then runs again in its strand.
+ * (`Protocol::MAX_RETRIES`, WEBU-96): it waits (`retry`) until `retry_at`, then runs again in its strand. The `outcome`
+ * of an older runner is passed over, never a 422 (spec Agenten 11): werkbuch reads the state of the ticket (7.2).
  */
 final class FinishRun
 {
@@ -47,7 +47,7 @@ final class FinishRun
     public const ERROR_MAX = 500;
 
     /**
-     * @param  array<array-key, mixed>  $input  `attempt`, `status`, `session_id`, `verdict`, `outcome`, `text`, `commit`, `summary`, `usage`, `error`, `error_kind`, `retry_after`
+     * @param  array<array-key, mixed>  $input  `attempt`, `status`, `session_id`, `verdict`, `text`, `commit`, `summary`, `usage`, `error`, `error_kind`, `retry_after`
      *
      * @throws ValidationException
      * @throws Problem 404, 409 `run_replaced`
@@ -58,7 +58,6 @@ final class FinishRun
             'status' => ['required', Rule::in(RunStatus::REPORTED)],
             'session_id' => ['sometimes', 'nullable', 'string', 'max:200'],
             'verdict' => ['sometimes', 'nullable', Rule::in(['approve', 'changes'])],
-            'outcome' => ['sometimes', 'nullable', Rule::in(['done', 'blocked', 'no_code'])],
             'text' => ['sometimes', 'nullable', 'string', 'max:'.self::TEXT_MAX],
             'commit' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9a-f]{7,64}\z/'],
             'summary' => ['sometimes', 'nullable', 'string', 'max:'.self::SUMMARY_MAX],
@@ -74,7 +73,6 @@ final class FinishRun
             'status' => __('field.status.runner'),
             'session_id' => __('field.session_id.invalid'),
             'verdict' => __('field.verdict.invalid'),
-            'outcome' => __('field.outcome.invalid'),
             'text' => __('field.text.max', ['max' => self::TEXT_MAX]),
             'commit' => __('field.commit.invalid'),
             'summary' => __('field.summary.max', ['max' => self::SUMMARY_MAX]),
@@ -92,8 +90,6 @@ final class FinishRun
 
             $result = array_filter([
                 'verdict' => $run->type === RunType::Review ? ($valid['verdict'] ?? null) : null,
-                // the first line `Outcome:` of work that changes code; a conflict has none (spec Agenten 11: never a 422)
-                'outcome' => $run->codes() && ! $run->wokeBy('pull_request', 'conflict') ? ($valid['outcome'] ?? null) : null,
                 'text' => isset($valid['text']) ? Secrets::blank($valid['text']) : null,
                 'commit' => $valid['commit'] ?? null,
                 'summary' => isset($valid['summary']) ? Secrets::blank($valid['summary']) : null,
