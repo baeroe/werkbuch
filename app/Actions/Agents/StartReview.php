@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
+use App\Support\ItemLock;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -21,7 +22,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * A review of a PR once its CI is green on the head commit (spec 7.1, 7.2): once per head commit, with a fresh session.
  * The review agent of the project reviews; without one (or one that cannot work in the project) the bot of the strand
  * does, and PRs of persons are not reviewed. A review of an older commit of the PR that waits or runs is canceled: an
- * approve frees only its own commit. No review while a conflict of the strand waits or runs.
+ * approve frees only its own commit. No review while a conflict of the strand waits or runs, nor while the item of the
+ * strand is not on `review` with its bot (Agenten 7.1).
  */
 final class StartReview
 {
@@ -33,6 +35,10 @@ final class StartReview
     public function handle(Actor $actor, Project $project, array $pr, ?AgentThread $thread, ?WorkItem $item): ?AgentRun
     {
         return DB::transaction(function () use ($actor, $project, $pr, $thread, $item): ?AgentRun {
+            // the PR of an agent only while its item stands on `review` with the bot (Agenten 7.1), under the lock of the item
+            if ($thread !== null && ! AgentFlow::onReview($thread->fresh() ?? $thread, ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id)))) {
+                return null;
+            }
             $reviewer = self::reviewer($project, $thread);
             // a conflict goes before CI and review (spec 7.1): its push brings a new head commit
             if ($reviewer === null || ($thread !== null && AgentFlow::openRuns($thread)->contains(fn (AgentRun $run) => $run->wokeBy('pull_request', 'conflict')))) {

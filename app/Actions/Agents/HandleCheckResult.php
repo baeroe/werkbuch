@@ -2,7 +2,10 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\RunStatus;
+use App\Domain\Agents\RunType;
 use App\Models\AgentProjectSettings;
+use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Project;
 use App\Models\ProjectRepository;
@@ -11,6 +14,8 @@ use App\Models\WorkItemLink;
 use App\Models\WorkItemLinkCheck;
 use App\Support\Actor;
 use App\Support\AgentFlow;
+use App\Support\ItemLock;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -21,7 +26,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - of a person: green and ready starts the review of the review agent, when the project reviews PRs of persons.
  * Results of older commits count nothing. While a run of a strand that changes code waits or runs, red CI only leaves
  * its findings at the strand (A593, A607: its end looks again), and nothing at all while an epic still works through
- * its children (A594).
+ * its children (A594). Else the PR of an agent counts only while its item stands on `review` with the bot of an open
+ * strand (Agenten 7.1); a move back to `review` looks again (`recheck`).
  */
 final class HandleCheckResult
 {
@@ -62,6 +68,37 @@ final class HandleCheckResult
     }
 
     /**
+     * The item of a strand came (back) to `review`, or a run of it ended (Agenten 7.1): CI and verdict of the head are
+     * looked at again. Unless the strand still holds the approve of its head, the reviews of that head and the
+     * corrections at it that ended count no more (`superseded`): without a new commit the same head is reviewed again,
+     * with the comments since, and a second finding makes a correction the brake counts. Null when the item is not on
+     * `review` with the bot, the strand has no PR or a reported commit is on its way.
+     */
+    public static function recheck(Actor $actor, AgentThread $thread): ?string
+    {
+        $head = DB::transaction(function () use ($thread): ?string {
+            // item → runs → strand (A592)
+            $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
+            [, $locked] = AgentFlow::lockStrand($thread);
+            // a commit a run reported is on its way to the PR (A610): its webhook looks at the new head
+            if ($locked->head_sha === null || $locked->repository_github_id === null || $locked->pushed_sha !== null || ! AgentFlow::onReview($locked, $item)) {
+                return null;
+            }
+
+            if ($locked->review_sha !== $locked->head_sha || $locked->review_verdict !== 'approve') {
+                AgentRun::query()->where('thread_id', $locked->id)->where('head_sha', $locked->head_sha)
+                    ->whereIn('status', [RunStatus::Succeeded->value, RunStatus::Failed->value, RunStatus::TimedOut->value, RunStatus::Lost->value])->orderBy('id')->get()
+                    ->filter(fn (AgentRun $run) => $run->type === RunType::Review || $run->wokeBy('pull_request', ...StartCorrection::SOURCES))
+                    ->each(fn (AgentRun $run) => $run->forceFill(['context' => [...($run->context ?? []), 'superseded' => true]])->save());
+            }
+
+            return $locked->head_sha;
+        }, 3);
+
+        return $head === null ? null : self::run($actor, (int) $thread->repository_github_id, $head);
+    }
+
+    /**
      * @param  array{repository_github_id: int, repository: string, number: int, head_sha: string, base_branch: string}  $pr
      */
     private static function agent(Actor $actor, Project $project, AgentThread $thread, WorkItemLink $link, string $ci, array $pr): ?string
@@ -72,8 +109,10 @@ final class HandleCheckResult
             return null;
         }
 
-        // while a run changes code only red CI counts, as findings that wait at the strand (A607)
-        if (AgentFlow::coding($thread) && $ci !== 'failure') {
+        // while a run changes code only red CI counts, as findings that wait at the strand (A607); else only while the
+        // item stands on `review` with the bot (Agenten 7.1), a move back looks again (recheck)
+        $item = WorkItem::query()->findOrFail($thread->work_item_id);
+        if (AgentFlow::coding($thread) ? $ci !== 'failure' : ! AgentFlow::onReview($thread, $item)) {
             return null;
         }
 
@@ -88,7 +127,6 @@ final class HandleCheckResult
             return null;
         }
 
-        $item = WorkItem::query()->find($thread->work_item_id);
         $review = StartReview::run($actor, $project, $pr, $thread, $item);
 
         return ApproveAndMerge::run($actor, $thread) ? 'merge' : ($review === null ? null : 'review');

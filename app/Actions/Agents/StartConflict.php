@@ -23,7 +23,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * A conflict of the PR of an agent with its base (spec 7.1: `mergeable_state` `dirty`): a `conflict` run at the strand
  * that merges the base into the branch. It goes before CI and review: reviews of the PR that wait or run are canceled
  * (a new push follows). Once per head commit; at its own brake (spec 7.2, two by default, apart from the corrections)
- * the strand pauses. Nothing at a strand that ended or pauses.
+ * the strand pauses. Nothing at a strand that ended or pauses, nor while its item is not on `review` with the bot
+ * (Agenten 7.1: a move back looks again).
  */
 final class StartConflict
 {
@@ -32,12 +33,11 @@ final class StartConflict
     public function handle(Actor $actor, AgentThread $thread, string $headSha): ?AgentRun
     {
         return DB::transaction(function () use ($actor, $thread, $headSha): ?AgentRun {
-            $item = WorkItem::query()->findOrFail($thread->work_item_id);
-            ItemLock::take($item);
+            $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
             $runs = AgentFlow::openRuns($thread);
             $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
 
-            if ($locked->status !== AgentThread::OPEN || $runs->contains(fn (AgentRun $run) => $run->wokeBy('pull_request', 'conflict'))
+            if (! AgentFlow::onReview($locked, $item) || $runs->contains(fn (AgentRun $run) => $run->wokeBy('pull_request', 'conflict'))
                 || AgentRun::query()->where('thread_id', $locked->id)->wokeBy('pull_request', 'conflict')->where('head_sha', $headSha)->whereNot('status', RunStatus::Canceled->value)->exists()) {
                 return null;
             }

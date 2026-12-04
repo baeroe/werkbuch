@@ -144,6 +144,17 @@ final class AgentFlow
             && WorkItem::query()->where('parent_id', $thread->work_item_id)->exists();
     }
 
+    /**
+     * Whether CI, review and merge may judge the PR of a strand (Agenten 7.1): the strand is open (it does not hold), its
+     * item stands on the step `review` and is with the bot of the strand. A person who moves the item away or takes it
+     * holds the merge; a move back to `review` looks again (HandleCheckResult::recheck). Callers pass the locked item.
+     */
+    public static function onReview(AgentThread $thread, WorkItem $item): bool
+    {
+        return $thread->status === AgentThread::OPEN && $item->assignee_id === $thread->bot_id
+            && $item->state_id === Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Review);
+    }
+
     /** Whether the guard against an unauthorized merge holds the project (spec 11.3): nothing merges then. */
     public static function guarded(string $projectId): bool
     {

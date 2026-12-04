@@ -6,6 +6,7 @@ use App\Actions\AgentRuns\CancelRun;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
+use App\Jobs\CheckPullRequestMergeability;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
@@ -33,7 +34,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   Canceled the strand pauses (A595); to Completed or Canceled a strand without an open PR ends (A804); a child of an epic the agent works through that a person closed ends its task
  *   and may make the epic ready;
  * - `agent_run.started`, `agent_run.finished`: the moves and what comes of the result;
- * - `project.merge_guard_confirmed`: the work the guard held back.
+ * - `project.merge_guard_confirmed`: the work the guard held back;
+ * - `work_item.state_changed` to the step `review`, by anyone: the PR of the strand is looked at again (Agenten 7.1).
  * Never a trigger: what the flow does itself (the actor `agent`), what a bot does through its token (spec 7.1, A563).
  * Answers what it did (for tests and the log).
  */
@@ -47,7 +49,7 @@ final class FollowEvent
             EventType::AgentRunStarted => self::ofRun($event, fn (AgentRun $run) => HandleRunStarted::run($actor, $run)) ?? 'started',
             EventType::AgentRunFinished => self::ofRun($event, fn (AgentRun $run) => HandleRunResult::run($actor, $run)) ?? 'finished',
             EventType::ProjectMergeGuardConfirmed => (string) ResumeAfterGuard::run($actor, array_values((array) ($event->meta['thread_ids'] ?? []))),
-            default => self::both(self::byPeople($actor, $event), self::wake($actor, $event)),
+            default => self::both(self::byPeople($actor, $event), self::wake($actor, $event) ?? self::toReview($actor, $event)),
         };
     }
 
@@ -89,6 +91,26 @@ final class FollowEvent
         $started = $freed->filter(fn (WorkItem $blocked) => $blocked->archived_at === null && AgentFlow::blockers($blocked) === [] && self::begin($actor, $event, $blocked) === 'task');
 
         return $started->isEmpty() ? null : 'task';
+    }
+
+    /**
+     * A move of an item to the step `review`, by anyone (werkbuch's own too, Agenten 7.1): werkbuch looks at the PR of its
+     * strand again, its conflict (CheckPullRequestMergeability), CI and verdict (HandleCheckResult::recheck).
+     */
+    private static function toReview(Actor $actor, Event $event): ?string
+    {
+        // recheck itself asks whether the item stands on `review` now (a move away and back again looks twice, harmless)
+        $thread = $event->type === EventType::WorkItemStateChanged && $event->subject_type === 'work_item' ? AgentFlow::threadAt((string) $event->subject_id) : null;
+        if ($thread?->pr_number === null) {
+            return null;
+        }
+
+        $outcome = HandleCheckResult::recheck($actor, $thread);
+        if ($outcome !== null) {
+            CheckPullRequestMergeability::dispatch($thread->id);
+        }
+
+        return $outcome;
     }
 
     private static function byPeople(Actor $actor, Event $event): string

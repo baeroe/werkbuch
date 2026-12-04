@@ -6,13 +6,11 @@ use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
-use App\Events\EventType;
 use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
-use App\Models\Event;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
@@ -266,7 +264,7 @@ final class HandleRunResult
         $fresh = $thread->fresh();
         if ($fresh !== null && $fresh->status === AgentThread::OPEN && $fresh->repository_github_id !== null && $fresh->head_sha !== null
             && (! $own || $fresh->head_sha !== $start || $recheck)) {
-            HandleCheckResult::run($actor, $fresh->repository_github_id, $fresh->head_sha);
+            HandleCheckResult::recheck($actor, $fresh);
         }
 
         return $outcome;
@@ -300,13 +298,13 @@ final class HandleRunResult
      * A run that should change the code of a PR pushed nothing (A606, A607): no merge on the verdicts of before. Findings
      * of CI or a review that came meanwhile become a correction (the brake counts); without any the strand pauses, the
      * item goes to „Korrektur“ and to the responsible person with a comment that nothing changed. The correction after
-     * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610); so is any
-     * task or correction on a head without a review whose CI is not red (A814).
+     * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610); so is a
+     * run after which the item stands on `review` with the bot again (Agenten 7.1).
      */
     private static function unchanged(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
     {
         return DB::transaction(function () use ($actor, $run, $thread, $item): string {
-            ItemLock::take($item);
+            $item = ItemLock::take($item);
             [, $locked] = AgentFlow::lockStrand($thread);
             // findings of the head the run started on and left as it was; of another head they judged something else
             $pending = $locked->pending_findings;
@@ -326,30 +324,15 @@ final class HandleRunResult
                 return 'recheck';
             }
 
-            // a correction that only set the proof of the item changed nothing to review in the code: the head is judged
-            // again (the review of it no longer counts, so a new one may start)
-            if ($run->wokeBy('pull_request', ...StartCorrection::SOURCES) && self::setProof($run, $item)) {
-                AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
-                    ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->get()
-                    ->each(fn (AgentRun $review) => $review->forceFill(['context' => [...($review->context ?? []), 'superseded' => true]])->save());
-                $locked->forceFill(['review_sha' => null, 'review_verdict' => null])->save();
-
-                return 'recheck';
-            }
-
             // an epic whose PR werkbuch gave up making ready: nothing to push, ReadyEpic tries again (WEBU-70)
             if ($locked->pr_number !== null && AgentFlow::epicPending($locked) && ReadyEpic::done($locked, $item)) {
                 return 'ready_epic';
             }
 
-            // a head no review judged (a review StartReview would not start again) and whose CI is not red: CI and review
-            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A814). Not after a
-            // conflict: StartConflict makes one per head and the PR stays dirty, a recheck would hang in review
-            $link = AgentFlow::linkOf($locked);
-            $reviewed = AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
-                ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->whereNot('status', RunStatus::Canceled->value)->get()
-                ->contains(fn (AgentRun $review) => ! ($review->context['superseded'] ?? false));
-            if (! $run->wokeBy('pull_request', 'conflict') && ! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
+            // the item is back on `review` without a new commit (the agent or a person moved it, the work needed no code):
+            // the same head is judged again (Agenten 7.1, HandleCheckResult::recheck; replaces A814). Not after a conflict:
+            // StartConflict makes one per head and the PR stays dirty, a recheck would hang in review
+            if (! $run->wokeBy('pull_request', 'conflict') && AgentFlow::onReview($locked, $item)) {
                 return 'recheck';
             }
 
@@ -389,15 +372,6 @@ final class HandleRunResult
         $commit = $run->result['commit'] ?? null;
 
         return is_string($commit) && $commit !== '' && $commit !== ($run->context['start_head'] ?? null) ? $commit : null;
-    }
-
-    /** Did the run set `resolution_proof` of the item (its token wrote the event while it ran)? */
-    private static function setProof(AgentRun $run, WorkItem $item): bool
-    {
-        return Event::query()->where('type', EventType::WorkItemUpdated->value)->where('actor_id', $run->bot_id)
-            ->where('subject_type', $item->getMorphClass())->where('subject_id', $item->id)
-            ->where('occurred_at', '>=', $run->started_at)->get()
-            ->contains(fn (Event $event) => isset($event->changes['values.resolution_proof']));
     }
 
     /**
