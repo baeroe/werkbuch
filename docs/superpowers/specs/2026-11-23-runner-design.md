@@ -6,6 +6,8 @@ Dieses Dokument beschreibt den **werkbuch-Runner** (ein Go-Daemon mit TUI, der A
 
 Die fachliche Grundlage bleibt `docs/superpowers/specs/2026-10-28-werkbuch-design.md`; nach der Abnahme bekommt sie einen Abschnitt „Änderungen vom 2026-11-23“, der auf dieses Dokument verweist.
 
+**Änderungen vom 2026-12-03 (Agenten als Mitarbeiter, WEBU-110):** `docs/superpowers/specs/2026-12-03-agenten-als-mitarbeiter-design.md` ändert 7.1–7.8, 10.3–10.5, 11.2 und das Anti-Ziel „Der Agent mergt selbst oder setzt Tickets selbst auf Done“ (nur die erste Hälfte bleibt). Bis das Epic WEBU-110 gemergt ist, gilt der Ablauf hier. Seit WEBU-111 (A819) tragen Events und Kommentare, die über ein Run-Token (11.2) entstehen, die ID des Auftrags (`meta.run_id`, `comments.run_id`); am Ablauf ändert das nichts.
+
 ## 1. Warum
 
 Rafael will alle Arbeit, auch geschäftliche Aufgaben abseits von werkbuch, an einem Ort führen und einen Teil davon von Agenten erledigen lassen. werkbuch hat dafür schon Bots, Tokens, MCP, Webhooks (`bot.assigned`, `bot.mentioned`) und Vorlagen mit Zeitplan; es fehlen der Teil, der einen Agenten wirklich startet, und der Weg zu Git. Vorbild ist itsaplan.dev (Runner pollt die Instanz, startet das CLI headless, der Agent arbeitet über MCP), aber mit dem Ablauf, den Rafael heute im do-ticket-Flow von Hand fährt: umsetzen, PR, CI, unabhängiges Review, Merge.
