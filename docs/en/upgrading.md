@@ -37,6 +37,18 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.5.0
+
+- **Defer items:** an item that is not due for months can be deferred until a day; it leaves the lists and comes back by itself on that day ([Deferring](https://werkbuch.dev/en/concepts/work-items#deferring)).
+- **Board:** single columns, say Backlog, can be hidden with the eye in their header, and a view saves them; the page no longer scrolls vertically on the board ([Board](https://werkbuch.dev/en/concepts/views#board)).
+- **Release tickets:** per project, an open ticket lists every ticket merged but not yet released, by tags or by a release branch; off by default ([Release tickets](https://werkbuch.dev/en/github#release-tickets)).
+- **Agents:** a comment steers a running run ([Steer a running run](https://werkbuch.dev/en/concepts/agents#steer-a-running-run)); items that need no code end without a pull request ([Items without code](https://werkbuch.dev/en/concepts/agents#items-without-code)); runs that fail for a passing reason (429, 5xx, no connection, usage limit) run again by themselves ([When a run fails](https://werkbuch.dev/en/concepts/agents#when-a-run-fails)); corrections can start with a new session ([Brakes](https://werkbuch.dev/en/concepts/agents#brakes)); a template can choose the status an item begins in, so a scheduled item for an agent starts by itself; the usage of a run shows cache reads and writes, Codex no longer counts twice.
+- **Agents and CI files:** code runs and merges get `workflows: write` once the GitHub installation has it, so agents can change `.github/workflows/`; see the note at the top on the permission ([Permissions](https://werkbuch.dev/en/github#permissions)).
+- **Updates:** running runs survive an update of the stack of up to 15 minutes ([Runners and GitHub](https://werkbuch.dev/en/operations#runners-and-github)); the runner updates itself to 0.5.0.
+- **MCP:** lean answers leave out rich text as Tiptap JSON, and `work-items` `get` gives related items lean.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.5.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.4.2
 
 - **Lists remember their display:** My items, Created, Subscribed and every project remember grouping, sort, fields, child items and empty columns per person in the browser, like the layout. Only the filter stays in the address; a view still shows what it saved ([State in the address](https://werkbuch.dev/en/concepts/views#state-in-the-address)).

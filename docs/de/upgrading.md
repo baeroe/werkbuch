@@ -37,6 +37,18 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.5.0
+
+- **Items zurückstellen:** Ein Item, das erst in Monaten dran ist, lässt sich bis zu einem Tag zurückstellen; es verschwindet aus den Listen und kommt an dem Tag von selbst wieder ([Zurückstellen](https://werkbuch.dev/de/concepts/work-items#zuruckstellen)).
+- **Board:** Einzelne Spalten, etwa Backlog, lassen sich mit dem Auge im Kopf ausblenden, eine View speichert sie; die Seite scrollt im Board nicht mehr senkrecht ([Board](https://werkbuch.dev/de/concepts/views#board)).
+- **Release-Tickets:** Je Projekt listet ein offenes Ticket alles, was gemergt, aber noch nicht released ist, nach Tags oder nach einem Release-Branch; standardmäßig aus ([Release-Tickets](https://werkbuch.dev/de/github#release-tickets)).
+- **Agenten:** Ein Kommentar steuert den laufenden Auftrag ([Den laufenden Auftrag steuern](https://werkbuch.dev/de/concepts/agents#den-laufenden-auftrag-steuern)); Items ohne Code enden ohne Pull Request ([Items ohne Code](https://werkbuch.dev/de/concepts/agents#items-ohne-code)); Aufträge, die an etwas Vorübergehendem scheitern (429, 5xx, keine Verbindung, Nutzungsgrenze), laufen von selbst noch einmal ([Wenn ein Auftrag scheitert](https://werkbuch.dev/de/concepts/agents#wenn-ein-auftrag-scheitert)); Korrekturen können mit neuer Sitzung starten ([Bremsen](https://werkbuch.dev/de/concepts/agents#bremsen)); eine Vorlage kann den Status wählen, in dem ein Item beginnt, so startet ein geplantes Item für einen Agenten von selbst; der Verbrauch eines Auftrags zeigt Cache-Lesen und -Schreiben, Codex zählt nicht mehr doppelt.
+- **Agenten und CI-Dateien:** Code-Aufträge und Merges bekommen `workflows: write`, sobald die GitHub-Installation es hat, damit Agenten `.github/workflows/` ändern können; zur Berechtigung siehe den Hinweis oben ([Berechtigungen](https://werkbuch.dev/de/github#berechtigungen)).
+- **Updates:** Laufende Aufträge überstehen ein Update des Stacks von bis zu 15 Minuten ([Runner und GitHub](https://werkbuch.dev/de/operations#runner-und-github)); der Runner aktualisiert sich selbst auf 0.5.0.
+- **MCP:** Schlanke Antworten lassen Rich Text als Tiptap-JSON weg, `work-items` `get` gibt verknüpfte Items schlank aus.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.5.0` für `linux/amd64` und `linux/arm64`.
+
 ### 0.4.2
 
 - **Listen merken ihre Anzeige:** Meine Items, Erstellt, Beobachtet und jedes Projekt merken sich Gruppierung, Sortierung, Felder, Kind-Items und leere Spalten je Person im Browser, wie das Layout. In der Adresse steht nur noch der Filter; eine View zeigt weiter, was sie gespeichert hat ([Zustand in der Adresse](https://werkbuch.dev/de/concepts/views#zustand-in-der-adresse)).
