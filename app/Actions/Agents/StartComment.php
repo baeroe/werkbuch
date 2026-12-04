@@ -52,7 +52,7 @@ final class StartComment
 
             return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Comment->value, $thread, [
                 'comment_id' => $comment->id, 'author' => $comment->author->name, 'question' => $comment->body_text,
-            ]);
+            ], [['kind' => 'comment', 'comment_ids' => [$comment->id]]], true);
         }, 3);
     }
 

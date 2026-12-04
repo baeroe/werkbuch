@@ -174,15 +174,17 @@ it('counts a PR without any check as green two minutes after its head came', fun
     expect(SweepAgentThreads::run($this->system))->toBe(0);
     $this->travel(3)->minutes();
     expect(SweepAgentThreads::run($this->system))->toBe(1)
-        ->and(AgentRun::query()->sole()->only(['type', 'head_sha']))->toBe(['type' => RunType::Review, 'head_sha' => str_repeat('a', 40)]);
+        ->and(AgentRun::query()->sole()->only(['type', 'head_sha', 'causes', 'light']))->toBe(['type' => RunType::Review, 'head_sha' => str_repeat('a', 40), 'causes' => [], 'light' => true]);
 });
 
 it('leaves a strand that ended, pauses or already has a correction of the commit, and adds findings to one that waits', function () use ($strand) {
     $thread = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 12]);
     $first = StartCorrection::run($this->system, $thread, 'ci', 'red one', 'sha1');
 
-    expect(StartCorrection::run($this->system, $thread, 'review', 'red two', 'sha1')?->id)->toBe($first->id)
-        ->and($first->fresh()->context['findings'])->toBe("red one\n\nred two");
+    expect([$first->causes, $first->light])->toBe([[['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 12, 'head_sha' => 'sha1']], false])
+        ->and(StartCorrection::run($this->system, $thread, 'review', 'red two', 'sha1')?->id)->toBe($first->id)
+        ->and($first->fresh()->context['findings'])->toBe("red one\n\nred two")
+        ->and(array_column($first->fresh()->causes, 'reason'))->toBe(['ci', 'review']);
 
     $first->forceFill(['status' => RunStatus::Succeeded])->save();
     expect(StartCorrection::run($this->system, $thread, 'ci', 'again', 'sha1'))->toBeNull()
@@ -201,6 +203,7 @@ it('pauses a strand at the brake of conflicts and runs one conflict of a commit'
 
     $conflict = StartConflict::run($this->system, $thread, 'sha1');
     expect($conflict)->not->toBeNull()->and($review->fresh()->status)->toBe(RunStatus::Canceled)
+        ->and([$conflict->causes, $conflict->light])->toBe([[['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => null, 'head_sha' => 'sha1']], false])
         ->and(StartConflict::run($this->system, $thread, 'sha2'))->toBeNull();
 
     $conflict->forceFill(['status' => RunStatus::Succeeded])->save();
@@ -220,7 +223,8 @@ it('pauses the strand of another bot and starts afresh, and lets a child join th
 
     $run = StartTask::run($this->system, $item, $this->kira);
     expect($old->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'reassigned'])
-        ->and($run->thread_id)->not->toBe($old->id);
+        ->and($run->thread_id)->not->toBe($old->id)
+        ->and([$run->causes, $run->light])->toBe([[['kind' => 'assigned']], false]);
 
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['assignee_id' => $this->kira->id]);
     $busy = WorkItem::factory()->for($this->project)->childOf($epic)->create(['assignee_id' => $this->kira->id]);

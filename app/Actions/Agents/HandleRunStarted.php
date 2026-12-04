@@ -22,7 +22,7 @@ final class HandleRunStarted
 
     public function handle(Actor $actor, AgentRun $run): void
     {
-        if ($run->type->light() || $run->workItem === null) {
+        if ($run->light || $run->workItem === null) {
             return;
         }
 

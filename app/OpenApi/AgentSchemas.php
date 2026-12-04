@@ -262,6 +262,9 @@ final class AgentSchemas
             ],
             'AgentRunResource' => [
                 'type' => ['type' => 'string', 'enum' => RunType::VALUES],
+                'causes' => ['type' => 'array', 'description' => 'Why it was woken, in the order they came: `assigned`, `pull_request` (`reason` `ci`, `review`, `conflict` and others, `pr_number`, `head_sha`), `unblocked`, `comment` (`comment_ids`), `epic`, `unfinished`, `retry` (`run_id` of the run started again). Empty for a review.',
+                    'items' => ['type' => 'object', 'required' => ['kind'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AgentRun::CAUSES]], 'additionalProperties' => true]],
+                'light' => ['type' => 'boolean', 'description' => 'Runs without a place to write: its own pot of places on the runner, no setup or stop command, a throwaway checkout, a reading git token.'],
                 'status' => ['type' => 'string', 'enum' => RunStatus::VALUES],
                 'waiting_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentRun::WAITING_REASONS, null], 'description' => '`agent_off`: the agent is switched off; `no_cli`: no runner of the pool has the CLI; `runner_offline`: the runner of its strand is offline (30 minutes, then another takes over); `usage_limit`: the runner it waits for reached its usage limit of the Claude subscription; `retry`: it failed with a transient error and runs again at `retry_at`.'],
                 'retries' => ['type' => 'integer', 'description' => 'How often it went back into the queue after a transient error (rate limit, overload, 5xx, no connection), at most 3.'],

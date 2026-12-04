@@ -232,6 +232,7 @@ use App\Actions\WorkItemTypes\DeleteWorkItemType;
 use App\Actions\WorkItemTypes\GetWorkItemType;
 use App\Actions\WorkItemTypes\ListWorkItemTypes;
 use App\Actions\WorkItemTypes\SaveWorkItemType;
+use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Automations\AutomationKey;
@@ -1587,7 +1588,7 @@ return [
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
             $w->run('project_admin');
 
-            return ClaimRun::run($a, $w->runner(), ['protocol' => '1']);
+            return ClaimRun::run($a, $w->runner(), ['protocol' => (string) Protocol::VERSION]);
         },
         'system' => true,
         'event' => EventType::AgentRunStarted,

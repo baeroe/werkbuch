@@ -53,7 +53,7 @@ final class StartReview
             return EnqueueRun::run($actor, $reviewer, $project, $item, RunType::Review->value, $thread, [
                 'head_sha' => $pr['head_sha'], 'repository_github_id' => $pr['repository_github_id'], 'pr_number' => $pr['number'],
                 'repository' => $pr['repository'], 'base_branch' => $pr['base_branch'], 'person' => $thread === null,
-            ]);
+            ], light: true);
         }, 3);
     }
 

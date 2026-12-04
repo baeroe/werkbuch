@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Runners\CreatePairingCode;
+use App\Domain\Agents\Protocol;
 use App\Events\EventType;
 use App\Models\Runner;
 use App\Models\RunnerPairingCode;
@@ -12,7 +13,7 @@ use Tests\Support\AgentWorld;
  * /api/runner/pair for a token of its own; an unknown, used or expired code is a clear 422.
  */
 
-$pair = fn (string $code, array $body = []) => test()->withHeaders(['X-Werkbuch-Protocol' => '1'])->postJson('/api/runner/pair', [
+$pair = fn (string $code, array $body = []) => test()->withHeaders(['X-Werkbuch-Protocol' => (string) Protocol::VERSION])->postJson('/api/runner/pair', [
     'code' => $code, 'name' => 'mac-mini-buero', 'os' => 'darwin', 'arch' => 'arm64', 'version' => '0.3.2', ...$body,
 ]);
 
@@ -36,8 +37,8 @@ it('pairs a runner with a one-time code and answers its token once', function ()
         ->and($paired->json('runner'))->toBe(['id' => $runner->id, 'name' => 'mac-mini-buero'])
         ->and($paired->json('places'))->toBe(['total' => 2, 'per_repo' => 1, 'light' => 2, 'used' => ['total' => 0, 'per_repo' => 0, 'light' => 0]])
         ->and($paired->json('version'))->toBe(config('werkbuch.version'))
-        ->and($paired->json('protocol'))->toBe(1)
-        ->and([$runner->os, $runner->arch, $runner->version, $runner->protocol, $runner->created_by])->toBe(['darwin', 'arm64', '0.3.2', 1, $admin->id])
+        ->and($paired->json('protocol'))->toBe(Protocol::VERSION)
+        ->and([$runner->os, $runner->arch, $runner->version, $runner->protocol, $runner->created_by])->toBe(['darwin', 'arm64', '0.3.2', Protocol::VERSION, $admin->id])
         ->and(eventsOf(EventType::RunnerPaired, $runner)->sole()->actor_id)->toBe($admin->id);
 
     $this->getJson('/api/v1/runner-pairings/'.$made->json('data.id'))->assertOk()

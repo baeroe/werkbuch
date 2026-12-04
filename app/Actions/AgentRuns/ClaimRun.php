@@ -33,7 +33,7 @@ use Throwable;
 /**
  * A runner asks for work (spec 6.3, 9): its report becomes its last state, then werkbuch hands it the next run it may
  * take, or none. One claim per runner at a time (its row `for update`); the places are counted from what runs on it and
- * the places set in werkbuch, a light run only in its own pot. The candidates come without a lock in the order of the
+ * the places set in werkbuch, a light run (its field `light`, not its kind) only in its own pot. The candidates come without a lock in the order of the
  * queue (conflicts, corrections and reviews first, then the priority of the item, then the age), the first one the
  * runner may take is read again `for update` and taken only if it still waits and its strand allows it (under the lock
  * of the strand): two runners asking at once never get the same run, a strand never runs twice. A runner speaking an older protocol gets none. The answer has everything the runner needs, the token of the
@@ -168,7 +168,7 @@ final class ClaimRun
             $strand = $candidate->type === RunType::Review ? null : $candidate->thread_id;
             if (($strand !== null && isset($left[$strand]))
                 || ! RunQueue::eligible($candidate, $configs->get($candidate->bot_id), $runner)
-                || ! $runner->places()->fits($candidate->type, $candidate->project_id, $running)) {
+                || ! $runner->places()->fits($candidate->light, $candidate->project_id, $running)) {
                 continue;
             }
 
@@ -317,6 +317,7 @@ final class ClaimRun
             'id' => $run->id,
             'attempt' => $run->attempt,
             'type' => $run->type->value,
+            'light' => $run->light,
             'cli' => $run->cli->value,
             'model' => $run->model,
             'model_source' => $run->model_source,

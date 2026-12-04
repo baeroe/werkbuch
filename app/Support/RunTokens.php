@@ -20,7 +20,8 @@ final class RunTokens
 
         $token = $run->bot->createToken(
             "run {$run->id}",
-            $run->type->abilities(),
+            // a light run only reads (spec 11.2)
+            $run->light ? ['read', 'mcp'] : ['read', 'write', 'mcp'],
             now()->addMinutes($run->type->timeoutMinutes() + Protocol::TOKEN_GRACE_MINUTES),
         );
         $token->accessToken->forceFill(['agent_run_id' => $run->id])->save();

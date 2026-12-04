@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\Agents\StartTask;
+use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunType;
 use App\Models\AgentConfig;
 use App\Models\AgentRun;
@@ -97,7 +98,7 @@ final class AgentWorld
      *
      * @return array<string, string>
      */
-    public static function headers(string $token, int $protocol = 1, string $version = '0.3.2'): array
+    public static function headers(string $token, int $protocol = Protocol::VERSION, string $version = '0.3.2'): array
     {
         return ['Authorization' => "Bearer {$token}", 'X-Werkbuch-Protocol' => (string) $protocol, 'X-Werkbuch-Runner-Version' => $version];
     }

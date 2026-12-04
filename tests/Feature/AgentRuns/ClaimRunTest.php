@@ -6,6 +6,7 @@ use App\Actions\AgentRuns\ClaimRun;
 use App\Actions\AgentRuns\EnqueueRun;
 use App\Actions\AgentRuns\ReapLostRuns;
 use App\Domain\Agents\Contract;
+use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventType;
@@ -26,7 +27,7 @@ use Tests\Support\AgentWorld;
  * correction or comment at a strand goes to the strand's runner until it has been offline for 30 minutes.
  */
 
-$claim = fn (string $token, array $report = [], int $protocol = 1) => test()->postJson('/api/runner/claim', $report, AgentWorld::headers($token, $protocol));
+$claim = fn (string $token, array $report = [], int $protocol = Protocol::VERSION) => test()->postJson('/api/runner/claim', $report, AgentWorld::headers($token, $protocol));
 $system = fn () => Actor::system(User::defaultBot(), 'test');
 
 beforeEach(function () {
@@ -41,7 +42,7 @@ it('answers 200 with run null, the places and the version when there is no run',
         'run' => null,
         'places' => ['total' => 2, 'per_repo' => 1, 'light' => 2, 'used' => ['total' => 0, 'per_repo' => 0, 'light' => 0]],
         'version' => config('werkbuch.version'),
-        'protocol' => 1,
+        'protocol' => Protocol::VERSION,
         'heartbeat_seconds' => 15,
         'closed_threads' => [],
     ]);
@@ -76,7 +77,7 @@ it('hands a queued run with everything the runner needs and starts it', function
     $run->refresh();
 
     expect($answer['run'])->toMatchArray([
-        'id' => $run->id, 'attempt' => 1, 'type' => 'task', 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'default',
+        'id' => $run->id, 'attempt' => 1, 'type' => 'task', 'light' => false, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'default',
         'timeout_minutes' => 120, 'deadline_at' => now()->addHours(2)->toJSON(), 'lease_expires_at' => now()->addMinute()->toJSON(),
         'project' => ['id' => $this->project->id, 'identifier' => 'WEB'],
         'item' => ['id' => $item->id, 'key' => $item->key, 'title' => 'Login mit Passkey'],
@@ -105,11 +106,11 @@ it('gives a review no strand and takes the models of the agent', function () use
     [, $token] = AgentWorld::runner();
     $agent = AgentWorld::agent([$this->project], ['model' => 'opus', 'models' => ['review' => 'haiku']], 'Otto');
     $thread = AgentThread::factory()->create(['bot_id' => $agent->id, 'project_id' => $this->project->id, 'session_id' => 'abc']);
-    $review = EnqueueRun::run(actor($agent), $agent, $this->project, null, 'review', $thread, ['head_sha' => 'abc1234', 'pr' => 12]);
+    $review = EnqueueRun::run(actor($agent), $agent, $this->project, null, 'review', $thread, ['head_sha' => 'abc1234', 'pr' => 12], light: true);
 
     $answer = $claim($token)->assertOk()->json('run');
 
-    expect($answer)->toMatchArray(['id' => $review->id, 'type' => 'review', 'model' => 'haiku', 'model_source' => 'bot', 'item' => null, 'thread' => null, 'head_sha' => 'abc1234', 'timeout_minutes' => 20])
+    expect($answer)->toMatchArray(['id' => $review->id, 'type' => 'review', 'light' => true, 'model' => 'haiku', 'model_source' => 'bot', 'item' => null, 'thread' => null, 'head_sha' => 'abc1234', 'timeout_minutes' => 20])
         ->and($answer['prompt'])->toContain('It names no item of the project.')
         ->and($review->fresh()->context)->toBe(['pr' => 12])
         ->and(PersonalAccessToken::findToken($answer['werkbuch']['token'])?->abilities)->toBe(['read', 'mcp']);
@@ -127,13 +128,13 @@ it('sends the places and stores the last load, CLIs and equipment with every cla
         'equipment' => ['mcp_servers' => ['context7'], 'skills' => ['do-ticket'], 'plugins' => [], 'werkbuch_access' => ['werkbuch']],
     ];
 
-    $claim($token, $report, 1)->assertOk()->assertJsonPath('places.total', 3)->assertJsonPath('places.per_repo', 2)->assertJsonPath('places.light', 4);
+    $claim($token, $report)->assertOk()->assertJsonPath('places.total', 3)->assertJsonPath('places.per_repo', 2)->assertJsonPath('places.light', 4);
     $runner->refresh();
     expect($runner->load)->toBe($report['load'])
         ->and(array_column($runner->clis, 'cli'))->toBe(['claude', 'codex'])
         ->and($runner->clis[1]['path'])->toBeNull()
         ->and($runner->equipment)->toBe($report['equipment'])
-        ->and([$runner->version, $runner->protocol])->toBe(['0.3.2', 1]);
+        ->and([$runner->version, $runner->protocol])->toBe(['0.3.2', Protocol::VERSION]);
 
     // a part left out keeps the last one; a heartbeat reports as well
     $run = EnqueueRun::run($system(), $this->agent, $this->project, WorkItem::factory()->create(['project_id' => $this->project->id]), 'task', null);
@@ -156,7 +157,7 @@ it('hands nothing to a runner of an older protocol', function () use ($claim) {
     [, $token] = AgentWorld::runner();
     AgentWorld::run($this->agent, $this->project);
 
-    $claim($token, protocol: 0)->assertOk()->assertJsonPath('run', null)->assertJsonPath('protocol', 1);
+    $claim($token, protocol: Protocol::VERSION - 1)->assertOk()->assertJsonPath('run', null)->assertJsonPath('protocol', Protocol::VERSION);
     $this->postJson('/api/runner/claim', [], ['Authorization' => "Bearer {$token}"])->assertOk()->assertJsonPath('run', null);
     $claim($token)->assertOk()->assertJsonPath('run.type', 'task');
 });
@@ -193,7 +194,7 @@ it('hands a run only to a runner that reports the agent\'s CLI signed in and wai
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
 
     $run = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null);
-    $other = EnqueueRun::run($system(), $codex, $this->project, $item, 'comment', null);
+    $other = EnqueueRun::run($system(), $codex, $this->project, $item, 'comment', null, light: true);
     expect([$run->status, $run->waiting_reason])->toBe([RunStatus::Waiting, 'no_cli'])
         ->and(eventsOf(EventType::AgentRunQueued, $run)->sole()->changes)->toBe(['status' => ['old' => null, 'new' => 'waiting']]);
 
@@ -248,8 +249,8 @@ it('hands a correction or comment of an open thread to the runner of the thread,
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'work_item_id' => $item->id, 'project_id' => $this->project->id, 'runner_id' => $home->id, 'session_id' => 'sess-1', 'branch' => 'agent/x']);
     $correction = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'correction', $thread);
-    $comment = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'comment', $thread);
-    $review = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', $thread);
+    $comment = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'comment', $thread, light: true);
+    $review = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', $thread, light: true);
 
     // another runner gets only the review
     expect($claim($otherToken)->json('run.id'))->toBe($review->id)
@@ -284,7 +285,7 @@ it('never runs two runs of a strand at once, also with places for both', functio
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'work_item_id' => $item->id, 'project_id' => $this->project->id]);
     $first = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'correction', $thread);
     $second = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'conflict', $thread);
-    $review = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', $thread);
+    $review = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', $thread, light: true);
     $other = AgentWorld::run($this->agent, $this->project);
 
     // the first run of the strand, then the review (no strand) and a run elsewhere, never the second of the strand
@@ -385,4 +386,20 @@ it('passes over the other runs of a strand once one of them could not start (A48
 
     expect($claim($token)->json('run'))->toBeNull()
         ->and($locked)->toBe(1);
+});
+
+it('counts a run in the light pot by its field, not its kind (WEBU-115)', function () use ($claim, $system) {
+    [, $token] = AgentWorld::runner(['slots_total' => 1, 'slots_per_repo' => 1, 'slots_light' => 1]);
+    $task = fn () => WorkItem::factory()->create(['project_id' => $this->project->id]);
+    $light = EnqueueRun::run($system(), $this->agent, $this->project, $task(), 'task', null, light: true);
+    $code = EnqueueRun::run($system(), $this->agent, $this->project, $task(), 'task', null);
+    $second = EnqueueRun::run($system(), $this->agent, $this->project, $task(), 'task', null, light: true);
+
+    // a light task takes the light place, a task that writes the code place next to it; a second light one waits
+    $answer = $claim($token)->assertOk()->json('run');
+    expect([$answer['id'], $answer['light']])->toBe([$light->id, true])
+        ->and(PersonalAccessToken::findToken($answer['werkbuch']['token'])?->abilities)->toBe(['read', 'mcp'])
+        ->and($claim($token)->assertOk()->json('run.id'))->toBe($code->id)
+        ->and($claim($token)->assertOk()->json('run'))->toBeNull()
+        ->and($second->fresh()->status)->toBe(RunStatus::Queued);
 });

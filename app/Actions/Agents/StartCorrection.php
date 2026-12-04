@@ -66,7 +66,8 @@ final class StartCorrection
 
             $waiting = $runs->first(fn (AgentRun $run) => $run->type === RunType::Correction && $run->status->pending());
             if ($waiting !== null) {
-                $waiting->forceFill(['context' => [...$waiting->context, 'findings' => $waiting->context['findings']."\n\n".$findings]])->save();
+                $waiting->forceFill(['context' => [...$waiting->context, 'findings' => $waiting->context['findings']."\n\n".$findings],
+                    'causes' => [...$waiting->causes, self::cause($locked, $source, $headSha)]])->save();
 
                 return $waiting;
             }
@@ -97,7 +98,8 @@ final class StartCorrection
 
             $bot = User::query()->findOrFail($locked->bot_id);
             try {
-                $run = EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Correction->value, $locked, ['head_sha' => $headSha, 'source' => $source, 'findings' => $findings]);
+                $run = EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Correction->value, $locked, ['head_sha' => $headSha, 'source' => $source, 'findings' => $findings],
+                    [self::cause($locked, $source, $headSha)]);
             } catch (Problem) {
                 return null;
             }
@@ -108,5 +110,15 @@ final class StartCorrection
 
             return $run;
         }, 3);
+    }
+
+    /**
+     * The cause of a correction (spec Agenten 6.2): it came from the pull request, `reason` names the source.
+     *
+     * @return array{kind: 'pull_request', reason: string, pr_number: int|null, head_sha: string|null}
+     */
+    private static function cause(AgentThread $thread, string $source, ?string $headSha): array
+    {
+        return ['kind' => 'pull_request', 'reason' => $source, 'pr_number' => $thread->pr_number, 'head_sha' => $headSha];
     }
 }

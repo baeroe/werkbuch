@@ -3,6 +3,7 @@
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\AgentRuns\ClaimRun;
+use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventType;
@@ -212,7 +213,7 @@ it('renews the token of a running run for its runner in its attempt only', funct
     $answer = $renew(['attempt' => 1])->assertOk()->json();
     expect($answer['git'])->toMatchArray(['repo_url' => 'https://github.com/feldwerk/website.git', 'token' => $this->github->tokens[1]])
         ->and($answer['places']['used']['total'])->toBe(1)
-        ->and($answer['protocol'])->toBe(1);
+        ->and($answer['protocol'])->toBe(Protocol::VERSION);
 
     $renew(['attempt' => 2])->assertConflict()->assertJsonPath('reason', 'run_replaced');
     $renew([])->assertUnprocessable();

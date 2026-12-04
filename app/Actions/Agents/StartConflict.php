@@ -54,7 +54,8 @@ final class StartConflict
             }
 
             try {
-                $run = EnqueueRun::run($actor, User::query()->findOrFail($locked->bot_id), $item->project, $item, RunType::Conflict->value, $locked, ['head_sha' => $headSha]);
+                $run = EnqueueRun::run($actor, User::query()->findOrFail($locked->bot_id), $item->project, $item, RunType::Conflict->value, $locked, ['head_sha' => $headSha],
+                    [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => $locked->pr_number, 'head_sha' => $headSha]]);
             } catch (Problem) {
                 return null;
             }
