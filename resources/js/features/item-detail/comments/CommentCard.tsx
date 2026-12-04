@@ -151,7 +151,7 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
             </Tooltip>
           )}
           {run && runIds?.has(run.id) && (
-            // a comment of a bot that answers a run, or of a person that steered one: jumps to the run's line in the activity (spec 10.6)
+            // a comment of a bot from a run (its answer or written through its token), or of a person that steered one: jumps to the run's line in the activity (spec 10.6)
             <button
               type="button"
               onClick={() => showRun(run.id)}

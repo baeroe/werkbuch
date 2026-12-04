@@ -1134,7 +1134,7 @@
     "items.comments.edited": "bearbeitet",
     "items.comments.empty": "Der Kommentar ist noch leer. Schreib zuerst etwas.",
     "items.comments.failed": "Kommentar nicht gesendet",
-    "items.comments.from_run": "Ergebnis eines Auftrags",
+    "items.comments.from_run": "Aus einem Auftrag",
     "items.comments.later": "Später weiterschreiben",
     "items.comments.parked": "Dein Kommentar ist nicht gesendet",
     "items.comments.react": "Reaktion hinzufügen",

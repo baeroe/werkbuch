@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $work_item_id
  * @property string $author_id
- * @property string|null $run_id the run of an agent the comment answers (A643), a comment of its bot
+ * @property string|null $run_id the run of an agent the comment answers (A643) or was written in through its token (A819), a comment of its bot
  * @property array<string, mixed> $body
  * @property string $body_text
  * @property Carbon|null $edited_at
