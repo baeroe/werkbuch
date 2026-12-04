@@ -19,7 +19,7 @@ use App\Models\WorkItemLink;
 use App\Support\Actor;
 
 /**
- * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A821): an agent working through the token of its run may read,
+ * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
  * create items (with a start state and an assignee), write the description and values of an item, move it within the
  * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, add and remove
  * relations, watch (bots watch nothing: the policy refuses) and write wiki pages; everything else (type, archive,

@@ -307,7 +307,7 @@ $catalogAdmins = ['org_admin', 'default_bot'];
 // project do not see it
 $itemWriters = ['org_admin', 'project_admin', 'project_member', 'default_bot'];
 
-// the token of a run (spec Agenten 5.2, A477, A821): the agent bot is a member of WEB and reads what members read; it
+// the token of a run (spec Agenten 5.2, A477, A823): the agent bot is a member of WEB and reads what members read; it
 // creates and moves items (In Progress is ticked for agents in the MatrixWorld), writes description and values, assigns,
 // sets the parent, comments, reacts, uploads, adds and removes relations and writes wiki pages; everything else (also
 // other keys of an update, such as the title) is a 403 agent_forbidden before any policy

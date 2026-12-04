@@ -24,7 +24,7 @@ use Tests\Support\AgentWorld;
 use Tests\Support\Mcp\McpClient;
 
 /*
- * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A821): an agent creates items, moves them within the states
+ * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent creates items, moves them within the states
  * its workflow allows agents, assigns, sets the parent, relates and unrelates, besides its proof, comments, uploads and
  * the wiki; what stays a person's is a 403 `agent_forbidden` through the token of a run, even where the bot, as a
  * member, may do it with a token of its own. The rights matrix holds every action (column `run_token`); this holds the
