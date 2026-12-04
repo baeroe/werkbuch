@@ -200,4 +200,55 @@ it('refuses the optional step blocked on the state of working or review', functi
 
     expect($errorsOf(fn () => SaveWorkflow::run($actor, null, [...$input, 'agent_states' => [...$base, 'blocked' => 'std_progress']])))
         ->toBe(['agent_states.blocked' => [__('field.agent_states.same_blocked')]]);
+
+    // waiting for a person is no request to merge (spec 5.3)
+    expect($errorsOf(fn () => SaveWorkflow::run($actor, null, [...$input, 'agent_states' => [...$base, 'blocked' => 'std_pending']])))
+        ->toBe(['agent_states.blocked' => [__('field.agent_states.same_blocked_review')]]);
+});
+
+it('saves the ticked states an agent may set besides, in the order of the states and each once (spec 5.3)', function () use ($steps) {
+    $admin = User::factory()->admin()->create();
+    $input = [...WorkflowFixtures::standardInput('Erlaubt'), 'agent_states' => $steps('std_progress', 'std_pending', 'std_todo', 'std_done'), 'agent_extra_states' => ['std_cancelled', 'std_todo', 'std_cancelled']];
+
+    $response = $this->actingAs($admin)->postJson('/api/v1/workflows', $input)->assertCreated();
+    $ids = array_column($response->json('data.states'), 'id', 'name');
+
+    expect($response->json('data.agent_extra_states'))->toBe([$ids['Todo'], $ids['Cancelled']]);
+
+    $this->getJson('/api/v1/workflows/'.Workflow::default()->id)->assertOk()->assertJsonPath('data.agent_extra_states', []);
+});
+
+it('keeps the ticks left out while their state stays, records a change and clears them sent empty', function () use ($steps) {
+    $actor = actor(User::factory()->admin()->create());
+    $workflow = SaveWorkflow::run($actor, null, [...WorkflowFixtures::standardInput('Haken'), 'agent_states' => $steps('std_progress', 'std_pending', 'std_todo', 'std_done'), 'agent_extra_states' => ['std_cancelled', 'std_backlog']]);
+    $ids = $workflow->states->pluck('id', 'name');
+    $input = WorkflowFixtures::inputOf($workflow);
+    unset($input['agent_extra_states']);
+
+    expect(SaveWorkflow::run($actor, $workflow, $input)->agentExtraStates())->toBe([$ids['Backlog'], $ids['Cancelled']])
+        ->and(eventsOf(EventType::WorkflowUpdated, $workflow)->count())->toBe(0);
+
+    // a state that goes takes its tick along: the state that takes over its items does not get it
+    $input['states'] = array_values(array_filter($input['states'], fn (array $state) => $state['name'] !== 'Cancelled'));
+    $input['state_mapping'] = [$ids['Cancelled'] => $ids['Done']];
+    $saved = SaveWorkflow::run($actor, $workflow, $input);
+
+    expect($saved->agentExtraStates())->toBe([$ids['Backlog']])
+        ->and(eventsOf(EventType::WorkflowUpdated, $workflow)->sole()->changes['agent_extra_states'])->toBe(['old' => [$ids['Backlog'], $ids['Cancelled']], 'new' => [$ids['Backlog']]]);
+
+    unset($input['state_mapping']);
+    expect(SaveWorkflow::run($actor, $saved, [...$input, 'agent_extra_states' => []])->agentExtraStates())->toBe([]);
+});
+
+it('refuses ticks that are no list of states of the input', function () use ($errorsOf) {
+    $actor = actor(User::factory()->admin()->create());
+    $input = WorkflowFixtures::standardInput('Kaputt');
+    $other = SaveWorkflow::run($actor, null, WorkflowFixtures::standardInput('Andere'))->states->first()->id;
+
+    expect($errorsOf(fn () => SaveWorkflow::run($actor, null, [...$input, 'agent_extra_states' => ['std_todo', 'nope', $other]])))
+        ->toBe(['agent_extra_states.1' => [__('field.agent_states.unknown')], 'agent_extra_states.2' => [__('field.agent_states.unknown')]])
+        ->and($errorsOf(fn () => SaveWorkflow::run($actor, null, [...$input, 'agent_extra_states' => ['a' => 'std_todo']])))
+        ->toBe(['agent_extra_states' => [__('field.agent_extra_states.invalid')]])
+        ->and($errorsOf(fn () => SaveWorkflow::run($actor, null, [...$input, 'agent_extra_states' => [3]])))
+        ->toBe(['agent_extra_states.0' => [__('field.agent_extra_states.invalid')]]);
 });

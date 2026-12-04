@@ -5,17 +5,21 @@
  * on a status the draft removes says before the save what becomes of it (it follows the status that takes over the
  * items, when that one has the category; `agentStatesToSend`). "In Arbeit" and "In Review" need two statuses. A port of
  * `AgentSteps` of the click dummy's `WorkflowEditor.tsx`; members read it locked like the rest of the editor.
+ * Below the steps, "Agenten dürfen diesen Status setzen" (spec 5.3): a box per status; the statuses of the steps and the
+ * start status are always allowed, their boxes stay ticked and say so.
  */
 
+import { useId } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Select';
 import { StatusIcon } from '@/components/ui/StatusIcon';
-import { AGENT_STEPS, ALL_STEPS, fitsStep, missingSteps, STEP_CATEGORIES, suggestSteps, type AgentSteps as Steps } from '@/domain/agents';
+import { AGENT_STEPS, ALL_STEPS, alwaysAllowed, fitsStep, missingSteps, STEP_CATEGORIES, suggestSteps, type AgentSteps as Steps } from '@/domain/agents';
 import { intlLocale, t, type TranslationKey } from '@/lib/i18n';
 import type { AgentStep, StateCategory, Workflow } from '@/types';
 import { CATEGORY_LABELS } from '../../catalog/choices';
 import { Panel } from '../../frame/parts';
-import type { Draft } from './draft';
+import { tickExtra, type Draft } from './draft';
 
 /** The name of a step, as the server says it too (`AgentStep::label`). */
 export const STEP_NAMES: Record<AgentStep, TranslationKey> = {
@@ -56,7 +60,8 @@ export function proposalOf(draft: Draft): Steps {
   return {
     ...raw,
     review: raw.review !== null && raw.review === working ? null : raw.review,
-    blocked: raw.blocked !== null && raw.blocked === working ? null : raw.blocked,
+    // waiting for a person is neither working nor a request to merge (spec 5.3)
+    blocked: raw.blocked !== null && (raw.blocked === working || raw.blocked === (draft.agent_states.review ?? raw.review)) ? null : raw.blocked,
   };
 }
 
@@ -68,10 +73,12 @@ type AgentStepsProps = {
   /** The refusal per step: the server's (`agent_states.<step>`) or the one of two equal statuses. */
   errorOf: (step: AgentStep) => string | undefined;
   onChange: (agent_states: Steps) => void;
+  /** The statuses an agent may set beyond the always allowed ones. */
+  onExtraChange: (agent_extra_states: string[]) => void;
 };
 
 /** The status per step of the agents (spec 7.4): only statuses of this workflow whose category the step accepts. */
-export function AgentSteps({ draft, saved, readOnly, errorOf, onChange }: AgentStepsProps) {
+export function AgentSteps({ draft, saved, readOnly, errorOf, onChange, onExtraChange }: AgentStepsProps) {
   const proposal = proposalOf(draft);
   // a proposal only fills what is empty; taking it is a change like any other, saved with the workflow
   const proposed = AGENT_STEPS.filter((step) => draft.agent_states[step] === null && proposal[step] !== null);
@@ -81,6 +88,8 @@ export function AgentSteps({ draft, saved, readOnly, errorOf, onChange }: AgentS
     return draft.states[index]!.name.trim() || t('settings.workflows.state.fallback', { number: index + 1 });
   };
   const quoted = (text: string) => t('settings.agents.quoted', { text });
+  const always = alwaysAllowed(draft.agent_states, draft.initial_state_id);
+  const allowedId = useId();
 
   function take() {
     // the optional step blocked comes with the proposal when it is empty and fits (WEBU-50)
@@ -161,6 +170,32 @@ export function AgentSteps({ draft, saved, readOnly, errorOf, onChange }: AgentS
               })}
         </p>
       )}
+      <div role="group" aria-labelledby={allowedId} className="border-t border-line px-4 py-3">
+        <p id={allowedId} className="text-ui font-medium text-ink">
+          {t('settings.workflows.agents.allowed.title')}
+        </p>
+        <p className="max-w-[65ch] text-sm text-pretty text-muted">{t('settings.workflows.agents.allowed.description')}</p>
+        <div className="mt-2 grid gap-x-6 sm:grid-cols-2">
+          {draft.states.map((state) => {
+            const fixed = always.has(state.id);
+            return (
+              <Checkbox
+                key={state.id}
+                label={
+                  <span className="flex min-w-0 items-center gap-2">
+                    <StatusIcon icon={state.icon} category={state.category} label={state.name} aria-hidden="true" />
+                    <span className="truncate">{nameOf(state.id)}</span>
+                  </span>
+                }
+                checked={fixed || draft.agent_extra_states.includes(state.id)}
+                disabled={readOnly}
+                disabledReason={fixed ? t('settings.workflows.agents.allowed.always') : null}
+                onCheckedChange={(on) => onExtraChange(tickExtra(draft, state.id, on))}
+              />
+            );
+          })}
+        </div>
+      </div>
     </Panel>
   );
 }

@@ -140,6 +140,7 @@ const FLOWS = [
   // other buttons of the page. Vitest proves it (org/github/github.test.tsx, "reads the repos again"), Pest the sync.
   'set up a bot as agent', // 10.4, WEBU-27
   'set the agent steps of a workflow', // 7.4, WEBU-27
+  'allow the agents a status of a workflow', // Agenten 5.3, WEBU-112
   'set the working rules of the agents', // 7.3, 10.5, WEBU-32
   'give a type guidance for agents', // 7.3, 10.5, WEBU-32
   'give a label a model for agents', // 7.7, 10.5, WEBU-32
