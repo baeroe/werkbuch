@@ -6,6 +6,7 @@ use App\Domain\Agents\Contract;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunPrompt;
 use App\Domain\Agents\RunType;
+use App\Domain\GitHub\CiState;
 use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
 use App\Enums\Locale;
@@ -126,13 +127,22 @@ final class RunPrompts
         };
     }
 
-    /** The hard facts of the ticket: key, state, the pull request of the strand, comments of people since its last session. */
+    /** The hard facts of the ticket: key, state, the pull request of the strand and its CI, comments of people since its last session. */
     private static function facts(AgentRun $run, WorkItem $item, string $locale): string
     {
         $thread = $run->thread;
         $facts = [$item->key, $item->state->name];
         if ($thread?->pr_number !== null) {
             $facts[] = self::t($locale, "pull request #{$thread->pr_number}", "Pull Request #{$thread->pr_number}").($thread->pr_draft ? self::t($locale, ' (draft)', ' (Entwurf)') : '');
+            $link = AgentFlow::linkOf($thread);
+            if ($link !== null) {
+                $facts[] = match (AgentFlow::ci($link)) {
+                    CiState::SUCCESS => self::t($locale, 'CI green', 'CI grün'),
+                    CiState::FAILURE => self::t($locale, 'CI red', 'CI rot'),
+                    CiState::PENDING => self::t($locale, 'CI running', 'CI läuft'),
+                    default => self::t($locale, 'no CI yet', 'noch keine CI'),
+                };
+            }
         }
         $since = $thread === null ? null : AgentRun::query()->where('thread_id', $thread->id)->whereKeyNot($run->id)->max('finished_at');
         $new = $since === null ? 0 : Comment::query()->where('work_item_id', $item->id)->where('created_at', '>', $since)
@@ -153,12 +163,14 @@ final class RunPrompts
         foreach (AgentStates::ALWAYS as $step) {
             $state = $workflow->agentStates()[$step];
             if ($state !== null) {
-                $steps[$state] = "`{$step}` ".$names[$state];
+                $steps[$state][] = "`{$step}`";
             }
         }
         $others = array_diff(AgentStates::allowed($workflow->agentStates(), $workflow->initial_state_id, $workflow->agentExtraStates()), array_keys($steps));
+        // two steps on one state (a workflow before spec Agenten 5.3) share it: `review`/`blocked` Name
+        $marked = array_map(fn (array $marks, string $state) => implode('/', $marks).' '.$names[$state], $steps, array_keys($steps));
 
-        return implode(' · ', [...$steps, ...array_map(fn (string $id) => $names[$id], $others)]);
+        return implode(' · ', [...$marked, ...array_map(fn (string $id) => $names[$id], $others)]);
     }
 
     /** Titles in a job come from people (spec 7.3): data, as any quoted text. */

@@ -10,6 +10,8 @@ use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Models\WorkItemLink;
+use App\Models\WorkItemLinkCheck;
 use App\Support\AgentRules;
 use App\Support\RunPrompts;
 use Tests\Support\AgentWorld;
@@ -146,3 +148,30 @@ it('words contract, rules and job in the language of the organization with the c
     preg_match_all('/`(\{"action"[^`]+\})`/', $de['prompt'], $b);
     expect($b[1])->toBe($a[1])->toHaveCount(1);
 })->with(['task', 'correction', 'conflict', 'review', 'comment']);
+
+it('names the state of the CI of the pull request in the facts', function () use ($prompts) {
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'repository_github_id' => 700_000_001, 'pr_number' => 9]);
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    $link = WorkItemLink::factory()->create(['work_item_id' => $item->id, 'number' => 9]);
+    $facts = fn () => $prompts($item, 'task', ['thread_id' => $thread->id])['prompt'];
+    $check = fn (string $status, ?string $conclusion, int $id) => WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => $id, 'name' => "t{$id}", 'status' => $status, 'conclusion' => $conclusion, 'head_sha' => $link->head_sha]);
+
+    expect($facts())->toContain('pull request #9 · no CI yet');
+    $check('in_progress', null, 1);
+    expect($facts())->toContain('pull request #9 · CI running');
+    $check('completed', 'failure', 2);
+    expect($facts())->toContain('pull request #9 · CI red');
+    WorkItemLinkCheck::query()->delete();
+    $check('completed', 'success', 3);
+    expect($facts())->toContain('pull request #9 · CI green');
+    Organization::current()->update(['locale' => 'de']);
+    expect($facts())->toContain('Pull Request #9 · CI grün');
+});
+
+it('names two steps on one state together', function () use ($prompts) {
+    $workflow = Workflow::default();
+    $states = $workflow->states->pluck('id', 'name');
+    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'blocked' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done']]])->save();
+
+    expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])->toContain("\nStates: `working` In Progress · `review`/`blocked` Pending · `merged` Done · Backlog\n");
+});
