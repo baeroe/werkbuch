@@ -11,6 +11,8 @@ use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\Workflow\StateCategory;
+use App\Domain\Workflow\StateIcon;
 use App\Events\EventType;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
@@ -20,6 +22,7 @@ use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
@@ -79,7 +82,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
 
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    expect(AgentRun::query()->findOrFail($task['id'])->step())->toBe('task')
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($task['id'])))->toBe('task')
         ->and($task['item']['key'])->toBe($item->key)
         ->and($task['model'])->toBe('sonnet')->and($task['model_source'])->toBe('default')
         ->and($task['system_prompt'])->toContain('# Contract')->toContain('# Working rules of the organization')->toContain('Fixes <KEY>')
@@ -96,7 +99,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
     $ci($this, $a, 'failure');
     expect($item->fresh()->state_id)->toBe($this->states['Pending']);
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($correction['id'])))->toBe('correction')
         ->and($correction['prompt'])->toContain('from ci')->toContain('tests: failure')
         ->and($item->fresh()->state_id)->toBe($this->states['In Progress']);
     $pr($this, 'synchronize', $b);
@@ -117,7 +120,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
         ->and($this->github->deletedBranches)->toBe([AgentThread::query()->sole()->branch])
         ->and(collect($this->github->comments)->pluck('body')->implode("\n"))->toContain('approve')
         ->and(Comment::query()->where('work_item_id', $item->id)->where('author_id', $this->kira->id)->count())->toBe(1)
-        ->and(AgentRun::query()->orderBy('id')->get()->map->step()->all())->toBe(['task', 'correction', 'review']);
+        ->and(AgentRun::query()->orderBy('id')->get()->map(AgentWorld::step(...))->all())->toBe(['task', 'correction', 'review']);
 
     // GitHub tells of the merge and of its push: nothing twice, the guard stays quiet
     $pr($this, 'closed', $b, ['state' => 'closed', 'merged' => true, 'merged_at' => '2026-11-24T10:00:00Z']);
@@ -150,7 +153,7 @@ it('runs a conflict before the review', function () use ($claim, $finish, $assig
     $ci($this, $a, 'success');
 
     $conflict = $claim($this);
-    expect(AgentRun::query()->findOrFail($conflict['id'])->step())->toBe('conflict')->and($conflict['prompt'])->toContain('conflicts with its base branch `main`')
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($conflict['id'])))->toBe('conflict')->and($conflict['prompt'])->toContain('conflicts with its base branch `main`')
         ->and(AgentRun::query()->where('type', 'review')->count())->toBe(0)
         ->and(AgentThread::query()->sole()->conflicts)->toBe(1);
 
@@ -230,7 +233,7 @@ it('continues a paused strand when a person assigns the bot again', function () 
     $this->postJson("/api/runner/runs/{$task['id']}/result", ['attempt' => 1, 'status' => 'canceled'], AgentWorld::headers($this->token))->assertOk();
 
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('task')->and($correction['prompt'])->toContain('Mara: Use the number of the office')
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($correction['id'])))->toBe('task')->and($correction['prompt'])->toContain('Mara: Use the number of the office')
         ->and($correction['thread']['id'])->toBe(AgentThread::query()->sole()->id)
         ->and(AgentThread::query()->sole()->status)->toBe('open');
 });
@@ -261,7 +264,7 @@ it('answers a question by mention as a comment of the bot', function () use ($cl
 
     AddComment::run(actor($this->mara), $item, ['body' => "@{$this->kira->handle} where is the footer built?"]);
     $run = $claim($this);
-    expect(AgentRun::query()->findOrFail($run['id'])->step())->toBe('comment')->and($run['prompt'])->toContain('Cause: A person wrote you a comment.')->toContain('Mara wrote:')->toContain('where is the footer built?')
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($run['id'])))->toBe('comment')->and($run['prompt'])->toContain('Cause: A person wrote you a comment.')->toContain('Mara wrote:')->toContain('where is the footer built?')
         ->and($run['git'])->not->toBeNull();
 
     $finish($this, $run, ['text' => 'In `resources/js/shell/Footer.tsx`.']);
@@ -379,7 +382,7 @@ it('picks up the work the guard held back once a project admin confirms', functi
     $first = $claim($this);
     AgentWorld::sets($first, $item, $this->states['Pending']);
     $finish($this, $first, []);
-    expect([AgentRun::query()->findOrFail($first['id'])->step(), AgentRun::query()->findOrFail($claim($this)['id'])->step()])->toBe(['correction', 'task'])
+    expect([AgentWorld::step(AgentRun::query()->findOrFail($first['id'])), AgentWorld::step(AgentRun::query()->findOrFail($claim($this)['id']))])->toBe(['correction', 'task'])
         ->and($first['prompt'])->toContain('from guard')
         // nothing to change after the guard, the agent puts the item back on review: the head no review judged is looked
         // at, the strand does not pause (A610)
@@ -404,7 +407,7 @@ it('ends a strand paused by a reassignment once a person sets the item done, and
     $move($this, $item, 'Todo');
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    expect(AgentRun::query()->findOrFail($task['id'])->step())->toBe('task')->and(AgentThread::query()->count())->toBe(2)
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($task['id'])))->toBe('task')->and(AgentThread::query()->count())->toBe(2)
         ->and($task['thread']['id'])->toBe(AgentThread::query()->where('status', 'open')->sole()->id);
 });
 
@@ -546,4 +549,119 @@ it('ends an epic whose children needed no code without a PR when the agent sets 
     expect($this->github->openedPulls)->toBe([])
         ->and($epic->fresh()->state_id)->toBe($this->states['Done'])
         ->and($epicStrand->fresh()->status)->toBe(AgentThread::MERGED);
+});
+
+/** The workflow gets the steps `review` (a new state „In Review“) and `blocked` (Pending), as spec Agenten 5.3 wants them apart. */
+$withBlockedStep = function (TestCase $test): void {
+    $workflow = Workflow::default();
+    WorkflowState::query()->create(['workflow_id' => $workflow->id, 'name' => 'In Review', 'icon' => StateIcon::Circle, 'category' => StateCategory::Started, 'position' => 9]);
+    $test->states = $workflow->fresh()->states->pluck('id', 'name');
+    $workflow->forceFill(['agent_states' => [
+        'working' => $test->states['In Progress'], 'review' => $test->states['In Review'], 'merged' => $test->states['Done'], 'blocked' => $test->states['Pending'],
+    ]])->save();
+    $test->kira->forceFill(['owner_id' => $test->mara->id])->save();
+};
+
+it('wakes with pull_request for a red CI, findings and a conflict, puts the item back on review each time and at the brake on Pending with its person (spec Agenten 15)', function () use ($claim, $finish, $assign, $pr, $ci, $withBlockedStep) {
+    $withBlockedStep($this);
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'max_corrections' => 2]);
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    [$a, $b, $c, $d] = [str_repeat('a', 40), str_repeat('b', 40), str_repeat('c', 40), str_repeat('d', 40)];
+    $woke = fn (array $run) => AgentRun::query()->findOrFail($run['id'])->causes[0];
+
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    expect($item->fresh()->state_id)->toBe($this->states['In Review']);
+
+    // red CI: woken with pull_request, the new commit puts the item back on review
+    $ci($this, $a, 'failure');
+    $correction = $claim($this);
+    expect($woke($correction))->toMatchArray(['kind' => 'pull_request', 'reason' => 'ci']);
+    $pr($this, 'synchronize', $b);
+    $finish($this, $correction, ['commit' => $b]);
+    expect($item->fresh()->state_id)->toBe($this->states['In Review']);
+
+    // findings of the review: the same
+    $ci($this, $b, 'success', 3_000_002);
+    $finish($this, $claim($this), ['verdict' => 'changes', 'text' => 'Verdict: changes. Name the office.']);
+    $correction = $claim($this);
+    expect($woke($correction))->toMatchArray(['kind' => 'pull_request', 'reason' => 'review']);
+    $pr($this, 'synchronize', $c);
+    $finish($this, $correction, ['commit' => $c]);
+    expect($item->fresh()->state_id)->toBe($this->states['In Review']);
+
+    // a conflict with the base: the same
+    $this->github->pulls[12] = ['head' => ['sha' => $c], 'mergeable' => false, 'mergeable_state' => 'dirty'];
+    FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('9', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
+    $ci($this, $c, 'success', 3_000_003);
+    $conflict = $claim($this);
+    expect($woke($conflict))->toMatchArray(['kind' => 'pull_request', 'reason' => 'conflict']);
+    $pr($this, 'synchronize', $d);
+    $finish($this, $conflict, ['commit' => $d]);
+    expect($item->fresh()->state_id)->toBe($this->states['In Review']);
+
+    // the third red CI is past the brake of two corrections: Pending, the responsible person has it
+    $ci($this, $d, 'failure', 3_000_004);
+    expect(AgentThread::query()->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
+        ->and($item->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['Pending'], 'assignee_id' => $this->mara->id])
+        ->and($claim($this))->toBeNull();
+});
+
+it('reviews the same head again after findings settled without a new commit and merges it (spec Agenten 15)', function () use ($claim, $finish, $assign, $pr, $ci) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $b = str_repeat('b', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $b);
+    $finish($this, $task, ['commit' => $b]);
+    $ci($this, $b, 'success');
+    $finish($this, $claim($this), ['verdict' => 'changes', 'text' => 'Verdict: changes. Write the proof.']);
+
+    // the agent settles the findings on the ticket, without a commit, and puts it back on review
+    $correction = $claim($this);
+    AgentWorld::acts($correction, $item->fresh(), ['description' => 'Proof: the footer shows it.']);
+    AgentWorld::sets($correction, $item->fresh(), $this->states['Pending']);
+    $finish($this, $correction, ['summary' => 'Proof written.']);
+
+    $review = $claim($this);
+    expect($review)->toMatchArray(['type' => 'review', 'head_sha' => $b]);
+    $finish($this, $review, ['verdict' => 'approve', 'text' => 'Verdict: approve']);
+    expect($this->github->merges)->toBe([['number' => 12, 'sha' => $b, 'method' => 'squash']])
+        ->and($item->fresh()->state_id)->toBe($this->states['Done']);
+});
+
+it('wakes nothing for a ticket a person took on review nor for red CI or a conflict on Pending, and the move back to review catches up (spec Agenten 15)', function () use ($claim, $finish, $assign, $pr, $ci, $withBlockedStep) {
+    $withBlockedStep($this);
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    [$a, $b] = [str_repeat('a', 40), str_repeat('b', 40)];
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    expect($item->fresh()->state_id)->toBe($this->states['In Review']);
+
+    // Mara takes the ticket on review: green or red CI, no review, no merge, no run
+    $assign($this, $item->fresh(), $this->mara);
+    $ci($this, $a, 'success');
+    $ci($this, $a, 'failure', 3_000_002, 'lint');
+    expect(AgentRun::query()->count())->toBe(1)->and($this->github->merges)->toBe([])->and($claim($this))->toBeNull();
+
+    // given back, the agent puts it on Pending: red CI and a conflict wake nothing there
+    $assign($this, $item->fresh(), $this->kira);
+    $back = $claim($this);
+    AgentWorld::sets($back, $item->fresh(), $this->states['Pending']);
+    $pr($this, 'synchronize', $b);
+    $finish($this, $back, ['commit' => $b, 'summary' => 'Waiting for the office number.']);
+    $runs = AgentRun::query()->count();
+    $ci($this, $b, 'failure', 3_000_003);
+    $this->github->pulls[12] = ['head' => ['sha' => $b], 'mergeable' => false, 'mergeable_state' => 'dirty'];
+    FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('9', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
+    expect(AgentRun::query()->count())->toBe($runs)->and($item->fresh()->state_id)->toBe($this->states['Pending']);
+
+    // a person moves it back to review: werkbuch looks again and wakes the agent with the red CI
+    UpdateWorkItem::run(actor($this->mara), $item->fresh(), ['state_id' => $this->states['In Review']]);
+    $correction = $claim($this);
+    expect(AgentRun::query()->findOrFail($correction['id'])->causes[0])->toMatchArray(['kind' => 'pull_request', 'reason' => 'ci', 'head_sha' => $b]);
 });

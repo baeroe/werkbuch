@@ -17,6 +17,7 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Project;
+use App\Models\RelationType;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowState;
@@ -341,4 +342,50 @@ it('wakes with what waited for a light run when it fails or a person cancels it:
             ->and($next->thread_id)->toBe($thread->id)
             ->and($thread->fresh()->pending_causes)->toBeNull();
     }
+});
+
+it('lets an agent make a ticket for a person that blocks its own and wait on Pending: her Done or comment wakes it, a bot’s comment not (spec Agenten 5.5, 15)', function () use ($item, $end) {
+    $ticket = $item();
+    UpdateWorkItem::run(actor($this->mara), $ticket, ['assignee_id' => $this->kira->id]);
+    $run = AgentRun::query()->sole();
+    $run->forceFill(['status' => RunStatus::Running, 'started_at' => now()->subMinute()])->save();
+    $as = fn () => $this->withToken(AgentWorld::token($run));
+
+    // in its session: a ticket for Mara in Todo, linked as the blocker of its own, which it sets to Pending
+    $ask = $as()->postJson('/api/v1/work-items', ['project_id' => $this->project->id, 'title' => 'Put the key of the map service in the vault', 'state_id' => $this->states['Todo'], 'assignee_id' => $this->mara->id])
+        ->assertCreated()->json('data.id');
+    $as()->postJson("/api/v1/work-items/{$ask}/relations", ['type_id' => RelationType::query()->where('built_in', 'blocks')->value('id'), 'target_id' => $ticket->id])->assertCreated();
+    $as()->patchJson("/api/v1/work-items/{$ticket->id}", ['state_id' => $this->states['Pending']])->assertOk();
+    expect($end($run->fresh(), ['text' => 'Waiting for the key.']))->toBe('blocked')
+        ->and($ticket->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])
+        ->and(AgentRun::query()->count())->toBe(1);
+
+    // a comment of a bot wakes nothing, one of Mara wakes the agent
+    AddComment::run(actor($this->otto), $ticket->fresh(), ['body' => 'I cannot help.']);
+    expect(AgentRun::query()->count())->toBe(1);
+    AddComment::run(actor($this->mara), $ticket->fresh(), ['body' => 'On it.']);
+    $woke = AgentRun::query()->latest('id')->first();
+    expect($woke->causes[0]['kind'])->toBe('comment');
+
+    // her ticket done wakes it again
+    $woke->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now()])->save();
+    UpdateWorkItem::run(actor($this->mara), WorkItem::query()->findOrFail($ask), ['state_id' => $this->states['Done']]);
+    expect(AgentRun::query()->latest('id')->first()->causes)->toBe([['kind' => 'unblocked', 'keys' => [WorkItem::query()->findOrFail($ask)->key]]]);
+});
+
+it('refuses the epic agent to start a child again that stands behind the brake, and lets it go on with the others (spec Agenten 4.4, 15)', function () use ($session) {
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'max_corrections' => 0]);
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->otto->id]);
+    $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['In Review'], 'assignee_id' => $this->kira->id]);
+    $other = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $child->id, 'pr_number' => 3, 'branch' => 'agent/x']);
+
+    expect(WakeAgent::pullRequest($this->system, $thread, 'ci', 'tests: failure', str_repeat('a', 40)))->toBeNull()
+        ->and($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person']);
+
+    [, $token] = $session($this->otto, $epic);
+    foreach ([['assignee_id' => $this->otto->id], ['state_id' => $this->states['Todo']], ['state_id' => $this->states['In Review']]] as $change) {
+        $this->withToken($token)->patchJson("/api/v1/work-items/{$child->id}", $change)->assertConflict()->assertJsonPath('reason', 'agent_needs_person');
+    }
+    $this->withToken($token)->patchJson("/api/v1/work-items/{$other->id}", ['assignee_id' => $this->otto->id])->assertOk();
 });
