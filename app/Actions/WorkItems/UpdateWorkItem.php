@@ -45,8 +45,8 @@ final class UpdateWorkItem
 {
     use AsAction;
 
-    /** What the token of a run may change of an item (spec 11.2): its description and the values of its properties. */
-    public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values'];
+    /** What the token of a run may change of an item (spec Agenten 5.2): description, values, state (RunTokenGuard::checkMove), assignee and parent. */
+    public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values', 'state_id', 'resolution_id', 'assignee_id', 'parent_id'];
 
     /** The keys of the body (the OpenAPI document names them, K15); others are passed over. */
     public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id'];
@@ -59,7 +59,7 @@ final class UpdateWorkItem
      */
     public function handle(Actor $actor, WorkItem $item, array $input): WorkItem
     {
-        // an agent writes only its proof: the description and values (spec 11.2); status, assignee and the rest are werkbuch's
+        // an agent writes the description and values, moves, assigns and sets the parent (spec Agenten 5.2); the rest stays a person's
         if (array_diff(array_keys($input), self::AGENT_KEYS) !== []) {
             RunTokenGuard::refuse($actor);
         }
@@ -134,7 +134,7 @@ final class UpdateWorkItem
         $state = is_string($state) ? $state : '';
         $resolution = TransitionWorkItem::resolutionOf($input['resolution_id'] ?? null);
         if ($moving) {
-            TransitionWorkItem::check($locked, $state, $resolution);
+            TransitionWorkItem::check($locked, $state, $resolution, actor: $actor);
         }
         AttachmentLinks::link($locked, $locked->project, $actor->user, $texts);
         $mentionedBefore = $texts === [] ? [] : Mentions::ofItem($locked);

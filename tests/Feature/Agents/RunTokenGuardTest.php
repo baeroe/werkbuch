@@ -1,8 +1,11 @@
 <?php
 
+use App\Access\ProjectRole;
+use App\Access\RoleAssignments;
 use App\Access\RunTokenGuard;
 use App\Domain\Agents\RunType;
 use App\Events\EventType;
+use App\Models\AgentThread;
 use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\Page;
@@ -10,7 +13,9 @@ use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\RelationType;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Models\WorkItemLink;
 use App\Models\WorkItemRelation;
 use App\Models\WorkItemType;
 use App\Support\Actor;
@@ -19,10 +24,11 @@ use Tests\Support\AgentWorld;
 use Tests\Support\Mcp\McpClient;
 
 /*
- * The hard lock of run tokens (spec 11.2, A477): what the flow keeps to werkbuch is a 403 `agent_forbidden` through the
- * token of a run, even where the bot, as a member, may do it with a token of its own; the proof, comments, uploads,
- * added relations and the wiki stay open. The rights matrix holds every action (column `run_token`); this holds the
- * keys and the REST answers.
+ * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A821): an agent creates items, moves them within the states
+ * its workflow allows agents, assigns, sets the parent, relates and unrelates, besides its proof, comments, uploads and
+ * the wiki; what stays a person's is a 403 `agent_forbidden` through the token of a run, even where the bot, as a
+ * member, may do it with a token of its own. The rights matrix holds every action (column `run_token`); this holds the
+ * keys, the REST answers and the rules of a move.
  */
 
 beforeEach(function () {
@@ -32,40 +38,139 @@ beforeEach(function () {
     $this->item = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $this->run = AgentWorld::run($this->agent, $this->item);
     $this->token = AgentWorld::token($this->run);
+    // the steps of the agents: Todo, In Progress, Pending (review), Done; Backlog is the start state, Cancelled unticked
+    $this->workflow = Workflow::query()->findOrFail($this->project->workflow_id);
+    $this->states = $this->workflow->states->pluck('id', 'name');
+    $this->workflow->forceFill(['agent_states' => [
+        'ready' => $this->states['Todo'], 'working' => $this->states['In Progress'], 'review' => $this->states['Pending'],
+        'correction' => $this->states['Todo'], 'merged' => $this->states['Done'], 'blocked' => null,
+    ]])->save();
 });
 
 $refused = fn (string $method, string $uri, array $body = []) => test()->withToken(test()->token)->json($method, $uri, $body)
     ->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
 
-it('refuses state changes, assignment, archive and delete through a run token with agent_forbidden', function () use ($refused) {
-    $id = $this->item->id;
-    $doing = $this->project->workflow->states()->where('name', 'In Progress')->value('id');
-    $done = WorkItem::factory()->closed()->create(['project_id' => $this->project->id]);
-    $other = WorkItem::factory()->create(['project_id' => $this->project->id]);
-    $relation = WorkItemRelation::factory()->create(['source_id' => $this->item->id, 'target_id' => $other->id]);
-    $person = User::factory()->create();
+$conflict = fn (string $method, string $uri, array $body, string $reason) => test()->withToken(test()->token)->json($method, $uri, $body)
+    ->assertConflict()->assertJsonPath('reason', $reason);
 
-    $refused('POST', "/api/v1/work-items/{$id}/transition", ['to_state_id' => $doing]);
-    $refused('PATCH', "/api/v1/work-items/{$id}", ['state_id' => $doing]);
-    $refused('PATCH', "/api/v1/work-items/{$id}", ['assignee_id' => $person->id]);
+it('refuses what stays with people through a run token with agent_forbidden', function () use ($refused) {
+    $id = $this->item->id;
+    $done = WorkItem::factory()->closed()->create(['project_id' => $this->project->id]);
+
     $refused('PATCH', "/api/v1/work-items/{$id}", ['title' => 'Mine now', 'values' => []]);
+    $refused('PATCH', "/api/v1/work-items/{$id}", ['priority' => 'high']);
     $refused('PUT', "/api/v1/work-items/{$id}/type", ['type_id' => WorkItemType::query()->where('name', 'Bug')->value('id')]);
     $refused('POST', '/api/v1/work-items/bulk', ['ids' => [$id], 'patch' => ['priority' => 'high']]);
     $refused('POST', "/api/v1/work-items/{$done->id}/archive");
     $refused('POST', "/api/v1/work-items/{$done->id}/restore");
     $refused('DELETE', "/api/v1/work-items/{$id}");
-    $refused('PUT', "/api/v1/work-items/{$id}/subscription");
-    $refused('DELETE', "/api/v1/relations/{$relation->id}");
-    $refused('POST', '/api/v1/work-items', ['project_id' => $this->project->id, 'title' => 'More work']);
     $refused('PATCH', "/api/v1/projects/{$this->project->id}", ['name' => 'Agent land']);
+    $refused('POST', "/api/v1/projects/{$this->project->id}/members", ['user_id' => User::factory()->create()->id, 'role' => 'member']);
+    $refused('PUT', "/api/v1/workflows/{$this->workflow->id}", ['name' => 'Agent flow']);
+    $refused('POST', '/api/v1/labels', ['name' => 'agent']);
+    $refused('POST', '/api/v1/views', ['name' => 'Agent view', 'scope' => 'project', 'project_id' => $this->project->id]);
     $refused('GET', '/api/v1/tokens?filter[user_id]='.$this->agent->id);
     $refused('GET', '/api/v1/webhooks');
+    $refused('PUT', '/api/v1/automations/close_parent', ['enabled' => false]);
+    $refused('POST', '/api/v1/projects/'.$this->project->id.'/templates', ['name' => 'Agent template']);
+    $refused('GET', '/api/v1/bots/'.$this->agent->id.'/agent');
+    $refused('POST', '/api/v1/runs/'.$this->run->id.'/cancel');
     $refused('DELETE', '/api/v1/pages/'.Page::factory()->create(['project_id' => $this->project->id])->id);
     $refused('DELETE', '/api/v1/attachments/'.Attachment::factory()->forItem($this->item, 'file')->stored('x', 'text/plain', 'x.txt')->create()->id);
 
-    expect($this->item->fresh()->state_id)->toBe($this->project->workflow->initial_state_id)
-        ->and($this->item->fresh()->title)->not->toBe('Mine now')
-        ->and(WorkItem::query()->find($id))->not->toBeNull();
+    expect($this->item->fresh()->title)->not->toBe('Mine now')
+        ->and(WorkItem::query()->find($id))->not->toBeNull()
+        ->and($this->run->fresh()->status)->toBe($this->run->status);
+});
+
+it('lets a run token create items with a start state and an assignee, move, assign, set the parent and unrelate', function () {
+    $as = fn () => $this->withToken($this->token);
+    $person = User::factory()->create();
+    app(RoleAssignments::class)->setProjectRole($person, $this->project, ProjectRole::Member);
+    $epic = WorkItem::factory()->epic()->create(['project_id' => $this->project->id]);
+    $other = WorkItem::factory()->create(['project_id' => $this->project->id]);
+    $relation = WorkItemRelation::factory()->create(['source_id' => $this->item->id, 'target_id' => $other->id]);
+    $id = $this->item->id;
+
+    $created = $as()->postJson('/api/v1/work-items', [
+        'project_id' => $this->project->id, 'title' => 'Ask Rafael for the key', 'state_id' => $this->states['Todo'], 'assignee_id' => $person->id,
+    ])->assertCreated();
+    expect($created->json('data.state_id'))->toBe($this->states['Todo'])->and($created->json('data.assignee_id'))->toBe($person->id);
+
+    $as()->postJson("/api/v1/work-items/{$id}/transition", ['to_state_id' => $this->states['In Progress']])->assertOk();
+    $as()->patchJson("/api/v1/work-items/{$id}", ['state_id' => $this->states['Pending'], 'assignee_id' => $person->id, 'parent_id' => $epic->key])->assertOk()
+        ->assertJsonPath('data.state_id', $this->states['Pending'])->assertJsonPath('data.assignee_id', $person->id)->assertJsonPath('data.parent_id', $epic->id);
+    $as()->patchJson("/api/v1/work-items/{$id}", ['assignee_id' => $this->agent->id])->assertOk()->assertJsonPath('data.assignee_id', $this->agent->id);
+    $as()->patchJson("/api/v1/work-items/{$id}", ['assignee_id' => null, 'parent_id' => null])->assertOk()->assertJsonPath('data.assignee_id', null);
+    $as()->deleteJson("/api/v1/relations/{$relation->id}")->assertNoContent();
+
+    expect(WorkItemRelation::query()->find($relation->id))->toBeNull()
+        ->and(eventsOf(EventType::WorkItemStateChanged)->map(fn ($event) => $event->meta['run_id'] ?? null)->unique()->all())->toBe([$this->run->id]);
+});
+
+it('lets a run token set only the states its workflow allows agents, naming them (spec 5.3)', function () use ($conflict) {
+    $id = $this->item->id;
+
+    $answer = $conflict('POST', "/api/v1/work-items/{$id}/transition", ['to_state_id' => $this->states['Cancelled']], 'agent_state_not_allowed');
+    expect($answer->json('detail'))->toBe('An agent may not set “Cancelled” in the workflow “'.$this->workflow->name.'”. It may set: “Backlog”, “Todo”, “In Progress”, “Pending”, “Done”.');
+    $conflict('PATCH', "/api/v1/work-items/{$id}", ['state_id' => $this->states['Cancelled'], 'description' => 'Gave up.'], 'agent_state_not_allowed');
+    $conflict('POST', '/api/v1/work-items', ['project_id' => $this->project->id, 'title' => 'Never', 'state_id' => $this->states['Cancelled']], 'agent_state_not_allowed');
+    expect($this->item->fresh()->state_id)->toBe($this->workflow->initial_state_id)
+        ->and($this->item->fresh()->description)->toBeNull()
+        ->and(WorkItem::query()->where('title', 'Never')->exists())->toBeFalse();
+
+    // a ticked state goes; staying in a state is no move
+    $this->workflow->forceFill(['agent_extra_states' => [$this->states['Cancelled']]])->save();
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$id}/transition", ['to_state_id' => $this->states['Cancelled']])->assertOk();
+    $this->workflow->forceFill(['agent_extra_states' => []])->save();
+    $this->withToken($this->token)->patchJson("/api/v1/work-items/{$id}", ['state_id' => $this->states['Cancelled'], 'description' => 'Still cancelled.'])->assertOk();
+
+    // people are not bound by the list
+    $this->actingAs(User::factory()->admin()->create())->postJson('/api/v1/work-items', ['project_id' => $this->project->id, 'title' => 'Not needed', 'state_id' => $this->states['Cancelled']])->assertCreated();
+});
+
+it('refuses a run token to close an item while a PR of an agent is open there, a draft too (spec 5.3)', function () use ($conflict) {
+    $id = $this->item->id;
+    $this->workflow->forceFill(['agent_extra_states' => [$this->states['Cancelled']]])->save();
+    $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'work_item_id' => $id]);
+    $pr = WorkItemLink::factory()->create(['work_item_id' => $id, 'number' => 41, 'thread_id' => $thread->id, 'draft' => true]);
+    WorkItemLink::factory()->create(['work_item_id' => $id, 'number' => 7, 'state' => WorkItemLink::MERGED, 'thread_id' => $thread->id]);
+
+    $answer = $conflict('POST', "/api/v1/work-items/{$id}/transition", ['to_state_id' => $this->states['Done']], 'agent_open_pull_request');
+    expect($answer->json('detail'))->toBe("An agent may not close {$this->item->key} while the pull request #41 of an agent is open: werkbuch closes the item when it merges. Open states it may set still go.");
+    $conflict('PATCH', "/api/v1/work-items/{$id}", ['state_id' => $this->states['Cancelled']], 'agent_open_pull_request');
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$id}/transition", ['to_state_id' => $this->states['Pending']])->assertOk();
+
+    // a PR of a person does not hold the agent, a closed PR of an agent neither
+    $pr->forceFill(['state' => WorkItemLink::CLOSED])->save();
+    WorkItemLink::factory()->create(['work_item_id' => $id, 'number' => 42]);
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$id}/transition", ['to_state_id' => $this->states['Done']])->assertOk();
+});
+
+it('lets a person close an item with an open PR of an agent', function () {
+    WorkItemLink::factory()->create(['work_item_id' => $this->item->id, 'thread_id' => AgentThread::factory()->create(['bot_id' => $this->agent->id, 'work_item_id' => $this->item->id])->id]);
+
+    $this->actingAs(User::factory()->admin()->create())->postJson("/api/v1/work-items/{$this->item->id}/transition", ['to_state_id' => $this->states['Done']])->assertOk();
+});
+
+it('refuses a run token the review step and done for an epic with open children, naming them (spec 5.3)', function () use ($conflict) {
+    $epic = WorkItem::factory()->epic()->create(['project_id' => $this->project->id]);
+    $open = WorkItem::factory()->childOf($epic)->create();
+    WorkItem::factory()->childOf($epic)->closed()->create();
+    WorkItem::factory()->childOf($epic)->archived()->create();
+
+    $answer = $conflict('POST', "/api/v1/work-items/{$epic->id}/transition", ['to_state_id' => $this->states['Pending']], 'agent_open_children');
+    expect($answer->json('detail'))->toBe("The epic {$epic->key} still has open children ({$open->key}): an agent may set “Pending” only when they are all closed. Other states it may set still go.");
+    $conflict('PATCH', "/api/v1/work-items/{$epic->id}", ['state_id' => $this->states['Done']], 'agent_open_children');
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$epic->id}/transition", ['to_state_id' => $this->states['In Progress']])->assertOk();
+
+    $open->forceFill(['state_id' => $this->states['Done'], 'closed_at' => now()])->save();
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$epic->id}/transition", ['to_state_id' => $this->states['Pending']])->assertOk();
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$epic->id}/transition", ['to_state_id' => $this->states['Done']])->assertOk();
+});
+
+it('lets a run token ask to watch, which the policy refuses a bot', function () {
+    $this->withToken($this->token)->putJson("/api/v1/work-items/{$this->item->id}/subscription")->assertForbidden()->assertJsonPath('reason', 'forbidden');
 });
 
 it('lets a run token write its proof, comment, upload, relate and write the wiki', function () {
@@ -82,9 +187,8 @@ it('lets a run token write its proof, comment, upload, relate and write the wiki
 
 it('answers a token of the bot that is no run token with the rights of the bot', function () {
     $own = apiToken($this->agent, ['read', 'write']);
-    $doing = $this->project->workflow->states()->where('name', 'In Progress')->value('id');
 
-    $this->withToken($own)->postJson("/api/v1/work-items/{$this->item->id}/transition", ['to_state_id' => $doing])->assertOk();
+    $this->withToken($own)->postJson("/api/v1/work-items/{$this->item->id}/transition", ['to_state_id' => $this->states['Cancelled']])->assertOk();
     expect(RunTokenGuard::isRunToken(new Actor($this->agent, Actor::VIA_API, token: PersonalAccessToken::findToken($own))))->toBeFalse()
         ->and(RunTokenGuard::isRunToken(actor($this->agent)))->toBeFalse();
 });
@@ -113,18 +217,19 @@ it('leaves run tokens out of the token list', function () {
         ->and($runToken->expires_at->diffInMinutes(now()->addMinutes(130), true))->toBeLessThan(1);
 });
 
-it('refuses a state change through MCP with the token of a run, as over REST', function () {
-    $doing = $this->project->workflow->states()->where('name', 'In Progress')->value('id');
+it('moves within the allowed states over MCP with the token of a run, as over REST', function () {
     $mcp = McpClient::for($this, $this->token);
 
-    $answer = $mcp->call('manage-work-items', ['action' => 'transition', 'item' => $this->item->key, 'input' => ['to_state_id' => $doing]]);
+    $answer = $mcp->call('manage-work-items', ['action' => 'transition', 'item' => $this->item->key, 'input' => ['to_state_id' => $this->states['Cancelled']]]);
     expect($answer['isError'])->toBeTrue()
-        ->and($answer['structuredContent']['status'])->toBe(403)
-        ->and($answer['structuredContent']['reason'])->toBe('agent_forbidden')
-        ->and($this->item->fresh()?->state_id)->not->toBe($doing);
+        ->and($answer['structuredContent']['status'])->toBe(409)
+        ->and($answer['structuredContent']['reason'])->toBe('agent_state_not_allowed')
+        ->and($this->item->fresh()?->state_id)->toBe($this->workflow->initial_state_id);
 
-    // reading goes
-    expect($mcp->call('work-items', ['action' => 'get', 'item' => $this->item->key])['isError'] ?? false)->toBeFalse();
+    forgetApiAuth();
+    $moved = McpClient::for($this, $this->token)->call('manage-work-items', ['action' => 'transition', 'item' => $this->item->key, 'input' => ['to_state_id' => $this->states['In Progress']]]);
+    expect($moved['isError'] ?? false)->toBeFalse()
+        ->and($this->item->fresh()?->state_id)->toBe($this->states['In Progress']);
 });
 
 it('refuses the answer of an item sent back as a whole: an agent sends only what it changes (A477)', function () use ($refused) {
