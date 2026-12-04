@@ -178,7 +178,7 @@ describe('GitHub, not connected', () => {
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Einstellungen' });
     expect(within(nav).getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('/settings/github');
     const panel = await screen.findByRole('region', { name: 'Mit GitHub verbinden' });
-    expect(within(panel).getByText('Inhalte schreiben, Pull Requests schreiben, Checks lesen, Actions lesen, Commit-Status lesen, Metadaten lesen')).toBeTruthy();
+    expect(within(panel).getByText('Inhalte schreiben, Pull Requests schreiben, Checks lesen, Actions lesen, Commit-Status lesen, Metadaten lesen, Workflows schreiben')).toBeTruthy();
     expect(within(panel).getByText(`${window.location.origin}/github/webhook`).getAttribute('translate')).toBe('no');
     // an organization by default; the name follows the login
     expect((within(panel).getByRole('radio', { name: 'Eine GitHub-Organisation' }) as HTMLInputElement).checked).toBe(true);
