@@ -308,14 +308,14 @@ final class CatalogSchemas
     public static function workflow(): array
     {
         return self::object(
-            'A workflow as a whole (a `PUT` replaces it). New states come with ids of your own (any text that does not start with `new:`); '
-            .'only states of this workflow keep their ULID, any other id is a new state. Transitions between unknown states or from a state to itself fall away. '
-            .'A workflow the graph refuses is 422 `invalid_workflow` with `issues`; a removed state that holds items needs a target in `state_mapping`, else 409 `state_in_use`.',
+            'A workflow as a whole (a `PUT` replaces it). New states take ids of your own (not starting with `new:`); only its own states keep their ULID. '
+            .'Transitions between unknown or equal states fall away. '
+            .'A refused graph is 422 `invalid_workflow` with `issues`; a removed state holding items needs a target in `state_mapping`, else 409 `state_in_use`.',
             [
                 'id' => self::echoed('string'),
                 'name' => self::name(),
                 'description' => ['type' => ['string', 'null'], 'maxLength' => CatalogInput::DESCRIPTION_MAX],
-                'is_default' => ['type' => 'boolean', 'description' => 'The one default workflow; a new default takes the mark from the old one, the default cannot be switched off.'],
+                'is_default' => ['type' => 'boolean', 'description' => 'The one default; a new default takes the mark, the default cannot be switched off.'],
                 'is_free' => ['type' => 'boolean', 'description' => 'Every move between states is allowed; `transitions` then only shapes the board.'],
                 'initial_state_id' => ['type' => 'string', 'description' => 'The state new items start in: the id of one of `states`.'],
                 'states' => [
@@ -333,8 +333,13 @@ final class CatalogSchemas
                     'description' => 'The allowed moves as pairs `[from, to]` of state ids.',
                     'items' => ['type' => 'array', 'minItems' => 2, 'maxItems' => 2, 'items' => ['type' => 'string']],
                 ],
-                'state_mapping' => self::map('Removed state (ULID) to the state (an id of `states`) that takes over its items; only for a `PUT`.'),
+                'state_mapping' => self::map('Removed state (ULID) to the state (id of `states`) taking over its items; `PUT` only.'),
                 'agent_states' => self::agentStates(),
+                'agent_extra_states' => [
+                    'type' => ['array', 'null'],
+                    'description' => 'More states (ids of `states`) agents may set; kept when left out.',
+                    'items' => ['type' => 'string'],
+                ],
             ],
             ['name', 'is_default', 'is_free', 'initial_state_id', 'states', 'transitions'],
             true,
@@ -352,7 +357,7 @@ final class CatalogSchemas
 
         return [
             'type' => ['object', 'null'],
-            'description' => 'The state each agent step sets (`working`, `review`: started; `correction`: backlog/unstarted; `merged`: completed; `ready`: unstarted, optional; `blocked`: started, optional): an id of `states` or `null`. Left out, they stay; a removed state passes its step on along `state_mapping` when it fits.',
+            'description' => 'An id of `states` or `null` per step. Started: `working`, `review`, `blocked` (optional, not on `review`); backlog/unstarted: `correction`; completed: `merged`; unstarted: `ready` (optional). Kept when left out; a removed state passes its step along `state_mapping` if it fits.',
             'properties' => ['working' => $state, 'review' => $state, 'correction' => $state, 'merged' => $state, 'ready' => $state, 'blocked' => $state],
             'additionalProperties' => false,
         ];

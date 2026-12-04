@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\State;
 use App\Domain\Workflow\TransitionGraph;
@@ -25,12 +26,13 @@ use Illuminate\Support\Carbon;
  * @property bool $is_free
  * @property string|null $initial_state_id
  * @property array<string, mixed>|null $agent_states
+ * @property array<array-key, mixed>|null $agent_extra_states
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Collection<int, WorkflowState> $states
  * @property Collection<int, WorkflowTransition> $transitions
  */
-#[Fillable(['name', 'description', 'is_default', 'is_free', 'initial_state_id', 'agent_states'])]
+#[Fillable(['name', 'description', 'is_default', 'is_free', 'initial_state_id', 'agent_states', 'agent_extra_states'])]
 final class Workflow extends Model
 {
     /** @use HasFactory<WorkflowFactory> */
@@ -75,6 +77,16 @@ final class Workflow extends Model
         return $this->agentStates()[$step->value];
     }
 
+    /**
+     * The states an agent may set beyond those of its steps and the start state (spec 5.3), in the order stored.
+     *
+     * @return list<string>
+     */
+    public function agentExtraStates(): array
+    {
+        return AgentStates::readExtra($this->agent_extra_states);
+    }
+
     /** Whether the workflow names a state for every step: agents and PR links work only then (spec 7.4, 12). */
     public function agentStepsComplete(): bool
     {
@@ -106,6 +118,7 @@ final class Workflow extends Model
             'is_default' => 'bool',
             'is_free' => 'bool',
             'agent_states' => 'array',
+            'agent_extra_states' => 'array',
         ];
     }
 }

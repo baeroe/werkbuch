@@ -307,6 +307,7 @@ it('lets a client send every key the document names', function () use ($bodies, 
         'name' => 'Short', 'description' => 'Three states.', 'is_default' => false, 'is_free' => false, 'initial_state_id' => 'st_todo',
         'states' => $states, 'transitions' => [['st_todo', 'st_doing'], ['st_doing', 'st_done']], 'state_mapping' => new stdClass,
         'agent_states' => ['working' => 'st_doing', 'review' => null, 'correction' => 'st_todo', 'merged' => 'st_done'],
+        'agent_extra_states' => ['st_todo'],
     ])->assertCreated()->json('data');
     $this->putJson("/api/v1/workflows/{$workflow['id']}", $workflow)->assertOk();
     $this->putJson("/api/v1/workflows/{$workflow['id']}", [

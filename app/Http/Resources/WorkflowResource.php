@@ -48,6 +48,9 @@ final class WorkflowResource extends JsonResource
             'transitions' => $transitions,
             // the state each step of the agents sets (spec 7.4), null where the workflow names none
             'agent_states' => $workflow->agentStates(),
+            // the states an agent may set beyond those of the steps and the start state (spec 5.3)
+            /** @var list<string> */
+            'agent_extra_states' => $workflow->agentExtraStates(),
         ];
     }
 }
