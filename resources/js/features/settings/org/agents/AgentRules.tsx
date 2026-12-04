@@ -28,7 +28,7 @@ const listOf = (names: string[]) => new Intl.ListFormat(intlLocale(), { type: 'c
 
 const linkClass = 'font-medium text-accent-text underline-offset-2 hover:underline';
 
-/** The layers of a prompt, in their order (spec 7.3). */
+/** The layers of a prompt, in their order (spec Agenten 9.1). */
 function PromptOrder() {
   const layer = (name: string, text: ReactNode) => (
     <li>
@@ -39,6 +39,16 @@ function PromptOrder() {
     <SettingsCard title={t('settings.agent_rules.order.title')} description={t('settings.agent_rules.order.description')}>
       <ol className="flex max-w-[70ch] list-decimal flex-col gap-1 pl-5 text-ui text-pretty text-ink marker:text-muted">
         {layer(t('settings.agent_rules.order.contract'), t('settings.agent_rules.order.contract_text'))}
+        {layer(
+          t('settings.agent_rules.order.bot'),
+          tx('settings.agent_rules.order.bot_text', {
+            link: (
+              <Link href={paths.settings('bots')} className={linkClass}>
+                {t('settings.org.section.bots')}
+              </Link>
+            ),
+          }),
+        )}
         {layer(t('settings.agent_rules.order.rules'), t('settings.agent_rules.order.rules_text'))}
         {layer(
           t('settings.agent_rules.order.guidance'),
@@ -51,6 +61,7 @@ function PromptOrder() {
           }),
         )}
         {layer(t('settings.agent_rules.order.project'), t('settings.agent_rules.order.project_text'))}
+        {layer(t('settings.agent_rules.order.situation'), t('settings.agent_rules.order.situation_text'))}
         {layer(t('settings.agent_rules.order.repo'), t('settings.agent_rules.order.repo_text'))}
       </ol>
     </SettingsCard>

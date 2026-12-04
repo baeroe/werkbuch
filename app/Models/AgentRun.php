@@ -148,8 +148,9 @@ final class AgentRun extends Model
     }
 
     /**
-     * What the run is for while the contracts and jobs still differ by it (until spec Agenten 7, WEBU-116): a review, the
-     * answer to a `comment`, a `conflict` or a `correction` of its pull request, else a `task`.
+     * The old kind of the run by its causes (WEBU-116): a review, the answer to a `comment`, a `conflict` or a
+     * `correction` of its pull request, else a `task`. Contract and job no longer differ by it (spec Agenten 9); the
+     * flow tests name runs by it until the start actions go (spec Agenten 4.2).
      */
     public function step(): string
     {

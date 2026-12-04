@@ -5,20 +5,27 @@ namespace App\Support;
 use App\Domain\Agents\Contract;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunPrompt;
+use App\Domain\Agents\RunType;
+use App\Domain\Workflow\AgentStates;
+use App\Domain\Workflow\AgentStep;
 use App\Enums\Locale;
 use App\Models\AgentConfig;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\Comment;
+use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
 
 /**
- * Builds the prompts of a run when a runner takes it (spec 6.3, 7.3): the system prompt from the layers (the contract,
- * the description of its bot, the rules of the organization for the kind, the guidance of the type of the item, the text of the project) and the
- * job of the run from what the flow kept in its context (findings, the comment, the PR). Read fresh at the claim: a
- * change of the rules reaches runs that wait. Texts of people (findings, comments, titles) go in as quoted data. The
- * item itself stays out (A770): the job names the calls of `werkbuch-run` (`Protocol::MCP_SERVER`) that read it, its
- * comments and its pictures, with their arguments word for word, and the contract says to read them before any work.
+ * Builds the prompts of a run when a runner takes it (spec 6.3, Agenten 9): the system prompt from the layers (the
+ * contract in the variant that fits the run, the description of its bot, the rules of the organization for the kind,
+ * the guidance of the type of the item, the text of the project) and the job as cause and situation (spec Agenten 9.4):
+ * a line why the run woke, a few hard facts, the call that reads the ticket word for word (A770, the only call the
+ * prompt spells out), then what werkbuch knows and the agent could not read in time (findings, the question). Read
+ * fresh at the claim: a change of the rules reaches runs that wait. Texts of people (findings, comments, titles) go in
+ * as quoted data; the text of the item stays out.
  */
 final class RunPrompts
 {
@@ -30,14 +37,15 @@ final class RunPrompts
         $item = $run->workItem;
         $settings = AgentProjectSettings::of($run->project_id);
         $locale = Locale::default()->value;
+        $workflow = Workflow::query()->with('states')->find($run->project->workflow_id);
 
         return RunPrompt::build(
-            Contract::for($run->step(), $locale),
+            Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
             $item?->type->agent_guidance,
             $settings->instructions,
-            self::job($run, $item, $locale),
+            self::job($run, $item, $workflow, $locale),
         );
     }
 
@@ -47,36 +55,110 @@ final class RunPrompts
         return $locale === 'de' ? $de : $en;
     }
 
-    private static function job(AgentRun $run, ?WorkItem $item, string $locale): string
+    private static function job(AgentRun $run, ?WorkItem $item, ?Workflow $workflow, string $locale): string
     {
         $t = fn (string $en, string $de) => self::t($locale, $en, $de);
         $thread = $run->thread;
-        $subject = $item === null ? $t('no item', 'kein Item') : $t("the item {$item->key}", "das Item {$item->key}");
-        $titled = $item === null ? '' : self::titled($item, $locale);
-        $project = $run->project->identifier;
         $context = $run->context;
         $say = fn (string $key, string $otherwise) => is_string($context[$key] ?? null) ? $context[$key] : $otherwise;
+        $review = $run->type === RunType::Review;
 
-        $job = match ($run->step()) {
-            'task' => $t("Run `task` for {$subject} of the project {$project}.", "Führe `task` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale).self::epic($thread, $item, $locale),
-            'correction' => $t("Run `correction` for {$subject} of the project {$project}.", "Führe `correction` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale).self::fresh($run, $locale)
-                .$t("Findings to work through (from {$say('source', 'werkbuch')}):", "Abzuarbeitende Befunde (von {$say('source', 'werkbuch')}):")."\n\n"
-                .RunPrompt::quote($say('findings', $t('Look at the item and the pull request again.', 'Sieh dir das Item und den Pull Request noch einmal an.'))),
-            'conflict' => $t("Run `conflict` for {$subject} of the project {$project}.", "Führe `conflict` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale)
-                .$t("The pull request has conflicts with its base branch `{$thread?->base_branch}`: merge it into your branch, resolve them and push.",
-                    "Der Pull Request hat Konflikte mit seinem Basis-Branch `{$thread?->base_branch}`: merge ihn in deinen Branch, löse sie und pushe."),
-            'review' => $t("Run `review` of the pull request #{$run->pr_number} of `{$say('repository', 'the repository')}` at the commit `{$run->head_sha}` (base branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).",
-                "Führe `review` des Pull Requests #{$run->pr_number} von `{$say('repository', 'dem Repository')}` am Commit `{$run->head_sha}` aus (Basis-Branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).")."\n\n"
-                .($item === null ? $t('It names no item of the project.', 'Er nennt kein Item des Projekts.') : $t("Its item is {$item->key}.", "Sein Item ist {$item->key}.")."\n\n".trim($titled))
-                ."\n\n".$t('The runner put the diff of the pull request against its base (`pull-request.diff`) and the log of its commits (`pull-request-log.txt`) into the private folder it names at the head of this prompt; read them and the files of the worktree you are given (checked out at that commit). You have no shell and no `gh`: everything you need is in those files, the worktree and `'.Protocol::MCP_SERVER.'`.',
-                    'Der Runner hat den Diff des Pull Requests gegen seine Basis (`pull-request.diff`) und das Log seiner Commits (`pull-request-log.txt`) in den privaten Ordner gelegt, den er am Anfang dieses Prompts nennt; lies sie und die Dateien des Worktrees, den du bekommst (an diesem Commit ausgecheckt). Du hast keine Shell und kein `gh`: alles, was du brauchst, steht in diesen Dateien, im Worktree und in `'.Protocol::MCP_SERVER.'`.'),
-            default => $t("Run `comment` at {$subject} of the project {$project}.", "Führe `comment` an {$subject} des Projekts {$project} aus.")."\n\n{$titled}"
-                .$t("{$say('author', 'Someone')} asked you in a comment:", "{$say('author', 'Jemand')} hat dich in einem Kommentar gefragt:")."\n\n"
-                .RunPrompt::quote($say('question', ''))."\n\n"
-                .$t('Answer the question. werkbuch posts your answer as your comment at the item.', 'Beantworte die Frage. werkbuch stellt deine Antwort als deinen Kommentar am Item ein.'),
+        $causes = $review
+            ? [$t("Review the pull request #{$run->pr_number} of `{$say('repository', 'the repository')}` at the commit `{$run->head_sha}` (base branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).",
+                "Prüfe den Pull Request #{$run->pr_number} von `{$say('repository', 'dem Repository')}` am Commit `{$run->head_sha}` (Basis-Branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).")]
+            : array_map(fn (array $cause) => self::cause($cause, $run, $locale), $run->causes);
+        $lines = [$t('Cause: ', 'Anlass: ').implode(' ', array_unique($causes))];
+        $lines[] = 'Ticket: '.($item === null ? $t('none, the pull request names no ticket of the project', 'keins, der Pull Request nennt kein Ticket des Projekts') : self::facts($run, $item, $locale));
+        if (! $review && $workflow !== null) {
+            $lines[] = $t('States: ', 'Status: ').self::states($workflow);
+        }
+        if ($item !== null) {
+            $lines[] = $t('Read: ', 'Lesen: ').'`'.Protocol::MCP_SERVER.'` → `work-items` `{"action": "get", "item": '.json_encode($item->key).', "include": ["relations", "attachments", "links"]}`';
+        }
+
+        $job = implode("\n", $lines)."\n\n";
+        if (! $run->light && $thread?->repository_github_id !== null) {
+            $job .= self::where($thread, $locale).self::fresh($run, $locale).self::epic($thread, $item, $locale);
+        }
+
+        if ($review) {
+            $job .= $t('The runner put the diff of the pull request against its base (`pull-request.diff`) and the log of its commits (`pull-request-log.txt`) into the private folder it names at the head of this prompt; read them and the files of the worktree you are given (checked out at that commit). You have no shell and no `gh`: everything you need is in those files, the worktree and `'.Protocol::MCP_SERVER.'`.',
+                'Der Runner hat den Diff des Pull Requests gegen seine Basis (`pull-request.diff`) und das Log seiner Commits (`pull-request-log.txt`) in den privaten Ordner gelegt, den er am Anfang dieses Prompts nennt; lies sie und die Dateien des Worktrees, den du bekommst (an diesem Commit ausgecheckt). Du hast keine Shell und kein `gh`: alles, was du brauchst, steht in diesen Dateien, im Worktree und in `'.Protocol::MCP_SERVER.'`.')."\n\n";
+        }
+        // findings and the question stand in the prompt besides the ticket, so that a failed read costs no round (spec Agenten 9.4)
+        if (is_string($context['findings'] ?? null)) {
+            $job .= $t("The findings (from {$say('source', 'werkbuch')}):", "Die Befunde (von {$say('source', 'werkbuch')}):")."\n\n".RunPrompt::quote($context['findings'])."\n\n";
+        }
+        if (is_string($context['question'] ?? null)) {
+            $job .= $t("{$say('author', 'Someone')} wrote:", "{$say('author', 'Jemand')} schrieb:")."\n\n".RunPrompt::quote($context['question'])."\n\n";
+        }
+        if ($item !== null) {
+            $job .= $t("The title of {$item->key}:", "Der Titel von {$item->key}:")."\n\n".RunPrompt::quote(self::line($item))."\n\n";
+        }
+
+        return $job.self::data($locale);
+    }
+
+    /**
+     * Why the run woke, as one sentence (spec Agenten 6.2): the cause and its facts.
+     *
+     * @param  array<string, mixed>  $cause
+     */
+    private static function cause(array $cause, AgentRun $run, string $locale): string
+    {
+        $t = fn (string $en, string $de) => self::t($locale, $en, $de);
+        $pr = '#'.($cause['pr_number'] ?? $run->thread->pr_number ?? '?');
+        $sha = substr((string) ($cause['head_sha'] ?? $run->head_sha), 0, 7);
+        $at = $sha === '' ? '' : $t(" (commit {$sha})", " (Commit {$sha})");
+
+        return match ([$cause['kind'], $cause['reason'] ?? null]) {
+            ['assigned', null] => $t('The ticket is yours and ready to start.', 'Das Ticket gehört dir und ist bereit zum Start.'),
+            ['comment', null] => $t('A person wrote you a comment.', 'Eine Person hat dir einen Kommentar geschrieben.'),
+            ['retry', null] => $t('A person started the last run again.', 'Eine Person hat den letzten Auftrag neu gestartet.'),
+            ['pull_request', 'ci'] => $t("CI is red at the pull request {$pr}{$at}.", "Die CI ist rot am Pull Request {$pr}{$at}."),
+            ['pull_request', 'review'] => $t("Review findings on the pull request {$pr}{$at}.", "Review-Befunde zum Pull Request {$pr}{$at}."),
+            ['pull_request', 'conflict'] => $t("The pull request {$pr} has conflicts with its base branch `{$run->thread?->base_branch}`: merge the base into your branch (no rebase), resolve them and push.",
+                "Der Pull Request {$pr} hat Konflikte mit seinem Basis-Branch `{$run->thread?->base_branch}`: merge die Basis in deinen Branch (kein Rebase), löse sie und pushe."),
+            ['pull_request', 'comments'] => $t("Comments of people at the ticket of the pull request {$pr}.", "Kommentare von Personen am Ticket des Pull Requests {$pr}."),
+            default => $cause['kind'] === 'pull_request'
+                ? $t("The pull request {$pr} needs you (`{$cause['reason']}`).", "Der Pull Request {$pr} braucht dich (`{$cause['reason']}`).")
+                : $t("werkbuch woke you (`{$cause['kind']}`).", "werkbuch hat dich geweckt (`{$cause['kind']}`)."),
         };
+    }
 
-        return $job."\n\n".self::data($locale);
+    /** The hard facts of the ticket: key, state, the pull request of the strand, comments of people since its last session. */
+    private static function facts(AgentRun $run, WorkItem $item, string $locale): string
+    {
+        $thread = $run->thread;
+        $facts = [$item->key, $item->state->name];
+        if ($thread?->pr_number !== null) {
+            $facts[] = self::t($locale, "pull request #{$thread->pr_number}", "Pull Request #{$thread->pr_number}").($thread->pr_draft ? self::t($locale, ' (draft)', ' (Entwurf)') : '');
+        }
+        $since = $thread === null ? null : AgentRun::query()->where('thread_id', $thread->id)->whereKeyNot($run->id)->max('finished_at');
+        $new = $since === null ? 0 : Comment::query()->where('work_item_id', $item->id)->where('created_at', '>', $since)
+            ->whereIn('author_id', User::query()->select('id')->where('type', 'person'))->count();
+        if ($new > 0) {
+            $facts[] = self::t($locale, $new === 1 ? '1 new comment since your last session' : "{$new} new comments since your last session",
+                $new === 1 ? '1 neuer Kommentar seit deiner letzten Session' : "{$new} neue Kommentare seit deiner letzten Session");
+        }
+
+        return implode(' · ', $facts);
+    }
+
+    /** The states an agent may set (spec Agenten 5.3): those of the steps with the step the contract names, then the others. */
+    private static function states(Workflow $workflow): string
+    {
+        $names = $workflow->states->pluck('name', 'id');
+        $steps = [];
+        foreach (AgentStates::ALWAYS as $step) {
+            $state = $workflow->agentStates()[$step];
+            if ($state !== null) {
+                $steps[$state] = "`{$step}` ".$names[$state];
+            }
+        }
+        $others = array_diff(AgentStates::allowed($workflow->agentStates(), $workflow->initial_state_id, $workflow->agentExtraStates()), array_keys($steps));
+
+        return implode(' · ', [...$steps, ...array_map(fn (string $id) => $names[$id], $others)]);
     }
 
     /** Titles in a job come from people (spec 7.3): data, as any quoted text. */
@@ -102,19 +184,11 @@ final class RunPrompts
             "Du startest in einer neuen Sitzung ohne die bisherigen Aufträge dieses Strangs: lies vor allem anderen den Diff des Branches `{$thread->branch}` gegen seine Basis `{$thread->base_branch}` (`git diff origin/{$thread->base_branch}...HEAD`), um zu sehen, was bisher getan wurde.\n\n");
     }
 
-    /** Where a code run works: its branch, the PR when there is one, or no repo at all. */
-    private static function where(?AgentThread $thread, string $locale): string
+    /** Where a run with a place to write works: its branch and base. */
+    private static function where(AgentThread $thread, string $locale): string
     {
-        if ($thread === null || $thread->repository_github_id === null) {
-            return self::t($locale, "This project has no repository: work in the folder you are given; there is no pull request. Your summary becomes a comment at the item.\n\n",
-                "Dieses Projekt hat kein Repository: arbeite im Ordner, den du bekommst; es gibt keinen Pull Request. Deine Zusammenfassung wird ein Kommentar am Item.\n\n");
-        }
-
-        $pr = self::t($locale, $thread->pr_number === null ? 'There is no pull request yet.' : "The pull request is #{$thread->pr_number}.",
-            $thread->pr_number === null ? 'Es gibt noch keinen Pull Request.' : "Der Pull Request ist #{$thread->pr_number}.");
-
-        $where = self::t($locale, "Work on the branch `{$thread->branch}` (from the base branch `{$thread->base_branch}`). {$pr}\n\n",
-            "Arbeite auf dem Branch `{$thread->branch}` (vom Basis-Branch `{$thread->base_branch}`). {$pr}\n\n");
+        $where = self::t($locale, "Work on the branch `{$thread->branch}` (from the base branch `{$thread->base_branch}`).\n\n",
+            "Arbeite auf dem Branch `{$thread->branch}` (vom Basis-Branch `{$thread->base_branch}`).\n\n");
         $epic = $thread->parent_thread_id === null ? null : AgentThread::query()->find($thread->parent_thread_id);
         $key = $epic?->work_item_id === null ? null : WorkItem::query()->find($epic->work_item_id)?->key;
 
@@ -144,42 +218,7 @@ final class RunPrompts
 
         return $t("This item is a child of the epic {$epic->key}, which you work through child by child on its branch. Its title:", "Dieses Item ist ein Kind des Epics {$epic->key}, das du Kind für Kind auf seinem Branch abarbeitest. Sein Titel:")."\n\n".RunPrompt::quote(self::line($epic))."\n\n"
             .$t("Work only on {$item->key} now; you may use a branch of your own for it that you merge into the branch of the epic locally, but push only the branch of the epic. {$draft}\n\nThe children of the epic:",
-                "Arbeite jetzt nur an {$item->key}; du darfst dafür einen eigenen Branch nutzen, den du lokal in den Branch des Epics mergst, pushe aber nur den Branch des Epics. {$draft}\n\nDie Kinder des Epics:")."\n\n{$children}";
-    }
-
-    /**
-     * The title of the item of a run as quoted data (A604, Re-Review PR #75: in a fence, never in the sentence), then
-     * the calls that read the item (A770).
-     */
-    private static function titled(WorkItem $item, string $locale): string
-    {
-        return self::t($locale, "The title of {$item->key}:", "Der Titel von {$item->key}:")."\n\n".RunPrompt::quote(self::line($item))."\n\n".self::reads($item, $locale)."\n\n";
-    }
-
-    /**
-     * The calls of `werkbuch-run` that read an item, its comments and its pictures, their arguments word for word as
-     * JSON (A770: an agent called `work-items` with `key` instead of `item`, got a 422 and worked from the title alone),
-     * the epic of a child, and the hint that Claude Code loads the schemas of MCP tools only when needed. The JSON
-     * stays the same in both languages.
-     */
-    private static function reads(WorkItem $item, string $locale): string
-    {
-        $t = fn (string $en, string $de) => self::t($locale, $en, $de);
-        $key = json_encode($item->key);
-        $epic = $item->parent === null ? '' : '- '.$t('tool', 'Tool').' `work-items`: `{"action": "get", "item": '.json_encode($item->parent->key).'}` '.$t('(the epic it belongs to)', '(das Epic, zu dem es gehört)')."\n";
-        $server = Protocol::MCP_SERVER;
-        $tool = $t('tool', 'Tool');
-
-        return $t("Before any work, read the item through `{$server}` with exactly these arguments:", "Lies vor jeder Arbeit das Item über `{$server}` mit genau diesen Argumenten:")."\n\n"
-            ."- {$tool} `work-items`: `{\"action\": \"get\", \"item\": {$key}, \"include\": [\"attachments\", \"relations\"]}` ".$t('(the item with its description, values, files and relations; the related items come without their texts, read one whole with `get`)', '(das Item mit Beschreibung, Werten, Dateien und Relationen; die verknüpften Items kommen ohne ihre Texte, eines ganz liest `get`)')."\n"
-            .$epic
-            ."- {$tool} `comments`: `{\"action\": \"list\", \"item\": {$key}, \"per_page\": 100}` ".$t('(its comments, oldest first), and while `meta.next_cursor` is set:', '(seine Kommentare, älteste zuerst), und solange `meta.next_cursor` gesetzt ist:')
-            ." `{\"action\": \"list\", \"item\": {$key}, \"per_page\": 100, \"cursor\": \"<meta.next_cursor>\"}`\n"
-            ."- {$tool} `attachments`: `{\"action\": \"content\", \"attachment\": \"<id>\"}` "
-            .$t('for every `attachment:<id>` in the item (description, values) or the comments and every file in its `attachments` (a picture comes back as an image)',
-                'für jedes `attachment:<id>` im Item (Beschreibung, Werte) oder in den Kommentaren und jede Datei in seinen `attachments` (ein Bild kommt als Bild zurück)')."\n\n"
-            .$t('If your CLI loads the schemas of MCP tools only when needed (Claude Code), load them first: ToolSearch with', 'Lädt dein CLI die Schemas von MCP-Tools nur bei Bedarf (Claude Code), lade sie zuerst: ToolSearch mit')
-            ." `select:mcp__{$server}__work-items,mcp__{$server}__comments,mcp__{$server}__attachments`.";
+                "Arbeite jetzt nur an {$item->key}; du darfst dafür einen eigenen Branch nutzen, den du lokal in den Branch des Epics mergst, pushe aber nur den Branch des Epics. {$draft}\n\nDie Kinder des Epics:")."\n\n{$children}\n\n";
     }
 
     /** A title on one line. */

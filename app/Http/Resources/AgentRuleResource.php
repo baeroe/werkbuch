@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * The working rules of the organization for a kind of run (spec 7.3, 10.5): the text, whether it is the standard, and
- * the contract of the kind as it goes into the prompt (read only), and the standard in the language of the organization,
+ * the base contract of the kind as it goes into the prompt (read only; work with a repo, a step `blocked` and a place to write), and the standard in the language of the organization,
  * which the settings show when someone restores it (A620).
  */
 final class AgentRuleResource extends JsonResource
@@ -24,6 +24,6 @@ final class AgentRuleResource extends JsonResource
         /** @var array{type: RunType, body: string, standard: bool} $rule */
         $rule = $this->resource;
 
-        return ['type' => $rule['type']->value, 'body' => $rule['body'], 'standard' => $rule['standard'], 'contract' => Contract::for($rule['type'] === RunType::Review ? 'review' : 'task', Locale::default()->value), 'standard_body' => AgentRules::standard($rule['type'], Locale::default())];
+        return ['type' => $rule['type']->value, 'body' => $rule['body'], 'standard' => $rule['standard'], 'contract' => Contract::for($rule['type'], Locale::default()->value), 'standard_body' => AgentRules::standard($rule['type'], Locale::default())];
     }
 }
