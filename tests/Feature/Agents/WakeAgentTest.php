@@ -314,3 +314,31 @@ it('lets a second question and an assignment wait for the light run that works a
         ->and([$next->light, $next->thread_id])->toBe([false, $thread->id])
         ->and($thread->fresh()->pending_causes)->toBeNull();
 });
+
+it('wakes with what waited for a light run when it fails or a person cancels it: nothing stays behind', function () use ($item) {
+    foreach (['cancel', RunStatus::Failed, RunStatus::TimedOut] as $how) {
+        $ticket = $item();
+        AddComment::run(actor($this->mara), $ticket, ['body' => "@{$this->kira->handle} where is the footer?"]);
+        $answer = AgentRun::query()->where('work_item_id', $ticket->id)->sole();
+        $answer->forceFill(['status' => RunStatus::Running, 'started_at' => now()->subMinute()])->save();
+        UpdateWorkItem::run(actor($this->mara), $ticket, ['assignee_id' => $this->kira->id]);
+        AddComment::run(actor($this->mara), $ticket, ['body' => "@{$this->kira->handle} and the header?"]);
+        $thread = AgentThread::query()->where('work_item_id', $ticket->id)->sole();
+        expect(AgentRun::query()->where('work_item_id', $ticket->id)->count())->toBe(1);
+
+        if ($how === 'cancel') {
+            CancelRun::run(actor($this->mara), $answer->fresh());
+            $answer->forceFill(['status' => RunStatus::Canceled, 'finished_at' => now()])->save();
+            expect(HandleRunResult::run($this->system, $answer->fresh()))->toBe('woke');
+        } else {
+            $answer->forceFill(['status' => $how, 'finished_at' => now(), 'error' => 'crashed'])->save();
+            expect(HandleRunResult::run($this->system, $answer->fresh()))->toBe('failed');
+        }
+
+        $next = AgentRun::query()->where('work_item_id', $ticket->id)->latest('id')->first();
+        expect($next->id)->not->toBe($answer->id)
+            ->and(array_column($next->causes, 'kind'))->toBe(['assigned', 'comment'])
+            ->and($next->thread_id)->toBe($thread->id)
+            ->and($thread->fresh()->pending_causes)->toBeNull();
+    }
+});

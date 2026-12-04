@@ -76,6 +76,8 @@ final class HandleRunResult
             PauseThread::run($actor, $run->thread, 'person');
         } elseif ($run->thread !== null) {
             AgentFlow::move($run->bot, $item, AgentStep::Blocked); // a child of an epic by rule A (until Agenten 8)
+        } elseif ($run->type === RunType::Work) {
+            self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)
         }
 
         return 'failed';
@@ -83,11 +85,15 @@ final class HandleRunResult
 
     /**
      * A task of a child of an epic was canceled because the child left the agent (a person took or closed it, A599): the
-     * strand goes on with the next child, or the epic is ready. Any other canceled run: nothing.
+     * strand goes on with the next child, or the epic is ready. A light run wakes with what waited for it (spec Agenten
+     * 4.2). Any other canceled run: nothing.
      */
     private static function canceled(Actor $actor, AgentRun $run): string
     {
         $thread = $run->thread;
+        if ($thread === null && $run->type === RunType::Work && $run->workItem !== null) {
+            return self::wakeWaiting($actor, $run, $run->workItem) ? 'woke' : 'nothing';
+        }
         $child = $run->workItem?->fresh(['state']);
         if (! $run->wokeBy('assigned') || $thread === null || $child === null || $thread->work_item_id === $child->id || $thread->status !== AgentThread::OPEN) {
             return 'nothing';
@@ -335,7 +341,8 @@ final class HandleRunResult
 
     /**
      * The causes that came while a light run worked (spec Agenten 4.2): kept at the run, or at the strand of the bot a
-     * person opened meanwhile (an assignment); the end wakes with them through the door, each once. Answers whether it woke.
+     * person opened meanwhile (an assignment); its end wakes with them through the door, each once, whether it succeeded,
+     * failed or was canceled: nothing waits for a run that is gone. Answers whether it woke.
      */
     private static function wakeWaiting(Actor $actor, AgentRun $run, WorkItem $item): bool
     {
