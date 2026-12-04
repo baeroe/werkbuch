@@ -30,7 +30,6 @@ it('starts a second strand on the -2 branch after the first was closed', functio
     Workflow::default()->forceFill(['agent_states' => [
         'working' => Workflow::default()->states->firstWhere('name', 'In Progress')->id,
         'review' => Workflow::default()->states->firstWhere('name', 'Pending')->id,
-        'correction' => Workflow::default()->states->firstWhere('name', 'Backlog')->id,
         'merged' => Workflow::default()->states->firstWhere('name', 'Done')->id,
     ]])->save();
     FakeGitHub::connected();

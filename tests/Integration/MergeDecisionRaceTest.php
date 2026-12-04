@@ -32,7 +32,7 @@ $world = function (): array {
     $workflow = Workflow::default();
     $states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'],
+        'working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done'],
     ]])->save();
     $agent = AgentWorld::agent([$project]);
     $item = WorkItem::factory()->create(['project_id' => $project->id, 'state_id' => $states['Pending'], 'assignee_id' => $agent->id]);

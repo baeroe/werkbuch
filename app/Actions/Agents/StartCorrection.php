@@ -7,7 +7,6 @@ use App\Actions\GitHub\DetectUnauthorizedPush;
 use App\Domain\Agents\Brakes;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
-use App\Domain\Workflow\AgentStep;
 use App\Exceptions\Problem;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
@@ -23,7 +22,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * A correction at a strand (spec 7.1, 7.2): CI red or a review with findings at the PR of the agent, a person setting
  * the item back, a person assigning the bot again (the brakes start again, `$resetBrakes`), or the guard lifted. The
- * item goes to „Korrektur“; the correction continues the session of the strand. Once per head commit of the PR (CI and
+ * item keeps its state (spec Agenten 7.1: the agent moves it back to `working` itself); the correction continues the
+ * session of the strand. Once per head commit of the PR (CI and
  * review of one commit make one correction: findings of a correction that waits still join it; findings of CI and
  * review while a run of the strand changes code wait at the strand, A607). A correction ends the verdict of the review
  * before it (A606). At the brake (spec 7.2: at most so many corrections per strand) the strand pauses instead. Nothing
@@ -107,7 +107,6 @@ final class StartCorrection
 
             // every correction ends what a review decided before it (A606): an approve of the commit it starts on merges nothing
             $locked->forceFill(['corrections' => $locked->corrections + 1, 'merge_sha' => null, 'review_sha' => null, 'review_verdict' => null])->save();
-            AgentFlow::move($bot, $item, AgentStep::Correction);
 
             return $run;
         }, 3);

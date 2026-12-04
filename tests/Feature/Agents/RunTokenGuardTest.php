@@ -41,8 +41,7 @@ beforeEach(function () {
     $this->workflow = Workflow::query()->findOrFail($this->project->workflow_id);
     $this->states = $this->workflow->states->pluck('id', 'name');
     $this->workflow->forceFill(['agent_states' => [
-        'ready' => $this->states['Todo'], 'working' => $this->states['In Progress'], 'review' => $this->states['Pending'],
-        'correction' => $this->states['Todo'], 'merged' => $this->states['Done'], 'blocked' => null,
+        'ready' => $this->states['Todo'], 'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'], 'blocked' => null,
     ]])->save();
 });
 

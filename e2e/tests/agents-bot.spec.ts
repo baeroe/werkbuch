@@ -143,7 +143,7 @@ test('sets the steps of the agents in a workflow with the keyboard: takes the pr
     await expect(page.getByText(label('settings.workflows.editor.saved', { name }))).toBeVisible();
     const stored = (await (await api(page, 'GET', `/api/v1/workflows/${workflow.id}`)).json()) as { data: { agent_states: Record<string, string | null>; agent_extra_states: string[] } };
     // waiting for a person is no request to merge: without a status of its own, blocked stays empty
-    expect(stored.data.agent_states).toEqual({ working: idOf('Doing'), review: idOf('In review'), correction: idOf('Open'), merged: idOf('Done'), ready: null, blocked: null });
+    expect(stored.data.agent_states).toEqual({ working: idOf('Doing'), review: idOf('In review'), merged: idOf('Done'), ready: null, blocked: null });
     expect(stored.data.agent_extra_states).toEqual([idOf('Cancelled')]);
   } finally {
     if (id) {

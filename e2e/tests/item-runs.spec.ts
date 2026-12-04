@@ -59,7 +59,7 @@ async function agentWorld(page: Page, what: string, { beforeAssign }: { beforeAs
       { id: 'd', name: 'Done', icon: 'check', category: 'completed', position: 3 },
     ],
     transitions: [],
-    agent_states: { working: 'b', review: 'c', correction: 'a', merged: 'd' },
+    agent_states: { working: 'b', review: 'c', merged: 'd' },
   });
   expect(workflow.status(), await workflow.text()).toBe(201);
   const workflowId = ((await workflow.json()) as { data: { id: string } }).data.id;

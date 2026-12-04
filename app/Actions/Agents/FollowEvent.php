@@ -253,7 +253,7 @@ final class FollowEvent
     {
         $steps = Workflow::query()->find($item->project->workflow_id)?->agentStates();
 
-        return $steps !== null && $steps['ready'] !== null && in_array($to->id, [$steps['ready'], $steps['correction']], true);
+        return $steps !== null && $steps['ready'] === $to->id;
     }
 
     /**

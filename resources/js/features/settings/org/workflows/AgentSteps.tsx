@@ -1,6 +1,6 @@
 /*
- * "Agenten" in the workflow editor (spec 7.4): the status werkbuch sets in each of the four steps of an agent, a status
- * of this workflow of a category the step accepts. Only with all four do agents work in the projects of the workflow.
+ * "Agenten" in the workflow editor (spec 7.4): the status werkbuch sets in each of the three steps of an agent, a status
+ * of this workflow of a category the step accepts. Only with all three do agents work in the projects of the workflow.
  * A proposal by name and category is only a proposal until it is taken, and taking it fills only empty steps. A step
  * on a status the draft removes says before the save what becomes of it (it follows the status that takes over the
  * items, when that one has the category; `agentStatesToSend`). "In Arbeit" and "In Review" need two statuses. A port of
@@ -25,7 +25,6 @@ import { tickExtra, type Draft } from './draft';
 export const STEP_NAMES: Record<AgentStep, TranslationKey> = {
   working: 'catalog.agent_step.working',
   review: 'catalog.agent_step.review',
-  correction: 'catalog.agent_step.correction',
   merged: 'catalog.agent_step.merged',
   ready: 'catalog.agent_step.ready',
   blocked: 'catalog.agent_step.blocked',
@@ -34,7 +33,6 @@ export const STEP_NAMES: Record<AgentStep, TranslationKey> = {
 const STEP_HINTS: Record<AgentStep, TranslationKey> = {
   working: 'settings.workflows.agents.hint.working',
   review: 'settings.workflows.agents.hint.review',
-  correction: 'settings.workflows.agents.hint.correction',
   merged: 'settings.workflows.agents.hint.merged',
   ready: 'settings.workflows.agents.hint.ready',
   blocked: 'settings.workflows.agents.hint.blocked',

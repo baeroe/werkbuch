@@ -32,7 +32,7 @@ it('reads the defaults of a project without settings and whether its workflow na
         ->assertJsonPath('data.updated_at', null);
 
     $states = Workflow::default()->states->pluck('id', 'name');
-    Workflow::default()->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done']]])->save();
+    Workflow::default()->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done']]])->save();
     $this->getJson("/api/v1/projects/{$project->id}/agents")->assertJsonPath('data.steps_complete', true);
 });
 

@@ -12,7 +12,7 @@
  * - Modelle: per kind of run, `cli:model`; the model labels of the organization go first (Organisation → Labels).
  * - Projektinformationen und Regeln: one Markdown text for every kind of run.
  * Above them the guard against an unauthorized merge: werkbuch detected a push of the app to the base branch that no
- * merge of werkbuch explains, every strand of the project pauses until a project admin confirms. Without all four
+ * merge of werkbuch explains, every strand of the project pauses until a project admin confirms. Without all three
  * steps, agents are off in the project and say so. Everybody in the project reads; project admins change and confirm.
  */
 
@@ -64,7 +64,6 @@ const linkClass = 'font-medium text-accent-text underline-offset-2 hover:underli
 const STEP_NAMES: Record<AgentStep, TranslationKey> = {
   working: 'catalog.agent_step.working',
   review: 'catalog.agent_step.review',
-  correction: 'catalog.agent_step.correction',
   merged: 'catalog.agent_step.merged',
   ready: 'catalog.agent_step.ready',
   blocked: 'catalog.agent_step.blocked',
@@ -73,7 +72,6 @@ const STEP_NAMES: Record<AgentStep, TranslationKey> = {
 const STEP_HINTS: Record<AgentStep, TranslationKey> = {
   working: 'settings.project.agents.step_hint.working',
   review: 'settings.project.agents.step_hint.review',
-  correction: 'settings.project.agents.step_hint.correction',
   merged: 'settings.project.agents.step_hint.merged',
   ready: 'settings.project.agents.step_hint.ready',
   blocked: 'settings.project.agents.step_hint.blocked',

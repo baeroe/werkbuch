@@ -27,7 +27,7 @@ beforeEach(function () {
     FakeGitHub::link($this->project);
     $states = Workflow::default()->states->pluck('id', 'name');
     Workflow::default()->forceFill(['agent_states' => [
-        'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'], 'ready' => null,
+        'working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done'], 'ready' => null,
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     $this->mara = User::factory()->admin()->create(['name' => 'Mara']);

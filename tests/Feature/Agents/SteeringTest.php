@@ -33,7 +33,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     [$this->runner, $this->token] = AgentWorld::runner();

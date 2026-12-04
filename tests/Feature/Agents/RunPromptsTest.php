@@ -108,7 +108,7 @@ it('names the pull request, a draft and the comments of people since the last se
 it('names the states an agent may set: those of the steps with their step, then the start state and the ticked ones', function () use ($prompts) {
     $workflow = Workflow::default();
     $states = $workflow->states->pluck('id', 'name');
-    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done']],
+    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done']],
         'agent_extra_states' => [$states['Cancelled']]])->save();
 
     expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])
@@ -174,7 +174,7 @@ it('names the state of the CI of the pull request in the facts', function () use
 it('names two steps on one state together', function () use ($prompts) {
     $workflow = Workflow::default();
     $states = $workflow->states->pluck('id', 'name');
-    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'blocked' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done']]])->save();
+    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'blocked' => $states['Pending'], 'merged' => $states['Done']]])->save();
 
     expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])->toContain("\nStates: `working` In Progress · `review`/`blocked` Pending · `merged` Done · Backlog\n");
 });

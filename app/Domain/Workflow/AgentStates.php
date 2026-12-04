@@ -5,7 +5,7 @@ namespace App\Domain\Workflow;
 /**
  * Which states of a workflow an agent may set (spec 5.3, WEBU-112): always the states of the steps `ready`, `working`,
  * `review`, `blocked` and `merged` and the start state, so no workflow keeps an agent from working; beyond them the
- * states a person ticked (`workflows.agent_extra_states`). The step `correction` gives no right: it goes (spec 7.1).
+ * states a person ticked (`workflows.agent_extra_states`).
  * The transitions of the workflow hold on top, as for everyone; people are not bound by this.
  */
 final class AgentStates

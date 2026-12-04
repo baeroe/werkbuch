@@ -46,7 +46,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     [$this->runner, $this->token] = AgentWorld::runner();
@@ -94,9 +94,9 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
     expect($item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(AgentThread::query()->sole()->only(['pr_number', 'head_sha']))->toBe(['pr_number' => 12, 'head_sha' => $a]);
 
-    // CI is red: a correction with the failed check, the item to „Korrektur“
+    // CI is red: a correction with the failed check; the item keeps its state, the agent moves it (Agenten 7.1)
     $ci($this, $a, 'failure');
-    expect($item->fresh()->state_id)->toBe($this->states['Todo']);
+    expect($item->fresh()->state_id)->toBe($this->states['Pending']);
     $correction = $claim($this);
     expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
         ->and($correction['prompt'])->toContain('from ci')->toContain('tests: failure')
@@ -445,7 +445,7 @@ it('says once at the epic what it waits for when no open child can begin', funct
         ->and(AdvanceEpic::run(Actor::system($this->kira, 'test'), $strand->id))->toBe('waiting')
         ->and(Comment::query()->where('work_item_id', $epic->id)->where('author_id', $this->kira->id)->count())->toBe(1);
 
-    // Mara closes her child: the sweep finds the epic done; no child merged, so no PR: a comment and „Korrektur“
+    // Mara closes her child: the sweep finds the epic done; no child merged, so no PR: the strand holds for a person with a comment
     UpdateWorkItem::run(actor($this->mara), $form, ['state_id' => $this->states['Done']]);
     SweepAgentThreads::run(Actor::system($this->kira, 'test'));
     expect($epic->fresh()->state_id)->toBe($this->states['Todo'])->and($this->github->openedPulls)->toBe([]);

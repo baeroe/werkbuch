@@ -1,7 +1,10 @@
 <?php
 
+use App\Access\ProjectRole;
+use App\Access\RoleAssignments;
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\EnsureEpicBranch;
+use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Agents\RunStatus;
@@ -31,7 +34,7 @@ beforeEach(function () {
     $workflow = Workflow::default();
     $this->states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Todo'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     $this->mara = User::factory()->admin()->create(['name' => 'Mara']);
@@ -84,28 +87,47 @@ it('opens no epic PR without a repo link and retries a PR GitHub refused', funct
     $strand = ($this->strand)();
     AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED, 'pr_number' => 7]);
     Exceptions::fake();
+    // without a PR the strand waits for the responsible person of the bot (Agenten 7.3), who may get the epic
+    app(RoleAssignments::class)->setProjectRole(User::query()->findOrFail($this->kira->owner_id), $this->project, ProjectRole::Member);
+
+    $reopen = function () use ($strand) {
+        $strand->fresh()->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null, 'ready_requested_at' => null])->save();
+        $this->epic->fresh()->forceFill(['assignee_id' => null])->save();
+    };
 
     // GitHub says there is no difference (422) and the branch has no open PR: silent, and the sweep asks again only after an hour
     $this->github->nothingToCompare = true;
     AdvanceEpic::run($this->system, $strand->id);
-    $strand->forceFill(['status' => AgentThread::OPEN, 'ready_requested_at' => null])->save();
+    $reopen();
     AdvanceEpic::run($this->system, $strand->id);
     Exceptions::assertNothingReported();
     expect($strand->fresh()->pr_number)->toBeNull();
     $this->travel(AdvanceEpic::RETRY_HOURS * 60 + 1)->minutes();
     $this->github->nothingToCompare = false;
-    $strand->forceFill(['status' => AgentThread::OPEN, 'ready_requested_at' => null])->save();
+    $reopen();
     $this->github->refuse = ['/repos/*/*/pulls' => 500];
     AdvanceEpic::run($this->system, $strand->id);
     Exceptions::assertReported(RuntimeException::class);
     expect($strand->fresh()->pr_number)->toBeNull();
 
     // the repo unlinked: nothing to open
-    $strand->forceFill(['status' => AgentThread::OPEN, 'ready_requested_at' => null])->save();
+    $reopen();
     $this->project->repository()->delete();
     $this->github->refuse = [];
     AdvanceEpic::run($this->system, $strand->id);
     expect($this->github->openedPulls)->toBe([]);
+});
+
+it('lets the sweep take an epic with every child merged to its PR and to review', function () {
+    $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Done']]);
+    $strand = ($this->strand)();
+    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED, 'pr_number' => 7]);
+
+    expect(SweepAgentThreads::run($this->system))->toBe(1)
+        ->and($strand->fresh()->only(['status', 'pause_reason']))->toBe(['status' => AgentThread::OPEN, 'pause_reason' => null])
+        ->and($strand->fresh()->pr_number)->not->toBeNull()
+        ->and($strand->fresh()->ready_requested_at)->not->toBeNull()
+        ->and($this->epic->fresh()->state_id)->toBe($this->states['Pending']);
 });
 
 it('takes the open PR of the branch of the epic that a person opened', function () {
