@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\Agents\HandleRunResult;
-use App\Actions\Agents\ReadyEpic;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Workflow\StateCategory;
@@ -22,7 +21,7 @@ use Tests\Support\FakeGitHub;
 /*
  * Spec Agenten 7.2, the row `blocked`: the agent set its ticket to Pending itself and waits for a person; werkbuch does
  * nothing but post its final text (it never comments twice) and wakes it at once when a blocker closed during the
- * session (4.1 to 3). At a child of an epic by rule A the next child goes on and the epic is not ready while one waits.
+ * session (4.1 to 3).
  */
 
 beforeEach(function () {
@@ -93,38 +92,4 @@ it('wakes the agent at once when the last blocker closed during its session (spe
     $config->save();
     expect($finishBlocked($this, $again))->toBe('unblocked')
         ->and(AgentRun::query()->wokeBy('unblocked')->sole()->causes)->toBe([['kind' => 'unblocked', 'keys' => [$key->key]]]);
-});
-
-it('goes on with the next child of an epic and does not make the epic ready while a child waits', function () use ($finishBlocked) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
-    $first = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $second = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $thread = AgentWorld::ruleAEpic($this->kira, $epic);
-    $first->forceFill(['assignee_id' => $this->kira->id])->save();
-
-    expect($finishBlocked($this, AgentRun::query()->sole()))->toBe('next_child');
-    expect($first->fresh()->state_id)->toBe($this->states['Pending'])->and($thread->fresh()->status)->toBe(AgentThread::OPEN)
-        ->and(AgentRun::query()->where('work_item_id', $second->id)->count())->toBe(1);
-
-    // the second ends fine: the epic still waits for the blocked child
-    AgentRun::query()->where('work_item_id', $second->id)->update(['status' => 'succeeded']);
-    $second->forceFill(['state_id' => $this->states['Todo']])->save();
-    expect(ReadyEpic::run(actor($this->mara), $thread))->toBe('waiting');
-});
-
-it('keeps the epic from being ready also without the step blocked, while a child the agent did is with a person', function () {
-    $workflow = Workflow::default();
-    $workflow->forceFill(['agent_states' => [...$workflow->agentStates(), 'blocked' => null]])->save();
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
-    $first = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $thread = AgentWorld::ruleAEpic($this->kira, $epic);
-
-    // the agent gives the child to Mara with a comment and ends (spec Agenten 5.3, a workflow without `blocked`)
-    $run = AgentRun::query()->sole();
-    $first->forceFill(['assignee_id' => $this->mara->id])->save();
-    $run->forceFill(['status' => 'succeeded', 'finished_at' => now()])->save();
-    HandleRunResult::run(actor($this->kira), $run);
-
-    expect($first->fresh()->state_id)->toBe($this->states['Todo'])
-        ->and(ReadyEpic::run(actor($this->mara), $thread))->toBe('waiting');
 });

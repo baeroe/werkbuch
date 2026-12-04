@@ -7,7 +7,6 @@ use App\Actions\Agents\EnsureEpicBranch;
 use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
-use App\Domain\Agents\RunStatus;
 use App\GitHub\GitHubUnavailable;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -23,7 +22,7 @@ use Tests\Support\FakeGitHub;
 
 /*
  * WEBU-71, the edges of an epic on its own branch: what AdvanceEpic leaves alone, how its PR fails, how the branch of the
- * epic is made, and a bot that takes over an epic strand while a child of it is at work.
+ * epic is made, and a bot that takes over an epic strand while a child of it is at work (spec Agenten 8).
  */
 
 beforeEach(function () {
@@ -44,25 +43,15 @@ beforeEach(function () {
         'repository_github_id' => 700_000_001, 'branch' => 'agent/epic', 'base_branch' => 'main', 'per_child' => true, ...$more]);
 });
 
-it('leaves a strand alone that is no open epic strand, also when it ends while it waits for the lock', function () {
+it('leaves a strand alone that is no open epic strand or is ready already', function () {
     expect(AdvanceEpic::run($this->system, 'nope'))->toBe('stale')
-        ->and(AdvanceEpic::run($this->system, ($this->strand)(['per_child' => false])->id))->toBe('stale');
-
-    $strand = ($this->strand)();
-    $done = false;
-    DB::connection()->beforeExecuting(function (string $sql) use (&$done, $strand) {
-        if (! $done && str_contains($sql, 'from `agent_threads`') && str_contains($sql, 'for update')) {
-            $done = true;
-            AgentThread::query()->whereKey($strand->id)->update(['status' => AgentThread::PAUSED]);
-        }
-    });
-    expect(AdvanceEpic::run($this->system, $strand->id))->toBe('stale');
+        ->and(AdvanceEpic::run($this->system, ($this->strand)(['per_child' => false])->id))->toBe('stale')
+        ->and(AdvanceEpic::run($this->system, ($this->strand)(['status' => AgentThread::PAUSED])->id))->toBe('stale')
+        ->and(AdvanceEpic::run($this->system, ($this->strand)(['ready_requested_at' => now()])->id))->toBe('stale');
 });
 
-it('locks the child that begins before its epic, as a child assigned alone does (A592)', function () {
-    $this->epic->forceFill(['assignee_id' => $this->kira->id])->save();
+it('locks the child that begins before its epic (A592)', function () {
     $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Todo']]);
-    $strand = ($this->strand)();
     $locked = [];
     DB::listen(function ($query) use (&$locked): void {
         if (str_starts_with($query->sql, 'select * from `work_items`') && str_ends_with($query->sql, 'for update')) {
@@ -70,16 +59,17 @@ it('locks the child that begins before its epic, as a child assigned alone does 
         }
     });
 
-    expect(AdvanceEpic::run($this->system, $strand->id))->toBe('next_child')
-        ->and(array_values(array_unique($locked)))->toBe([$child->id, $this->epic->id]);
+    UpdateWorkItem::run(actor($this->mara), $child, ['assignee_id' => $this->kira->id]);
+    expect(array_values(array_unique($locked)))->toBe([$child->id, $this->epic->id]);
 });
 
-it('waits while a child strand is open', function () {
+it('waits while a child strand is open, also on review', function () {
+    $this->epic->forceFill(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])->save();
     $strand = ($this->strand)();
-    $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Todo']]);
+    $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Done']]);
     AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id]);
 
-    expect(AdvanceEpic::run($this->system, $strand->id))->toBe('working');
+    expect(AdvanceEpic::run($this->system, $strand->id))->toBe('waiting');
 });
 
 it('opens no epic PR without a repo link and retries a PR GitHub refused', function () {
@@ -118,7 +108,8 @@ it('opens no epic PR without a repo link and retries a PR GitHub refused', funct
     expect($this->github->openedPulls)->toBe([]);
 });
 
-it('lets the sweep take an epic with every child merged to its PR and to review', function () {
+it('lets the sweep take an epic on review with every child merged to its PR and ready', function () {
+    $this->epic->forceFill(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])->save();
     $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Done']]);
     $strand = ($this->strand)();
     AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'parent_thread_id' => $strand->id, 'status' => AgentThread::MERGED, 'pr_number' => 7]);
@@ -126,8 +117,7 @@ it('lets the sweep take an epic with every child merged to its PR and to review'
     expect(SweepAgentThreads::run($this->system))->toBe(1)
         ->and($strand->fresh()->only(['status', 'pause_reason']))->toBe(['status' => AgentThread::OPEN, 'pause_reason' => null])
         ->and($strand->fresh()->pr_number)->not->toBeNull()
-        ->and($strand->fresh()->ready_requested_at)->not->toBeNull()
-        ->and($this->epic->fresh()->state_id)->toBe($this->states['Pending']);
+        ->and($strand->fresh()->ready_requested_at)->not->toBeNull();
 });
 
 it('takes the open PR of the branch of the epic that a person opened', function () {
@@ -164,7 +154,7 @@ it('makes the branch of an epic once, from its base, and gives up without a base
     expect(fn () => EnsureEpicBranch::run($this->system, $child))->toThrow(GitHubUnavailable::class, 'no base branch main');
 });
 
-it('gives an epic strand to the bot the epic is assigned to, and starts no second child while one is at work', function () {
+it('gives an epic strand to the bot the epic is assigned to, who wakes at the epic and starts no child itself', function () {
     $rita = AgentWorld::agent([$this->project], [], 'Rita');
     $form = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Todo']]);
     WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Todo']]);
@@ -175,16 +165,6 @@ it('gives an epic strand to the bot the epic is assigned to, and starts no secon
     expect($strand->bot_id)->toBe($rita->id);
 
     UpdateWorkItem::run(actor($this->mara), $this->epic->fresh(), ['assignee_id' => $this->kira->id]);
-    expect($strand->fresh()->bot_id)->toBe($this->kira->id)->and(AgentRun::query()->count())->toBe(1);
-});
-
-it('stops what a strand of its own of a child still had when the child goes on the branch of its epic', function () {
-    $child = WorkItem::factory()->for($this->project)->childOf($this->epic)->create(['state_id' => $this->states['Todo']]);
-    $old = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $child->id, 'branch' => 'agent/old']);
-    $run = AgentWorld::run($this->kira, $child, attributes: ['thread_id' => $old->id, 'status' => RunStatus::Queued]);
-
-    UpdateWorkItem::run(actor($this->mara), $child, ['assignee_id' => $this->kira->id]);
-
-    expect($old->fresh()->status)->toBe(AgentThread::CLOSED)->and($run->fresh()->status)->toBe(RunStatus::Canceled)
-        ->and(AgentRun::query()->whereKeyNot($run->id)->sole()->thread->parent_thread_id)->not->toBeNull();
+    expect($strand->fresh()->bot_id)->toBe($this->kira->id)->and(AgentRun::query()->count())->toBe(2)
+        ->and(AgentRun::query()->where('work_item_id', $this->epic->id)->sole()->only(['thread_id', 'light']))->toBe(['thread_id' => $strand->id, 'light' => true]);
 });

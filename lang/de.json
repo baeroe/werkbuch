@@ -1,7 +1,6 @@
 {
     "agents.comment.brake": "Ich habe hier angehalten: der Strang hat seine Grenze an Korrekturen oder Konflikten erreicht. Pull Request, Branch und Session bleiben; weise mich wieder zu, dann geht es weiter. Der letzte Befund:",
     "agents.comment.closed": "Der Pull Request :pr wurde ohne Merge geschlossen; die Arbeit des Agenten an diesem Item ist beendet.",
-    "agents.comment.epic_waiting": "Das Epic wartet: :children sind noch offen, und keines davon kann gerade beginnen (ein Blocker, der Backlog oder eine Person). Es geht weiter, sobald eines kann.",
     "agents.comment.failed": "Der Auftrag `:type` ist nicht gelungen: :reason. Starte ihn in der Aktivität erneut oder weise mich wieder zu.",
     "agents.comment.gave_up.merge": "werkbuch konnte den Pull Request :pr nicht mergen: GitHub hat abgelehnt oder nicht geantwortet (der Grund steht im Log der Instanz). Schau ihn auf GitHub an oder weise das Item dem Bot erneut zu, dann macht er weiter.",
     "agents.comment.gave_up.ready": "werkbuch konnte den Pull Request :pr nicht als bereit markieren: GitHub hat abgelehnt oder nicht geantwortet (der Grund steht im Log der Instanz). Markier ihn auf GitHub als bereit oder weise das Item dem Bot erneut zu: werkbuch markiert ihn dann bereit, auch ohne neuen Commit.",
@@ -14,6 +13,7 @@
     "agents.comment.review.approve": "Review von :pr bei :sha: freigegeben.",
     "agents.comment.review.changes": "Review von :pr bei :sha: Änderungen nötig.",
     "agents.comment.review.held": "Review von :pr bei :sha: freigegeben, während eine Korrektur läuft: darauf mergt werkbuch nicht und meldet nichts an GitHub.",
+    "agents.comment.unfinished.epic": "Die Session am Epic endete, ohne dass klar ist, wie es weitergeht: ein Kind kann beginnen und keins ist in Arbeit, oder alle Kinder sind zu und das Epic steht weder auf In Review noch ist es geschlossen.",
     "agents.comment.unfinished.no_pr": "Die Session endete ohne Pull Request.",
     "agents.comment.unfinished.open": "Die Session endete ohne einen Status, der sagt, wie es weitergeht (In Review mit Pull Request, Pending, Done oder ein anderer Status, den Agenten setzen dürfen).",
     "agents.findings.ci": "CI ist bei :sha gescheitert:",

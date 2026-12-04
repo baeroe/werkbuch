@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\SweepAgentThreads;
@@ -23,7 +22,6 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
-use App\Models\WorkItemRelation;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\OwnMerges;
@@ -322,80 +320,10 @@ it('reviews with the bot of the strand without a review agent and leaves PRs of 
     expect(AgentRun::query()->find($review['id'])->bot_id)->toBe($this->kira->id)->and($review['thread'])->toBeNull();
 });
 
-it('works an epic on its own branch: a PR per child into it, Done at its merge, the epic ready and reviewed at the end', function () use ($claim, $finish, $assign, $pr, $ci) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Contact page', 'state_id' => $this->states['Todo']]);
-    $map = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Map', 'state_id' => $this->states['Todo']]);
-    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Form', 'state_id' => $this->states['Todo']]);
-    $copy = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Copy', 'state_id' => $this->states['Todo']]);
-    // the form blocks the map: the map, first by rank, waits for it
-    WorkItemRelation::factory()->blocks()->create(['source_id' => $form->id, 'target_id' => $map->id]);
-
-    /** A child runs through task, CI, review and merge into the branch of the epic. */
-    $child = function (WorkItem $item, int $number, string $sha) use ($claim, $finish, $pr, $ci, $epic) {
-        $task = $claim($this);
-        $strand = AgentThread::query()->where('work_item_id', $item->id)->sole();
-        $epicBranch = AgentThread::query()->where('work_item_id', $epic->id)->sole()->branch;
-        expect($task['item']['key'])->toBe($item->key)
-            ->and($task['thread']['branch'])->toStartWith('agent/'.$item->key)->and($task['thread']['base_branch'])->toBe($epicBranch)
-            ->and($task['prompt'])->toContain("child of the epic {$epic->key}")->toContain("into `{$epicBranch}`")
-            ->and($item->fresh()->assignee_id)->toBe($this->kira->id)
-            // werkbuch moves no state at the start (spec Agenten 7.1), the epic neither
-            ->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
-
-        $pr($this, 'opened', $sha, ['base' => ['ref' => $epicBranch, 'sha' => str_repeat('c', 40)]], $number);
-        $finish($this, $task, ['commit' => $sha]);
-        expect($item->fresh()->state_id)->toBe($this->states['Pending']);
-        $ci($this, $sha, 'success', 3_000_000 + $number);
-        $finish($this, $claim($this), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
-
-        expect(collect($this->github->merges)->last())->toBe(['number' => $number, 'sha' => $sha, 'method' => 'squash'])
-            ->and($item->fresh()->state_id)->toBe($this->states['Done'])
-            ->and($strand->fresh()->status)->toBe(AgentThread::MERGED);
-    };
-
-    $assign($this, $epic, $this->kira);
-    $epicStrand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
-    expect($epicStrand->per_child)->toBeTrue()->and($epicStrand->branch)->toStartWith('agent/'.$epic->key)->and($epicStrand->base_branch)->toBe('main');
-
-    $child($form, 12, str_repeat('a', 40));
-    // the branch of the epic came from main at the first claim; its draft PR once a child merged into it
-    expect($this->github->createdBranches)->toBe([['branch' => $epicStrand->branch, 'sha' => $this->github->branches['main']]])
-        ->and($this->github->openedPulls)->toBe([['number' => 100, 'head' => $epicStrand->branch, 'base' => 'main', 'title' => "{$epic->key}: Contact page", 'body' => "Fixes {$epic->key}", 'draft' => true]])
-        ->and($epicStrand->fresh()->only(['pr_number', 'pr_draft']))->toBe(['pr_number' => 100, 'pr_draft' => true]);
-
-    // the blocker is done: the map goes next, then the copy; never ready before
-    $child($map, 13, str_repeat('d', 40));
-    expect($this->github->ready)->toBe([])->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
-    // a new main meanwhile asks for no conflict of the epic PR (only at its end)
-    FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('9', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
-    $child($copy, 14, str_repeat('e', 40));
-
-    // every child done: the epic PR is ready, the epic „In Review“
-    expect($this->github->ready)->toBe(['PR_fake100'])->and($epic->fresh()->state_id)->toBe($this->states['Pending'])
-        ->and($this->github->openedPulls)->toHaveCount(1);
-
-    // ready for review: the review of the whole epic PR, then the merge into main
-    $head = str_repeat('f', 40);
-    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('ready_for_review', 100, [
-        'author' => 'feldwerk-werkbuch[bot]', 'title' => "{$epic->key}: Contact page", 'body' => "Fixes {$epic->key}",
-        'head' => ['ref' => $epicStrand->branch, 'sha' => $head, 'label' => 'feldwerk:'.$epicStrand->branch],
-    ]))->assertStatus(202);
-    $this->github->pulls[100] = ['head' => ['sha' => $head, 'ref' => $epicStrand->branch]];
-    $ci($this, $head, 'success', 3_000_100);
-    $review = $claim($this);
-    expect($review['type'])->toBe('review')->and($review['prompt'])->toContain('#100')->toContain('base branch `main`');
-    $finish($this, $review, ['verdict' => 'approve', 'text' => 'Verdict: approve']);
-
-    expect(collect($this->github->merges)->pluck('number')->all())->toBe([12, 13, 14, 100])
-        ->and($epic->fresh()->state_id)->toBe($this->states['Done'])
-        ->and($epicStrand->fresh()->status)->toBe(AgentThread::MERGED)
-        ->and(AgentRun::query()->wokeBy('pull_request', 'conflict')->exists())->toBeFalse();
-});
-
 it('never merges a child PR opened into main: werkbuch sends it to the branch of the epic first', function () use ($claim, $finish, $assign, $pr, $ci) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Contact page', 'state_id' => $this->states['Todo']]);
     $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Form', 'state_id' => $this->states['Todo']]);
-    $assign($this, $epic, $this->kira);
+    $assign($this, $form, $this->kira);
     $task = $claim($this);
     $strand = AgentThread::query()->where('work_item_id', $form->id)->sole();
     $sha = str_repeat('a', 40);
@@ -421,74 +349,15 @@ it('never merges a child PR opened into main: werkbuch sends it to the branch of
 it('puts a child assigned alone on the branch of its epic and makes the epic strand first', function () use ($claim, $assign) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Contact page', 'state_id' => $this->states['Todo']]);
     $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Form', 'state_id' => $this->states['Todo']]);
-    // a strand the child had of its own before (on main) ends
-    $old = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $form->id, 'branch' => 'agent/old', 'status' => AgentThread::PAUSED]);
 
     $assign($this, $form, $this->kira);
     $task = $claim($this);
     $epicStrand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
 
-    expect($old->fresh()->status)->toBe(AgentThread::CLOSED)
-        ->and($epicStrand->per_child)->toBeTrue()
+    expect($epicStrand->per_child)->toBeTrue()->and($epic->fresh()->assignee_id)->toBeNull()
         ->and($task['item']['key'])->toBe($form->key)->and($task['thread']['base_branch'])->toBe($epicStrand->branch)
         ->and(AgentThread::query()->find($task['thread']['id'])->parent_thread_id)->toBe($epicStrand->id)
         ->and($this->github->createdBranches)->toHaveCount(1);
-});
-
-it('says once at the epic what it waits for when no open child can begin', function () use ($assign) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Contact page', 'state_id' => $this->states['Todo']]);
-    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Form', 'state_id' => $this->states['Todo'], 'assignee_id' => $this->mara->id]);
-
-    $assign($this, $epic, $this->kira);
-    $strand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
-    expect(AdvanceEpic::run(Actor::system($this->kira, 'test'), $strand->id))->toBe('waiting')
-        ->and(AdvanceEpic::run(Actor::system($this->kira, 'test'), $strand->id))->toBe('waiting')
-        ->and(Comment::query()->where('work_item_id', $epic->id)->where('author_id', $this->kira->id)->count())->toBe(1);
-
-    // Mara closes her child: the sweep finds the epic done; no child merged, so no PR: the strand holds for a person with a comment
-    UpdateWorkItem::run(actor($this->mara), $form, ['state_id' => $this->states['Done']]);
-    SweepAgentThreads::run(Actor::system($this->kira, 'test'));
-    expect($epic->fresh()->state_id)->toBe($this->states['Todo'])->and($this->github->openedPulls)->toBe([]);
-});
-
-it('works an epic of before WEBU-71 by rule A to its end and leaves the child of a person to her', function () use ($claim, $finish, $pr, $ci) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Contact page', 'state_id' => $this->states['Todo']]);
-    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Form', 'state_id' => $this->states['Todo']]);
-    $map = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Map', 'state_id' => $this->states['Todo']]);
-    $copy = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Copy', 'state_id' => $this->states['Todo'], 'assignee_id' => $this->mara->id]);
-
-    AgentWorld::ruleAEpic($this->kira, $epic);
-    $first = $claim($this);
-    expect($first['item']['key'])->toBe($form->key)->and($first['thread']['branch'])->toStartWith('agent/'.$epic->key)
-        ->and($first['prompt'])->toContain("child of the epic {$epic->key}")->toContain('open a draft pull request')
-        ->and($form->fresh()->assignee_id)->toBe($this->kira->id)
-        ->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
-
-    $pr($this, 'opened', str_repeat('a', 40), ['draft' => true]);
-    $finish($this, $first, []);
-    expect($form->fresh()->state_id)->toBe($this->states['Pending'])->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
-
-    $second = $claim($this);
-    expect($second['item']['key'])->toBe($map->key)->and($second['thread']['id'])->toBe($first['thread']['id'])
-        ->and($second['prompt'])->toContain('Push to the draft pull request');
-    $finish($this, $second, []);
-
-    // the child of Mara is still open: the PR stays a draft, CI and review wait
-    $ci($this, str_repeat('a', 40), 'success');
-    expect($this->github->ready)->toBe([])->and($claim($this))->toBeNull();
-
-    // Mara closes her child: werkbuch marks the PR ready
-    UpdateWorkItem::run(actor($this->mara), $copy, ['state_id' => $this->states['Done']]);
-    expect($this->github->ready)->toBe(['PR_fake12'])->and($epic->fresh()->state_id)->toBe($this->states['Pending']);
-
-    // ready for review runs no CI again on GitHub: the green CI of the head counts now (A594)
-    $pr($this, 'ready_for_review', str_repeat('a', 40), ['draft' => false]);
-    $this->github->checkRuns[str_repeat('a', 40)] = [FakeGitHub::checkRun(str_repeat('a', 40), 'completed', 'success')['check_run']];
-    $finish($this, $claim($this), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
-
-    expect($this->github->merges)->toHaveCount(1)
-        ->and([$epic->fresh()->state_id, $form->fresh()->state_id, $map->fresh()->state_id])->toBe(array_fill(0, 3, $this->states['Done']))
-        ->and($copy->fresh()->assignee_id)->toBe($this->mara->id);
 });
 
 it('picks up the work the guard held back once a project admin confirms', function () use ($claim, $finish, $assign, $pr) {
@@ -650,13 +519,17 @@ it('sets an item the agent closed with commits but no PR back to working and awa
         ->and(AgentThread::query()->sole()->awaiting_pr_since)->not->toBeNull();
 });
 
-it('goes on with the next child after a child the agent set done without code and ends an epic without code without a PR', function () use ($claim, $finish, $assign) {
+it('ends an epic whose children needed no code without a PR when the agent sets it to review', function () use ($claim, $finish, $assign) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Checks', 'state_id' => $this->states['Todo']]);
     $setup = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Setup', 'state_id' => $this->states['Todo']]);
-    $stop = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Stop', 'state_id' => $this->states['Todo']]);
     $assign($this, $epic, $this->kira);
     $epicStrand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
 
+    // the agent starts the child, which needs no code: done
+    $plan = $claim($this);
+    AgentWorld::acts($plan, $setup, ['assignee_id' => $this->kira->id]);
+    AgentWorld::sets($plan, $epic, $this->states['In Progress']);
+    $finish($this, $plan, []);
     $first = $claim($this);
     expect($first['item']['key'])->toBe($setup->key);
     AgentWorld::sets($first, $setup, $this->states['Done']);
@@ -664,28 +537,13 @@ it('goes on with the next child after a child the agent set done without code an
     expect($setup->fresh()->state_id)->toBe($this->states['Done'])
         ->and(AgentThread::query()->where('work_item_id', $setup->id)->sole()->status)->toBe(AgentThread::MERGED);
 
-    $second = $claim($this);
-    expect($second['item']['key'])->toBe($stop->key);
-    AgentWorld::sets($second, $stop, $this->states['Done']);
-    $finish($this, $second, ['summary' => 'Stop works.']);
+    // woken at the epic, every child closed: review
+    $last = $claim($this);
+    AgentWorld::sets($last, $epic, $this->states['Pending']);
+    $finish($this, $last, []);
 
     // the branch of the epic has no commit: no PR (GitHub would refuse it), the epic is done as one without a repo
     expect($this->github->openedPulls)->toBe([])
-        ->and($stop->fresh()->state_id)->toBe($this->states['Done'])
         ->and($epic->fresh()->state_id)->toBe($this->states['Done'])
         ->and($epicStrand->fresh()->status)->toBe(AgentThread::MERGED);
-});
-
-it('goes on with the next child after a child of an epic by rule A the agent set done', function () use ($claim, $finish) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['title' => 'Checks', 'state_id' => $this->states['Todo']]);
-    $setup = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Setup', 'state_id' => $this->states['Todo']]);
-    $stop = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Stop', 'state_id' => $this->states['Todo']]);
-
-    AgentWorld::ruleAEpic($this->kira, $epic);
-    $first = $claim($this);
-    AgentWorld::sets($first, $setup, $this->states['Done']);
-    $finish($this, $first, []);
-
-    expect($setup->fresh()->state_id)->toBe($this->states['Done'])
-        ->and($claim($this)['item']['key'])->toBe($stop->key);
 });

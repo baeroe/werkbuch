@@ -79,7 +79,10 @@ final class RunPrompts
 
         $job = implode("\n", $lines)."\n\n";
         if (! $run->light && $thread?->repository_github_id !== null) {
-            $job .= self::where($thread, $locale).self::fresh($run, $locale).self::epic($thread, $item, $locale);
+            $job .= self::where($thread, $locale).self::fresh($run, $locale);
+        }
+        if (! $review && $item !== null && $item->type->is_epic) {
+            $job .= self::children($item, $locale);
         }
 
         if ($review) {
@@ -120,6 +123,11 @@ final class RunPrompts
             // what is missing after a session that ended unclear (spec Agenten 7.2, 9.4)
             ['unfinished', 'no_pr'] => $t('Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.',
                 'Deine letzte Session endete ohne Pull Request, obwohl sie Commits hinterließ: öffne ihn oder sag am Ticket, warum es keinen gibt.'),
+            ['unfinished', 'epic'] => $t('Your last session at the epic ended without it being clear how it goes on: a child can begin and none is at work, or every child is closed and the epic is neither on `review` nor closed. Start the next child, set the epic to `review`, or say why it waits.',
+                'Deine letzte Session am Epic endete, ohne dass klar ist, wie es weitergeht: ein Kind kann beginnen und keins ist in Arbeit, oder alle Kinder sind zu und das Epic steht weder auf `review` noch ist es geschlossen. Starte das nächste Kind, setz das Epic auf `review` oder sag, warum es wartet.'),
+            ['epic', null] => ($cause['keys'] ?? []) === []
+                ? $t('You lead this epic now: read it and its children and plan the next step.', 'Du leitest dieses Epic jetzt: lies es und seine Kinder und plane den nächsten Schritt.')
+                : $t('Children of your epic changed ('.implode(', ', (array) $cause['keys']).').', 'Kinder deines Epics haben sich geändert ('.implode(', ', (array) $cause['keys']).').'),
             ['unfinished', 'open'] => $t('Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).',
                 'Deine letzte Session endete ohne einen Status, der sagt, wie es mit dem Ticket weitergeht: bring die Arbeit zu Ende und setz den Status (`review` mit Pull Request, `blocked`, `merged` oder einen anderen Status, den du setzen darfst).'),
             ['pull_request', 'ci'] => $t("CI is red at the pull request {$pr}{$at}.", "Die CI ist rot am Pull Request {$pr}{$at}."),
@@ -216,27 +224,14 @@ final class RunPrompts
             "Dieses Item ist ein Kind des Epics {$key}: `{$thread->base_branch}` ist der Branch des Epics. Öffne deinen Pull Request in `{$thread->base_branch}`, nie in den Basis-Branch des Projekts; werkbuch merged ihn in den Branch des Epics und später das Epic in die Basis.\n\n");
     }
 
-    /** An epic worked child by child on one branch (spec 7.6, rule A). */
-    private static function epic(?AgentThread $thread, ?WorkItem $item, string $locale): string
+    /** The children of an epic with state and assignee (spec Agenten 9.4): the agent leads it (8). Titles as data. */
+    private static function children(WorkItem $epic, string $locale): string
     {
-        $epic = $thread?->work_item_id === null || $thread->work_item_id === $item?->id ? null : WorkItem::query()->find($thread->work_item_id);
-        if ($epic === null || $item === null) {
-            return '';
-        }
+        $children = WorkItem::query()->with(['state', 'assignee'])->where('parent_id', $epic->id)->whereNull('archived_at')->orderBy('rank')->orderBy('id')->get()
+            ->map(fn (WorkItem $child) => "- {$child->key} · {$child->state->name} · ".($child->assignee->name ?? self::t($locale, 'nobody', 'niemand')).' · '.self::line($child))->implode("\n");
 
-        $t = fn (string $en, string $de) => self::t($locale, $en, $de);
-        $children = WorkItem::query()->with('state')->where('parent_id', $epic->id)->orderBy('rank')->orderBy('id')->get()
-            ->map(fn (WorkItem $child) => "- {$child->key} ".self::line($child)." ({$child->state->name})")->implode("\n");
-        $children = RunPrompt::quote($children);
-        $draft = $thread->pr_number === null
-            ? $t('Once this child is done, open a draft pull request for the epic into the base branch, its body with `Fixes '.$epic->key.'`.',
-                'Ist dieses Kind fertig, öffne einen Draft-Pull-Request für das Epic in den Basis-Branch, dessen Beschreibung `Fixes '.$epic->key.'` sagt.')
-            : $t('Push to the draft pull request of the epic; werkbuch marks it ready when every child is done.',
-                'Pushe in den Draft-Pull-Request des Epics; werkbuch markiert ihn als bereit, wenn jedes Kind fertig ist.');
-
-        return $t("This item is a child of the epic {$epic->key}, which you work through child by child on its branch. Its title:", "Dieses Item ist ein Kind des Epics {$epic->key}, das du Kind für Kind auf seinem Branch abarbeitest. Sein Titel:")."\n\n".RunPrompt::quote(self::line($epic))."\n\n"
-            .$t("Work only on {$item->key} now; you may use a branch of your own for it that you merge into the branch of the epic locally, but push only the branch of the epic. {$draft}\n\nThe children of the epic:",
-                "Arbeite jetzt nur an {$item->key}; du darfst dafür einen eigenen Branch nutzen, den du lokal in den Branch des Epics mergst, pushe aber nur den Branch des Epics. {$draft}\n\nDie Kinder des Epics:")."\n\n{$children}\n\n";
+        return self::t($locale, 'The children of the epic (key · state · assignee · title):', 'Die Kinder des Epics (Key · Status · Assignee · Titel):')."\n\n"
+            .RunPrompt::quote($children === '' ? self::t($locale, 'none yet', 'noch keine') : $children)."\n\n";
     }
 
     /** A title on one line. */

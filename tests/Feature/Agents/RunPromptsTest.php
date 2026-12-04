@@ -78,7 +78,10 @@ it('tells the cause of the run in one line', function (string $type, array $caus
     'conflict' => ['conflict', [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 has conflicts with its base branch `main`: merge the base into your branch (no rebase), resolve them and push.'],
     'comments' => ['correction', [['kind' => 'pull_request', 'reason' => 'comments', 'pr_number' => null, 'head_sha' => null]], 'Comments of people at the ticket of the pull request #7.'],
     'other reason' => ['correction', [['kind' => 'pull_request', 'reason' => 'guard', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 needs you (`guard`).'],
-    'other kind' => ['task', [['kind' => 'epic']], 'werkbuch woke you (`epic`).'],
+    'other kind' => ['task', [['kind' => 'unfinished', 'reason' => 'later']], 'werkbuch woke you (`unfinished`).'],
+    'epic' => ['task', [['kind' => 'epic', 'keys' => ['WEBU-3']]], 'Children of your epic changed (WEBU-3).'],
+    'epic of before' => ['task', [['kind' => 'epic', 'keys' => []]], 'You lead this epic now: read it and its children and plan the next step.'],
+    'unfinished epic' => ['task', [['kind' => 'unfinished', 'reason' => 'epic']], 'Your last session at the epic ended without it being clear how it goes on: a child can begin and none is at work, or every child is closed and the epic is neither on `review` nor closed. Start the next child, set the epic to `review`, or say why it waits.'],
     'unblocked' => ['task', [['kind' => 'unblocked', 'keys' => ['WEBU-3', 'WEBU-4']]], 'What your ticket waited for is done (WEBU-3, WEBU-4): go on.'],
     'unfinished without a PR' => ['task', [['kind' => 'unfinished', 'reason' => 'no_pr']], 'Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.'],
     'unfinished' => ['task', [['kind' => 'unfinished', 'reason' => 'open']], 'Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).'],
@@ -177,4 +180,15 @@ it('names two steps on one state together', function () use ($prompts) {
     $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'blocked' => $states['Pending'], 'merged' => $states['Done']]])->save();
 
     expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])->toContain("\nStates: `working` In Progress · `review`/`blocked` Pending · `merged` Done · Backlog\n");
+});
+
+it('lists the children of an epic with state and assignee to work at it, titles as data (spec Agenten 9.4)', function () use ($prompts) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create();
+    expect($prompts($epic, 'task', ['light' => true])['prompt'])->toContain("The children of the epic (key · state · assignee · title):\n\n```text\nnone yet\n```");
+
+    $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => "Form\nwith a break", 'assignee_id' => $this->kira->id]);
+    WorkItem::factory()->for($this->project)->childOf($epic)->create(['archived_at' => now()]);
+    Organization::current()->update(['locale' => 'de']);
+    expect($prompts($epic, 'task', ['light' => true])['prompt'])->toContain("Die Kinder des Epics (Key · Status · Assignee · Titel):\n\n```text\n- {$child->key} · {$child->state->name} · Kira · Form with a break\n```")
+        ->and($prompts($child)['prompt'])->not->toContain('Kinder des Epics');
 });
