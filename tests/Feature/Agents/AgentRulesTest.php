@@ -20,9 +20,9 @@ it('reads the standards in the language of the organization with the contract of
     $rules = $this->actingAs(User::factory()->create())->getJson('/api/v1/agent-rules')->assertOk()->json('data');
 
     expect(array_column($rules, 'type'))->toBe(RunType::VALUES)
-        ->and($rules[0])->toMatchArray(['type' => 'work', 'standard' => true, 'contract' => Contract::for('task', 'de')])
-        ->and($rules[0]['body'])->toStartWith('## Ein Item umsetzen')->toContain('## Befunde abarbeiten')->toContain('## Konflikte lösen')->toContain('## Eine Frage beantworten')
-        ->and($rules[1])->toMatchArray(['type' => 'review', 'contract' => Contract::for('review', 'de')])
+        ->and($rules[0])->toMatchArray(['type' => 'work', 'standard' => true, 'contract' => Contract::for(RunType::Work, 'de')])
+        ->and($rules[0]['body'])->toStartWith('## Ein Ticket umsetzen')->toContain('## Befunde, rote CI, Konflikte')->toContain('## Fragen beantworten')->toContain('## Ein Epic leiten')
+        ->and($rules[1])->toMatchArray(['type' => 'review', 'contract' => Contract::for(RunType::Review, 'de')])
         ->and($rules[1]['body'])->toBe(AgentRules::standard(RunType::Review, Locale::De))
         ->and($rules[1]['standard_body'])->toBe(AgentRules::standard(RunType::Review, Locale::De));
 });

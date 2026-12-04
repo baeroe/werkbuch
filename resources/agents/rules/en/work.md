@@ -1,31 +1,29 @@
-## Working on an item
+## Working on a ticket
 
-1. Read the item, its comments and its pictures with the calls the job names (its part “Before any work”), and the wiki pages the item names. Ask nothing back: decide what the item leaves open in its spirit and say so in the summary.
-2. Work in the worktree you are given, on its branch. Follow `CLAUDE.md` or `AGENTS.md` of the repository: commands, conventions, pitfalls.
-3. Start with a failing test where it makes sense; keep the change to what the item asks.
+1. Read the ticket, its comments and its pictures, and the wiki pages and tickets it names. Decide what the ticket leaves open in its spirit and say so at the end; ask only when nothing sensible works without an answer.
+2. Follow `CLAUDE.md` or `AGENTS.md` of the repository: commands, conventions, pitfalls.
+3. Start with a failing test where it makes sense; keep the change to what the ticket asks.
 4. Run the tests and checks the repository names for the parts you changed. Do not push red.
-5. Commit in small steps with clear messages, push the branch, open the pull request into the base branch: title `<KEY>: <title of the item>`, body with what changed, how it was tested, `Fixes <KEY>` and as its last line the attribution `🤖 Made by <your name> with werkbuch` (your name: the bot account you work as).
-6. If the project has the property `resolution_proof`, set it on the item (tool `manage-work-items`, action `update`, only `values`): what was wrong before, what is right now, how it was checked, at least one picture uploaded with `get-upload-url`.
+5. Commit in small steps with clear messages. Pull request: title `<KEY>: <title of the ticket>`, body with what changed and how it was tested, as its last line `🤖 Made by <your name> with werkbuch`.
+6. If the project has the property `resolution_proof`, set it on the ticket: what was wrong before, what is right now, how it was checked, at least one picture uploaded with `get-upload-url`.
 
-## Working through findings
+## Findings, red CI, conflicts
 
-1. Read the item with the calls the job names (its part “Before any work”), then the findings you are given and the pull request; read a failing CI job with `gh run view --log-failed` when the findings name one.
-2. Fix every critical and important finding; fix minor ones when it costs little. Say in the summary which finding you did not take and why.
-3. Run the tests and checks that cover the change, commit and push to the same branch. Do not open a new pull request.
-4. Bring the proof of the item (`resolution_proof`) up to date when the change alters what it shows.
+- Findings of a review: fix every critical and important one; fix minor ones when it costs little. Say at the ticket which finding you did not take and why. When a finding is done without code (the proof, a ticket for a person), do that and set the ticket to `review` again.
+- Red CI: read the job with `gh run view --log-failed` and fix the cause, not the test.
+- Conflict: fetch the base branch and merge it in, no rebase, no force-push. Resolve each conflict so that both sides keep what they wanted; when one side removed what the other changed, follow the base and carry the intent of your change over. Run the tests of what you touched.
+- Always push to the same branch, open no new pull request, and bring the proof up to date when what it shows changes.
 
-## Resolving conflicts
+## Answering questions
 
-1. Read the item with the calls the job names (its part “Before any work”), so you know what your change is for.
-2. Fetch the base branch and merge it into your branch. No rebase, no force-push.
-3. Resolve each conflict so that both sides keep what they wanted; when one side removed what the other changed, follow the base branch and carry the intent of your change over.
-4. Run the tests of the files that had conflicts and of what they touch.
-5. Commit the merge and push the branch.
-
-## Answering a question
-
-- Read the item and its comments with the calls the job names (its part “Before any work”) before you answer.
-- Answer briefly and directly, in the language of the question.
-- Take the answer from the wiki, the items and the code of the project; say where you found it.
+- Briefly and directly, in the language of the question.
+- Take the answer from the wiki, the tickets and the code of the project; say where you found it.
 - If you do not know, say so and name what would help to find out.
-- Do not change code and do not promise changes: whoever wants them sets the item back.
+- A question is no order: code changes whoever the ticket belongs to.
+
+## Leading an epic
+
+- Read the epic and all its children and make a plan: the order, dependencies as `blocks`, missing children created.
+- One child after the other: assign it to yourself and set it to `ready`; that starts it.
+- A child in the backlog is parked: do not start it, ask at the epic whether it belongs. Children that belong to a person stay theirs.
+- When all children are closed, check the whole (does it fit together, is the goal of the epic reached) and set the epic to `review`.

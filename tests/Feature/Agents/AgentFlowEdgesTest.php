@@ -94,7 +94,8 @@ it('works an item of a project without a repo to „Gemergt“ with its summary 
     UpdateWorkItem::run(actor(User::factory()->admin()->create()), $item, ['assignee_id' => $this->kira->id]);
     $thread = AgentThread::query()->sole();
     expect($thread->repository_github_id)->toBeNull()
-        ->and(RunPrompts::for(AgentRun::query()->sole())['prompt'])->toContain('This project has no repository');
+        ->and(RunPrompts::for(AgentRun::query()->sole())['prompt'])->not->toContain('Work on the branch')
+        ->and(RunPrompts::for(AgentRun::query()->sole())['system_prompt'])->toContain('This project has no repository');
 
     $run = AgentRun::query()->sole();
     $run->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now(), 'result' => ['summary' => 'Wrote the letter.']])->save();
@@ -623,10 +624,10 @@ it('builds the job of every kind with the layers of the organization, the type a
 
     $correction = $make('correction', ['source' => 'review', 'findings' => 'Important: no test']);
     expect($correction['system_prompt'])->toContain('# How to work on items of this type')->toContain('Start with a failing test.')->toContain('# The project')->toContain('Run pest in DDEV.')
-        ->and($correction['prompt'])->toContain("```text\nFooter phone\n```")->toContain('The pull request is #3.')->toContain('from review')->toContain('Important: no test')
-        ->and($make('conflict', [])['prompt'])->toContain('base branch `main`')
-        ->and($make('comment', ['author' => 'Mara', 'question' => 'Why?'])['prompt'])->toContain('Mara asked you')
-        ->and($make('review', ['repository' => 'feldwerk/website', 'base_branch' => 'main'], ['pr_number' => 3, 'head_sha' => 'abc', 'work_item_id' => null])['prompt'])->toContain('It names no item of the project.')
+        ->and($correction['prompt'])->toContain("```text\nFooter phone\n```")->toContain("Ticket: {$item->key} · {$item->state->name} · pull request #3")->toContain('from review')->toContain('Important: no test')
+        ->and($make('conflict', [])['prompt'])->toContain('conflicts with its base branch `main`')
+        ->and($make('comment', ['author' => 'Mara', 'question' => 'Why?'])['prompt'])->toContain('Mara wrote:')
+        ->and($make('review', ['repository' => 'feldwerk/website', 'base_branch' => 'main'], ['pr_number' => 3, 'head_sha' => 'abc', 'work_item_id' => null])['prompt'])->toContain('Ticket: none, the pull request names no ticket of the project')
         // a review has no shell and no token: it reads the files the runner put down (A493), never `gh`
         ->toContain('`pull-request.diff`')->toContain('`pull-request-log.txt`')->not->toContain('gh pr')
         ->and($correction['prompt'])->toEndWith(RunPrompts::DATA);

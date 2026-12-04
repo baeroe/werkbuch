@@ -85,7 +85,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
         ->and($task['item']['key'])->toBe($item->key)
         ->and($task['model'])->toBe('sonnet')->and($task['model_source'])->toBe('default')
         ->and($task['system_prompt'])->toContain('# Contract')->toContain('# Working rules of the organization')->toContain('Fixes <KEY>')
-        ->and($task['prompt'])->toContain("Run `task` for the item {$item->key}")->toContain('agent/'.$item->key)
+        ->and($task['prompt'])->toContain("Cause: The ticket is yours and ready to start.\nTicket: {$item->key}")->toContain('agent/'.$item->key)
         ->and($item->fresh()->state_id)->toBe($this->states['In Progress']);
 
     // the agent opens its PR and ends the task
@@ -254,7 +254,7 @@ it('answers a question by mention as a comment of the bot', function () use ($cl
 
     AddComment::run(actor($this->mara), $item, ['body' => "@{$this->kira->handle} where is the footer built?"]);
     $run = $claim($this);
-    expect(AgentRun::query()->findOrFail($run['id'])->step())->toBe('comment')->and($run['prompt'])->toContain('Mara asked you')->toContain('where is the footer built?')
+    expect(AgentRun::query()->findOrFail($run['id'])->step())->toBe('comment')->and($run['prompt'])->toContain('Cause: A person wrote you a comment.')->toContain('Mara wrote:')->toContain('where is the footer built?')
         ->and($run['git'])->not->toBeNull();
 
     $finish($this, $run, ['text' => 'In `resources/js/shell/Footer.tsx`.']);

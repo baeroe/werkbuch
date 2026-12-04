@@ -77,8 +77,9 @@ describe('AgentRules', () => {
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Einstellungen' });
     expect(within(nav).getByRole('link', { name: 'Agenten' }).getAttribute('aria-current')).toBe('page');
     const order = await screen.findByRole('region', { name: 'So entsteht der Prompt' });
-    expect(within(order).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(order).getAllByRole('listitem').map((item) => item.firstElementChild?.textContent)).toEqual(['Vertrag', 'Beschreibung des Bots', 'Arbeitsregeln je Auftragstyp', 'Vorgehen des Item-Typs', 'Projektinformationen und Regeln', 'Anlass und Lage', 'CLAUDE.md bzw. AGENTS.md im Repo']);
     expect(within(order).getByRole('link', { name: 'Typen' }).getAttribute('href')).toBe('/settings/types');
+    expect(within(order).getByRole('link', { name: 'Bots' }).getAttribute('href')).toBe('/settings/bots');
 
     const tabs = await screen.findByRole('tablist', { name: 'Arbeitsregeln je Auftragstyp' });
     expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Arbeit', 'Review']);

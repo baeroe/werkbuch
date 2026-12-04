@@ -5,7 +5,6 @@ use App\Access\RoleAssignments;
 use App\Actions\AgentRuns\ClaimRun;
 use App\Actions\AgentRuns\EnqueueRun;
 use App\Actions\AgentRuns\ReapLostRuns;
-use App\Domain\Agents\Contract;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Events\EventType;
@@ -86,8 +85,8 @@ it('hands a queued run with everything the runner needs and starts it', function
         'system_prompt' => RunPrompts::for($run)['system_prompt'],
         'prompt' => RunPrompts::for($run)['prompt'],
     ])
-        ->and($answer['run']['system_prompt'])->toStartWith("# Contract\n\n".Contract::for('task'))
-        ->and($answer['run']['prompt'])->toContain("Run `task` for the item {$item->key} of the project WEB.\n\nThe title of {$item->key}:\n\n```text\nLogin mit Passkey\n```")
+        ->and($answer['run']['system_prompt'])->toStartWith("# Contract\n\nYou are Kira, a member of the team in werkbuch")
+        ->and($answer['run']['prompt'])->toContain("Ticket: {$item->key}")->toContain("The title of {$item->key}:\n\n```text\nLogin mit Passkey\n```")
         ->and($answer['run']['werkbuch'])->toMatchArray(['mcp_url' => url('/mcp'), 'server_name' => 'werkbuch-run'])
         ->and(PersonalAccessToken::findToken($plain)?->agent_run_id)->toBe($run->id)
         ->and($answer['places']['used'])->toBe(['total' => 1, 'per_repo' => 1, 'light' => 0])
@@ -110,7 +109,7 @@ it('gives a review no strand and takes the models of the agent', function () use
     $answer = $claim($token)->assertOk()->json('run');
 
     expect($answer)->toMatchArray(['id' => $review->id, 'type' => 'review', 'light' => true, 'model' => 'haiku', 'model_source' => 'bot', 'item' => null, 'thread' => null, 'head_sha' => 'abc1234', 'timeout_minutes' => 20])
-        ->and($answer['prompt'])->toContain('It names no item of the project.')
+        ->and($answer['prompt'])->toContain('Ticket: none, the pull request names no ticket of the project')
         ->and($review->fresh()->context)->toBe(['pr' => 12])
         ->and(PersonalAccessToken::findToken($answer['werkbuch']['token'])?->abilities)->toBe(['read', 'mcp']);
 });
