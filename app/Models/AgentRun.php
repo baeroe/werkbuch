@@ -148,24 +148,8 @@ final class AgentRun extends Model
     }
 
     /**
-     * The old kind of the run by its causes (WEBU-116): a review, the answer to a `comment`, a `conflict` or a
-     * `correction` of its pull request, else a `task`. Contract and job no longer differ by it (spec Agenten 9); the
-     * flow tests name runs by it until the start actions go (spec Agenten 4.2).
-     */
-    public function step(): string
-    {
-        return match (true) {
-            $this->type === RunType::Review => 'review',
-            $this->wokeBy('comment') => 'comment',
-            $this->wokeBy('pull_request', 'conflict') => 'conflict',
-            $this->wokeBy('pull_request') => 'correction',
-            default => 'task',
-        };
-    }
-
-    /**
      * Whether one of its causes is of the kind and, with reasons, of one of them (a `pull_request` from `ci`, `review` or
-     * `conflict`): until the prompt of spec Agenten 7 tells the situation, the start actions tell work apart by it (WEBU-116).
+     * `conflict`).
      */
     public function wokeBy(string $kind, string ...$reasons): bool
     {

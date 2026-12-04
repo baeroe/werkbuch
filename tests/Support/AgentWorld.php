@@ -6,6 +6,7 @@ use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Agents\Protocol;
+use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Models\AgentConfig;
 use App\Models\AgentRun;
@@ -64,6 +65,21 @@ final class AgentWorld
         $item = $at instanceof WorkItem ? $at : WorkItem::factory()->create(['project_id' => $at->id]);
 
         return AgentRun::factory()->step($step)->create(['bot_id' => $agent->id, 'work_item_id' => $item->id, 'project_id' => $item->project_id, ...$attributes]);
+    }
+
+    /**
+     * The step a run stands for in the tests, as `AgentRunFactory::step()` makes it: a review, the answer to a `comment`,
+     * a `conflict` or a `correction` of its pull request, else a `task`.
+     */
+    public static function step(AgentRun $run): string
+    {
+        return match (true) {
+            $run->type === RunType::Review => 'review',
+            $run->wokeBy('comment') => 'comment',
+            $run->wokeBy('pull_request', 'conflict') => 'conflict',
+            $run->wokeBy('pull_request') => 'correction',
+            default => 'task',
+        };
     }
 
     /**

@@ -2579,7 +2579,6 @@
     "settings.github.installation.selected": "ausgewählte Repos",
     "settings.github.installation.suspended": "Ausgesetzt",
     "settings.github.installation.title": "Installationen",
-    "settings.github.leaves": "(wechselt zu GitHub)",
     "settings.github.leaves_for": "(App für :login, führt zu GitHub)",
     "settings.github.load_failed": "Die Verbindung zu GitHub konnte nicht geladen werden",
     "settings.github.loading": "GitHub wird geladen …",

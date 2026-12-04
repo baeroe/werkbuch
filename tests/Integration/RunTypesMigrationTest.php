@@ -50,7 +50,7 @@ it('turns old runs, own rules, models and efforts into work and review, and take
     expect(DB::table('agent_runs')->whereIn('id', [$running, $waiting, $answer])->pluck('type')->unique()->all())->toBe(['work'])
         ->and(AgentRun::query()->findOrFail($review)->type)->toBe(RunType::Review)
         ->and(AgentRun::query()->findOrFail($waiting)->only(['status', 'light']))->toBe(['status' => RunStatus::Queued, 'light' => false])
-        ->and(AgentRun::query()->findOrFail($waiting)->step())->toBe('correction')
+        ->and(AgentWorld::step(AgentRun::query()->findOrFail($waiting)))->toBe('correction')
         ->and(AgentRule::query()->orderBy('type')->pluck('body', 'type')->all())->toBe([
             'review' => 'My review.',
             'work' => "My task.\n\n## Resolving conflicts\n\nMy conflicts.\n\n## Answering a question\n\nMy answers.",

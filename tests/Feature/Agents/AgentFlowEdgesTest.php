@@ -532,7 +532,7 @@ it('merges at the commit decided on and handles what GitHub answers', function (
 
     $github->pulls[12] = ['head' => ['sha' => $sha], 'mergeable' => false, 'mergeable_state' => 'dirty'];
     $thread = $make();
-    expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('conflict')->and(AgentRun::query()->where('thread_id', $thread->id)->sole()->step())->toBe('conflict');
+    expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('conflict')->and(AgentWorld::step(AgentRun::query()->where('thread_id', $thread->id)->sole()))->toBe('conflict');
 
     $github->pulls[12] = ['head' => ['sha' => $sha]];
     $github->refuse = ['/repos/*/*/pulls/12/merge' => 409];
@@ -676,7 +676,7 @@ it('wakes the strand with a PR when a person moves its item to Todo (spec Agente
     expect(AgentRun::query()->count())->toBe(0);
     UpdateWorkItem::run(actor($mara), $item->fresh(), ['state_id' => $this->states['Todo']]);
 
-    expect(AgentRun::query()->sole()->only(['type', 'thread_id']))->toBe(['type' => RunType::Work, 'thread_id' => $thread->id])->and(AgentRun::query()->sole()->step())->toBe('task');
+    expect(AgentRun::query()->sole()->only(['type', 'thread_id']))->toBe(['type' => RunType::Work, 'thread_id' => $thread->id])->and(AgentWorld::step(AgentRun::query()->sole()))->toBe('task');
 });
 
 it('queues a run with the model of the label of its item and names the label', function () {

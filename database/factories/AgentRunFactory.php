@@ -29,7 +29,7 @@ class AgentRunFactory extends Factory
             'bot_id' => fn () => AgentConfig::factory()->create()->bot_id,
             'type' => RunType::Work,
             'causes' => [['kind' => 'assigned']],
-            // reviews run light, as the start actions queue them
+            // reviews run light, as StartReview queues them
             'light' => fn (array $attributes) => in_array($attributes['type'], [RunType::Review, 'review'], true),
             'status' => RunStatus::Queued,
             'cli' => AgentCli::Claude,
@@ -43,8 +43,8 @@ class AgentRunFactory extends Factory
     }
 
     /**
-     * A run as a start action queues it for a step (`AgentRun::step()`: `task`, `correction`, `conflict`, `comment`,
-     * `review`): its kind, causes and whether it runs light.
+     * A run woken for what the tests call a step (`Tests\Support\AgentWorld::step()`: `task`, `correction`, `conflict`,
+     * `comment`, `review`): its kind, causes and whether it runs light.
      */
     public function step(string $step): static
     {

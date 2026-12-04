@@ -81,9 +81,8 @@ $ci = fn (TestCase $test, string $sha, string $conclusion, int $id = 3_000_001, 
 /** A check run as GET /commits/{sha}/check-runs lists it. */
 $listed = fn (string $sha, string $status, ?string $conclusion = null, int $id = 3_000_009, string $name = 'lint') => FakeGitHub::checkRun($sha, $status, $conclusion, $id, $name)['check_run'];
 
-/** The runs of a kind, as their head commits. */
-/** The heads of the runs of a step (`AgentRun::step()`), oldest first. */
-$heads = fn (string $step) => AgentRun::query()->orderBy('id')->get()->filter(fn (AgentRun $run) => $run->step() === $step)->pluck('head_sha')->values()->all();
+/** The heads of the runs of a step (`AgentWorld::step()`), oldest first. */
+$heads = fn (string $step) => AgentRun::query()->orderBy('id')->get()->filter(fn (AgentRun $run) => AgentWorld::step($run) === $step)->pluck('head_sha')->values()->all();
 
 it('decides nothing on the CI of a strand while its run that changes code is at work and looks at the head when it ends', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
     $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
@@ -307,7 +306,7 @@ it('merges nothing while the guard holds the project and keeps a strand assigned
         ->and($claim($this))->toBeNull();
 
     $this->actingAs($this->mara)->postJson('/api/v1/projects/WEBU/repository/confirm-guard')->assertOk();
-    expect($thread->fresh()->status)->toBe('open')->and(AgentRun::query()->findOrFail($claim($this)['id'])->step())->toBe('task');
+    expect($thread->fresh()->status)->toBe('open')->and(AgentWorld::step(AgentRun::query()->findOrFail($claim($this)['id'])))->toBe('task');
 });
 
 it('finishes a merge whose answer got lost and settles it as werkbuch’s own', function () {
@@ -444,7 +443,7 @@ it('keeps the findings of CI and a review that come while a correction runs and 
     $ci($this, $a, 'failure');
     $correction = $claim($this);
     $thread = AgentThread::query()->sole();
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')->and($thread->corrections)->toBe(1);
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($correction['id'])))->toBe('correction')->and($thread->corrections)->toBe(1);
 
     // the review of the commit asks for changes and another check fails while the correction runs: kept, not dropped
     $review = AgentRun::factory()->step('review')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
@@ -773,7 +772,7 @@ it('reviews the same head again when the item comes back to review after finding
     $finish($this, $review, ['verdict' => 'changes', 'text' => 'Verdict: changes. Proof is thin.']);
 
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction');
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($correction['id'])))->toBe('correction');
     UpdateWorkItem::run(actor($this->kira), $item->fresh(), ['values' => ['resolution_proof' => 'Better proof'], 'state_id' => $this->states['Pending']]);
     $finish($this, $correction, ['summary' => 'Proof set.']);
 
@@ -809,7 +808,7 @@ it('marks an epic ready again when the correction after giving up on it has noth
     $assign($this, $epic->fresh(), $this->mara);
     $assign($this, $epic->fresh(), $this->kira);
     $again = $claim($this);
-    expect(AgentRun::query()->findOrFail($again['id'])->step())->toBe('task');
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($again['id'])))->toBe('task');
     AgentWorld::sets($again, $epic, $this->states['Pending']);
     $finish($this, $again, ['summary' => 'Nothing to change.']);
 
