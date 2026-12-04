@@ -28,6 +28,7 @@ On start the new version migrates the database, sends the settings of the search
 
   The start of `werkbuch` finds the index empty and imports everything; until then the search is empty. `up -d` alone does not start a `werkbuch` that is still running (going back to the older Meilisearch, for example), hence the `restart`. Once upgraded, an older Meilisearch no longer reads the database; going back only works with the same steps.
 - **Running agent runs:** an update of the whole stack that takes up to 15 minutes costs no running run: the runners keep working and deliver afterwards ([Runners and GitHub](/en/operations#runners-and-github)).
+- **Agents and CI files:** werkbuch asks GitHub for `workflows: write` for code runs and merges once an installation has it, so agents can change `.github/workflows/`. An app created before needs it added: at GitHub under **Developer settings → GitHub Apps → \<app\> → Permissions & events**, set **Workflows** to *Read and write*, then accept it on every installation ([Permissions](/en/github#permissions)). Without that, everything stays as before.
 - **Going back:** migrations are not rolled back. Restore the backup and pin the old version.
 
 All versions and their changes: https://github.com/baeroe/werkbuch/releases

@@ -3,7 +3,7 @@
 namespace App\GitHub;
 
 /**
- * The manifest of the app of a GitHub account (spec 4, 10.2, 11.3, A680): pushes, PRs, checks, CI logs; webhooks for
+ * The manifest of the app of a GitHub account (spec 4, 10.2, 11.3, A680): pushes, PRs, checks, CI logs, workflow files (A819); webhooks for
  * PRs, pushes and checks (`installation` and `installation_repositories` every app gets without asking; GitHub refuses
  * them in a manifest). The name is `<login> werkbuch` after the GitHub account (GitHub allows 34 characters and names
  * are global: the person can change it at GitHub), private to its owner, the webhook at `/github/webhook` (one address
@@ -13,7 +13,7 @@ namespace App\GitHub;
 final class Manifest
 {
     /** @var array<string, string> */
-    public const PERMISSIONS = ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'statuses' => 'read', 'metadata' => 'read'];
+    public const PERMISSIONS = ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'statuses' => 'read', 'metadata' => 'read', 'workflows' => 'write'];
 
     /** @var list<string> */
     public const EVENTS = ['pull_request', 'push', 'check_suite', 'check_run'];

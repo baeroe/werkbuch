@@ -168,7 +168,7 @@ Commits tragen den Namen des Bots und `<handle>@users.noreply.<host der Instanz>
 |---|---|---|
 | Dateien | alles, was der Benutzer darf | nur den Worktree und den privaten Ordner des Auftrags lesen |
 | Befehle | alle (Claude Code mit `--permission-mode bypassPermissions`, Codex ohne Sandbox) | keine (Claude Code nur `Read`, `Grep`, `Glob`, ohne die Einstellungen des Repos; Codex `--sandbox read-only`) |
-| Git | klonen, committen, pushen mit einem Token des Repos (`contents: write`, `pull_requests: write`); `gh` mit demselben Token | kein Token, kein `gh`; den Diff und die gescheiterten Checks legt der Runner als Dateien bereit |
+| Git | klonen, committen, pushen mit einem Token des Repos (`contents: write`, `pull_requests: write`, `workflows: write`, wenn die Installation es hat); `gh` mit demselben Token | kein Token, kein `gh`; den Diff und die gescheiterten Checks legt der Runner als Dateien bereit |
 | werkbuch | Token des Bots mit `read`, `write`, `mcp` | Token des Bots mit `read`, `mcp` |
 
 Das Token für werkbuch ist ein Token des Bots für genau diesen Auftrag: Es läuft mit dem Zeitlimit ab und wird am Ende widerrufen. werkbuch lehnt damit ab, was der Ablauf sich vorbehält (`403 agent_forbidden`): Status oder Typ eines Items wechseln, zuweisen, archivieren, löschen und alles an Projekten, Katalogen, Personen, Tokens, Webhooks, Automatisierungen und Vorlagen. Erlaubt sind Lesen, Beschreibung und Werte eines Items (der Nachweis), Kommentare, Anhänge, Relationen hinzufügen und Wiki-Seiten. Der Agent mergt nie und setzt kein Item auf erledigt; das tut werkbuch, siehe [den Ablauf](/de/concepts/agents#der-ablauf).

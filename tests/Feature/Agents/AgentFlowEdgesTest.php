@@ -41,6 +41,7 @@ use App\Models\AgentThread;
 use App\Models\Comment;
 use App\Models\Event;
 use App\Models\GitHubDelivery;
+use App\Models\GitHubInstallation;
 use App\Models\Label;
 use App\Models\Project;
 use App\Models\User;
@@ -487,6 +488,21 @@ it('merges at the commit decided on and handles what GitHub answers', function (
     $github->refuse = ['/repos/*/*/git/refs/heads/*' => 422];
     $thread = $make();
     expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('merged')->and($thread->fresh()->status)->toBe(AgentThread::MERGED);
+});
+
+it('merges with workflows: write only when the installation has it (WEBU-142)', function () use ($strand) {
+    $github = FakeGitHub::connected();
+    FakeGitHub::link($this->project);
+    $sha = str_repeat('a', 40);
+    $github->pulls[12] = ['head' => ['sha' => $sha]];
+    $merge = fn () => MergeThread::run($this->system, $strand(['repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'merge_sha' => $sha, 'branch' => 'agent/x'])->id, $sha);
+
+    expect($merge())->toBe('merged');
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens') && $request['permissions'] === MergeThread::PERMISSIONS);
+
+    GitHubInstallation::query()->where('installation_id', 55_000_001)->update(['permissions' => json_encode(['workflows' => 'write'])]);
+    expect($merge())->toBe('merged');
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens') && $request['permissions'] === [...MergeThread::PERMISSIONS, 'workflows' => 'write']);
 });
 
 it('posts nothing and marks nothing ready for what is gone, and only a draft', function () use ($strand) {

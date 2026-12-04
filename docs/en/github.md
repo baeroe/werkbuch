@@ -32,6 +32,7 @@ The page then shows every app with its installations and its shared repos, each 
 | Actions | read | workflow runs and the log of failed checks |
 | Commit statuses | read | statuses that CI sets without check runs |
 | Metadata | read | always required by GitHub |
+| Workflows | write | let agents change files under `.github/workflows/` and merge such pull requests (only once the installation has it) |
 
 The app listens to `pull_request`, `push`, `check_suite` and `check_run`, and GitHub always sends it the events of its installations. When a new version of werkbuch needs a permission an existing app lacks, add it yourself: at GitHub under **Developer settings → GitHub Apps → \<app\> → Permissions & events**, then accept the new permission on every installation of the app (GitHub asks the owner of each one). Until both are done, GitHub refuses werkbuch every token that asks for the missing permission: reading the CI and merging fail.
 
@@ -39,12 +40,14 @@ The app listens to `pull_request`, `push`, `check_suite` and `check_run`, and Gi
 
 werkbuch never hands out the private key. Each run gets an installation token for the one repo of its project, valid for an hour and renewed by the runner while the run lasts:
 
-| Run | Contents | Pull requests | Checks, Actions |
-|---|---|---|---|
-| implement, correction, conflict | write | write | read |
-| review, answer | read | read | – |
+| Run | Contents | Pull requests | Checks, Actions | Workflows |
+|---|---|---|---|---|
+| implement, correction, conflict | write | write | read | write, if the installation has it |
+| review, answer | read | read | – | – |
 
 Reviews and answers get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
+
+werkbuch asks for **Workflows** only when the installation has it: werkbuch reads the permissions of each installation from GitHub whenever GitHub tells of a change (and on **Read again**). An app without it works as before; only a push or merge that changes `.github/workflows/` is refused by GitHub.
 
 ## A repo for a project
 

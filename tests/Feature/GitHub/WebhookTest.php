@@ -9,6 +9,7 @@ use App\Jobs\ProcessGitHubDelivery;
 use App\Jobs\PruneGitHubDeliveriesJob;
 use App\Models\GitHubApp;
 use App\Models\GitHubDelivery;
+use App\Models\GitHubInstallation;
 use App\Models\GitHubRepository;
 use App\Models\User;
 use App\Support\Actor;
@@ -111,6 +112,17 @@ it('reads GitHub again on an installation event and keeps the outcome of every d
     // worked once: the job of a redelivered row does nothing
     expect(HandleGitHubDelivery::run(Actor::system(User::defaultBot(), 'test'), GitHubDelivery::query()->where('delivery_id', 'd-pr')->value('id')))->toBeNull()
         ->and(HandleGitHubDelivery::run(Actor::system(User::defaultBot(), 'test'), '01J00000000000000000000000'))->toBeNull();
+});
+
+it('keeps the permissions the owner accepted for an installation (WEBU-142)', function () {
+    expect(GitHubInstallation::query()->where('installation_id', 55_000_001)->sole()->grantsWorkflows())->toBeFalse();
+    $this->github->installations[0]['permissions'] = ['contents' => 'write', 'workflows' => 'write', 'metadata' => 'read', 'odd' => ['x']];
+
+    FakeGitHub::deliver($this, 'installation', ['action' => 'new_permissions_accepted', 'installation' => ['id' => 55_000_001]], 'd-perm')->assertStatus(202);
+
+    $installation = GitHubInstallation::query()->where('installation_id', 55_000_001)->sole();
+    expect($installation->permissions)->toBe(['contents' => 'write', 'workflows' => 'write', 'metadata' => 'read'])
+        ->and($installation->grantsWorkflows())->toBeTrue();
 });
 
 it('lets the job try a sync again when GitHub does not answer and ignores deliveries without an app', function () {
