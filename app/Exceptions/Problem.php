@@ -22,7 +22,7 @@ final class Problem extends RuntimeException implements HttpExceptionInterface
         'invalid_workflow', 'default_workflow', 'default_type', 'built_in', 'is_default', 'state_in_use', 'search_unavailable', 'pdf_unavailable',
         'attachment_inline', 'mail_not_configured', 'mail_failed', 'template_changed',
         'webhook_not_logged', 'token_required', 'unsupported_media_type',
-        'agent_forbidden', 'agent_off', 'run_finished', 'run_not_retryable', 'run_replaced',
+        'agent_forbidden', 'agent_off', 'agent_state_not_allowed', 'agent_open_pull_request', 'agent_open_children', 'run_finished', 'run_not_retryable', 'run_replaced',
         'github_connected', 'github_not_connected', 'github_unavailable', 'repository_unavailable', 'merge_guard_open',
         'nothing_to_confirm', 'no_repository', 'run_canceling', 'thread_not_resumable', 'disabled', 'no_owner', 'no_steps', 'not_member',
     ];

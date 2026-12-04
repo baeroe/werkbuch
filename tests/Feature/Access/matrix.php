@@ -307,9 +307,10 @@ $catalogAdmins = ['org_admin', 'default_bot'];
 // project do not see it
 $itemWriters = ['org_admin', 'project_admin', 'project_member', 'default_bot'];
 
-// the token of a run (spec 11.2, A477): the agent bot is a member of WEB and reads what members read; it writes only its
-// proof (description and values), comments, reactions, uploads, relations it adds and wiki pages: everything else is a
-// 403 agent_forbidden before any policy
+// the token of a run (spec Agenten 5.2, A477, A823): the agent bot is a member of WEB and reads what members read; it
+// creates and moves items (In Progress is ticked for agents in the MatrixWorld), writes description and values, assigns,
+// sets the parent, comments, reacts, uploads, adds and removes relations and writes wiki pages; everything else (also
+// other keys of an update, such as the title) is a 403 agent_forbidden before any policy
 $agentWriters = [...$itemWriters, 'run_token'];
 $notThroughRuns = fn (array $columns): array => array_values(array_diff($columns, ['run_token']));
 
@@ -548,12 +549,13 @@ return [
     'CreateWorkItem' => [
         'action' => CreateWorkItem::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => CreateWorkItem::run($a, ['project_id' => $w->project($column)->id, 'title' => 'Matrix']),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
         'event' => EventType::WorkItemCreated,
     ],
     'UpdateWorkItem' => [
         'action' => UpdateWorkItem::class,
+        // the title stays a person's: an agent changes description, values, state, assignee and parent (RunTokenGuardTest)
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => UpdateWorkItem::run($a, $w->item($column), ['title' => 'Matrix']),
         'allowed' => $itemWriters,
         'hidden' => ['outsider_private'],
@@ -564,7 +566,7 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => TransitionWorkItem::run($a, $w->item($column), [
             'to_state_id' => $w->project($column)->workflow->states()->where('name', 'In Progress')->value('id'),
         ]),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
         'event' => EventType::WorkItemStateChanged,
     ],
@@ -730,7 +732,7 @@ return [
             'source_id' => $w->item($column)->id,
             'target_id' => $w->item($column)->id,
         ])),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
         'event' => EventType::WorkItemRelationRemoved,
         // one at each end
@@ -1151,8 +1153,9 @@ return [
     // the draft serves creating an item: who sees the template and may create items in its project
     'DraftFromTemplate' => [
         'action' => DraftFromTemplate::class,
+        // only reads: whoever may create an item, an agent too (running a template stays refused)
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => DraftFromTemplate::run($a, $w->template($column)),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
     ],
     // running a template by hand manages it; the item is the default bot's (Actor::template), so the account records
