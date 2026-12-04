@@ -103,7 +103,8 @@ func newWorld(t *testing.T) *world {
 func str(s string) *string { return &s }
 
 func (w *world) run(id, kind, prompt string, edit ...func(*protocol.Run)) protocol.Run {
-	r := protocol.Run{ID: id, Attempt: 1, Type: kind, CLI: "claude", Model: "sonnet", TimeoutMinutes: 120, Prompt: prompt, SystemPrompt: "contract"}
+	// light as werkbuch queues the kinds today (WEBU-115); a test sets it otherwise to show the runner reads the field
+	r := protocol.Run{ID: id, Attempt: 1, Type: kind, Light: kind == protocol.Review || kind == protocol.Comment, CLI: "claude", Model: "sonnet", TimeoutMinutes: 120, Prompt: prompt, SystemPrompt: "contract"}
 	r.Project = protocol.ProjectRef{ID: "01p", Identifier: "WEB"}
 	r.Item = &protocol.ItemRef{ID: "01i", Key: "WEB-1", Title: "A thing"}
 	r.Thread = &protocol.Thread{ID: "thread-" + id, Branch: str("agent/WEB-1-a-thing"), BaseBranch: str("main")}
@@ -739,5 +740,33 @@ func TestALightRunIsNeverSteered(t *testing.T) {
 	args, _ := os.ReadFile(w.args)
 	if st := w.fake.State(run.ID); st.SteerAsked || len(st.Steered) != 0 || strings.Contains(string(args), "--input-format") {
 		t.Fatalf("a light run was steered: %+v %s", st, args)
+	}
+}
+
+func TestLightComesFromTheClaimNotFromTheKind(t *testing.T) {
+	w := newWorld(t)
+	counter := filepath.Join(t.TempDir(), "hooks")
+	hooks := func(r *protocol.Run) {
+		r.Thread.ID = "strand"
+		r.SetupCommand = str("echo setup >> " + counter)
+		r.StopCommand = str("echo stop >> " + counter)
+	}
+	// a task werkbuch hands as light: no setup, no stop, reading tools only
+	w.execute(w.run("01task", protocol.Task, "answer", hooks, func(r *protocol.Run) { r.Light = true }))
+	args, _ := os.ReadFile(w.args)
+	if !strings.Contains(string(args), "dontAsk") || strings.Contains(string(args), "bypassPermissions") {
+		t.Fatalf("a light task got writing tools: %s", args)
+	}
+	if data, _ := os.ReadFile(counter); len(data) != 0 {
+		t.Fatalf("hooks ran for a light task: %q", data)
+	}
+	// a comment werkbuch hands as one that writes: set up, stopped, writing tools
+	w.execute(w.run("01comment", protocol.Comment, "answer", hooks, func(r *protocol.Run) { r.Light = false }))
+	args, _ = os.ReadFile(w.args)
+	if !strings.Contains(string(args), "bypassPermissions") {
+		t.Fatalf("a comment that writes got reading tools: %s", args)
+	}
+	if data, _ := os.ReadFile(counter); string(data) != "setup\nstop\n" {
+		t.Fatalf("hooks of a comment that writes: %q", data)
 	}
 }

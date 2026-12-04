@@ -5,7 +5,7 @@ package protocol
 import "time"
 
 // Version is the protocol the runner speaks (`X-Werkbuch-Protocol`, App\Domain\Agents\Protocol::VERSION).
-const Version = 1
+const Version = 2
 
 // Kinds of run (spec 7.1).
 const (
@@ -41,9 +41,6 @@ const (
 	SummaryMax     = 2000
 	ErrorMax       = 500
 )
-
-// Light runs only read and use a pot of places of their own (spec 9).
-func Light(kind string) bool { return kind == Review || kind == Comment }
 
 // Codes says whether a run changes code (it gets a branch and reports a commit).
 func Codes(kind string) bool { return kind == Task || kind == Correction || kind == Conflict }
@@ -180,9 +177,12 @@ type Git struct {
 
 // Run is what a claim hands the runner (ClaimRun::payload).
 type Run struct {
-	ID              string     `json:"id"`
-	Attempt         int        `json:"attempt"`
-	Type            string     `json:"type"`
+	ID      string `json:"id"`
+	Attempt int    `json:"attempt"`
+	Type    string `json:"type"`
+	// Light runs have no place to write: no setup or stop command, a throwaway checkout, reading tools and git token,
+	// a pot of places of their own. werkbuch decides it when it queues the run (spec Agenten 6.3), never the kind.
+	Light           bool       `json:"light"`
 	CLI             string     `json:"cli"`
 	Model           string     `json:"model"`
 	ModelSource     string     `json:"model_source"`

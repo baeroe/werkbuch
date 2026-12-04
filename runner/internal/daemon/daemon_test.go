@@ -68,7 +68,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 }
 
 func run(id, prompt string) protocol.Run {
-	r := protocol.Run{ID: id, Type: protocol.Comment, CLI: "claude", Model: "haiku", TimeoutMinutes: 10, Prompt: prompt}
+	r := protocol.Run{ID: id, Type: protocol.Comment, Light: true, CLI: "claude", Model: "haiku", TimeoutMinutes: 10, Prompt: prompt}
 	r.Project.Identifier = "WEB"
 	r.Werkbuch.Token = "tok-" + id + "-longenough"
 	return r

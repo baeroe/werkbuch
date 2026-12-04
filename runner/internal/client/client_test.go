@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestPairAndHeaders(t *testing.T) {
 		t.Fatalf("pair: %+v %v", a, err)
 	}
 	h := fake.Headers[len(fake.Headers)-1]
-	if h.Get("X-Werkbuch-Runner-Version") != "0.3.2" || h.Get("X-Werkbuch-Protocol") != "1" || h.Get("Authorization") != "" {
+	if h.Get("X-Werkbuch-Runner-Version") != "0.3.2" || h.Get("X-Werkbuch-Protocol") != strconv.Itoa(protocol.Version) || h.Get("Authorization") != "" {
 		t.Fatalf("headers %v", h)
 	}
 }

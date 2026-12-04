@@ -27,7 +27,7 @@ func (Adapter) Name() string { return "codex" }
 // Args are the arguments of a run.
 func Args(job adapters.Job) []string {
 	args := []string{"exec", "--json", "--skip-git-repo-check"}
-	if protocol.Light(job.Run.Type) {
+	if job.Run.Light {
 		// read-only, and the working folder untrusted: Codex then ignores `.codex/` of the checked-out pull request
 		// (project config, hooks, exec policies, A493)
 		args = append(args, "--sandbox", "read-only")
