@@ -249,6 +249,7 @@ Nachgezogen:
 
 Bewusst nicht nachgezogen (die App ist dort die Referenz; ein eigenes Ticket, falls Rafael es im Klickdummy sehen will):
 - **Agenten am Item:** Warten auf die CI mit Fortschritt (WEBU-78), Schritt „Blockiert“ und `Outcome: blocked` (WEBU-50), Schritt „Bereit“ (WEBU-44), „arbeitet am Kind“ und Epic-Branch (WEBU-71). Das sind Zustände des Ablaufs, die sich im Klickdummy nur als feste Seed-Zustände zeigen ließen.
+- **Agenten als Mitarbeiter (WEBU-110, Stand der App 2026-12-04):** In der App gibt es nur noch die Auftragstypen „Arbeit“ und „Review“; Chip und Zeile der Aktivität nennen dahinter den Anlass („Arbeit · Review-Befunde zu #143“), und hat der Agent sein Ticket auf den Schritt „Blockiert“ gestellt, sagt der Hinweis, worauf er wartet und was ihn weckt („Kira macht weiter, sobald WEB-12 erledigt ist oder du hier kommentierst“). Angehalten heißt dort „braucht eine Person“ statt Bremse, Leerlauf oder Abbruch je für sich; der Schritt „Korrektur“ ist weg, dafür gibt es die zusätzlich erlaubten Status am Workflow, die Beschreibung je Bot und zwei Arbeitsregeln samt Basisvertrag. Der Klickdummy zeigt weiter die vier alten Auftragstypen (Umsetzen, Korrektur, Konflikt, Antwort) und seine Pausen-Gründe.
 - **Einstellungen der Agenten:** Effort je Auftragstyp (WEBU-66), Usage und Limit je Runner (WEBU-65), mehrere GitHub-Apps (WEBU-35), Modelle und Effort je Auftragstyp am Bot (WEBU-32 nach WEBU-18).
 - **Editor:** Verweise als anklickbare Links im bearbeitbaren Text (WEBU-38), ein Verhalten des Editors ohne neues Muster.
 

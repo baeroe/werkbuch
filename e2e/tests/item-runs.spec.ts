@@ -233,8 +233,16 @@ test('goes on with the strand of an agent with the keyboard once GitHub is back'
     // the task ran; then GitHub was disconnected (the strand paused) and is connected again with the repo of the project
     // (werkbuch holds the rows, `ResumeThread` asks GitHub nothing)
     const run = await runner.claim(item.id);
+    // without a repo the agent sets Done itself (spec Agenten 7.2): a ticket closed without code ends its strand
+    artisanEval(
+      [
+        `$item = App\\Models\\WorkItem::query()->findOrFail('${item.id}');`,
+        "$item->forceFill(['state_id' => App\\Models\\Workflow::query()->findOrFail($item->project->workflow_id)->agentState(App\\Domain\\Workflow\\AgentStep::Merged)])->save();",
+        "echo 'ok', PHP_EOL;",
+      ].join('\n'),
+    );
     await runner.result(run, 'succeeded', 'Done.');
-    // the flow handles the result on its queue (a task in a project without a repo ends its strand); only then the
+    // the flow handles the result on its queue (the ticket is done: its strand ends); only then the
     // strand is set to what a disconnect leaves, so nothing of the flow writes over it
     await expect
       .poll(async () => {

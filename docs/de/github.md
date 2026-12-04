@@ -130,11 +130,11 @@ werkbuch kennt seine eigenen Merges. Pusht die App des Repos auf den Basis-Branc
 - kommentiert an den Items, deren Aufträge gepusht haben, soweit es das erkennt,
 - benachrichtigt die Org-Admins und zeigt ein Banner unter **Projekteinstellungen → Agenten**.
 
-Ein Projekt-Admin prüft den Commit bei GitHub, nimmt ihn bei Bedarf zurück und wählt **Bestätigen und fortsetzen**; die Stränge gehen mit einer Korrektur weiter. Ein Ruleset (Pull Request nötig, ohne Bypass) hält solche Pushes vorher fern.
+Ein Projekt-Admin prüft den Commit bei GitHub, nimmt ihn bei Bedarf zurück und wählt **Bestätigen und fortsetzen**; die Stränge werden wieder geweckt. Ein Ruleset (Pull Request nötig, ohne Bypass) hält solche Pushes vorher fern.
 
 ## Trennen
 
-**Trennen** an einer App lässt werkbuch diese App vergessen: Die Projekte mit einem ihrer Repos verlieren es, ihre offenen Stränge pausieren, ihre laufenden und wartenden Aufträge werden abgebrochen; die anderen Apps und ihre Projekte bleiben, wie sie sind. Pull Requests und Branches bleiben bei GitHub, die App ebenso, bis du sie dort löschst (**Settings → Developer settings → GitHub Apps** des Kontos oder der Organisation). Um das Konto wieder zu verbinden, legst du eine neue App an. Hat ein Projekt sein Repo wieder, setzt **Weitermachen** an einem Item seinen Strang mit einer Korrektur fort.
+**Trennen** an einer App lässt werkbuch diese App vergessen: Die Projekte mit einem ihrer Repos verlieren es, ihre offenen Stränge pausieren, ihre laufenden und wartenden Aufträge werden abgebrochen; die anderen Apps und ihre Projekte bleiben, wie sie sind. Pull Requests und Branches bleiben bei GitHub, die App ebenso, bis du sie dort löschst (**Settings → Developer settings → GitHub Apps** des Kontos oder der Organisation). Um das Konto wieder zu verbinden, legst du eine neue App an. Hat ein Projekt sein Repo wieder, weckt **Weitermachen** an einem Item den Agenten seines Strangs wieder.
 
 ## Der Webhook hinter dem Proxy
 

@@ -108,7 +108,7 @@ Each runner is a card under **Settings → Runners**: online (a contact within t
 |---|---|---|
 | in all | 2 | runs that change code (implement, correction, conflict) at once |
 | per repo | 1 | of those per repo (two runs of one repo share the test database of DDEV) |
-| light | 2 | reviews and answers, in a pot of their own |
+| light | 2 | reviews and light work, in a pot of their own |
 
 The runner gets the places with every answer; a change holds without a restart. Which runner a bot uses is its **runner pool** (**Settings → Bots → Set up agent**; none ticked: every runner).
 

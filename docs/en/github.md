@@ -130,11 +130,11 @@ werkbuch knows its own merges. When the app of the repo pushes to the base branc
 - comments at the items whose runs pushed, where it can tell,
 - notifies the org admins, and shows a banner under **Project settings → Agents**.
 
-A project admin checks the commit at GitHub, reverts it if needed and chooses **Confirm and continue**; the strands go on with a correction. A ruleset (pull request required, no bypass) keeps such pushes away before they happen.
+A project admin checks the commit at GitHub, reverts it if needed and chooses **Confirm and continue**; the strands are woken again. A ruleset (pull request required, no bypass) keeps such pushes away before they happen.
 
 ## Disconnect
 
-**Disconnect** at an app makes werkbuch forget that app: the projects with one of its repos lose it, their open strands pause, their running and waiting runs are canceled; the other apps and their projects stay as they are. Pull requests and branches stay on GitHub, and so does the app until you delete it there (**Settings → Developer settings → GitHub Apps** of the account or organization). To connect the account again you create a new app. Once a project has its repo again, **Resume** at an item continues its strand with a correction.
+**Disconnect** at an app makes werkbuch forget that app: the projects with one of its repos lose it, their open strands pause, their running and waiting runs are canceled; the other apps and their projects stay as they are. Pull requests and branches stay on GitHub, and so does the app until you delete it there (**Settings → Developer settings → GitHub Apps** of the account or organization). To connect the account again you create a new app. Once a project has its repo again, **Resume** at an item wakes the agent of its strand again.
 
 ## The webhook behind the proxy
 
