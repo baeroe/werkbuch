@@ -2,13 +2,13 @@
 
 Ein Agent ist ein [Bot](/de/bots), der selbst an Items arbeitet. Weist du ihm ein Item zu, setzt ein [Runner](/de/runner), eine eigene Maschine mit Claude Code oder Codex, es um, öffnet einen Pull Request, lässt CI und ein unabhängiges Review laufen, behebt, was sie finden, und werkbuch mergt, sobald alles grün ist. Fragst du ihn etwas in einem Kommentar, antwortet er aus Wiki, Items und Code des Projekts.
 
-Ein Item, an dem ein Agent arbeitet, sieht aus wie jedes andere: dieselbe History, dieselben Benachrichtigungen, dieselben Automatisierungen. Der Agent setzt nie einen Status, weist nie zu und mergt nie; all das macht werkbuch, unter dem Namen des Bots.
+Ein Agent arbeitet wie ein Mitarbeiter. werkbuch weckt ihn zu wenigen Anlässen (ihm wurde ein Item zugewiesen, sein Pull Request braucht ihn, sein Blocker ist erledigt, eine Person kommentiert); er liest selbst, wie die Lage ist, und entscheidet. Er setzt den Status seines Items, legt Items an, weist zu und verknüpft, in den Grenzen seines Workflows ([was ein Auftrag darf](/de/runner#was-ein-auftrag-darf)). Er mergt nie: werkbuch mergt, und nur nach grüner CI und einem unabhängigen Review desselben Commits. Ein Item, an dem ein Agent arbeitet, sieht aus wie jedes andere: dieselbe History, dieselben Benachrichtigungen, dieselben Automatisierungen.
 
 | Begriff | Heißt |
 |---|---|
 | Agent | ein Bot mit eingeschaltetem Agenten: Runner-Pool, CLI, Modelle |
 | Runner | eine Maschine mit dem Daemon `werkbuch-runner` |
-| Auftrag | ein Lauf eines Agenten auf einem Runner: Arbeit (Umsetzen, Korrektur, Konflikt, Antwort) oder Review |
+| Auftrag | ein Lauf eines Agenten auf einem Runner: **Arbeit** oder **Review**, mit den Anlässen, die ihn weckten |
 | Strang | die laufende Arbeit an einem Item oder Epic: Branch, Worktree, Session des CLI, Pull Request |
 
 ## Vor dem ersten Auftrag
@@ -27,26 +27,26 @@ Wo etwas fehlt, sagt das Item unter seinem Titel warum, und **Projekteinstellung
 ```
 Bot zugewiesen ─► Arbeit: Agent setzt In Arbeit
   └─ Pull Request offen, Agent setzt In Review, Session endet
-       ├─ Konflikt mit der Basis ─► Konflikt ─► Push ─► (CI …)
-       ├─ CI rot ─────────────┐
-       ├─ CI grün ─► Review    │
-       │    ├─ Befunde ────────┴─► Korrektur-Auftrag ─► Agent setzt In Arbeit ─► Push ─► (CI …)
+       ├─ Konflikt mit der Basis ─┐
+       ├─ CI rot ─────────────────┤
+       ├─ CI grün ─► Review       │
+       │    ├─ Befunde ───────────┴─► Arbeit (Pull Request) ─► Agent setzt In Arbeit ─► Push ─► In Review (CI …)
        │    └─ keine Befunde ─► werkbuch mergt ─► Gemergt
-       └─ Bremse (3 Korrekturen / 2 Konflikte) ─► Strang pausiert, Item an die verantwortliche Person
+       └─ Bremse (3 Runden CI und Review / 2 Konflikte) ─► Pending, Item an die verantwortliche Person
 ```
 
 1. **Zugewiesen:** Jemand weist dem Bot das Item zu (auch eine Vorlage, deren Assignee der Bot ist). werkbuch reiht einen Auftrag **Arbeit** ein. Beim Start setzt werkbuch keinen Status: der Agent setzt das Item selbst auf **In Arbeit**.
 2. **Pull Request:** Der Agent arbeitet in einem Worktree auf dem Branch `agent/<KEY>-<slug>`, testet, committet, pusht und öffnet einen Pull Request mit `Fixes <KEY>`. werkbuch verknüpft ihn; der Agent setzt das Item auf **In Review** und beendet seine Session. Hat ein früherer Strang des Items den Namen schon benutzt (Pull Request geschlossen, dann neu zugewiesen), bekommt der neue Strang `-2`, `-3` …, damit der alte Worktree ihn nicht hält; von Hand angelegte oder auf dem Remote gebliebene Namen werden nicht geprüft.
 3. **CI:** werkbuch hört die Checks des Head-Commits. Grün heißt: Jeder Check-Run, jeder Workflow-Lauf von GitHub Actions und jeder Commit-Status dieses Commits ist fertig, und keiner ist gescheitert; rot, sobald einer scheitert, auch wenn andere noch laufen. Ein Repo ohne jeden Check gilt als grün, wenn GitHub zwei Minuten nach dem Push keinen für den Commit hat.
 4. **Review:** Bei grüner CI reviewt der Review-Agent des Projekts den Pull Request, immer mit frischer Session und ohne den Kontext der Umsetzung; ohne Review-Agent reviewt der Bot des Strangs selbst. Einmal je Head-Commit; ein neuer Push macht ein laufendes Review hinfällig.
-5. **Korrektur:** Rote CI oder Befunde im Review starten eine **Korrektur** im selben Strang; werkbuch setzt keinen Status, der Agent setzt das Item selbst zurück auf **In Arbeit**. Die Korrektur läuft mit fortgesetzter Session (oder mit neuer Session, siehe [Bremsen](#bremsen)). werkbuch nennt die gescheiterten Checks mit Links; deren Logs liest der Agent selbst. Danach laufen CI und Review erneut.
+5. **Befunde:** Rote CI oder Befunde im Review wecken den Agenten im selben Strang (Anlass *Pull Request*); werkbuch setzt keinen Status, der Agent setzt das Item selbst zurück auf **In Arbeit** und nach seinem Push wieder auf **In Review**. Der Auftrag läuft mit fortgesetzter Session (oder mit neuer Session, siehe [Bremsen](#bremsen)). werkbuch nennt die gescheiterten Checks mit Links; deren Logs liest der Agent selbst. Danach laufen CI und Review erneut.
 6. **Merge:** Mit einem Review ohne Befunde und grüner CI auf demselben Head-Commit und einem mergebaren Pull Request mergt werkbuch mit der Merge-Methode des Projekts und löscht den Branch. Das Item geht auf **Gemergt**. Das Urteil des Reviews steht als Kommentar am Pull Request (die App kann ihren eigenen Pull Request nicht freigeben).
 
 Erledigt erst nach dem Merge: Erledigt setzt die Resolution, schließt über [Automatisierungen](/de/concepts/automations) ein Eltern-Epic und startet die Frist von Auto-Archiv.
 
-Ein **Konflikt** mit dem Basis-Branch geht vor CI und Review: werkbuch prüft die offenen Pull Requests der Agenten nach jedem Push auf ihre Basis und vor jedem Merge und startet einen **Konflikt**-Auftrag. Der Agent mergt die Basis in den Branch (kein Rebase, kein Force-Push), löst die Konflikte, lässt die betroffenen Tests laufen und pusht.
+Ein **Konflikt** mit dem Basis-Branch geht vor CI und Review: werkbuch prüft die offenen Pull Requests der Agenten nach jedem Push auf ihre Basis und vor jedem Merge und weckt den Agenten (Anlass *Pull Request*, Konflikt). Der Agent mergt die Basis in den Branch (kein Rebase, kein Force-Push), löst die Konflikte, lässt die betroffenen Tests laufen und pusht.
 
-Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Review nichts; ihre Befunde warten am Strang. Endet der Auftrag ohne neuen Commit, werden wartende Befunde eine Korrektur; mit neuem Commit fallen sie weg. Sonst richtet sich werkbuch nach dem Status des Items ([Wenn eine Session endet](#wenn-eine-session-endet)): auf **In Review** wird derselbe Head-Commit erneut reviewt, auch ohne neuen Commit (etwa weil die Befunde keine Änderung am Code brauchten), und neue Befunde machen eine weitere Korrektur, die die Bremse zählt.
+Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Review nichts; ihre Befunde warten am Strang. Endet der Auftrag ohne neuen Commit, wecken wartende Befunde den Agenten erneut; mit neuem Commit fallen sie weg. Sonst richtet sich werkbuch nach dem Status des Items ([Wenn eine Session endet](#wenn-eine-session-endet)): auf **In Review** wird derselbe Head-Commit erneut reviewt, auch ohne neuen Commit (etwa weil die Befunde keine Änderung am Code brauchten), und neue Befunde wecken den Agenten erneut, eine Runde, die die Bremse zählt.
 
 CI, Review und Merge laufen nur weiter, solange das Item auf **In Review** steht und dem Bot des Strangs zugewiesen ist. Ziehst du es auf einen anderen Status oder nimmst es dir, mergt werkbuch nichts, auch wenn die Freigabe schon da ist; ziehst du es zurück auf **In Review**, sieht werkbuch den Pull Request neu an (Konflikt, CI, Urteil) und mergt, sobald alles passt.
 
@@ -78,7 +78,7 @@ Es gibt zwei Auftragstypen, **Arbeit** und **Review**. Jeder Auftrag nennt, waru
 | Arbeit | Pull Request (CI, Review) | CI rot, Befunde im Review | dasselbe, selber Strang und Session | einem neuen Push auf denselben Pull Request | 120 Min. |
 | Arbeit | Pull Request (Konflikt) | der Pull Request mit seiner Basis kollidiert | dasselbe | der hineingemergten Basis, einem Push | 120 Min. |
 | Arbeit | entblockt | der letzte offene Blocker seines Items auf **Pending** erledigt oder weg ist | dasselbe | was der Agent entscheidet | 120 Min. |
-| Arbeit, leicht | Kommentar | eine Person den Bot in einem neuen Kommentar erwähnt oder sein Item auf **Pending** kommentiert | Code lesen, werkbuch lesen und schreiben | einer Antwort als Kommentar des Bots | 30 Min. |
+| Arbeit | Kommentar | eine Person den Bot in einem neuen Kommentar erwähnt oder sein Item auf **Pending** kommentiert | am eigenen Item mit Strang wie oben; sonst leicht: Code lesen, werkbuch lesen und schreiben | einer Antwort als Kommentar des Bots oder dem, was der Agent entscheidet | 120 Min., leicht 30 Min. |
 | Review | – | alle Checks des Head-Commits grün sind | nur lesen | einem Urteil: keine Befunde oder Befunde | 20 Min. |
 
 Reviews und Arbeit an einem Pull Request kommen in der Warteschlange zuerst (Angefangenes fertig machen), danach die Priorität des Items, dann das Alter.
@@ -91,9 +91,9 @@ In einem Projekt ohne Repo arbeitet ein Auftrag **Arbeit** in einem eigenen Ordn
 
 ## Bremsen
 
-Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Korrekturen** und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Pending** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. In einem Workflow ohne den Schritt Pending behält das Item seinen Status; der Rest gilt.
+Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Runden** roter CI oder Befunde und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Pending** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. In einem Workflow ohne den Schritt Pending behält das Item seinen Status; der Rest gilt.
 
-**Keine Schleifen.** Agenten wecken einander nur, indem sie an einem anderen Ticket als ihrem eigenen zuweisen oder auf Todo stellen. Weckt ein Agent ein Ticket, an dem schon ein Strang arbeitete, zählt das als Korrektur, auch mit einem anderen Bot: zwei Agenten, die sich ein Ticket zuschieben, halten an der Bremse. Ein Ticket, das werkbuch oder eine Person angehalten hat (Bremse, Scheitern, Abbruch), gibt ein Agent keinem Agenten und setzt es nicht auf Todo, in Arbeit oder Review (`409 agent_needs_person`); nur eine Person startet es neu, und nur eine Person setzt die Bremsen auf null.
+**Keine Schleifen.** Agenten wecken einander nur, indem sie an einem anderen Ticket als ihrem eigenen zuweisen oder auf Todo stellen. Weckt ein Agent ein Ticket, an dem schon ein Strang arbeitete, zählt das als Runde der Bremse, auch mit einem anderen Bot: zwei Agenten, die sich ein Ticket zuschieben, halten an der Bremse. Ein Ticket, das werkbuch oder eine Person angehalten hat (Bremse, Scheitern, Abbruch), gibt ein Agent keinem Agenten und setzt es nicht auf Todo, in Arbeit oder Review (`409 agent_needs_person`); nur eine Person startet es neu, und nur eine Person setzt die Bremsen auf null.
 
 **Neue Sitzung für Korrekturen** (standardmäßig aus): Arbeit wegen roter CI oder Befunden im Review startet dann ohne die Session des Strangs und liest zuerst den Diff ihres Branches gegen die Basis. Andere Arbeit (Konflikte, Kommentare von Personen, Antworten) setzt die Session weiter fort, ab dann die, die jene Arbeit begonnen hat. Das kann Tokens sparen, wenn eine Session lang geworden ist.
 
@@ -108,20 +108,20 @@ Ein Auftrag, der anders scheitert (unbekanntes Modell, CLI nicht angemeldet, Tes
 ## Personen greifen ein
 
 - **Das Item einer Person zuweisen:** Ein laufender Auftrag wird abgebrochen, der Strang pausiert; der Pull Request bleibt.
-- **Es wieder dem Bot zuweisen:** Mit offenem oder pausiertem Strang ein Auftrag mit den Kommentaren seit dem letzten Auftrag, und die Bremsen beginnen von vorn; ohne Strang ein neuer Auftrag Umsetzen. Ein Strang, den ein [eigenmächtiger Merge](/de/github#eigenmachtiger-merge) pausiert hat, geht nur mit **Bestätigen und fortsetzen** weiter, einer, den **GitHub trennen** pausiert hat, nur mit **Weitermachen**; Wiederzuweisen weckt ihn nicht.
+- **Es wieder dem Bot zuweisen:** Mit offenem oder pausiertem Strang ein Auftrag mit den Kommentaren seit dem letzten Auftrag, und die Bremsen beginnen von vorn; ohne Strang ein neuer Auftrag, der die Arbeit beginnt. Ein Strang, den ein [eigenmächtiger Merge](/de/github#eigenmachtiger-merge) pausiert hat, geht nur mit **Bestätigen und fortsetzen** weiter, einer, den **GitHub trennen** pausiert hat, nur mit **Weitermachen**; Wiederzuweisen weckt ihn nicht.
 - **Zurück auf Todo stellen** (der Schritt `ready`): wie wieder zuweisen. Backlog weckt nichts.
 - **Den Agenten ausschalten** (Notbremse): seine laufenden Aufträge brechen ab, als hättest du sie abgebrochen; neue Anlässe warten, bis er wieder an ist, keiner geht verloren.
 - **Den Pull Request selbst auf GitHub mergen:** werkbuch behandelt das wie den eigenen Merge; das Item geht auf **Gemergt**. Schließt du ihn ohne Merge, endet der Strang, und das Item geht mit einem Kommentar auf **Pending**; es bleibt beim Bot.
 - **Das Item auf Done oder Canceled setzen oder archivieren**, solange der Strang keinen offenen Pull Request hat: Der Strang endet, seine Aufträge werden abgebrochen; das Item bleibt, wie du es gesetzt hast. Eine spätere Zuweisung an den Bot beginnt einen neuen Strang. Mit offenem Pull Request pausiert ein storniertes Item den Strang stattdessen (ein späterer Merge lässt das Item storniert).
 - **Abbrechen** eines Auftrags am Item; das darf, wer das Item bearbeiten darf. Ein Auftrag an einem Strang pausiert den Strang: das Item geht auf **Pending** und bleibt beim Bot bis **Erneut starten**.
-- **Steuern:** einen Kommentar schreiben, während der Bot umsetzt, korrigiert oder einen Konflikt löst; er erreicht den laufenden Agenten (siehe [Den laufenden Auftrag steuern](#den-laufenden-auftrag-steuern)).
+- **Steuern:** einen Kommentar schreiben, während der Bot am Code des Items arbeitet; er erreicht den laufenden Agenten (siehe [Den laufenden Auftrag steuern](#den-laufenden-auftrag-steuern)).
 - **Fragen:** den Bot in einem Kommentar erwähnen (siehe [Erwähnungen](#erwahnungen)). Eine Frage ändert nie Code; wer eine Änderung will, stellt das Item zurück auf Todo oder weist es wieder zu.
 
 ## Den laufenden Auftrag steuern
 
-Solange ein Auftrag, der Code ändert (Umsetzen, Korrektur, Konflikt), an einem Item arbeitet, geht ein neuer Kommentar einer Person, die das Item bearbeiten darf, als weitere Nachricht an den laufenden Agenten: Er liest ihn beim nächsten Schritt und arbeitet damit weiter, ohne Neustart. Erwähnst du den Bot dieses Auftrags, steuert das ebenfalls; die Erwähnung eines anderen Bots fragt diesen wie gewohnt. Im Protokoll des Auftrags sagt eine Zeile, wessen Kommentar übergeben wurde, und am Kommentar steht **An den laufenden Auftrag übergeben**.
+Solange ein Auftrag, der Code ändert, an einem Item arbeitet, geht ein neuer Kommentar einer Person, die das Item bearbeiten darf, als weitere Nachricht an den laufenden Agenten: Er liest ihn beim nächsten Schritt und arbeitet damit weiter, ohne Neustart. Erwähnst du den Bot dieses Auftrags, steuert das ebenfalls; die Erwähnung eines anderen Bots fragt diesen wie gewohnt. Im Protokoll des Auftrags sagt eine Zeile, wessen Kommentar übergeben wurde, und am Kommentar steht **An den laufenden Auftrag übergeben**.
 
-Kommentare von Bots, Bearbeitungen eines Kommentars, Kommentare von Konten, die das Item nicht bearbeiten dürfen, und Antworten und Reviews steuern nie. Ein Kommentar, der den laufenden Agenten nicht erreicht (Codex kann während des Laufs nichts nachreichen, oder der Kommentar kam, als der Auftrag gerade endete), geht nicht verloren: Nach dem Auftrag beginnt mit ihm eine Korrektur.
+Kommentare von Bots, Bearbeitungen eines Kommentars, Kommentare von Konten, die das Item nicht bearbeiten dürfen, und Antworten und Reviews steuern nie. Ein Kommentar, der den laufenden Agenten nicht erreicht (Codex kann während des Laufs nichts nachreichen, oder der Kommentar kam, als der Auftrag gerade endete), geht nicht verloren: Nach dem Auftrag weckt er den Agenten.
 
 ## Wenn der Agent nicht weiterkommt
 
@@ -133,9 +133,9 @@ Manche Items verlangen keine Änderung am Code: eine Prüfung, eine Recherche, e
 
 ## Beginnen in Todo
 
-Mit dem optionalen Schritt `ready` (meist **Todo**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) beginnt der Bot ein Item erst, wenn es ihm gehört **und** in diesem Status steht. Im Backlog zugewiesen, startet nichts: das Item sagt „Bob beginnt, sobald das Item auf Todo steht“. Weise es in Todo zu oder stelle ein Item des Bots auf Todo, dann startet der Auftrag Umsetzen. Ein Item des Bots auf einem anderen Status wartet, bis es auf Todo steht; mit offenem Pull Request startet ein Zurückstellen auf Backlog oder Unstarted eine Korrektur. Erwähnungen, Reviews, rote CI und Konflikte hängen nicht vom Status ab. Ohne den Schritt `ready` beginnt ein Agent sofort, wie bisher. Eine [Vorlage](/de/concepts/templates#eine-vorlage-anlegen) mit Todo als Status und dem Bot als Assignee legt Items an, die der Bot sofort beginnt: eine wiederkehrende Aufgabe läuft so von selbst.
+Mit dem optionalen Schritt `ready` (meist **Todo**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) beginnt der Bot ein Item erst, wenn es ihm gehört **und** in diesem Status steht. Im Backlog zugewiesen, startet nichts: das Item sagt „Bob beginnt, sobald das Item auf Todo steht“. Weise es in Todo zu oder stelle ein Item des Bots auf Todo, dann beginnt die Arbeit. Ein Item des Bots auf einem anderen Status wartet, bis es auf Todo steht; zurück ins Backlog gestellt, weckt es nichts. Erwähnungen hängen nicht vom Status ab; rote CI, Befunde und Konflikte wecken den Agenten nur, solange sein Item auf **In Review** steht. Ein Agent kann ein Item genauso selbst starten: er legt eins in Todo an und weist es sich zu, oder er gibt eins einem anderen Agenten; eins im Backlog lässt er liegen, damit eine Person darüber schaut. Ohne den Schritt `ready` beginnt ein Agent sofort, wie bisher. Eine [Vorlage](/de/concepts/templates#eine-vorlage-anlegen) mit Todo als Status und dem Bot als Assignee legt Items an, die der Bot sofort beginnt: eine wiederkehrende Aufgabe läuft so von selbst.
 
-Ein Item, das ein offenes Item **blockiert** (Relation „blockiert“), wird ebenfalls nicht begonnen: das Item sagt „Bob beginnt, sobald WEBU-44 erledigt ist“. Ein Blocker gilt als erledigt, wenn er Completed (gemergt) oder Canceled ist; der neue Strang baut so auf dem fertigen Code auf und zweigt vom aktuellen Basis-Branch ab, nie vom Branch des Blockers. Schließt der letzte Blocker oder fällt die Relation, beginnt der Agent von selbst. Bei einem Epic entscheidet der Agent, welches freie Kind er als nächstes startet. Ein Zug nach Todo gibt ein blockiertes Item nicht frei; nur das Ende des letzten Blockers oder das Entfernen der Relation tut das. Korrekturen, Konflikte und Reviews eines laufenden Strangs sind davon nicht betroffen.
+Ein Item, das ein offenes Item **blockiert** (Relation „blockiert“), wird ebenfalls nicht begonnen: das Item sagt „Bob beginnt, sobald WEBU-44 erledigt ist“. Ein Blocker gilt als erledigt, wenn er Completed (gemergt) oder Canceled ist; der neue Strang baut so auf dem fertigen Code auf und zweigt vom aktuellen Basis-Branch ab, nie vom Branch des Blockers. Schließt der letzte Blocker oder fällt die Relation, beginnt der Agent von selbst. Bei einem Epic entscheidet der Agent, welches freie Kind er als nächstes startet. Ein Zug nach Todo gibt ein blockiertes Item nicht frei; nur das Ende des letzten Blockers oder das Entfernen der Relation tut das. Befunde, Konflikte und Reviews eines laufenden Strangs sind davon nicht betroffen.
 
 ## Epics
 
@@ -143,7 +143,7 @@ Ein Epic leitet der Agent selbst. werkbuch stellt die Technik: einen eigenen Bra
 
 - Ist ein Epic dem Bot zugewiesen und steht in Todo, legt werkbuch einen Strang am Epic an (Branch `agent/<KEY>-<slug>` vom Basis-Branch) und weckt den Agenten am Epic. Er liest Epic und Kinder und plant. Solange der Pull Request des Epics fehlt oder ein Entwurf ist, ist das ein leichter Auftrag ohne Platz zum Schreiben.
 - **Die Kinder startet der Agent selbst:** er weist sich ein Kind zu und setzt es auf Todo, setzt das Epic auf In Arbeit und beendet die Session. werkbuch startet kein Kind von sich aus. Ein Kind im Backlog ist geparkt: der Agent fragt am Epic, ob es dazugehört. Kinder, die einer Person gehören, bleiben ihre.
-- Jedes Kind bekommt einen eigenen Strang: Branch `agent/<KIND-KEY>-<slug>` vom Epic-Branch, Pull Request auf den **Epic-Branch**. Umsetzen, CI, Review, Korrektur und Bremsen laufen wie bei jedem Task. Öffnet der Agent den Pull Request auf einen anderen Branch, stellt werkbuch ihn vor dem Merge auf den Epic-Branch um. Nach Approve und grüner CI merged werkbuch ihn in den Epic-Branch; das Kind geht auf **Gemergt**. Nach dem ersten gemergten Kind öffnet werkbuch den **Entwurfs**-Pull-Request des Epics (Epic-Branch → Basis-Branch).
+- Jedes Kind bekommt einen eigenen Strang: Branch `agent/<KIND-KEY>-<slug>` vom Epic-Branch, Pull Request auf den **Epic-Branch**. Arbeit, CI, Review, Befunde und Bremsen laufen wie bei jedem Task. Öffnet der Agent den Pull Request auf einen anderen Branch, stellt werkbuch ihn vor dem Merge auf den Epic-Branch um. Nach Approve und grüner CI merged werkbuch ihn in den Epic-Branch; das Kind geht auf **Gemergt**. Nach dem ersten gemergten Kind öffnet werkbuch den **Entwurfs**-Pull-Request des Epics (Epic-Branch → Basis-Branch).
 - **werkbuch weckt den Agenten am Epic**, sobald ein Kind zugeht oder auf Pending geht; bei anderen Änderungen an den Kindern (neu, verschoben, zugewiesen, Blocker weg) erst, wenn gerade kein Kind bei einem Agenten in Arbeit ist. Was der Agent in seiner Session am Epic selbst ändert, weckt ihn nicht; was andere währenddessen ändern, weckt ihn nach ihrem Ende.
 - Endet eine Session am Epic auf In Arbeit oder Pending, während ein Kind läuft oder keins beginnen kann (blockiert, im Backlog, angehalten oder bei einer Person), ist das ein klares Ende. Kann ein Kind beginnen und keins läuft, oder sind alle Kinder zu und das Epic steht weder auf In Review noch ist es geschlossen, weckt werkbuch den Agenten einmal nach; beim zweiten Mal geht das Epic auf Pending an die verantwortliche Person.
 - Sind alle Kinder zu, prüft der Agent das Ganze und setzt das Epic auf **In Review**. Erst dann stellt werkbuch den Pull Request des Epics bereit, nie mit offenen Kindern, und prüft das vor dem Merge noch einmal. Dann laufen CI und ein Review des ganzen Epics; einen Konflikt mit dem Basis-Branch, CI und Befunde behebt der Agent jetzt auf dem Epic-Branch. Nach Approve und grüner CI merged werkbuch das Epic in den Basis-Branch; es geht auf **Gemergt**. Haben alle Kinder keinen Code gebraucht, ist das Epic ohne Pull Request fertig.
@@ -154,7 +154,7 @@ Ein Task ohne Epic ist ein normaler Task mit eigenem Branch und Pull Request. Oh
 
 ## Erwähnungen
 
-Erwähnst du den Bot mit `@handle` in einem neuen Kommentar, antwortet er in einem eigenen Kommentar, aus Wiki, Items und Code des Projekts, mit Quellen. Es zählen nur Erwähnungen von Konten, die das Item bearbeiten dürfen, und nur in neuen Kommentaren; Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nichts. An einem Item mit offenem Strang setzt die Antwort dessen Session fort, sonst beginnt sie frisch. Solange ein Auftrag des Bots am Item Code ändert, [steuert](#den-laufenden-auftrag-steuern) die Erwähnung diesen Auftrag, statt zu fragen. Eine Antwort braucht keinen der vier Schritte des Workflows: Sie bewegt kein Item.
+Erwähnst du den Bot mit `@handle` in einem neuen Kommentar, antwortet er in einem eigenen Kommentar, aus Wiki, Items und Code des Projekts, mit Quellen. Es zählen nur Erwähnungen von Konten, die das Item bearbeiten dürfen, und nur in neuen Kommentaren; Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nichts. An einem Item mit offenem Strang setzt die Antwort dessen Session fort, sonst beginnt sie frisch. Solange ein Auftrag des Bots am Item Code ändert, [steuert](#den-laufenden-auftrag-steuern) die Erwähnung diesen Auftrag, statt zu fragen. Eine Antwort braucht keinen der Schritte des Workflows.
 
 Ein Bot, dessen Agent ausgeschaltet ist, antwortet, sobald er wieder an ist: die Frage wartet. Kann ein als Agent eingerichteter Bot hier nicht antworten (er hat keine verantwortliche Person, ist deaktiviert oder darf Items des Projekts nicht ändern), sagt es der Standard-Bot in einem Kommentar am Item, einmal je Kommentar: warum, und wer es mit einem Link an die richtige Stelle ändert (ein Org-Admin für Agent und Bot, ein Projekt-Admin für die Mitglieder). Ein Bot, der nie als Agent eingerichtet war, bekommt keinen Hinweis (er wacht womöglich über einen Webhook auf `bot.mentioned` auf, siehe [Einen Agenten wecken](/de/bots#einen-agenten-wecken)), der Standard-Bot auch nicht. Eine Erwähnung durch einen Bot, durch ein Konto, das das Item nicht bearbeiten darf, oder in einem bearbeiteten Kommentar bekommt ebenfalls keinen Hinweis, und der Hinweis selbst löst nichts aus; die Beobachter des Items hören davon wie von jedem Kommentar.
 
@@ -164,7 +164,7 @@ Pull Requests von Personen gehen ebenfalls durchs Review, wenn das Projekt einen
 
 - Reviewt werden nur Pull Requests, die mit einem Item des Projekts verknüpft sind (über Branch-Namen, Titel oder Beschreibung), sobald CI auf dem Head-Commit grün ist; Entwürfe nicht.
 - Ohne Befunde schreibt die App ein GitHub-Review **Approve**, mit Befunden einen Kommentar mit den Befunden (kein „Request changes“, das den Merge sperren würde). Das Urteil geht auch als Kommentar an die verknüpften Items.
-- werkbuch startet für sie nie eine Korrektur oder einen Konflikt und mergt sie nie.
+- werkbuch weckt für ihre Befunde oder Konflikte nie einen Agenten und mergt sie nie.
 
 Welche Status ein Pull Request einer Person bewegt, steht unter [Pull Requests](/de/concepts/workflows#pull-requests) bei den Workflows.
 
@@ -197,7 +197,7 @@ Für Agenten mit Claude Code wählst du außerdem, wie viel es nachdenkt, den **
 
 ## Plätze und Reihenfolge
 
-Ein Runner nimmt so viele Aufträge, wie seine Plätze erlauben (**Einstellungen → Runner**: 2 gesamt, 1 je Repo, 2 leicht). Reviews und Antworten zählen nur in ihrem eigenen Topf. Reviews und Arbeit an einem Pull Request (Korrekturen, Konflikte) kommen zuerst; danach zählt die Priorität des Items, dann das Alter des Auftrags. Ein Strang bleibt auf seinem Runner; ein Auftrag des Strangs wartet, solange der Runner belegt ist, und zieht nach 30 Minuten offline auf einen anderen Runner des Pools um. Ein Epic läuft nach der Anweisung ein Kind nach dem anderen.
+Ein Runner nimmt so viele Aufträge, wie seine Plätze erlauben (**Einstellungen → Runner**: 2 gesamt, 1 je Repo, 2 leicht). Leichte Aufträge (Reviews, Fragen an Items ohne Strang, Planung am Epic) zählen nur in ihrem eigenen Topf. Reviews und Arbeit an einem Pull Request (CI, Befunde, Konflikte) kommen zuerst; danach zählt die Priorität des Items, dann das Alter des Auftrags. Ein Strang bleibt auf seinem Runner; ein Auftrag des Strangs wartet, solange der Runner belegt ist, und zieht nach 30 Minuten offline auf einen anderen Runner des Pools um. Ein Epic läuft nach der Anweisung ein Kind nach dem anderen.
 
 ## Am Item
 

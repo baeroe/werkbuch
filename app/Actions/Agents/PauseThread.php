@@ -31,8 +31,6 @@ final class PauseThread
     /** The one reason werkbuch holds a strand for a person; the others are the guard and GitHub disconnected. */
     public const REASON = 'needs_person';
 
-    public const HOW = ['person', 'stopped', 'left'];
-
     /** @param  string|null  $runId  the run the comment answers (A643) */
     public function handle(Actor $actor, AgentThread $thread, string $how, ?string $said = null, ?string $runId = null): AgentThread
     {

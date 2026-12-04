@@ -42,10 +42,10 @@ werkbuch never hands out the private key. Each run gets an installation token fo
 
 | Run | Contents | Pull requests | Checks, Actions | Workflows |
 |---|---|---|---|---|
-| implement, correction, conflict | write | write | read | write, if the installation has it |
-| review, answer | read | read | – | – |
+| work with a place to write | write | write | read | write, if the installation has it |
+| review, light work | read | read | – | – |
 
-Reviews and answers get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
+Reviews and light work (a question at an item without a strand, planning at an epic) get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
 
 werkbuch asks for **Workflows** only when the installation has it: werkbuch reads the permissions of each installation from GitHub whenever GitHub tells of a change (and on **Read again**). An app without it works as before; only a push or merge that changes `.github/workflows/` is refused by GitHub.
 

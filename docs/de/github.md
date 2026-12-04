@@ -42,10 +42,10 @@ werkbuch gibt den Private Key nie heraus. Jeder Auftrag bekommt ein Installation
 
 | Auftrag | Contents | Pull requests | Checks, Actions | Workflows |
 |---|---|---|---|---|
-| Umsetzen, Korrektur, Konflikt | write | write | read | write, wenn die Installation es hat |
-| Review, Antwort | read | read | – | – |
+| Arbeit mit Schreibplatz | write | write | read | write, wenn die Installation es hat |
+| Review, leichte Arbeit | read | read | – | – |
 
-Reviews und Antworten bekommen im Auftrag gar kein Token: Der Runner klont damit und gibt dem Agenten Diff und gescheiterte Checks als Dateien. Merges, Reviews, Kommentare an Pull Requests und das Lesen der Checks macht werkbuch selbst, mit eigenen Tokens.
+Reviews und leichte Arbeit (eine Frage an einem Item ohne Strang, die Planung am Epic) bekommen im Auftrag gar kein Token: Der Runner klont damit und gibt dem Agenten Diff und gescheiterte Checks als Dateien. Merges, Reviews, Kommentare an Pull Requests und das Lesen der Checks macht werkbuch selbst, mit eigenen Tokens.
 
 **Workflows** fragt werkbuch nur an, wenn die Installation das Recht hat: Die Rechte jeder Installation liest werkbuch bei GitHub, sobald GitHub eine Änderung meldet (und bei **Neu einlesen**). Eine App ohne das Recht arbeitet wie bisher; nur einen Push oder Merge, der `.github/workflows/` ändert, lehnt GitHub ab.
 

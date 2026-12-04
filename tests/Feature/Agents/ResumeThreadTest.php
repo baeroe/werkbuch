@@ -66,7 +66,7 @@ it('resumes the strand with a correction of what people wrote since its last run
     $thread->refresh();
     expect($resumed['braked'])->toBeFalse()
         ->and($resumed['run'])->toBeInstanceOf(AgentRun::class)
-        ->and($resumed['run']->step())->toBe('correction')
+        ->and(AgentWorld::step($resumed['run']))->toBe('correction')
         ->and($resumed['run']->thread_id)->toBe($thread->id)
         ->and($resumed['run']->context['source'])->toBe('comments')
         ->and($resumed['run']->context['findings'])->toContain('GitHub is connected again')->toContain('Mara: The form needs a second field.')

@@ -2579,7 +2579,6 @@
     "settings.github.installation.selected": "selected repos",
     "settings.github.installation.suspended": "Suspended",
     "settings.github.installation.title": "Installations",
-    "settings.github.leaves": "(goes to GitHub)",
     "settings.github.leaves_for": "(app for :login, goes to GitHub)",
     "settings.github.load_failed": "The connection to GitHub could not be loaded",
     "settings.github.loading": "Loading GitHub …",

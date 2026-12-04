@@ -86,7 +86,7 @@ it('wakes the agent with the comments a run ended without taking', function () u
 
     expect($this->item->fresh()->state_id)->toBe($this->states['Todo']);
     $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('comment')
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($correction['id'])))->toBe('comment')
         ->and($correction['prompt'])->toContain('People wrote these comments while the last run worked')->toContain('Mara: Use the office number.');
 });
 

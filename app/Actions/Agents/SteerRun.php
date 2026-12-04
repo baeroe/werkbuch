@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * A new comment of a person at an item whose code run (`task`, `correction`, `conflict`) is running steers that run
+ * A new comment of a person at an item whose run that changes code (`AgentRun::codes()`) is running steers that run
  * (WEBU-95, A808): the comment is handed to the run once (`steer_run_id`), the heartbeat brings it to the runner, which
  * writes it into the session of the CLI and confirms it with its next heartbeat (RecordHeartbeat). A comment the run
  * ended without confirming becomes a correction (HandleRunResult). Only an author who may edit items of the project
