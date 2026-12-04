@@ -139,8 +139,12 @@ test('follows a run of an agent at an item with the keyboard: its log live, canc
     // the runner takes the new run and finishes it
     const second = await runner.claim(item.id);
     await runner.result(second, 'succeeded', 'The banner uses the consent API v2.');
-    await expect(cards.nth(0)).toContainText(label('settings.runners.run.status.succeeded'), LIVE);
-    await expect(cards.nth(0)).toContainText('The banner uses the consent API v2.', LIVE);
+    // its line by id: the ticket stays as it was, so werkbuch wakes the agent once more (`unfinished`, spec Agenten 7.2)
+    // and that run stands on top
+    const finished = page.locator(`#run-${second.id}`);
+    await expect(finished).toContainText(label('settings.runners.run.status.succeeded'), LIVE);
+    await expect(finished).toContainText('The banner uses the consent API v2.', LIVE);
+    await expect(cards.nth(0)).toContainText(label('items.agents.cause.unfinished'), LIVE);
   } finally {
     await cleanup();
   }

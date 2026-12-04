@@ -317,7 +317,8 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     );
   }
 
-  // the agent put its item on `blocked`: what wakes it (spec Agenten 7.2, 10)
+  // the agent put its item on `blocked`: what wakes it (spec Agenten 7.2, 10). Only with an open strand; `blocked_by`
+  // below only before one, so the two hints never stand together
   const waitsFor = agent?.waits_for;
   if (waitsFor && !active && bot) {
     const keys = waitsFor.join(', ');
