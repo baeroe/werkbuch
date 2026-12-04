@@ -32,8 +32,13 @@ return new class extends Migration
         Schema::table('agent_threads', fn (Blueprint $table) => $table->json('pending_findings')->nullable()->after('pending_causes'));
 
         foreach (DB::table('agent_threads')->whereNotNull('pending_causes')->get(['id', 'pending_causes']) as $thread) {
-            $entry = collect(json_decode((string) $thread->pending_causes, true))
-                ->first(fn (array $entry) => $entry['cause']['kind'] === 'pull_request' && is_string($entry['cause']['head_sha'] ?? null));
+            $entry = null;
+            foreach ((array) json_decode((string) $thread->pending_causes, true) as $waiting) {
+                if (is_array($waiting) && ($waiting['cause']['kind'] ?? null) === 'pull_request' && is_string($waiting['cause']['head_sha'] ?? null)) {
+                    $entry = $waiting;
+                    break;
+                }
+            }
             if ($entry !== null) {
                 DB::table('agent_threads')->where('id', $thread->id)->update(['pending_findings' => json_encode([
                     'source' => $entry['cause']['reason'], 'head' => $entry['cause']['head_sha'], 'text' => (string) ($entry['context']['findings'] ?? ''),
