@@ -186,10 +186,12 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     const owner = users.get(bot.owner_id ?? '');
     const reason = thread.pause_reason;
     const guard = reason === 'guard' ? (agent?.guard ?? null) : null;
-    // which brake stopped the strand: corrections and conflicts are counted apart (spec 7.2)
+    // which brake stopped the strand: corrections and conflicts are counted apart (spec 7.2); a strand held for a person
+    // (`needs_person`) went to the responsible person at a brake, a failure or a session without an end (Agenten 7.3)
     const brakes = agent?.brakes;
+    const toOwner = !withBot && item.assignee_id === bot.owner_id;
     const brake =
-      reason !== 'brake' || !brakes
+      !toOwner || !brakes
         ? null
         : thread.corrections >= brakes.max_corrections
           ? tn('items.agents.paused.after_corrections', thread.corrections)
@@ -239,22 +241,22 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
         </Button>
       );
     } else {
-      title =
-        brake
+      // a person stopped a run (the item stays with the bot), werkbuch stopped the strand for the responsible person, or
+      // somebody else has the item now
+      title = withBot
+        ? t('items.agents.paused.held_title', { bot: bot.name })
+        : brake
           ? t('items.agents.paused.brake_title', { bot: bot.name, after: brake })
-          : reason === 'no_change'
-            ? t('items.agents.paused.no_change_title', { bot: bot.name })
-            : reason === 'needs_person'
-              ? t('items.agents.paused.needs_person_title', { bot: bot.name })
-              : t('items.agents.paused.stopped_title', { bot: bot.name });
-      text =
-        reason === 'brake'
+          : toOwner
+            ? t('items.agents.paused.needs_person_title', { bot: bot.name })
+            : t('items.agents.paused.stopped_title', { bot: bot.name });
+      text = withBot
+        ? t('items.agents.paused.held', { bot: bot.name })
+        : brake
           ? t('items.agents.paused.brake', { pr, owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
-          : reason === 'no_change'
-            ? t('items.agents.paused.no_change', { owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
-            : reason === 'needs_person'
-              ? t('items.agents.paused.needs_person', { owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
-              : t('items.agents.paused.stopped', { assignee: users.get(item.assignee_id ?? '')?.name ?? t('items.agents.paused.someone'), pr, bot: bot.name });
+          : toOwner
+            ? t('items.agents.paused.needs_person', { owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
+            : t('items.agents.paused.stopped', { assignee: users.get(item.assignee_id ?? '')?.name ?? t('items.agents.paused.someone'), pr, bot: bot.name });
       if (!withBot) {
         action = (
           <Button variant="secondary" size="sm" icon={Bot} pending={givingBack} disabledReason={editReason} onClick={giveBack} data-give-back="">
@@ -270,7 +272,7 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     );
   }
 
-  if (last && canRetry(last, runs, item, thread)) {
+  if (last && canRetry(last, runs, item, thread, bot?.owner_id)) {
     const failed = last.status !== 'canceled';
     const canceledBy = users.get(last.canceled_by ?? '')?.name ?? t('items.agents.run.somebody');
     parts.push(

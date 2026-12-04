@@ -318,7 +318,7 @@ it('passes over a run whose project the guard holds by the time the claim locks 
 
 it('lets an admin of the project confirm, opens the paused strands and frees the waiting runs', function () {
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'guard']);
-    $braked = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'brake']);
+    $braked = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person']);
     $this->link->forceFill(['guard_detected_at' => now(), 'guard_sha' => str_repeat('a', 40), 'guard_branch' => 'main'])->save();
     AgentWorld::runner();
     $waiting = AgentWorld::run($this->agent, $this->project, 'task', ['status' => RunStatus::Waiting, 'waiting_reason' => 'merge_guard']);

@@ -1783,7 +1783,7 @@ return [
     ],
     'PauseThread' => [
         'action' => PauseThread::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), 'reassigned'),
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), 'left'),
         'system' => true,
     ],
     'HandleRunStarted' => [

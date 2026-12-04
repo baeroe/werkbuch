@@ -102,9 +102,11 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
   const active = isActive(run);
   const at = useNow(isBusy(run));
   const duration = runDuration(run, at);
-  const retryable = canRetry(run, runs, item, thread);
+  // the responsible person of the bot of the strand: a failure gave it the item (Agenten 7.3)
+  const owner = users.get(thread?.bot_id ?? run.bot_id)?.owner_id;
+  const retryable = canRetry(run, runs, item, thread, owner);
   // the way back is a new assignment; a strand paused with the item still at the bot says its own way (AgentNotice)
-  const backWay = needsGiveBack(run, runs, item, thread) && item.assignee_id !== run.bot_id;
+  const backWay = needsGiveBack(run, runs, item, thread, owner) && item.assignee_id !== run.bot_id;
   const numbers = new Intl.NumberFormat(intlLocale());
   const percent = new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 1 });
   // the share of the input from and into the prompt cache; runs of older runners have neither (WEBU-107)

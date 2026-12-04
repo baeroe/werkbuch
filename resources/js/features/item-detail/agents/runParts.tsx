@@ -117,17 +117,25 @@ export function waitingText(run: Pick<AgentRun, 'waiting_reason' | 'cli' | 'runn
 /** The ends of a run "Erneut starten" or a new assignment answers: failed, out of time, canceled, lost. */
 const BAD_ENDS: readonly RunStatus[] = ['failed', 'timed_out', 'canceled', 'lost'];
 
-type Thread = Pick<NonNullable<ItemAgentState['thread']>, 'status'> | null | undefined;
+type Thread = (Pick<NonNullable<ItemAgentState['thread']>, 'status'> & Partial<Pick<NonNullable<ItemAgentState['thread']>, 'pause_reason'>>) | null | undefined;
 
 /** The newest run of the item ended badly and nothing else waits or runs there (runs oldest first). */
 const endedBadly = (run: AgentRun, runs: readonly AgentRun[]) => BAD_ENDS.includes(run.status) && !runs.some(isActive) && runs.at(-1)?.id === run.id;
 
-/** Whether the item is still with the run's bot on an open strand: only then may the run start again. */
-const stillWithBot = (run: AgentRun, item: Pick<ListedItem, 'assignee_id'>, thread: Thread) => item.assignee_id === run.bot_id && thread?.status !== 'paused';
+/**
+ * Whether the run may start again: the item is with the run's bot on an open strand, or the strand holds for a person
+ * after a failure or a cancel with the item at the bot or its responsible person (`owner`); starting again gives it back
+ * (Agenten 7.3). An item a person gave to someone else goes back by a new assignment.
+ */
+const stillWithBot = (run: AgentRun, item: Pick<ListedItem, 'assignee_id'>, thread: Thread, owner?: string | null) =>
+  thread?.status === 'paused'
+    ? thread.pause_reason === 'needs_person' && (item.assignee_id === run.bot_id || (!!owner && item.assignee_id === owner))
+    : item.assignee_id === run.bot_id;
 
-/** "Erneut starten" belongs to a run: it ended badly, nothing else runs, and the item is with the bot. */
-export const canRetry = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread) => endedBadly(run, runs) && stillWithBot(run, item, thread);
+/** "Erneut starten" belongs to a run: it ended badly, nothing else runs, and the item is with the bot (or held for its person). */
+export const canRetry = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread, owner?: string | null) =>
+  endedBadly(run, runs) && stillWithBot(run, item, thread, owner);
 
 /** The way back is a new assignment: the run ended badly, but somebody else has the item (or its strand pauses). */
-export const needsGiveBack = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread) =>
-  endedBadly(run, runs) && !stillWithBot(run, item, thread);
+export const needsGiveBack = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread, owner?: string | null) =>
+  endedBadly(run, runs) && !stillWithBot(run, item, thread, owner);

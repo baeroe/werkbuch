@@ -1177,7 +1177,7 @@ export interface WorkItemLink {
 export type AgentRefusal = 'agent_off' | 'default_bot' | 'disabled' | 'no_owner' | 'archived' | 'no_steps' | 'not_member';
 
 /** Why a strand pauses (spec 7.2, 11.3). */
-export type PauseReason = 'brake' | 'no_change' | 'needs_person' | 'reassigned' | 'canceled' | 'guard' | 'github';
+export type PauseReason = 'needs_person' | 'guard' | 'github';
 
 /** What an agent does at an item (`include=agent`): its strand, why the assigned bot is no agent here, brakes, repo, guard. */
 export interface ItemAgentState {

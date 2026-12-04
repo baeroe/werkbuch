@@ -90,7 +90,7 @@ In a project without a repo, a work run works in a folder of its own. There is n
 
 ## Brakes
 
-So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 corrections** and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Correction** and is assigned to the responsible person of the bot, with a comment naming the last finding. The same happens when a run ends without any change.
+So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 corrections** and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Pending** and is assigned to the responsible person of the bot, with a comment naming the last finding. In a workflow without the step Pending the item keeps its state; the rest holds.
 
 **New session for corrections** (off by default): work for red CI or findings of the review then starts without the session of the strand and first reads the diff of its branch against the base. Other work (conflicts, comments of people, answers) still continues the session, and from then on the one that work started. This can save tokens when a session has grown long.
 
@@ -98,16 +98,18 @@ So no strand burns tokens without end, each strand has two brakes (**Project set
 
 A run that fails with a **transient error** (the usage limit of the subscription, a rate limit, an overloaded or failing API, no connection) waits and runs again by itself in its strand, with its session: after 1, 5 and 15 minutes, or at the time the CLI names for the reset of its usage limit (at most 6 hours later). The item says **Waiting for a retry at 14:05 (1 of 3)**; **Retry now** starts it at once, **Cancel** stops it. Each retry is a line in the log of the run, not a comment; the time limit starts anew, the brakes do not count it.
 
-A run that fails otherwise (unknown model, CLI not signed in, tests that do not pass), after its third retry, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. After a run that changes code or a review of an agent's pull request the item goes to **Correction**; a failed answer leaves the item where it is. **Start again** at the run starts the same kind on the same strand; the brakes keep counting.
+A run that fails otherwise (unknown model, CLI not signed in, tests that do not pass), after its third retry, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. A run at a strand (a review of an agent's pull request too) pauses the strand like a brake: the item goes to **Pending** and to the responsible person of the bot. A failed run without a strand (an answer) leaves the item where it is. The same holds when GitHub refuses the merge of werkbuch for good.
+
+**Start again** at the run undoes what the failure changed: the item goes back to the bot of the strand, to **In review** for a review and to **In progress** for work, the strand goes on, and the same kind starts on the same strand; the brakes keep counting.
 
 ## People step in
 
 - **Assign the item to a person:** a running run is canceled, the strand pauses; the pull request stays.
 - **Assign it to the bot again:** with an open or paused strand a correction with the comments since the last run as findings, and the brakes start from zero; without a strand a new implement run. A strand paused by an [unauthorized merge](/en/github#unauthorized-merge) goes on only with **Confirm and continue**, one paused by **Disconnect GitHub** only with **Resume**; assigning again does not wake it.
 - **Move it back to Backlog or Unstarted** while the pull request of the bot is open: a correction as well.
-- **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Correction** with a comment.
+- **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Pending** with a comment; it stays with the bot.
 - **Set the item to Done or Canceled, or archive it** while the strand has no open pull request: the strand ends and its runs are canceled; the item stays as you set it. A later assignment to the bot begins a new strand. With an open pull request a canceled item pauses the strand instead (a later merge leaves the item canceled).
-- **Cancel** a run at the item; whoever may edit the item may.
+- **Cancel** a run at the item; whoever may edit the item may. A run at a strand pauses the strand: the item goes to **Pending** and stays with the bot until **Start again**.
 - **Steer:** write a comment while the bot implements, corrects or resolves a conflict; it reaches the running agent (see [steer a running run](#steer-a-running-run)).
 - **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back or assign it again.
 

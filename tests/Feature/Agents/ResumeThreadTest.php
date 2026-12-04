@@ -84,14 +84,14 @@ it('pauses the strand again at its brake', function () use ($strand) {
     $resumed = ResumeThread::run(actor($this->mara), $this->item);
 
     expect($resumed)->toBe(['run' => null, 'braked' => true])
-        ->and($thread->fresh()->only(['status', 'pause_reason', 'corrections']))->toBe(['status' => AgentThread::PAUSED, 'pause_reason' => 'brake', 'corrections' => 3])
+        ->and($thread->fresh()->only(['status', 'pause_reason', 'corrections']))->toBe(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person', 'corrections' => 3])
         ->and(AgentRun::query()->where('thread_id', $thread->id)->exists())->toBeFalse();
 });
 
 it('resumes only a strand that waits for GitHub, of the bot the item is assigned to', function () use ($strand, $refusal) {
     expect($refusal())->toBe([409, 'thread_not_resumable', __('problem.detail.resume_not_paused')]);
 
-    $thread = $strand(['pause_reason' => 'brake']);
+    $thread = $strand(['pause_reason' => 'needs_person']);
     expect($refusal())->toBe([409, 'thread_not_resumable', __('problem.detail.resume_not_paused')]);
 
     $thread->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
