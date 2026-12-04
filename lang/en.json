@@ -2809,6 +2809,8 @@
     "settings.project.agents.comment_on_pr.title": "Comment at the PR",
     "settings.project.agents.efforts.hint": "Only for agents with Claude Code. The first that fits wins: a label of the item with an effort, then the kind of run here, then the settings of the bot.",
     "settings.project.agents.efforts.per_type": "Effort per kind of run",
+    "settings.project.agents.fresh_correction_session.text": "A correction starts without the session of the strand and first reads the diff of the branch. Conflicts and comments continue the newest session. Off: every run continues the session.",
+    "settings.project.agents.fresh_correction_session.title": "New session for corrections",
     "settings.project.agents.github_off.admin": "Connect GitHub first under :link.",
     "settings.project.agents.github_off.link": "Settings → GitHub",
     "settings.project.agents.github_off.reader": "An org admin connects GitHub in the settings of the organization.",

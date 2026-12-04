@@ -39,7 +39,7 @@ Bot zugewiesen ─► Umsetzen (In Arbeit)
 2. **Pull Request:** Der Agent arbeitet in einem Worktree auf dem Branch `agent/<KEY>-<slug>`, testet, committet, pusht und öffnet einen Pull Request mit `Fixes <KEY>`. werkbuch verknüpft ihn und setzt das Item auf **In Review**. Hat ein früherer Strang des Items den Namen schon benutzt (Pull Request geschlossen, dann neu zugewiesen), bekommt der neue Strang `-2`, `-3` …, damit der alte Worktree ihn nicht hält; von Hand angelegte oder auf dem Remote gebliebene Namen werden nicht geprüft.
 3. **CI:** werkbuch hört die Checks des Head-Commits. Grün heißt: Jeder Check-Run, jeder Workflow-Lauf von GitHub Actions und jeder Commit-Status dieses Commits ist fertig, und keiner ist gescheitert; rot, sobald einer scheitert, auch wenn andere noch laufen. Ein Repo ohne jeden Check gilt als grün, wenn GitHub zwei Minuten nach dem Push keinen für den Commit hat.
 4. **Review:** Bei grüner CI reviewt der Review-Agent des Projekts den Pull Request, immer mit frischer Session und ohne den Kontext der Umsetzung; ohne Review-Agent reviewt der Bot des Strangs selbst. Einmal je Head-Commit; ein neuer Push macht ein laufendes Review hinfällig.
-5. **Korrektur:** Rote CI oder Befunde im Review setzen das Item auf **Korrektur** und starten eine **Korrektur** im selben Strang, mit fortgesetzter Session. werkbuch nennt die gescheiterten Checks mit Links; deren Logs liest der Agent selbst. Danach laufen CI und Review erneut.
+5. **Korrektur:** Rote CI oder Befunde im Review setzen das Item auf **Korrektur** und starten eine **Korrektur** im selben Strang, mit fortgesetzter Session (oder mit neuer Session, siehe [Bremsen](#bremsen)). werkbuch nennt die gescheiterten Checks mit Links; deren Logs liest der Agent selbst. Danach laufen CI und Review erneut.
 6. **Merge:** Mit einem Review ohne Befunde und grüner CI auf demselben Head-Commit und einem mergebaren Pull Request mergt werkbuch mit der Merge-Methode des Projekts und löscht den Branch. Das Item geht auf **Gemergt**. Das Urteil des Reviews steht als Kommentar am Pull Request (die App kann ihren eigenen Pull Request nicht freigeben).
 
 Erledigt erst nach dem Merge: Erledigt setzt die Resolution, schließt über [Automatisierungen](/de/concepts/automations) ein Eltern-Epic und startet die Frist von Auto-Archiv.
@@ -67,6 +67,8 @@ In einem Projekt ohne Repo arbeitet ein Auftrag **Umsetzen** in einem eigenen Or
 ## Bremsen
 
 Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Korrekturen** und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Korrektur** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. Dasselbe passiert, wenn ein Auftrag ganz ohne Änderung endet.
+
+**Neue Sitzung für Korrekturen** (standardmäßig aus): eine Korrektur startet dann ohne die Session des Strangs und liest zuerst den Diff ihres Branches gegen die Basis. Konflikte und Antworten setzen die Session weiter fort, ab dann die, die die Korrektur begonnen hat. Das kann Tokens sparen, wenn eine Session lang geworden ist.
 
 ## Wenn ein Auftrag scheitert
 

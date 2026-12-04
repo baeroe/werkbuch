@@ -1062,6 +1062,8 @@ export interface ProjectAgents {
   efforts?: Partial<Record<RunType, string>>;
   max_corrections: number;
   max_conflicts: number;
+  /** Whether a correction starts a new session instead of resuming the strand's (WEBU-109). */
+  fresh_correction_session: boolean;
   review_person_prs: boolean;
   comment_on_pr: boolean;
   merge_method: MergeMethod;

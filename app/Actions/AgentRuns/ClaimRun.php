@@ -328,7 +328,9 @@ final class ClaimRun
             'item' => $item === null ? null : ['id' => $item->id, 'key' => $item->key, 'title' => $item->title],
             'thread' => $thread === null ? null : [
                 'id' => $thread->id, 'branch' => $thread->branch, 'base_branch' => $thread->base_branch,
-                'worktree' => $thread->worktree, 'session_id' => $thread->session_id,
+                'worktree' => $thread->worktree,
+                // a correction may start a new session (WEBU-109): the runner then runs without `--resume`
+                'session_id' => $run->type === RunType::Correction && $settings->fresh_correction_session ? null : $thread->session_id,
             ],
             'head_sha' => $run->head_sha,
             'setup_command' => $settings->setup_command,

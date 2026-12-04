@@ -43,6 +43,7 @@ describe('agent rules and project agents', () => {
       models: { review: 'claude:opus' },
       max_corrections: 3,
       max_conflicts: 2,
+      fresh_correction_session: false,
       review_person_prs: true,
       comment_on_pr: true,
       merge_method: 'squash' as const,

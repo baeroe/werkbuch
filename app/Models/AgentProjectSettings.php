@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * The agent settings of a project (spec 10.3): the review agent, the text for agents (spec 7.3, layer 4), the model per
- * kind of run (`cli:model`, spec 7.7), the brakes (spec 7.2), whether PRs of persons are reviewed and whether the app
+ * kind of run (`cli:model`, spec 7.7), the brakes (spec 7.2), whether corrections start a new session (WEBU-109), whether PRs of persons are reviewed and whether the app
  * comments at PRs (spec 12), the merge method and the setup and teardown commands of a worktree (spec 8.4). A project
  * without a row has the defaults (`of`).
  *
@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, string>|null $efforts
  * @property int $max_corrections
  * @property int $max_conflicts
+ * @property bool $fresh_correction_session
  * @property bool $review_person_prs
  * @property bool $comment_on_pr
  * @property string $merge_method
@@ -34,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read User|null $reviewBot
  */
-#[Fillable(['project_id', 'review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'review_person_prs', 'comment_on_pr', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'])]
+#[Fillable(['project_id', 'review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'review_person_prs', 'comment_on_pr', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'])]
 final class AgentProjectSettings extends Model
 {
     /** @use HasFactory<AgentProjectSettingsFactory> */
@@ -44,13 +45,13 @@ final class AgentProjectSettings extends Model
 
     /** The defaults of a project without a row. */
     public const DEFAULTS = [
-        'review_bot_id' => null, 'instructions' => null, 'models' => [], 'efforts' => [], 'max_corrections' => 3, 'max_conflicts' => 2,
+        'review_bot_id' => null, 'instructions' => null, 'models' => [], 'efforts' => [], 'max_corrections' => 3, 'max_conflicts' => 2, 'fresh_correction_session' => false,
         'review_person_prs' => true, 'comment_on_pr' => true, 'merge_method' => 'squash', 'setup_command' => null, 'stop_command' => null, 'teardown_command' => null,
     ];
 
     protected function casts(): array
     {
-        return ['models' => 'array', 'efforts' => 'array', 'max_corrections' => 'integer', 'max_conflicts' => 'integer', 'review_person_prs' => 'boolean', 'comment_on_pr' => 'boolean'];
+        return ['models' => 'array', 'efforts' => 'array', 'max_corrections' => 'integer', 'max_conflicts' => 'integer', 'fresh_correction_session' => 'boolean', 'review_person_prs' => 'boolean', 'comment_on_pr' => 'boolean'];
     }
 
     /** The settings of a project: its row, or the defaults unsaved. */

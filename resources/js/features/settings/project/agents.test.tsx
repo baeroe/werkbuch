@@ -128,6 +128,7 @@ const defaults: ProjectAgents = {
   models: {},
   max_corrections: 3,
   max_conflicts: 2,
+  fresh_correction_session: false,
   review_person_prs: true,
   comment_on_pr: true,
   merge_method: 'squash',
@@ -536,6 +537,7 @@ describe('Agents: settings (WEBU-32)', () => {
     await user.click(options[1]);
 
     await user.click(screen.getByRole('switch', { name: 'Kommentar am PR' }));
+    await user.click(screen.getByRole('switch', { name: 'Neue Sitzung für Korrekturen' }));
     await user.click(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }));
     await user.click(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }));
     await user.type(screen.getByRole('textbox', { name: /Setup-Befehl/ }), 'ddev start');
@@ -563,6 +565,7 @@ describe('Agents: settings (WEBU-32)', () => {
       efforts: { task: 'xhigh' },
       max_corrections: 5,
       max_conflicts: 2,
+      fresh_correction_session: true,
       review_person_prs: true,
       comment_on_pr: false,
       merge_method: 'rebase',

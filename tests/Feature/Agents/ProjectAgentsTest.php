@@ -55,6 +55,18 @@ it('sets the settings as a whole once and only what changed makes an event', fun
         ->and(array_keys(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->sole()->changes))->toBe(['review_bot_id', 'instructions', 'models', 'max_corrections', 'comment_on_pr', 'merge_method', 'setup_command']);
 });
 
+it('turns new sessions for corrections on and keeps them when an older call leaves the key out', function () use ($body) {
+    $project = Project::factory()->create(['identifier' => 'WEB']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->getJson('/api/v1/projects/WEB/agents')->assertJsonPath('data.fresh_correction_session', false);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['fresh_correction_session' => true]))->assertOk()->assertJsonPath('data.fresh_correction_session', true);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['max_corrections' => 4]))->assertOk()->assertJsonPath('data.fresh_correction_session', true);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['fresh_correction_session' => 'maybe']))->assertUnprocessable()->assertJsonPath('errors.fresh_correction_session.0', __('field.boolean'));
+
+    expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes['fresh_correction_session'] ?? null)->toBe(['old' => false, 'new' => true]);
+});
+
 it('refuses a reviewer that cannot work in the project, a model of no list and every missing key', function () use ($body) {
     $project = Project::factory()->create(['identifier' => 'WEB']);
     $outside = AgentWorld::agent([], [], 'Otto');

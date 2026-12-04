@@ -29,7 +29,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Sets the agent settings of a project as a whole (spec 10.3, A75: every key required, `null` where a key may be
  * empty): the review agent (an active bot with a responsible person, not the default bot, that may edit items of the
  * project), the text for agents, the model per kind of run (`cli:model`), the effort of Claude Code per kind (left out:
- * the saved ones, WEBU-66), the brakes (1–10), the review of PRs of
+ * the saved ones, WEBU-66), the brakes (1–10), a new session for corrections (left out: the saved one, WEBU-109), the review of PRs of
  * persons, the comment at PRs, the merge method and the commands of a worktree. `project.manage`; under the lock of the
  * project; `project.agent_settings_updated` with what changed.
  */
@@ -37,7 +37,7 @@ final class SaveProjectAgents
 {
     use AsAction;
 
-    public const FIELDS = ['review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'review_person_prs', 'comment_on_pr', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'];
+    public const FIELDS = ['review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'review_person_prs', 'comment_on_pr', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'];
 
     public const TEXT_MAX = 20_000;
 
@@ -64,6 +64,7 @@ final class SaveProjectAgents
             'efforts.*' => ['string', Rule::in(AgentCli::Claude->efforts())],
             'max_corrections' => ['required', 'integer', 'between:1,'.Brakes::MAX],
             'max_conflicts' => ['required', 'integer', 'between:1,'.Brakes::MAX],
+            'fresh_correction_session' => ['sometimes', 'boolean'],
             'review_person_prs' => ['required', 'boolean'],
             'comment_on_pr' => ['required', 'boolean'],
             'merge_method' => ['required', Rule::in(AgentProjectSettings::MERGE_METHODS)],
@@ -81,6 +82,7 @@ final class SaveProjectAgents
             'efforts.*' => __('field.effort.invalid', ['allowed' => implode(', ', AgentCli::Claude->efforts())]),
             'max_corrections' => __('field.brake.invalid', ['max' => Brakes::MAX]),
             'max_conflicts' => __('field.brake.invalid', ['max' => Brakes::MAX]),
+            'fresh_correction_session' => __('field.boolean'),
             'review_person_prs' => __('field.boolean'),
             'comment_on_pr' => __('field.boolean'),
             'merge_method' => __('field.merge_method.invalid', ['allowed' => implode(', ', AgentProjectSettings::MERGE_METHODS)]),
@@ -99,6 +101,7 @@ final class SaveProjectAgents
             'efforts' => null,
             'max_corrections' => (int) $valid['max_corrections'],
             'max_conflicts' => (int) $valid['max_conflicts'],
+            'fresh_correction_session' => null,
             'review_person_prs' => filter_var($valid['review_person_prs'], FILTER_VALIDATE_BOOLEAN),
             'comment_on_pr' => filter_var($valid['comment_on_pr'], FILTER_VALIDATE_BOOLEAN),
             'merge_method' => $valid['merge_method'],
@@ -114,6 +117,7 @@ final class SaveProjectAgents
             $efforts = array_key_exists('efforts', $valid) ? array_intersect_key($valid['efforts'] ?? [], array_flip(RunType::VALUES)) : ($settings->efforts ?? []);
             ksort($efforts);
             $next['efforts'] = $efforts;
+            $next['fresh_correction_session'] = array_key_exists('fresh_correction_session', $valid) ? filter_var($valid['fresh_correction_session'], FILTER_VALIDATE_BOOLEAN) : $settings->fresh_correction_session;
 
             // a new review agent only: the saved one is read when it changes, never on every save
             if ($next['review_bot_id'] !== null && $next['review_bot_id'] !== $settings->review_bot_id) {
