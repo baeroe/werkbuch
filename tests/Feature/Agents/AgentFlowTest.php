@@ -445,7 +445,7 @@ it('says once at the epic what it waits for when no open child can begin', funct
         ->and(AdvanceEpic::run(Actor::system($this->kira, 'test'), $strand->id))->toBe('waiting')
         ->and(Comment::query()->where('work_item_id', $epic->id)->where('author_id', $this->kira->id)->count())->toBe(1);
 
-    // Mara closes her child: the sweep finds the epic done; no child merged, so no PR: a comment and „Korrektur“
+    // Mara closes her child: the sweep finds the epic done; no child merged, so no PR: the strand holds for a person with a comment
     UpdateWorkItem::run(actor($this->mara), $form, ['state_id' => $this->states['Done']]);
     SweepAgentThreads::run(Actor::system($this->kira, 'test'));
     expect($epic->fresh()->state_id)->toBe($this->states['Todo'])->and($this->github->openedPulls)->toBe([]);

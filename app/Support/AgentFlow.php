@@ -70,7 +70,7 @@ final class AgentFlow
 
     /**
      * Whether an agent may begin an item now (WEBU-44, A772): without the step `ready` always; with it only an item in
-     * that state (spec Agenten 7.1: there is no step „Korrektur“ any more). Elsewhere it waits.
+     * that state (spec Agenten 7.1). Elsewhere it waits.
      */
     public static function readyToBegin(WorkItem $item): bool
     {
