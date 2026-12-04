@@ -3698,7 +3698,7 @@
     "settings.workflows.agents.allowed.title": "Agents may set this status",
     "settings.workflows.agents.bound": "“:name” is the agent step “:step” and needs the category :categories. Choose another status for the step below first.",
     "settings.workflows.agents.categories": "Category :categories.",
-    "settings.workflows.agents.description": "werkbuch sets the status in every step of an agent, with the transition check of this workflow. It applies to every project with this workflow; agents work there only with all four.",
+    "settings.workflows.agents.description": "werkbuch sets the status in every step of an agent, with the transition check of this workflow. It applies to every project with this workflow; agents work there only once In progress, In review and Merged are set.",
     "settings.workflows.agents.hint.blocked": "Optional. Where an item waits when its agent could not do it and needs a person. Without it the item keeps its state, the comment says what is missing.",
     "settings.workflows.agents.hint.merged": "After the merge; without a repo once done.",
     "settings.workflows.agents.hint.ready": "Optional. Where an item waits for its agent; the agent begins when it is moved here. Without it the agent begins at once.",

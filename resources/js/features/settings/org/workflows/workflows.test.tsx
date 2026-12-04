@@ -1012,7 +1012,7 @@ describe('the steps of the agents in the workflow editor', () => {
 
   it('says what becomes of a step on a removed status, and lets it follow the status that takes over the items', async () => {
     const user = userEvent.setup();
-    // the standard workflow with a second started status and all four steps
+    // the standard workflow with a second started status and all three steps
     stored = [
       {
         ...standard,
