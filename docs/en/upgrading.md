@@ -28,6 +28,7 @@ On start the new version migrates the database, sends the settings of the search
 
   The start of `werkbuch` finds the index empty and imports everything; until then the search is empty. `up -d` alone does not start a `werkbuch` that is still running (going back to the older Meilisearch, for example), hence the `restart`. Once upgraded, an older Meilisearch no longer reads the database; going back only works with the same steps.
 - **Running agent runs:** an update of the whole stack that takes up to 15 minutes costs no running run: the runners keep working and deliver afterwards ([Runners and GitHub](/en/operations#runners-and-github)).
+- **Agents and CI files:** werkbuch asks GitHub for `workflows: write` for code runs and merges once an installation has it, so agents can change `.github/workflows/`. An app created before needs it added: at GitHub under **Developer settings → GitHub Apps → \<app\> → Permissions & events**, set **Workflows** to *Read and write*, then accept it on every installation ([Permissions](/en/github#permissions)). Without that, everything stays as before.
 - **Going back:** migrations are not rolled back. Restore the backup and pin the old version.
 
 All versions and their changes: https://github.com/baeroe/werkbuch/releases
@@ -35,6 +36,18 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 ## Notes per version
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
+
+### 0.5.0
+
+- **Defer items:** an item that is not due for months can be deferred until a day; it leaves the lists and comes back by itself on that day ([Deferring](https://werkbuch.dev/en/concepts/work-items#deferring)).
+- **Board:** single columns, say Backlog, can be hidden with the eye in their header, and a view saves them; the page no longer scrolls vertically on the board ([Board](https://werkbuch.dev/en/concepts/views#board)).
+- **Release tickets:** per project, an open ticket lists every ticket merged but not yet released, by tags or by a release branch; off by default ([Release tickets](https://werkbuch.dev/en/github#release-tickets)).
+- **Agents:** a comment steers a running run ([Steer a running run](https://werkbuch.dev/en/concepts/agents#steer-a-running-run)); items that need no code end without a pull request ([Items without code](https://werkbuch.dev/en/concepts/agents#items-without-code)); runs that fail for a passing reason (429, 5xx, no connection, usage limit) run again by themselves ([When a run fails](https://werkbuch.dev/en/concepts/agents#when-a-run-fails)); corrections can start with a new session ([Brakes](https://werkbuch.dev/en/concepts/agents#brakes)); a template can choose the status an item begins in, so a scheduled item for an agent starts by itself; the usage of a run shows cache reads and writes, Codex no longer counts twice.
+- **Agents and CI files:** code runs and merges get `workflows: write` once the GitHub installation has it, so agents can change `.github/workflows/`; see the note at the top on the permission ([Permissions](https://werkbuch.dev/en/github#permissions)).
+- **Updates:** running runs survive an update of the stack of up to 15 minutes ([Runners and GitHub](https://werkbuch.dev/en/operations#runners-and-github)); the runner updates itself to 0.5.0.
+- **MCP:** lean answers leave out rich text as Tiptap JSON, and `work-items` `get` gives related items lean.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.5.0` for `linux/amd64` and `linux/arm64`.
 
 ### 0.4.2
 

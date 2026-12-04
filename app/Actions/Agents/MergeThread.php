@@ -4,6 +4,7 @@ namespace App\Actions\Agents;
 
 use App\Actions\Links\LoadChecks;
 use App\Domain\GitHub\CiState;
+use App\Domain\GitHub\RepoPermissions;
 use App\Domain\Workflow\AgentStep;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
@@ -58,7 +59,8 @@ final class MergeThread
             return 'guarded';
         }
 
-        $token = InstallationTokens::forLink($link, self::PERMISSIONS)['token'];
+        // a PR that changes workflow files merges only with `workflows: write` (WEBU-142), asked when the installation has it
+        $token = InstallationTokens::forLink($link, [...self::PERMISSIONS, ...($link->repository->installation->grantsWorkflows() ? RepoPermissions::WORKFLOWS : [])])['token'];
         $repository = $link->repository->full_name;
         $pr = GitHubApi::pullRequest($token, $repository, $thread->pr_number);
         $head = is_array($pr['head'] ?? null) ? ($pr['head']['sha'] ?? null) : null;

@@ -22,13 +22,14 @@ use Illuminate\Support\Carbon;
  * @property string $account_login
  * @property string $account_type
  * @property string $repository_selection
+ * @property array<string, string>|null $permissions what the owner accepted (null until the next read of GitHub)
  * @property CarbonImmutable|null $suspended_at
  * @property CarbonImmutable|null $removed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read GitHubApp $app
  */
-#[Fillable(['github_app_id', 'installation_id', 'account_login', 'account_type', 'repository_selection', 'suspended_at', 'removed_at'])]
+#[Fillable(['github_app_id', 'installation_id', 'account_login', 'account_type', 'repository_selection', 'permissions', 'suspended_at', 'removed_at'])]
 final class GitHubInstallation extends Model
 {
     /** @use HasFactory<GitHubInstallationFactory> */
@@ -38,7 +39,7 @@ final class GitHubInstallation extends Model
 
     protected function casts(): array
     {
-        return ['installation_id' => 'integer', 'suspended_at' => 'immutable_datetime', 'removed_at' => 'immutable_datetime'];
+        return ['installation_id' => 'integer', 'permissions' => 'array', 'suspended_at' => 'immutable_datetime', 'removed_at' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<GitHubApp, $this> */
@@ -51,6 +52,12 @@ final class GitHubInstallation extends Model
     public function repositories(): HasMany
     {
         return $this->hasMany(GitHubRepository::class, 'installation_id');
+    }
+
+    /** Whether the owner accepted `workflows: write` for it (WEBU-142): only then may a token ask for it. */
+    public function grantsWorkflows(): bool
+    {
+        return ($this->permissions['workflows'] ?? null) === 'write';
     }
 
     /** Whether it can give tokens: installed and not suspended. */
