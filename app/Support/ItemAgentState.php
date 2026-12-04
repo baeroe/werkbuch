@@ -18,7 +18,8 @@ use App\Models\WorkItem;
  * with its counters and PR (of an epic on its own branch also the child at work, WEBU-71), how many runs the item had (any status, so the browser asks for them only when it had
  * some), why the bot the item is assigned to is no agent here (`AgentFlow::refusal`, only a reason
  * code, never the configuration of the bot), the brakes of the project, whether it has a repo, and the guard against
- * an unauthorized merge (`here`: a run of this item came before it). A fixed number of queries, whatever the strand ran.
+ * an unauthorized merge (`here`: a run of this item came before it), and what the agent waits for when it put its item
+ * on `blocked` (`waits_for`: the keys of the open blockers, empty for an answer). A fixed number of queries, whatever the strand ran.
  */
 final class ItemAgentState
 {
@@ -29,6 +30,7 @@ final class ItemAgentState
      *     refusal: string|null,
      *     ready_state: string|null,
      *     blocked_by: list<string>,
+     *     waits_for: list<string>|null,
      *     brakes: array{max_corrections: int, max_conflicts: int},
      *     repository: bool,
      *     guard: array{branch: string|null, sha: string|null, here: bool}|null,
@@ -40,6 +42,7 @@ final class ItemAgentState
         $assignee = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
         $settings = AgentProjectSettings::of($item->project_id);
         $repository = ProjectRepository::query()->where('project_id', $item->project_id)->first();
+        $workflow = Workflow::query()->find($item->project->workflow_id);
 
         $refusal = $assignee !== null && $assignee->isBot() ? AgentFlow::refusal($assignee, $item->project) : null;
         // the hints of a bot that waits (Todo, blockers) only before the start: done, canceled or at work it waits for nothing (WEBU-91)
@@ -62,8 +65,11 @@ final class ItemAgentState
             'runs' => AgentRun::query()->where('work_item_id', $item->id)->count(),
             'refusal' => $refusal,
             'ready_state' => $waits && ! AgentFlow::readyToBegin($item)
-                ? WorkflowState::query()->whereKey(Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Ready))->value('name') : null,
+                ? WorkflowState::query()->whereKey($workflow?->agentState(AgentStep::Ready))->value('name') : null,
             'blocked_by' => $waits ? AgentFlow::blockers($item) : [],
+            // the agent put its ticket on `blocked` and waits: for its open blockers, else for an answer (spec Agenten 7.2, 10)
+            'waits_for' => $thread?->status === AgentThread::OPEN && $item->assignee_id === $thread->bot_id
+                && $item->state_id === $workflow?->agentState(AgentStep::Blocked) ? AgentFlow::blockers($item) : null,
             'brakes' => ['max_corrections' => $settings->max_corrections, 'max_conflicts' => $settings->max_conflicts],
             'repository' => $repository !== null,
             'guard' => $repository === null || ! $repository->guarded() ? null : [
