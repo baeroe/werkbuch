@@ -108,7 +108,7 @@ Jeder Runner ist eine Karte unter **Einstellungen → Runner**: online (ein Kont
 |---|---|---|
 | gesamt | 2 | Aufträge, die Code ändern (Umsetzen, Korrektur, Konflikt), zugleich |
 | je Repo | 1 | davon je Repo (zwei Aufträge eines Repos teilen sich die Test-Datenbank von DDEV) |
-| leicht | 2 | Reviews und Antworten, in einem eigenen Topf |
+| leicht | 2 | Reviews und leichte Arbeit, in einem eigenen Topf |
 
 Der Runner bekommt die Plätze mit jeder Antwort; eine Änderung gilt ohne Neustart. Welchen Runner ein Bot nimmt, ist sein **Runner-Pool** (**Einstellungen → Bots → Agent einrichten**; keiner angehakt: alle Runner).
 

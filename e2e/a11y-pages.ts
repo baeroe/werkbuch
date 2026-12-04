@@ -178,6 +178,60 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
 }
 
 /**
+ * Two items whose agent put them on its step `blocked` (spec Agenten 7.2, 10): one waits for a blocker, one for an answer.
+ * Its project has a workflow of its own with that step (`E2E … a11y waits`); `removeA11yWaits` takes everything away.
+ */
+async function a11yAgentWaits(page: Page): Promise<{ blocker: string; answer: string }> {
+  const created = await api(page, 'POST', '/api/v1/workflows', {
+    name: `${e2eName()} waits`,
+    description: '',
+    is_default: false,
+    is_free: true,
+    initial_state_id: 'a',
+    states: [
+      { id: 'a', name: 'Open', icon: 'circle', category: 'unstarted', position: 0 },
+      { id: 'b', name: 'Doing', icon: 'half', category: 'started', position: 1 },
+      { id: 'c', name: 'In review', icon: 'three-quarter', category: 'started', position: 2 },
+      { id: 'w', name: 'Waiting', icon: 'half', category: 'started', position: 3 },
+      { id: 'd', name: 'Done', icon: 'check', category: 'completed', position: 4 },
+    ],
+    transitions: [],
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const project = await createE2eProject(page, e2eName(), { workflow: `${e2eName()} waits` });
+  const blocker = await createItem(page, { project_id: project.id, title: 'E2E a11y waits for a blocker' });
+  const answer = await createItem(page, { project_id: project.id, title: 'E2E a11y waits for an answer' });
+  const open = await createItem(page, { project_id: project.id, title: 'E2E a11y the blocker' });
+  const ids = JSON.stringify({ project: project.id, blocker: blocker.id, answer: answer.id, open: open.id });
+  artisanEval(
+    [
+      `$p = json_decode('${ids}', true);`,
+      "$kira = App\\Models\\User::query()->where('handle', 'kira')->firstOrFail();",
+      "$workflow = App\\Models\\Workflow::query()->findOrFail(App\\Models\\Project::query()->findOrFail($p['project'])->workflow_id);",
+      "$state = fn ($name) => $workflow->states()->where('name', $name)->value('id');",
+      "$workflow->forceFill(['agent_states' => ['working' => $state('Doing'), 'review' => $state('In review'), 'merged' => $state('Done'), 'ready' => null, 'blocked' => $state('Waiting')]])->save();",
+      "foreach (['blocker', 'answer'] as $what) {",
+      "  $item = App\\Models\\WorkItem::query()->findOrFail($p[$what]);",
+      "  App\\Models\\WorkItem::query()->whereKey($item->id)->update(['assignee_id' => $kira->id, 'state_id' => $state('Waiting')]);",
+      "  $thread = App\\Models\\AgentThread::query()->create(['bot_id' => $kira->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'branch' => 'agent/a11y-'.$what, 'base_branch' => 'main', 'status' => 'open', 'corrections' => 0, 'conflicts' => 0]);",
+      "  App\\Models\\AgentRun::query()->create(['type' => 'work', 'causes' => [['kind' => 'assigned']], 'status' => 'succeeded', 'bot_id' => $kira->id, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'bot', 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'context' => [], 'attempt' => 1, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(5)]);",
+      '}',
+      "$blocks = App\\Models\\RelationType::query()->where('built_in', 'blocks')->value('id');",
+      "App\\Models\\WorkItemRelation::query()->create(['type_id' => $blocks, 'source_id' => $p['open'], 'target_id' => $p['blocker']]);",
+      "echo 'ok', PHP_EOL;",
+    ].join('\n'),
+  );
+  return { blocker: blocker.key, answer: answer.key };
+}
+
+/** Takes away what `a11yAgentWaits` made: its project, then its workflow. */
+async function removeA11yWaits(page: Page): Promise<void> {
+  await removeA11yRunners(page);
+  const workflows = (await (await api(page, 'GET', '/api/v1/workflows?per_page=100')).json()) as { data: { id: string; name: string }[] };
+  for (const workflow of workflows.data.filter((entry) => entry.name === `${e2eName()} waits`)) await api(page, 'DELETE', `/api/v1/workflows/${workflow.id}`);
+}
+
+/**
  * Two items whose strands GitHub stopped (WEBU-28): one in a project without a repo since GitHub was disconnected
  * (`Resume` waits for the repo), one in the project of `connectGitHub` whose guard names its run. Answers both keys;
  * `disconnectGitHub` and `removeA11yRunners` take everything away.
@@ -391,6 +445,21 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('button', { name: en('items.agents.waiting.retry_now') })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
+  }),
+  state({
+    name: 'item its agent put on blocked',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    // the agent waits for a blocker, or for an answer: what wakes it (spec Agenten 7.2, 10)
+    state: async (page) => {
+      const { blocker, answer } = await a11yAgentWaits(page);
+      await page.goto(`/items/${blocker}`);
+      await expect(page.locator('[data-agent-waits]')).toContainText(en('items.agents.waits.blockers_title', { bot: 'Kira', keys: '' }).trim());
+      // last, so axe reads it
+      await page.goto(`/items/${answer}`);
+      await expect(page.getByText(en('items.agents.waits.answer_title', { bot: 'Kira' }))).toBeVisible();
+    },
+    cleanup: (page) => removeA11yWaits(page),
   }),
   state({
     name: 'item with agent stopped by GitHub',

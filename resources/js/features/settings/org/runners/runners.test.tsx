@@ -132,7 +132,7 @@ describe('Runners', () => {
     expect(within(card).getByText(/^Zuletzt gemeldet /)).toBeTruthy();
     expect(fact(card, 'System').textContent).toBe('macOS, Apple Silicon (arm64)');
     expect(fact(card, 'Version').textContent).toBe('0.4.0');
-    expect(fact(card, 'Plätze').textContent).toBe('Gesamt 1 von 2Je Repo 1 von 1Reviews und Antworten 0 von 2');
+    expect(fact(card, 'Plätze').textContent).toBe('Gesamt 1 von 2Je Repo 1 von 1Reviews und leichte Arbeit 0 von 2');
     const load = fact(card, 'Auslastung');
     expect(load.textContent).toMatch(/42\s%/);
     expect(load.textContent).toContain('12,5 von 16 GB belegt');
@@ -263,7 +263,7 @@ describe('Runner verbinden', () => {
     redeemed = true;
     const connected = await screen.findByRole('dialog', { name: '„studio“ ist verbunden' }, { timeout: 4000 });
     expect(fact(connected, 'System').textContent).toBe('Linux, Apple Silicon (arm64)');
-    expect(fact(connected, 'Plätze').textContent).toBe('2 gesamt, 1 je Repo, 2 für Reviews und Antworten. Ändern kannst du sie an seiner Karte unter „Plätze“.');
+    expect(fact(connected, 'Plätze').textContent).toBe('2 gesamt, 1 je Repo, 2 für Reviews und leichte Arbeit. Ändern kannst du sie an seiner Karte unter „Plätze“.');
     expect(fact(connected, 'Projekte').textContent).toBe('Alle.');
     const done = within(connected).getByRole('button', { name: 'Fertig' });
     await waitFor(() => expect(document.activeElement).toBe(done));
@@ -444,7 +444,7 @@ describe('Places, name and revoking', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Plätze von „mac-r1“' });
     const total = within(dialog).getByRole('textbox', { name: 'Gesamt' });
     const perRepo = within(dialog).getByRole('textbox', { name: 'Je Repo' });
-    const light = within(dialog).getByRole('textbox', { name: 'Reviews und Antworten' });
+    const light = within(dialog).getByRole('textbox', { name: 'Reviews und leichte Arbeit' });
     expect([(total as HTMLInputElement).value, (perRepo as HTMLInputElement).value, (light as HTMLInputElement).value]).toEqual(['2', '1', '2']);
 
     await user.clear(perRepo);
@@ -474,7 +474,7 @@ describe('Places, name and revoking', () => {
     answer = 'ok';
     act(() => runToastAction(toastNamed('Plätze von „mac-r1“ nicht gespeichert')!.id));
     await waitFor(() => expect(toastNamed('Plätze von „mac-r1“ gespeichert')).toBeTruthy());
-    expect(toastNamed('Plätze von „mac-r1“ gespeichert')!.description).toBe('2 gesamt, 1 je Repo, 4 für Reviews und Antworten.');
+    expect(toastNamed('Plätze von „mac-r1“ gespeichert')!.description).toBe('2 gesamt, 1 je Repo, 4 für Reviews und leichte Arbeit.');
     expect(calls('PATCH', '/api/v1/runners/r1').at(-1)!.body).toEqual({ slots: { total: 2, per_repo: 1, light: 4 }, usage_limit: null });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

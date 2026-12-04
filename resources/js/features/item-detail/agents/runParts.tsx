@@ -7,10 +7,10 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { Ban, CircleCheck, CircleDot, CircleStop, CircleX, Clock, Hourglass, TimerOff, Unplug } from 'lucide-react';
-import { clockTime, statusLabel } from '@/features/settings/org/runners/runnerParts';
+import { clockTime, runName, statusLabel } from '@/features/settings/org/runners/runnerParts';
 import { Badge } from '@/features/settings/frame/parts';
-import { t } from '@/lib/i18n';
-import type { AgentCli, AgentRun, ItemAgentState, Label, ListedItem, RunStatus } from '@/types';
+import { t, tn } from '@/lib/i18n';
+import type { AgentCli, AgentRun, ItemAgentState, Label, ListedItem, RunCause, RunStatus } from '@/types';
 
 type Look = { icon: LucideIcon; tone: 'neutral' | 'quiet' | 'accent' | 'danger' };
 
@@ -35,6 +35,38 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
     </Badge>
   );
 }
+
+/** "Review-Befunde zu #143": a cause of a run in a few words (spec Agenten 10). */
+export function causeText(cause: RunCause): string {
+  const number = cause.pr_number ?? '?';
+  const keys = (cause.keys ?? []).join(', ');
+  switch (cause.kind) {
+    case 'pull_request':
+      if (cause.reason === 'ci') return t('items.agents.cause.ci', { number });
+      if (cause.reason === 'review') return t('items.agents.cause.review', { number });
+      if (cause.reason === 'conflict') return t('items.agents.cause.conflict', { number });
+      if (cause.reason === 'comments') return t('items.agents.cause.comments', { number });
+      return t('items.agents.cause.pull_request', { number });
+    case 'unblocked':
+      return keys === '' ? t('items.agents.cause.unblocked_plain') : t('items.agents.cause.unblocked', { keys });
+    case 'comment':
+      return tn('items.agents.cause.comment', Math.max(1, cause.comment_ids?.length ?? 1));
+    case 'epic':
+      return keys === '' ? t('items.agents.cause.epic_plain') : t('items.agents.cause.epic', { keys });
+    case 'unfinished':
+      return t('items.agents.cause.unfinished');
+    case 'retry':
+      return t('items.agents.cause.retry');
+    default:
+      return t('items.agents.cause.assigned');
+  }
+}
+
+/** "Review-Befunde zu #143, erneut gestartet": why a run was woken, each cause once; empty for a review. */
+export const causesText = (run: Pick<AgentRun, 'causes'>): string => [...new Set((run.causes ?? []).map(causeText))].join(', ');
+
+/** "Arbeit · Review-Befunde zu #143": the kind of a run and why it was woken. */
+export const runLabel = (run: Pick<AgentRun, 'type' | 'causes'>): string => [runName(run.type), causesText(run)].filter((part) => part !== '').join(' · ');
 
 /** A run that still has to happen or happens now. */
 export const isActive = (run: Pick<AgentRun, 'status'>) => run.status === 'queued' || run.status === 'waiting' || run.status === 'running' || run.status === 'canceling';

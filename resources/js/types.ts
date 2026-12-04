@@ -1087,9 +1087,25 @@ export type RunWaitingReason = 'agent_off' | 'merge_guard' | 'github_unavailable
 export type ModelSource = 'label' | 'project' | 'bot' | 'default';
 
 /** A run of an agent (spec 7.5, 10.6). */
+/** Why a run was woken (spec Agenten 4.1, 6.2): the kind and its facts. */
+export interface RunCause {
+  kind: 'assigned' | 'pull_request' | 'unblocked' | 'comment' | 'epic' | 'unfinished' | 'retry';
+  /** `pull_request`: `ci`, `review`, `conflict`, `comments`, `guard`; `unfinished`: `open`, `no_pr`, `epic`. */
+  reason?: string;
+  pr_number?: number | null;
+  /** `unblocked`, `epic`: the items that changed. */
+  keys?: string[];
+  comment_ids?: string[];
+  [key: string]: unknown;
+}
+
 export interface AgentRun {
   id: string;
   type: RunType;
+  /** Why it was woken, in the order the causes came; empty for a review. */
+  causes?: RunCause[];
+  /** Runs without a place to write (spec Agenten 6.3). */
+  light?: boolean;
   status: RunStatus;
   waiting_reason: RunWaitingReason | null;
   bot_id: string;
@@ -1199,6 +1215,8 @@ export interface ItemAgentState {
   ready_state?: string | null;
   /** Keys of the open items that block this one; the agent begins when they are done. */
   blocked_by?: string[];
+  /** The agent put the item on its step `blocked`: the open blockers it waits for, empty for an answer; else null. */
+  waits_for?: string[] | null;
   brakes: { max_corrections: number; max_conflicts: number };
   repository: boolean;
   guard: { branch: string | null; sha: string | null; here: boolean } | null;

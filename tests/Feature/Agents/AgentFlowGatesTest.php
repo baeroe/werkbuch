@@ -110,7 +110,7 @@ it('decides nothing on the CI of a strand while its run that changes code is at 
     // held: no approve at the PR, the links keep no verdict, the item says why (A610)
     expect(collect($this->github->comments)->contains(fn (array $comment) => str_contains($comment['body'], "werkbuch-run:{$review['id']}")))->toBeFalse()
         ->and(WorkItemLink::query()->sole()->review)->toBeNull()
-        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('approved while a correction runs')
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('approved while work on the strand runs')
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->run_id)->toBe($review['id']);
     expect($this->github->merges)->toBe([])->and($heads('comment'))->toHaveCount(1)
         ->and(ApproveAndMerge::run($this->system, AgentThread::query()->sole()))->toBeFalse()
