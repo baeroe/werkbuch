@@ -949,7 +949,7 @@ export interface WebhookSaved {
 export type AgentCli = 'claude' | 'codex';
 
 /** The kinds of run (spec 6.4). */
-export type RunType = 'task' | 'correction' | 'conflict' | 'review' | 'comment';
+export type RunType = 'work' | 'review';
 
 export type RunStatus = 'queued' | 'waiting' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled' | 'timed_out' | 'lost';
 

@@ -240,7 +240,8 @@ final class ClaimRun
                     ->where('strand_runs.type', '!=', $review)
                     ->whereIn('strand_runs.status', [RunStatus::Running->value, RunStatus::Canceling->value])))
             ->leftJoin('work_items', 'work_items.id', '=', 'agent_runs.work_item_id')
-            ->orderByRaw("case when agent_runs.type in ('conflict', 'correction', 'review') then 0 else 1 end")
+            // reviews and work at a pull request first: finish what was begun (spec Agenten 6.4)
+            ->orderByRaw("case when agent_runs.type = ? or json_contains(agent_runs.causes, '{\"kind\": \"pull_request\"}') then 0 else 1 end", [$review])
             ->orderByRaw("field(coalesce(work_items.priority, 'none'), 'urgent', 'high', 'medium', 'low', 'none')")
             ->orderBy('agent_runs.id')
             ->limit(self::CANDIDATES);
@@ -322,7 +323,7 @@ final class ClaimRun
             'model' => $run->model,
             'model_source' => $run->model_source,
             'effort' => $run->effort,
-            'timeout_minutes' => $run->type->timeoutMinutes(),
+            'timeout_minutes' => $run->type->timeoutMinutes($run->light),
             'deadline_at' => $run->deadline()?->toJSON(),
             'lease_expires_at' => $run->lease_expires_at?->toJSON(),
             'project' => ['id' => $run->project->id, 'identifier' => $run->project->identifier],
@@ -330,8 +331,8 @@ final class ClaimRun
             'thread' => $thread === null ? null : [
                 'id' => $thread->id, 'branch' => $thread->branch, 'base_branch' => $thread->base_branch,
                 'worktree' => $thread->worktree,
-                // a correction may start a new session (WEBU-109): the runner then runs without `--resume`
-                'session_id' => $run->type === RunType::Correction && $settings->fresh_correction_session ? null : $thread->session_id,
+                // work for CI or a review of its PR may start a new session (WEBU-109, spec Agenten 6.5): the runner then runs without `--resume`
+                'session_id' => $run->wokeBy('pull_request', 'ci', 'review') && $settings->fresh_correction_session ? null : $thread->session_id,
             ],
             'head_sha' => $run->head_sha,
             'setup_command' => $settings->setup_command,

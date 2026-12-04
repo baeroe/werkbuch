@@ -3,7 +3,6 @@
 namespace App\Actions\Agents;
 
 use App\Actions\AgentRuns\CancelRun;
-use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Jobs\AdvanceAgentEpic;
 use App\Models\AgentRun;
@@ -58,7 +57,7 @@ final class CompleteThread
                 return $locked;
             }
 
-            $done = AgentRun::query()->where('thread_id', $locked->id)->where('type', RunType::Task->value)->where('status', 'succeeded')
+            $done = AgentRun::query()->where('thread_id', $locked->id)->wokeBy('assigned')->where('status', 'succeeded')
                 ->whereNot('work_item_id', $item->id)->pluck('work_item_id')->unique();
             foreach (WorkItem::query()->whereKey($done)->where('assignee_id', $bot->id)->orderBy('id')->get() as $child) {
                 AgentFlow::move($bot, $child, AgentStep::Merged);

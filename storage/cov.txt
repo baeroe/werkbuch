@@ -1,0 +1,958 @@
+
+
+[1;37;40mCode Coverage Report:            [0m
+[1;37;40m  2026-12-04 14:35:27            [0m
+[1;37;40m                                 [0m
+[1;37;40m Summary:                        [0m
+[37;41m  Classes:   31.93% (258/808)    [0m
+[37;41m  Methods:   46.96% (1267/2698)  [0m
+[30;43m  Lines:     52.69% (10521/19965)[0m
+
+App\Access\Assignable
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  64.28% (  9/ 14)[0m
+App\Access\Authorize
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  88.88% (  8/  9)[0m
+App\Access\Grants
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Access\OrgRole
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  20.00% (  1/  5)[0m
+App\Access\Permission
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Access\ProjectRole
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  16.66% (  1/  6)[0m
+App\Access\RoleAssignments
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 17/ 17)[0m
+App\Access\RoleIndex
+  [30;43mMethods:  88.88% ( 8/ 9)[0m   [30;43mLines:  81.25% ( 26/ 32)[0m
+App\Access\RunTokenGuard
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 28/ 28)[0m
+App\Access\Visibility
+  [30;43mMethods:  55.55% ( 5/ 9)[0m   [30;43mLines:  80.55% ( 29/ 36)[0m
+App\Actions\Accounts\NextHandle
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Actions\AgentRuns\CancelRun
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 17/ 17)[0m
+App\Actions\AgentRuns\ClaimRun
+  [30;43mMethods:  87.50% ( 7/ 8)[0m   [30;42mLines:  99.35% (154/155)[0m
+App\Actions\AgentRuns\EnqueueRun
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 46/ 46)[0m
+App\Actions\AgentRuns\FinishRun
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 76/ 76)[0m
+App\Actions\AgentRuns\GetRun
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Actions\AgentRuns\ListRunEvents
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Actions\AgentRuns\ListRuns
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  85.71% ( 12/ 14)[0m
+App\Actions\AgentRuns\PruneRunEvents
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Actions\AgentRuns\ReapLostRuns
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 41/ 41)[0m
+App\Actions\AgentRuns\RecordHeartbeat
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 42/ 42)[0m
+App\Actions\AgentRuns\RecordRunEvents
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 34/ 34)[0m
+App\Actions\AgentRuns\RenewGitToken
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 15/ 15)[0m
+App\Actions\AgentRuns\RetryRun
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 15/ 15)[0m
+App\Actions\Agents\AdvanceEpic
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 51/ 51)[0m
+App\Actions\Agents\ApproveAndMerge
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\Actions\Agents\CheckThreadMergeability
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Actions\Agents\CompleteThread
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 23/ 23)[0m
+App\Actions\Agents\EndClosedThread
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 14/ 14)[0m
+App\Actions\Agents\EnsureEpicBranch
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 15/ 15)[0m
+App\Actions\Agents\FollowEvent
+  [30;42mMethods:  92.85% (13/14)[0m   [30;42mLines:  98.96% ( 96/ 97)[0m
+App\Actions\Agents\GetAgentConfig
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Actions\Agents\GetProjectAgents
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Actions\Agents\GiveUpOnThread
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 16/ 16)[0m
+App\Actions\Agents\HandleAgentPullRequest
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 45/ 45)[0m
+App\Actions\Agents\HandleCheckResult
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 32/ 32)[0m
+App\Actions\Agents\HandleRunResult
+  [30;42mMethods: 100.00% (15/15)[0m   [30;42mLines: 100.00% (193/193)[0m
+App\Actions\Agents\HandleRunStarted
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\Actions\Agents\ListAgentRules
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Actions\Agents\MarkThreadReady
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Actions\Agents\MergeThread
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 60/ 60)[0m
+App\Actions\Agents\PauseThread
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 18/ 18)[0m
+App\Actions\Agents\PostReviewVerdict
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 19/ 19)[0m
+App\Actions\Agents\ReadyEpic
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 42/ 42)[0m
+App\Actions\Agents\ResumeAfterGuard
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Actions\Agents\ResumeThread
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 28/ 28)[0m
+App\Actions\Agents\SaveAgentConfig
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 72/ 72)[0m
+App\Actions\Agents\SaveAgentRule
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 24/ 24)[0m
+App\Actions\Agents\SaveProjectAgents
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 74/ 74)[0m
+App\Actions\Agents\StartComment
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 49/ 49)[0m
+App\Actions\Agents\StartConflict
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 21/ 21)[0m
+App\Actions\Agents\StartCorrection
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 41/ 41)[0m
+App\Actions\Agents\StartReview
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 29/ 29)[0m
+App\Actions\Agents\StartTask
+  [30;42mMethods:  92.30% (12/13)[0m   [30;42mLines:  98.97% ( 97/ 98)[0m
+App\Actions\Agents\SteerRun
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 12/ 12)[0m
+App\Actions\Agents\SweepAgentThreads
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 81/ 81)[0m
+App\Actions\Attachments\DeleteAttachment
+  [37;41mMethods:   0.00% ( 0/ 4)[0m   [37;41mLines:   3.57% (  1/ 28)[0m
+App\Actions\Attachments\ReadAttachmentContent
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  57.14% ( 12/ 21)[0m
+App\Actions\Automations\RunMoveAutomations
+  [37;41mMethods:   0.00% ( 0/ 3)[0m   [37;41mLines:  38.88% ( 14/ 36)[0m
+App\Actions\Automations\SaveAutomation
+  [37;41mMethods:   0.00% ( 0/ 4)[0m   [37;41mLines:   4.16% (  2/ 48)[0m
+App\Actions\Comments\AddComment
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 25/ 25)[0m
+App\Actions\Comments\EditComment
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  95.65% ( 22/ 23)[0m
+App\Actions\Comments\ListComments
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\Actions\Favorites\ListFavorites
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  10.00% (  1/ 10)[0m
+App\Actions\GitHub\CompleteManifest
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 53/ 53)[0m
+App\Actions\GitHub\ConfirmMergeGuard
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 22/ 22)[0m
+App\Actions\GitHub\DetectUnauthorizedPush
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 70/ 70)[0m
+App\Actions\GitHub\DisconnectGitHub
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 25/ 25)[0m
+App\Actions\GitHub\GetGitHub
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Actions\GitHub\GetProjectRepository
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Actions\GitHub\HandleGitHubDelivery
+  [30;42mMethods: 100.00% ( 6/ 6)[0m   [30;42mLines: 100.00% ( 59/ 59)[0m
+App\Actions\GitHub\LinkRepository
+  [30;42mMethods: 100.00% ( 9/ 9)[0m   [30;42mLines: 100.00% (103/103)[0m
+App\Actions\GitHub\PruneGitHubDeliveries
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Actions\GitHub\ReceiveGitHubDelivery
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 26/ 26)[0m
+App\Actions\GitHub\ReturnFromInstallation
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Actions\GitHub\StartManifest
+  [30;42mMethods: 100.00% ( 6/ 6)[0m   [30;42mLines: 100.00% ( 30/ 30)[0m
+App\Actions\GitHub\SyncGitHub
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 78/ 78)[0m
+App\Actions\Invitations\ListInvitations
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  57.14% (  4/  7)[0m
+App\Actions\Labels\ListLabels
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  77.77% (  7/  9)[0m
+App\Actions\Labels\SaveLabel
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 35/ 35)[0m
+App\Actions\Links\LoadChecks
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;42mLines:  98.46% ( 64/ 65)[0m
+App\Actions\Links\PostLinkback
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 42/ 42)[0m
+App\Actions\Links\SyncChecks
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 34/ 34)[0m
+App\Actions\Links\SyncPullRequest
+  [30;42mMethods: 100.00% ( 8/ 8)[0m   [30;42mLines: 100.00% (154/154)[0m
+App\Actions\Notifications\ListNotifications
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  57.89% ( 11/ 19)[0m
+App\Actions\Notifications\NotifyRecipients
+  [30;43mMethods:  60.00% ( 3/ 5)[0m   [30;42mLines:  94.04% ( 79/ 84)[0m
+App\Actions\Notifications\SendNotificationMail
+  [37;41mMethods:   0.00% ( 0/ 8)[0m   [30;43mLines:  66.12% ( 41/ 62)[0m
+App\Actions\Pages\CreatePage
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  93.33% ( 28/ 30)[0m
+App\Actions\Pages\DeletePage
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [37;41mLines:   6.25% (  1/ 16)[0m
+App\Actions\Pages\ListItemPages
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:   8.33% (  1/ 12)[0m
+App\Actions\Pages\ListPageVersions
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  12.50% (  1/  8)[0m
+App\Actions\Projects\AddMember
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:   5.88% (  2/ 34)[0m
+App\Actions\Projects\DeleteProject
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 17/ 17)[0m
+App\Actions\Projects\ListMembers
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  36.36% (  4/ 11)[0m
+App\Actions\Projects\ListProjects
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:  38.23% ( 13/ 34)[0m
+App\Actions\Projects\PurgeProject
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  93.33% ( 14/ 15)[0m
+App\Actions\Projects\UpdateProject
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [37;41mLines:   1.35% (  1/ 74)[0m
+App\Actions\Properties\ListProperties
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  80.00% (  8/ 10)[0m
+App\Actions\RelationTypes\ListRelationTypes
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  80.00% (  8/ 10)[0m
+App\Actions\Releases\SyncReleaseTickets
+  [30;42mMethods: 100.00% (11/11)[0m   [30;42mLines: 100.00% (128/128)[0m
+App\Actions\Resolutions\ListResolutions
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  80.00% (  8/ 10)[0m
+App\Actions\Runners\GetRunner
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  75.00% (  3/  4)[0m
+App\Actions\Runners\ListRunners
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Actions\Runners\RevokeRunner
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\Actions\Runners\UpdateRunner
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;42mLines:  92.30% ( 24/ 26)[0m
+App\Actions\Setup\EnsureCatalog
+  [37;41mMethods:  28.57% ( 2/ 7)[0m   [30;42mLines:  91.42% ( 96/105)[0m
+App\Actions\Setup\EnsureDefaultBot
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;42mLines:  93.75% ( 15/ 16)[0m
+App\Actions\Setup\LinkProjectsToCatalog
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:  22.58% (  7/ 31)[0m
+App\Actions\Setup\SyncRoles
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 20/ 20)[0m
+App\Actions\Templates\DraftFromTemplate
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  83.87% ( 26/ 31)[0m
+App\Actions\Templates\ListTemplateRuns
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  11.11% (  1/  9)[0m
+App\Actions\Templates\ListTemplates
+  [30;43mMethods:  75.00% ( 3/ 4)[0m   [30;43mLines:  56.00% ( 14/ 25)[0m
+App\Actions\Templates\RunTemplate
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [30;43mLines:  54.32% ( 44/ 81)[0m
+App\Actions\Templates\SaveTemplate
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:   9.75% (  4/ 41)[0m
+App\Actions\Tokens\ListTokens
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Actions\Tokens\RevokeToken
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [37;41mLines:  28.57% (  2/  7)[0m
+App\Actions\Users\ListUsers
+  [30;43mMethods:  75.00% ( 3/ 4)[0m   [30;43mLines:  82.35% ( 14/ 17)[0m
+App\Actions\Views\ListViews
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  72.72% (  8/ 11)[0m
+App\Actions\Views\SaveView
+  [37;41mMethods:   0.00% ( 0/ 3)[0m   [37;41mLines:   7.40% (  2/ 27)[0m
+App\Actions\Webhooks\ListWebhookDeliveries
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [30;43mLines:  52.17% ( 12/ 23)[0m
+App\Actions\Webhooks\ListWebhooks
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [30;43mLines:  64.70% ( 11/ 17)[0m
+App\Actions\WorkItemTypes\ListWorkItemTypes
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  81.81% (  9/ 11)[0m
+App\Actions\WorkItemTypes\SaveWorkItemType
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  76.27% ( 45/ 59)[0m
+App\Actions\WorkItems\AddRelation
+  [37;41mMethods:  50.00% ( 2/ 4)[0m   [30;43mLines:  83.72% ( 36/ 43)[0m
+App\Actions\WorkItems\ArchiveWorkItem
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [30;43mLines:  88.88% ( 24/ 27)[0m
+App\Actions\WorkItems\BulkUpdateWorkItems
+  [37;41mMethods:   0.00% ( 0/ 6)[0m   [37;41mLines:   1.06% (  1/ 94)[0m
+App\Actions\WorkItems\ChangeWorkItemType
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:   1.63% (  1/ 61)[0m
+App\Actions\WorkItems\CreateWorkItem
+  [37;41mMethods:  40.00% ( 2/ 5)[0m   [30;43mLines:  83.16% ( 84/101)[0m
+App\Actions\WorkItems\DeleteWorkItem
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  77.77% ( 28/ 36)[0m
+App\Actions\WorkItems\GetWorkItem
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  77.27% ( 17/ 22)[0m
+App\Actions\WorkItems\ListHistory
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [37;41mLines:   4.00% (  1/ 25)[0m
+App\Actions\WorkItems\ListRelations
+  [37;41mMethods:  50.00% ( 3/ 6)[0m   [30;43mLines:  78.57% ( 22/ 28)[0m
+App\Actions\WorkItems\RemoveRelation
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  91.42% ( 32/ 35)[0m
+App\Actions\WorkItems\RestoreWorkItem
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:   4.76% (  1/ 21)[0m
+App\Actions\WorkItems\SetSubscription
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [37;41mLines:   6.66% (  1/ 15)[0m
+App\Actions\WorkItems\TransitionWorkItem
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [30;43mLines:  83.07% ( 54/ 65)[0m
+App\Actions\WorkItems\UpdateWorkItem
+  [37;41mMethods:  33.33% ( 2/ 6)[0m   [30;43mLines:  75.96% ( 98/129)[0m
+App\Actions\Workflows\ListWorkflows
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  77.77% (  7/  9)[0m
+App\Actions\Workflows\SaveWorkflow
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [30;43mLines:  60.36% ( 67/111)[0m
+App\Agents\AgentConsumer
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Domain\Accounts\Handle
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  66.66% ( 10/ 15)[0m
+App\Domain\Agents\AgentCli
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Domain\Agents\AgentModel
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 12/ 12)[0m
+App\Domain\Agents\Brakes
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\Agents\Contract
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Domain\Agents\EffortChoice
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Domain\Agents\ModelChoice
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\Domain\Agents\Places
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\Domain\Agents\RunPrompt
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 17/ 17)[0m
+App\Domain\Agents\RunStatus
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Domain\Agents\RunType
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Domain\Agents\RunUsage
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Domain\Automations\AssignOnStartRule
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Domain\Automations\AutomationKey
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  16.66% (  1/  6)[0m
+App\Domain\Catalog\TypeIcon
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\GitHub\BranchRules
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Domain\GitHub\CiState
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 17/ 17)[0m
+App\Domain\GitHub\KeywordHit
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\GitHub\LinkKeywords
+  [37;41mMethods:  16.66% ( 1/ 6)[0m   [30;43mLines:  88.46% ( 69/ 78)[0m
+App\Domain\GitHub\RepoPermissions
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Domain\GitHub\WebhookSignature
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Domain\Notifications\EventFacts
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  40.00% (  4/ 10)[0m
+App\Domain\Notifications\NotificationKind
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:   7.69% (  1/ 13)[0m
+App\Domain\Notifications\Preferences
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\Notifications\Recipient
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\Notifications\Recipients
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  67.30% ( 35/ 52)[0m
+App\Domain\Properties\ItemValue
+  [37;41mMethods:   0.00% ( 0/ 8)[0m   [37;41mLines:  31.74% ( 20/ 63)[0m
+App\Domain\Properties\NormalizedValue
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Domain\Properties\Placement
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\Properties\PropertyShape
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\Ranking\Rank
+  [37;41mMethods:  11.11% ( 1/ 9)[0m   [37;41mLines:  28.57% ( 28/ 98)[0m
+App\Domain\Releases\CommitMessages
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Domain\Releases\TagPatterns
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 23/ 23)[0m
+App\Domain\Schedule\Offsets
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  60.00% (  3/  5)[0m
+App\Domain\Schedule\Placeholders
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  84.21% ( 16/ 19)[0m
+App\Domain\Time\OrgCalendar
+  [37;41mMethods:  22.22% ( 2/ 9)[0m   [37;41mLines:  21.42% (  3/ 14)[0m
+App\Domain\Ulid
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\WorkItems\DateRange
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  80.00% (  4/  5)[0m
+App\Domain\WorkItems\Hierarchy
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [37;41mLines:  28.57% (  2/  7)[0m
+App\Domain\WorkItems\ItemKey
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  66.66% (  4/  6)[0m
+App\Domain\WorkItems\MoveStamps
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Domain\WorkItems\ResolutionChoice
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\WorkItems\ResolutionRule
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  92.30% ( 12/ 13)[0m
+App\Domain\Workflow\AgentStates
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  80.00% (  4/  5)[0m
+App\Domain\Workflow\AgentStep
+  [30;42mMethods: 100.00% ( 6/ 6)[0m   [30;42mLines: 100.00% ( 21/ 21)[0m
+App\Domain\Workflow\State
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Domain\Workflow\StateCategory
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Domain\Workflow\TransitionGraph
+  [37;41mMethods:  42.85% ( 3/ 7)[0m   [30;43mLines:  76.74% ( 33/ 43)[0m
+App\Enums\Locale
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Events\EventRecorder
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  92.85% ( 13/ 14)[0m
+App\Events\EventType
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 12/ 12)[0m
+App\Events\Outbox
+  [30;43mMethods:  80.00% ( 4/ 5)[0m   [30;43mLines:  58.33% ( 21/ 36)[0m
+App\Exceptions\Problem
+  [37;41mMethods:  50.00% ( 6/12)[0m   [30;43mLines:  57.14% (  8/ 14)[0m
+App\Exceptions\Rendering
+  [37;41mMethods:   0.00% ( 0/ 3)[0m   [30;43mLines:  64.44% ( 29/ 45)[0m
+App\GitHub\AppJwt
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\GitHub\GitHubApi
+  [30;42mMethods: 100.00% (29/29)[0m   [30;42mLines: 100.00% (114/114)[0m
+App\GitHub\GitHubUnavailable
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\GitHub\InstallationTokens
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\GitHub\Manifest
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 21/ 21)[0m
+App\Http\Api\Answer
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Api\ApiList
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 14/ 14)[0m
+App\Http\Api\ApiPaths
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Http\Api\Body
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Api\ListOf
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Http\Api\ProblemResponse
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;42mLines:  93.93% ( 31/ 33)[0m
+App\Http\Api\RateKey
+  [30;43mMethods:  71.42% ( 5/ 7)[0m   [30;43mLines:  76.47% ( 13/ 17)[0m
+App\Http\Api\RunnerKey
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Http\Controllers\Api\AgentConfigsController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Controllers\Api\AgentRulesController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Controllers\Api\AgentThreadsController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Http\Controllers\Api\AttachmentsController
+  [37;41mMethods:   0.00% ( 0/ 3)[0m   [37;41mLines:  11.11% (  1/  9)[0m
+App\Http\Controllers\Api\AutomationsController
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  50.00% (  1/  2)[0m
+App\Http\Controllers\Api\CommentsController
+  [37;41mMethods:  28.57% ( 2/ 7)[0m   [37;41mLines:  25.00% (  2/  8)[0m
+App\Http\Controllers\Api\GitHubController
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Http\Controllers\Api\LabelsController
+  [37;41mMethods:  40.00% ( 2/ 5)[0m   [37;41mLines:  40.00% (  2/  5)[0m
+App\Http\Controllers\Api\MembersController
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [37;41mLines:  22.22% (  2/  9)[0m
+App\Http\Controllers\Api\PagesController
+  [37;41mMethods:  25.00% ( 2/ 8)[0m   [37;41mLines:  22.22% (  2/  9)[0m
+App\Http\Controllers\Api\ProjectAgentsController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Controllers\Api\ProjectRepositoriesController
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Http\Controllers\Api\ProjectsController
+  [37;41mMethods:  25.00% ( 2/ 8)[0m   [37;41mLines:  33.33% (  3/  9)[0m
+App\Http\Controllers\Api\RelationsController
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  83.33% (  5/  6)[0m
+App\Http\Controllers\Api\RunnersController
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Http\Controllers\Api\RunsController
+  [30;43mMethods:  80.00% ( 4/ 5)[0m   [30;43mLines:  80.00% (  4/  5)[0m
+App\Http\Controllers\Api\SubscribersController
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  33.33% (  1/  3)[0m
+App\Http\Controllers\Api\TemplatesController
+  [37;41mMethods:  10.00% ( 1/10)[0m   [37;41mLines:   9.09% (  1/ 11)[0m
+App\Http\Controllers\Api\TokensController
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  25.00% (  2/  8)[0m
+App\Http\Controllers\Api\ViewsController
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [37;41mLines:  16.66% (  1/  6)[0m
+App\Http\Controllers\Api\WebhooksController
+  [37;41mMethods:  11.11% ( 1/ 9)[0m   [37;41mLines:   8.33% (  1/ 12)[0m
+App\Http\Controllers\Api\WorkItemTypesController
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [37;41mLines:  20.00% (  1/  5)[0m
+App\Http\Controllers\Api\WorkItemsController
+  [30;43mMethods:  57.14% ( 8/14)[0m   [30;43mLines:  54.54% ( 12/ 22)[0m
+App\Http\Controllers\Api\WorkflowsController
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [37;41mLines:  16.66% (  1/  6)[0m
+App\Http\Controllers\GitHubPageController
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 24/ 24)[0m
+App\Http\Controllers\GitHubWebhookController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Http\Controllers\RunnerProtocolController
+  [30;43mMethods:  88.88% ( 8/ 9)[0m   [30;43mLines:  60.00% (  9/ 15)[0m
+App\Http\Middleware\AuthenticateRunner
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  66.66% (  2/  3)[0m
+App\Http\Middleware\ConvertEmptyStringsToNull
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Http\Middleware\EnsureAccountIsActive
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [37;41mLines:  30.00% (  3/ 10)[0m
+App\Http\Middleware\EnsureMcpToken
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  71.42% (  5/  7)[0m
+App\Http\Middleware\EnsureSession
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Http\Middleware\EnsureTokenAbility
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Http\Middleware\GuardMcpRequest
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:  33.33% (  4/ 12)[0m
+App\Http\Middleware\HandleInertiaRequests
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 31/ 31)[0m
+App\Http\Middleware\LimitJsonBody
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;42mLines:  90.90% ( 10/ 11)[0m
+App\Http\Middleware\RedirectFormerItemKey
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  66.66% (  6/  9)[0m
+App\Http\Middleware\SetLocale
+  [30;43mMethods:  80.00% ( 4/ 5)[0m   [30;42mLines:  95.00% ( 19/ 20)[0m
+App\Http\Middleware\ThrottleApi
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Http\Middleware\TrustProxies
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Middleware\VerifyGitHubSignature
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 18/ 18)[0m
+App\Http\Resources\AgentConfigResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\Http\Resources\AgentProjectSettingsResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 21/ 21)[0m
+App\Http\Resources\AgentRuleResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Resources\AgentRunEventResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Http\Resources\AgentRunResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 38/ 38)[0m
+App\Http\Resources\CommentResource
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  93.75% ( 15/ 16)[0m
+App\Http\Resources\GitHubResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 47/ 47)[0m
+App\Http\Resources\LabelResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Http\Resources\OrganizationResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Http\Resources\PageResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 16/ 16)[0m
+App\Http\Resources\ProjectRepositoryResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 35/ 35)[0m
+App\Http\Resources\RelationEntryResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 15/ 15)[0m
+App\Http\Resources\RunnerResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 23/ 23)[0m
+App\Http\Resources\TokenResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Http\Resources\UserResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 16/ 16)[0m
+App\Http\Resources\WorkItemLinkResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 30/ 30)[0m
+App\Http\Resources\WorkItemResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 50/ 50)[0m
+App\Http\Resources\WorkItemTypeResource
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 16/ 16)[0m
+App\Jobs\AdvanceAgentEpic
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\CheckPullRequestMergeability
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Jobs\ConsumeEvent
+  [30;43mMethods:  83.33% ( 5/ 6)[0m   [30;43mLines:  83.33% (  5/  6)[0m
+App\Jobs\DispatchEvent
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\LoadPullRequestChecks
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Jobs\MarkPullRequestReady
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Jobs\MergeAgentPullRequest
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Jobs\PostPullRequestComment
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Jobs\PostReviewVerdict
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\ProcessGitHubDelivery
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Jobs\PruneGitHubDeliveriesJob
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\PruneRunEventsJob
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\PurgeProject
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  20.00% (  1/  5)[0m
+App\Jobs\ReapLostRunsJob
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\RunDailyAutomationsJob
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  33.33% (  1/  3)[0m
+App\Jobs\SendDueRemindersJob
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  33.33% (  1/  3)[0m
+App\Jobs\SendNotificationMailJob
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [37;41mLines:  50.00% (  1/  2)[0m
+App\Jobs\SendRunLog
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Jobs\SweepAgentThreadsJob
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Jobs\SyncReleaseTicketsJob
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Live\Broadcasts
+  [37;41mMethods:  50.00% ( 2/ 4)[0m   [37;41mLines:  40.00% (  8/ 20)[0m
+App\Live\ChecksChanged
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Live\Disconnect
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  50.00% (  8/ 16)[0m
+App\Live\LiveConsumer
+  [37;41mMethods:  50.00% ( 4/ 8)[0m   [30;43mLines:  75.00% ( 21/ 28)[0m
+App\Live\LiveMessage
+  [30;43mMethods:  87.50% ( 7/ 8)[0m   [30;42mLines:  91.93% ( 57/ 62)[0m
+App\Live\NotificationsChanged
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  83.33% (  5/  6)[0m
+App\Live\RunLog
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 16/ 16)[0m
+App\Mail\NotificationDigest
+  [37;41mMethods:  28.57% ( 4/14)[0m   [37;41mLines:  27.90% ( 24/ 86)[0m
+App\Mcp\Servers\WerkbuchServer
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Mcp\Support\McpAction
+  [30;43mMethods:  75.00% ( 3/ 4)[0m   [30;42mLines:  92.85% ( 13/ 14)[0m
+App\Mcp\Support\McpArguments
+  [30;43mMethods:  58.33% ( 7/12)[0m   [30;43mLines:  77.14% ( 27/ 35)[0m
+App\Mcp\Support\McpProblem
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  75.00% (  9/ 12)[0m
+App\Mcp\Support\McpResult
+  [30;43mMethods:  77.77% ( 7/ 9)[0m   [30;43mLines:  89.47% ( 17/ 19)[0m
+App\Mcp\Support\Output
+  [37;41mMethods:  50.00% ( 2/ 4)[0m   [30;43mLines:  85.71% ( 18/ 21)[0m
+App\Mcp\Support\ReadTool
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Mcp\Support\ToolSchema
+  [37;41mMethods:  30.76% ( 4/13)[0m   [37;41mLines:  16.82% ( 18/107)[0m
+App\Mcp\Support\WerkbuchTool
+  [37;41mMethods:  25.00% ( 2/ 8)[0m   [30;43mLines:  73.91% ( 17/ 23)[0m
+App\Mcp\Support\WriteTool
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Mcp\Tools\AgentsTool
+  [37;41mMethods:  16.66% ( 1/ 6)[0m   [37;41mLines:   4.44% (  4/ 90)[0m
+App\Mcp\Tools\AttachmentsTool
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;42mLines:  95.23% ( 20/ 21)[0m
+App\Mcp\Tools\CommentsTool
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 19/ 19)[0m
+App\Mcp\Tools\ManageAgentsTool
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 96/ 96)[0m
+App\Mcp\Tools\ManageCommentsTool
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [30;42mLines:  94.11% ( 48/ 51)[0m
+App\Mcp\Tools\ManageWorkItemsTool
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;42mLines:  94.68% ( 89/ 94)[0m
+App\Mcp\Tools\WorkItemsTool
+  [37;41mMethods:  50.00% ( 3/ 6)[0m   [30;43mLines:  85.52% ( 65/ 76)[0m
+App\Models\AgentConfig
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 12/ 12)[0m
+App\Models\AgentProjectSettings
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Models\AgentRule
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\AgentRun
+  [30;42mMethods:  93.33% (14/15)[0m   [30;42mLines:  97.77% ( 44/ 45)[0m
+App\Models\AgentRunEvent
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\AgentThread
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Models\Attachment
+  [30;43mMethods:  60.00% ( 6/10)[0m   [37;41mLines:  35.29% (  6/ 17)[0m
+App\Models\Automation
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\Comment
+  [30;42mMethods: 100.00% ( 6/ 6)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Models\Event
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Models\EventConsumption
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\Favorite
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Models\GitHubApp
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Models\GitHubDelivery
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\GitHubInstallation
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Models\GitHubMerge
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\GitHubPullRequestComment
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\GitHubRepository
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Models\Invitation
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  87.50% (  7/  8)[0m
+App\Models\Label
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\Notification
+  [30;43mMethods:  83.33% (10/12)[0m   [30;43mLines:  72.50% ( 29/ 40)[0m
+App\Models\NotificationMail
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\NotificationPreference
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  83.33% (  5/  6)[0m
+App\Models\Organization
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  83.33% (  5/  6)[0m
+App\Models\Page
+  [30;43mMethods:  69.23% ( 9/13)[0m   [30;43mLines:  52.00% ( 13/ 25)[0m
+App\Models\PageVersion
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\Project
+  [30;43mMethods:  66.66% (10/15)[0m   [30;43mLines:  61.29% ( 19/ 31)[0m
+App\Models\ProjectMember
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Models\ProjectRepository
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Models\Property
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Models\PropertyOption
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Models\Resolution
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Models\Runner
+  [30;43mMethods:  85.71% (12/14)[0m   [30;43mLines:  80.00% ( 32/ 40)[0m
+App\Models\RunnerPairingCode
+  [30;43mMethods:  60.00% ( 3/ 5)[0m   [30;43mLines:  63.63% (  7/ 11)[0m
+App\Models\Template
+  [30;43mMethods:  62.50% ( 5/ 8)[0m   [37;41mLines:  48.00% ( 12/ 25)[0m
+App\Models\TemplateRun
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Models\TypeProperty
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Models\User
+  [30;43mMethods:  71.42% (10/14)[0m   [30;43mLines:  56.66% ( 17/ 30)[0m
+App\Models\View
+  [37;41mMethods:  50.00% ( 2/ 4)[0m   [30;43mLines:  71.42% (  5/  7)[0m
+App\Models\Webhook
+  [30;43mMethods:  66.66% ( 6/ 9)[0m   [30;43mLines:  85.00% ( 17/ 20)[0m
+App\Models\WebhookAttempt
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Models\WebhookDelivery
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Models\WorkItem
+  [30;43mMethods:  86.66% (26/30)[0m   [30;43mLines:  79.10% (106/134)[0m
+App\Models\WorkItemLink
+  [30;42mMethods: 100.00% ( 7/ 7)[0m   [30;42mLines: 100.00% ( 14/ 14)[0m
+App\Models\WorkItemLinkCheck
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\WorkItemRelation
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\WorkItemSubscriber
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  60.00% (  3/  5)[0m
+App\Models\WorkItemType
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Models\WorkItemValue
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  88.88% (  8/  9)[0m
+App\Models\Workflow
+  [30;42mMethods: 100.00% ( 9/ 9)[0m   [30;42mLines: 100.00% ( 20/ 20)[0m
+App\Models\WorkflowState
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Notifications\NotificationConsumer
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\OpenApi\Abilities
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\OpenApi\AccountSchemas
+  [30;42mMethods: 100.00% (17/17)[0m   [30;42mLines: 100.00% (167/167)[0m
+App\OpenApi\AgentSchemas
+  [30;42mMethods: 100.00% (14/14)[0m   [30;42mLines: 100.00% (170/170)[0m
+App\OpenApi\ApiListReturnType
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\OpenApi\ApiListSchema
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\OpenApi\Bodies
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 18/ 18)[0m
+App\OpenApi\CatalogSchemas
+  [30;42mMethods: 100.00% (31/31)[0m   [30;42mLines: 100.00% (282/282)[0m
+App\OpenApi\Components
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 37/ 37)[0m
+App\OpenApi\ContentDocs
+  [30;42mMethods: 100.00% (10/10)[0m   [30;42mLines: 100.00% ( 47/ 47)[0m
+App\OpenApi\ContentSchemas
+  [30;42mMethods: 100.00% ( 9/ 9)[0m   [30;42mLines: 100.00% (119/119)[0m
+App\OpenApi\GitHubSchemas
+  [30;42mMethods: 100.00% (10/10)[0m   [30;42mLines: 100.00% (109/109)[0m
+App\OpenApi\ItemQueryDocs
+  [30;42mMethods: 100.00% ( 9/ 9)[0m   [30;42mLines: 100.00% ( 97/ 97)[0m
+App\OpenApi\JsonSchema
+  [30;43mMethods:  66.66% ( 2/ 3)[0m   [30;43mLines:  66.66% (  2/  3)[0m
+App\OpenApi\ListFlags
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\OpenApi\ListParameters
+  [30;42mMethods: 100.00% ( 6/ 6)[0m   [30;42mLines: 100.00% ( 39/ 39)[0m
+App\OpenApi\OperationsSchemas
+  [30;42mMethods: 100.00% (28/28)[0m   [30;42mLines: 100.00% (362/362)[0m
+App\OpenApi\PathParameters
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\OpenApi\ProblemExceptionResponses
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\OpenApi\ProblemResponses
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 32/ 32)[0m
+App\OpenApi\ProjectDocs
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\OpenApi\RelationEntrySchema
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\OpenApi\Schemas
+  [30;42mMethods: 100.00% ( 8/ 8)[0m   [30;42mLines: 100.00% (180/180)[0m
+App\OpenApi\WorkItemSchemas
+  [30;42mMethods: 100.00% (23/23)[0m   [30;42mLines: 100.00% (291/291)[0m
+App\Pdf\Gotenberg
+  [37;41mMethods:  40.00% ( 2/ 5)[0m   [37;41mLines:   8.69% (  2/ 23)[0m
+App\Policies\AgentRunPolicy
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  85.71% (  6/  7)[0m
+App\Policies\AttachmentPolicy
+  [37;41mMethods:   0.00% ( 0/ 3)[0m   [37;41mLines:  50.00% (  7/ 14)[0m
+App\Policies\CommentPolicy
+  [37;41mMethods:  16.66% ( 1/ 6)[0m   [37;41mLines:  41.17% (  7/ 17)[0m
+App\Policies\OrganizationPolicy
+  [30;43mMethods:  55.55% ( 5/ 9)[0m   [30;43mLines:  55.55% ( 15/ 27)[0m
+App\Policies\PagePolicy
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [37;41mLines:  42.85% (  3/  7)[0m
+App\Policies\ProjectPolicy
+  [37;41mMethods:  28.57% ( 4/14)[0m   [37;41mLines:  37.50% (  6/ 16)[0m
+App\Policies\TemplatePolicy
+  [37;41mMethods:  20.00% ( 1/ 5)[0m   [37;41mLines:  42.85% (  3/  7)[0m
+App\Policies\UserPolicy
+  [37;41mMethods:   7.69% ( 1/13)[0m   [37;41mLines:  20.00% (  3/ 15)[0m
+App\Policies\WorkItemPolicy
+  [30;43mMethods:  66.66% ( 4/ 6)[0m   [30;43mLines:  80.00% (  8/ 10)[0m
+App\Providers\ApiServiceProvider
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 37/ 37)[0m
+App\Providers\AppServiceProvider
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  80.55% ( 58/ 72)[0m
+App\Providers\FortifyServiceProvider
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  86.11% ( 31/ 36)[0m
+App\Providers\RouteBindingServiceProvider
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 16/ 16)[0m
+App\RichText\Document
+  [37;41mMethods:  48.71% (19/39)[0m   [30;43mLines:  69.43% (184/265)[0m
+App\RichText\Markdown
+  [37;41mMethods:  16.66% ( 3/18)[0m   [30;43mLines:  64.11% (134/209)[0m
+App\RichText\MarkdownAtom
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\RichText\MarkdownContext
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\RichText\MentionsAndReferences
+  [30;43mMethods:  61.11% (11/18)[0m   [30;43mLines:  75.47% ( 80/106)[0m
+App\RichText\Nodes\AttachmentFile
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [37;41mLines:   7.69% (  1/ 13)[0m
+App\RichText\Nodes\AttachmentImage
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [37;41mLines:   7.69% (  1/ 13)[0m
+App\RichText\Nodes\Attribute
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\RichText\Nodes\Mention
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\RichText\Nodes\Reference
+  [37;41mMethods:  50.00% ( 2/ 4)[0m   [30;43mLines:  84.61% ( 11/ 13)[0m
+App\RichText\RichTextInput
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [30;43mLines:  75.00% ( 21/ 28)[0m
+App\RichText\RichTextNames
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\RichText\TableLayout
+  [37;41mMethods:   6.66% ( 1/15)[0m   [37;41mLines:  13.88% ( 10/ 72)[0m
+App\Support\Actor
+  [30;43mMethods:  66.66% ( 8/12)[0m   [30;43mLines:  81.08% ( 30/ 37)[0m
+App\Support\AgentFlow
+  [30;42mMethods: 100.00% (19/19)[0m   [30;42mLines: 100.00% ( 71/ 71)[0m
+App\Support\AgentPullRequests
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Support\AgentRules
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 13/ 13)[0m
+App\Support\AttachmentContent
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  87.50% (  7/  8)[0m
+App\Support\AttachmentFiles
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Support\AttachmentLinks
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [37;41mLines:  29.41% (  5/ 17)[0m
+App\Support\Automations
+  [37;41mMethods:   0.00% ( 0/ 3)[0m   [37;41mLines:  30.00% (  3/ 10)[0m
+App\Support\BotIds
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;42mLines:  90.00% (  9/ 10)[0m
+App\Support\CatalogInput
+  [30;43mMethods:  80.00% ( 8/10)[0m   [30;42mLines:  95.12% ( 39/ 41)[0m
+App\Support\CatalogLock
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Support\ClientKeys
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Support\CommentInput
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  75.00% (  3/  4)[0m
+App\Support\Ids
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Support\ImageInput
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [37;41mLines:  12.50% (  2/ 16)[0m
+App\Support\Includes
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  61.53% (  8/ 13)[0m
+App\Support\ItemAgentState
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 36/ 36)[0m
+App\Support\ItemInput
+  [37;41mMethods:   7.14% ( 1/14)[0m   [30;43mLines:  69.94% (128/183)[0m
+App\Support\ItemLock
+  [30;42mMethods: 100.00% ( 7/ 7)[0m   [30;42mLines: 100.00% ( 28/ 28)[0m
+App\Support\ItemReferences
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  70.00% (  7/ 10)[0m
+App\Support\ItemValues
+  [37;41mMethods:  28.57% ( 4/14)[0m   [30;43mLines:  53.62% ( 74/138)[0m
+App\Support\ListFilter
+  [30;43mMethods:  83.33% ( 5/ 6)[0m   [30;43mLines:  88.88% (  8/  9)[0m
+App\Support\ListQuery
+  [37;41mMethods:  28.57% ( 2/ 7)[0m   [30;43mLines:  77.17% ( 71/ 92)[0m
+App\Support\ListResult
+  [37;41mMethods:  50.00% ( 1/ 2)[0m   [30;43mLines:  77.77% (  7/  9)[0m
+App\Support\ListSpec
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Support\LiveAddress
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [30;43mLines:  78.57% ( 11/ 14)[0m
+App\Support\MailSetup
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Support\Mentions
+  [37;41mMethods:  50.00% ( 2/ 4)[0m   [30;43mLines:  76.92% ( 20/ 26)[0m
+App\Support\NotificationFacts
+  [37;41mMethods:  36.36% ( 4/11)[0m   [30;43mLines:  60.00% ( 69/115)[0m
+App\Support\OwnMerges
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 15/ 15)[0m
+App\Support\PageArgs
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  6/  6)[0m
+App\Support\PageInput
+  [37;41mMethods:   0.00% ( 0/ 8)[0m   [37;41mLines:  30.95% ( 13/ 42)[0m
+App\Support\PageLock
+  [37;41mMethods:  25.00% ( 1/ 4)[0m   [37;41mLines:  36.36% (  4/ 11)[0m
+App\Support\PageRanks
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  10.00% (  2/ 20)[0m
+App\Support\ProjectAgentBots
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 27/ 27)[0m
+App\Support\ProjectLock
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Support\ProjectMembership
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  20.00% (  1/  5)[0m
+App\Support\ReadCommitted
+  [37;41mMethods:   0.00% ( 0/ 2)[0m   [37;41mLines:  13.04% (  3/ 23)[0m
+App\Support\ReaderNames
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  82.14% ( 23/ 28)[0m
+App\Support\References
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Support\RelationSnapshot
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  83.33% (  5/  6)[0m
+App\Support\RichTextLookups
+  [30;43mMethods:  71.42% (10/14)[0m   [30;43mLines:  81.42% ( 57/ 70)[0m
+App\Support\RichTextRules
+  [37;41mMethods:  33.33% ( 2/ 6)[0m   [30;43mLines:  72.34% ( 34/ 47)[0m
+App\Support\RunAttempts
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Support\RunModels
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 24/ 24)[0m
+App\Support\RunPrompts
+  [30;42mMethods: 100.00% (10/10)[0m   [30;42mLines: 100.00% ( 87/ 87)[0m
+App\Support\RunQueue
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 37/ 37)[0m
+App\Support\RunTokens
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Support\RunnerInput
+  [30;43mMethods:  60.00% ( 3/ 5)[0m   [30;43mLines:  75.00% ( 18/ 24)[0m
+App\Support\RunnerProtocol
+  [30;43mMethods:  71.42% ( 5/ 7)[0m   [30;43mLines:  88.60% ( 70/ 79)[0m
+App\Support\Secrets
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Support\SignedCursor
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  92.30% ( 12/ 13)[0m
+App\Support\StateSnapshot
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  2/  2)[0m
+App\Support\TemplateInput
+  [37;41mMethods:   8.33% ( 1/12)[0m   [37;41mLines:   0.62% (  1/159)[0m
+App\Support\TemplateRunError
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  21.73% (  5/ 23)[0m
+App\Support\TemplateSchedule
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  63.63% ( 14/ 22)[0m
+App\Support\TokenOwner
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;43mLines:  75.00% (  3/  4)[0m
+App\Support\TrustedRequests
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [30;43mLines:  53.84% (  7/ 13)[0m
+App\Support\TypeInput
+  [37;41mMethods:  40.00% ( 2/ 5)[0m   [30;43mLines:  83.33% ( 50/ 60)[0m
+App\Support\WorkflowInput
+  [37;41mMethods:  33.33% ( 3/ 9)[0m   [30;43mLines:  75.00% (135/180)[0m
+App\Webhooks\DnsResolver
+  [37;41mMethods:  33.33% ( 1/ 3)[0m   [37;41mLines:  16.66% (  2/ 12)[0m

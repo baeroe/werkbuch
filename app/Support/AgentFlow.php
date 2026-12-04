@@ -124,16 +124,13 @@ final class AgentFlow
         return [$runs, AgentThread::query()->lockForUpdate()->findOrFail($thread->id)];
     }
 
-    /** The kinds of runs that change code: while one of them waits or runs, CI and review of the strand decide nothing. */
-    public const CODE = [RunType::Task, RunType::Correction, RunType::Conflict];
-
     /**
      * Whether a run of a strand that changes code has not ended (A593): a push of it in between is no state to judge,
      * the end of the run looks at the head again (HandleRunResult).
      */
     public static function coding(AgentThread $thread): bool
     {
-        return AgentRun::query()->where('thread_id', $thread->id)->whereIn('type', array_map(fn (RunType $type) => $type->value, self::CODE))
+        return AgentRun::query()->where('thread_id', $thread->id)->coding()
             ->whereIn('status', [RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value, RunStatus::Canceling->value])->exists();
     }
 

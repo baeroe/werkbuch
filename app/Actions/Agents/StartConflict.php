@@ -37,13 +37,13 @@ final class StartConflict
             $runs = AgentFlow::openRuns($thread);
             $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
 
-            if ($locked->status !== AgentThread::OPEN || $runs->contains(fn (AgentRun $run) => $run->type === RunType::Conflict)
-                || AgentRun::query()->where('thread_id', $locked->id)->where('type', RunType::Conflict->value)->where('head_sha', $headSha)->whereNot('status', RunStatus::Canceled->value)->exists()) {
+            if ($locked->status !== AgentThread::OPEN || $runs->contains(fn (AgentRun $run) => $run->wokeBy('pull_request', 'conflict'))
+                || AgentRun::query()->where('thread_id', $locked->id)->wokeBy('pull_request', 'conflict')->where('head_sha', $headSha)->whereNot('status', RunStatus::Canceled->value)->exists()) {
                 return null;
             }
 
             $settings = AgentProjectSettings::of($locked->project_id);
-            if (! Brakes::allows(RunType::Conflict, $locked->corrections, $locked->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
+            if (! Brakes::allows('conflict', $locked->corrections, $locked->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
                 PauseThread::run($actor, $locked, 'brake', (string) __('agents.findings.conflict', [], AgentFlow::locale()));
 
                 return null;
@@ -54,7 +54,7 @@ final class StartConflict
             }
 
             try {
-                $run = EnqueueRun::run($actor, User::query()->findOrFail($locked->bot_id), $item->project, $item, RunType::Conflict->value, $locked, ['head_sha' => $headSha],
+                $run = EnqueueRun::run($actor, User::query()->findOrFail($locked->bot_id), $item->project, $item, RunType::Work->value, $locked, ['head_sha' => $headSha],
                     [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => $locked->pr_number, 'head_sha' => $headSha]]);
             } catch (Problem) {
                 return null;

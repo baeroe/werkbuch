@@ -6,7 +6,6 @@ use App\Actions\Agents\ResumeThread;
 use App\Actions\Comments\AddComment;
 use App\Actions\GitHub\DisconnectGitHub;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Models\AgentConfig;
@@ -59,7 +58,7 @@ $refusal = function (): array {
 
 it('resumes the strand with a correction of what people wrote since its last run', function () use ($strand) {
     $thread = $strand(['corrections' => 1]);
-    AgentWorld::run($this->kira, $this->item, RunType::Task, ['thread_id' => $thread->id, 'status' => RunStatus::Canceled, 'finished_at' => now()->subHour()]);
+    AgentWorld::run($this->kira, $this->item, 'task', ['thread_id' => $thread->id, 'status' => RunStatus::Canceled, 'finished_at' => now()->subHour()]);
     AddComment::run(actor($this->mara), $this->item, ['body' => 'The form needs a second field.']);
 
     $resumed = ResumeThread::run(actor($this->mara), $this->item);
@@ -67,7 +66,7 @@ it('resumes the strand with a correction of what people wrote since its last run
     $thread->refresh();
     expect($resumed['braked'])->toBeFalse()
         ->and($resumed['run'])->toBeInstanceOf(AgentRun::class)
-        ->and($resumed['run']->type)->toBe(RunType::Correction)
+        ->and($resumed['run']->step())->toBe('correction')
         ->and($resumed['run']->thread_id)->toBe($thread->id)
         ->and($resumed['run']->context['source'])->toBe('comments')
         ->and($resumed['run']->context['findings'])->toContain('GitHub is connected again')->toContain('Mara: The form needs a second field.')
@@ -170,7 +169,7 @@ it('answers the queued run over REST, and 409 as a problem', function () use ($s
 
     $this->actingAs($this->mara)->postJson("/api/v1/work-items/{$this->item->key}/agent/resume")->assertOk()
         ->assertJsonPath('data.braked', false)
-        ->assertJsonPath('data.run.type', 'correction')
+        ->assertJsonPath('data.run.type', 'work')
         ->assertJsonPath('data.run.work_item_id', $this->item->id);
 
     $this->postJson("/api/v1/work-items/{$this->item->key}/agent/resume")->assertConflict()

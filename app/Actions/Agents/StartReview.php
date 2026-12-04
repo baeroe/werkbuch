@@ -35,7 +35,7 @@ final class StartReview
         return DB::transaction(function () use ($actor, $project, $pr, $thread, $item): ?AgentRun {
             $reviewer = self::reviewer($project, $thread);
             // a conflict goes before CI and review (spec 7.1): its push brings a new head commit
-            if ($reviewer === null || ($thread !== null && AgentFlow::openRuns($thread, RunType::Conflict)->isNotEmpty())) {
+            if ($reviewer === null || ($thread !== null && AgentFlow::openRuns($thread)->contains(fn (AgentRun $run) => $run->wokeBy('pull_request', 'conflict')))) {
                 return null;
             }
 

@@ -17,11 +17,8 @@ export const systemOf = (runner: Pick<Runner, 'os' | 'arch'>): string =>
   `${SYSTEMS[runner.os]}, ${runner.os === 'linux' && runner.arch === 'amd64' ? 'x86-64 (amd64)' : ARCHS[runner.arch]}`;
 
 const TYPE_KEYS: Record<RunType, TranslationKey> = {
-  task: 'settings.runners.run.type.task',
-  correction: 'settings.runners.run.type.correction',
-  conflict: 'settings.runners.run.type.conflict',
+  work: 'settings.runners.run.type.work',
   review: 'settings.runners.run.type.review',
-  comment: 'settings.runners.run.type.comment',
 };
 
 const STATUS_KEYS: Record<RunStatus, TranslationKey> = {

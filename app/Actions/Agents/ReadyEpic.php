@@ -2,7 +2,6 @@
 
 namespace App\Actions\Agents;
 
-use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\MarkPullRequestReady;
@@ -108,12 +107,12 @@ final class ReadyEpic
                 && ! AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::OPEN)->exists();
         }
 
-        $did = AgentRun::query()->where('thread_id', $thread->id)->where('type', RunType::Task->value)->where('status', 'succeeded')->pluck('work_item_id')->all();
+        $did = AgentRun::query()->where('thread_id', $thread->id)->wokeBy('assigned')->where('status', 'succeeded')->pluck('work_item_id')->all();
 
         // a child whose last run said `Outcome: blocked` waits for a person (WEBU-50) and keeps the epic from being ready,
         // with or without the step blocked at the workflow; closed by a person, it no longer waits
         $last = [];
-        foreach (AgentRun::query()->where('thread_id', $thread->id)->whereIn('type', [RunType::Task->value, RunType::Correction->value])->where('status', 'succeeded')->orderBy('id')->get(['work_item_id', 'result']) as $run) {
+        foreach (AgentRun::query()->where('thread_id', $thread->id)->coding()->whereNot(fn ($query) => $query->wokeBy('pull_request', 'conflict'))->where('status', 'succeeded')->orderBy('id')->get(['work_item_id', 'result']) as $run) {
             $last[$run->work_item_id] = ($run->result['outcome'] ?? null) === 'blocked';
         }
         $waiting = array_keys(array_filter($last));

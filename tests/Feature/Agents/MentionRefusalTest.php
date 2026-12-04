@@ -50,7 +50,7 @@ it('answers a mention in a project whose workflow has no step of the agents', fu
     $ask($this, $kira);
 
     $run = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect($run['type'])->toBe('comment')->and($run['prompt'])->toContain('where is the footer built?');
+    expect(AgentRun::query()->findOrFail($run['id'])->step())->toBe('comment')->and($run['prompt'])->toContain('where is the footer built?');
     $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => $run['attempt'], 'status' => 'succeeded', 'text' => 'In the shell.'], AgentWorld::headers($this->token))->assertOk();
 
     expect(Comment::query()->where('author_id', $kira->id)->sole()->body_text)->toBe('In the shell.')

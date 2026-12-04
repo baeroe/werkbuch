@@ -264,7 +264,7 @@ describe('BotAgent', () => {
 
   it('marks a CLI no runner of the pool has, and keeps the models of the new CLI with a note on what went', async () => {
     const user = userEvent.setup();
-    renderAgent({ configs: { u_kira: config('u_kira', { runner_ids: ['r_studio'], model: 'opus', models: { review: 'haiku', task: 'opus' } }) } });
+    renderAgent({ configs: { u_kira: config('u_kira', { runner_ids: ['r_studio'], model: 'opus', models: { review: 'haiku', work: 'opus' } }) } });
 
     const codex = await screen.findByRole('button', { name: 'Codex' });
     await user.click(codex);
@@ -411,17 +411,17 @@ describe('BotAgent', () => {
 
     const review = await screen.findByRole('combobox', { name: /^Review/ });
     expect(review.textContent).toContain('haiku');
-    expect(screen.getByRole('combobox', { name: /^Umsetzen/ }).textContent).toContain('Wie Standard (sonnet)');
+    expect(screen.getByRole('combobox', { name: /^Arbeit/ }).textContent).toContain('Wie Standard (sonnet)');
     expect(screen.getByText('„Wie Standard“ nimmt das Standard-Modell.')).toBeTruthy();
 
-    await user.click(screen.getByRole('combobox', { name: /^Umsetzen/ }));
+    await user.click(screen.getByRole('combobox', { name: /^Arbeit/ }));
     await user.click(await screen.findByRole('option', { name: 'opus' }));
     await user.click(review);
     await user.click(await screen.findByRole('option', { name: 'Wie Standard (sonnet)' }));
     await user.click(save());
 
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toMatchObject({ models: { task: 'opus' } });
+    expect(puts()[0]!.body).toMatchObject({ models: { work: 'opus' } });
   });
 
   it('chooses the effort of Claude Code, the default and per kind, and leaves none for Codex (WEBU-66)', async () => {
@@ -431,15 +431,15 @@ describe('BotAgent', () => {
     const effort = await screen.findByRole('combobox', { name: /^Standard-Effort/ });
     expect(effort.textContent).toContain('high');
     expect(screen.getByRole('combobox', { name: /^Effort für Review/ }).textContent).toContain('low');
-    expect(screen.getByRole('combobox', { name: /^Effort für Umsetzen/ }).textContent).toContain('Wie Standard (high)');
+    expect(screen.getByRole('combobox', { name: /^Effort für Arbeit/ }).textContent).toContain('Wie Standard (high)');
 
-    await user.click(screen.getByRole('combobox', { name: /^Effort für Umsetzen/ }));
+    await user.click(screen.getByRole('combobox', { name: /^Effort für Arbeit/ }));
     await user.click(await screen.findByRole('option', { name: 'max' }));
     await user.click(effort);
     await user.click(await screen.findByRole('option', { name: 'Standard der CLI' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toMatchObject({ effort: null, efforts: { review: 'low', task: 'max' } });
+    expect(puts()[0]!.body).toMatchObject({ effort: null, efforts: { review: 'low', work: 'max' } });
 
     // Codex takes no effort: the fields go and none is sent
     await user.click(screen.getByRole('button', { name: 'Codex' }));
@@ -478,9 +478,9 @@ describe('BotAgent', () => {
   it('keeps the models per kind in their order, so a model chosen and chosen back is no change', async () => {
     const user = userEvent.setup();
     // the server answers them sorted by name
-    renderAgent({ configs: { u_kira: config('u_kira', { models: { review: 'haiku', task: 'opus' } }) } });
+    renderAgent({ configs: { u_kira: config('u_kira', { models: { review: 'haiku', work: 'opus' } }) } });
 
-    const task = await screen.findByRole('combobox', { name: /^Umsetzen/ });
+    const task = await screen.findByRole('combobox', { name: /^Arbeit/ });
     await user.click(task);
     await user.click(await screen.findByRole('option', { name: 'sonnet' }));
     expect(screen.getByText('Nicht gespeicherte Änderungen')).toBeTruthy();
@@ -488,11 +488,11 @@ describe('BotAgent', () => {
     await user.click(await screen.findByRole('option', { name: 'opus' }));
     expect(screen.queryByText('Nicht gespeicherte Änderungen')).toBeNull();
 
-    await user.click(screen.getByRole('combobox', { name: /^Antwort/ }));
-    await user.click(await screen.findByRole('option', { name: 'haiku' }));
+    await user.click(screen.getByRole('combobox', { name: /^Review/ }));
+    await user.click(await screen.findByRole('option', { name: 'sonnet' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(Object.keys((puts()[0]!.body as AgentConfig).models)).toEqual(['task', 'review', 'comment']);
+    expect(Object.keys((puts()[0]!.body as AgentConfig).models)).toEqual(['work', 'review']);
   });
 
   it('says that an org admin bot reviews in every project, and its role as a member does not hold it back', async () => {

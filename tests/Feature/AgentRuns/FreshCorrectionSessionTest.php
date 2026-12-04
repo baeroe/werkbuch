@@ -28,7 +28,14 @@ beforeEach(function () {
         'bot_id' => $this->agent->id, 'work_item_id' => $this->item->id, 'project_id' => $this->project->id, 'runner_id' => $this->runner->id,
         'session_id' => 'sess-1', 'branch' => 'agent/x', 'base_branch' => 'main', 'repository_github_id' => 42,
     ]);
-    $this->enqueue = fn (string $type) => EnqueueRun::run(Actor::system(User::defaultBot(), 'test'), $this->agent, $this->project, $this->item, $type, $this->thread, $type === 'correction' ? ['findings' => 'No test.'] : ['question' => 'Why?']);
+    // work for a review of its PR, a conflict or a comment (WEBU-116: told apart by the cause)
+    $this->enqueue = fn (string $step) => EnqueueRun::run(Actor::system(User::defaultBot(), 'test'), $this->agent, $this->project, $this->item, 'work', $this->thread,
+        $step === 'correction' ? ['findings' => 'No test.'] : ['question' => 'Why?'],
+        [match ($step) {
+            'correction' => ['kind' => 'pull_request', 'reason' => 'review'],
+            'conflict' => ['kind' => 'pull_request', 'reason' => 'conflict'],
+            default => ['kind' => 'comment', 'comment_ids' => []],
+        }], $step === 'comment');
 });
 
 it('resumes the session of the strand in a correction while the setting is off', function () use ($claim, $hint) {

@@ -992,7 +992,7 @@ export function createE2eRunnerRow(name: string, { online = true, runs = [] }: {
       "  $item = App\\Models\\WorkItem::query()->findOrFail($run['itemId']);",
       "  $running = $run['status'] === 'running';",
       '  App\\Models\\AgentRun::query()->create([',
-      "    'type' => 'task', 'status' => $run['status'], 'waiting_reason' => $running ? null : 'runner_offline', 'bot_id' => $kira, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'default',",
+      "    'type' => 'work', 'causes' => [['kind' => 'assigned']], 'status' => $run['status'], 'waiting_reason' => $running ? null : 'runner_offline', 'bot_id' => $kira, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'default',",
       "    'runner_id' => $runner->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'context' => [], 'attempt' => 1,",
       "    'started_at' => $running ? now() : null, 'lease_expires_at' => $running ? now()->addHour() : null,",
       '  ]);',

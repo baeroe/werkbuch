@@ -27,11 +27,11 @@ beforeEach(function () {
 });
 
 /** The prompt of a run of Kira of this kind at the item. */
-$prompt = fn (?WorkItem $item, RunType $type = RunType::Task, array $more = []) => RunPrompts::for(AgentRun::factory()->type($type)->create([
+$prompt = fn (?WorkItem $item, string $type = 'task', array $more = []) => RunPrompts::for(AgentRun::factory()->step($type)->create([
     'bot_id' => test()->kira->id, 'project_id' => test()->project->id, 'work_item_id' => $item?->id, ...$more,
 ]))['prompt'];
 
-it('names the calls that read the item, its comments and its pictures to every kind of run at an item', function (RunType $type, array $more) use ($prompt) {
+it('names the calls that read the item, its comments and its pictures to every kind of run at an item', function (string $type, array $more) use ($prompt) {
     $item = WorkItem::factory()->for($this->project)->create(['description' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Secret plan']]]]]]);
     $key = $item->key;
 
@@ -45,11 +45,11 @@ it('names the calls that read the item, its comments and its pictures to every k
         // the text of the item stays out: the agent reads it
         ->not->toContain('Secret plan');
 })->with([
-    'task' => [RunType::Task, []],
-    'correction' => [RunType::Correction, ['context' => ['findings' => 'No test.']]],
-    'conflict' => [RunType::Conflict, []],
-    'review' => [RunType::Review, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]],
-    'comment' => [RunType::Comment, ['context' => ['author' => 'Mara', 'question' => 'Why?']]],
+    'task' => ['task', []],
+    'correction' => ['correction', ['context' => ['findings' => 'No test.']]],
+    'conflict' => ['conflict', []],
+    'review' => ['review', ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]],
+    'comment' => ['comment', ['context' => ['author' => 'Mara', 'question' => 'Why?']]],
 ]);
 
 it('names the epic of a child to read as well', function () use ($prompt) {
@@ -60,14 +60,14 @@ it('names the epic of a child to read as well', function () use ($prompt) {
 });
 
 it('names no calls for a run without an item', function () use ($prompt) {
-    expect($prompt(null, RunType::Review, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->not->toContain('Before any work');
+    expect($prompt(null, 'review', ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->not->toContain('Before any work');
 });
 
-it('tells every kind to read the item first and to stop when reading fails twice', function (RunType $type) {
+it('tells every kind to read the item first and to stop when reading fails twice', function (string $type) {
     expect(Contract::for($type))
         ->toContain('read the item and its comments through `werkbuch-run` and look at its pictures before any other work')
         ->toContain('If reading fails a second time, change nothing: answer only with what failed, the call and the answer you got. Never guess the item from its title and the code.');
-})->with(RunType::cases());
+})->with(['task', 'correction', 'conflict', 'review', 'comment']);
 
 it('names calls the tools of werkbuch-run answer with the token of the run', function () {
     Storage::fake('local');
@@ -75,7 +75,7 @@ it('names calls the tools of werkbuch-run answer with the token of the run', fun
     $item = WorkItem::factory()->for($this->project)->childOf($epic)->create();
     Comment::factory()->count(2)->for($item, 'workItem')->create();
     $picture = Attachment::factory()->forItem($item)->stored('notes', 'text/plain', 'notes.txt')->create();
-    $run = AgentRun::factory()->type(RunType::Task)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id]);
+    $run = AgentRun::factory()->step('task')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id]);
     preg_match_all('/`(\{"action"[^`]+\})`/', RunPrompts::for($run)['prompt'], $calls);
     $tools = ['work-items', 'work-items', 'comments', 'comments', 'attachments'];
     $mcp = McpClient::for($this, AgentWorld::token($run));
@@ -98,13 +98,13 @@ it('leaves reading the item to the job in every standard of the rules', function
     // one way to read the item: the calls of the job, never calls of their own (A770; `get` has no `lean`)
     expect($rules)->toMatch($locale === Locale::De ? '/„Vor jeder Arbeit“/u' : '/“Before any work”/u')
         ->and($rules)->not->toContain('lean')->not->toContain('werkbuch-run')->not->toContain('action `get`');
-    expect($prompt(WorkItem::factory()->for($this->project)->create(), $type, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->toContain('Before any work, read the item');
+    expect($prompt(WorkItem::factory()->for($this->project)->create(), $type === RunType::Review ? 'review' : 'task', ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->toContain('Before any work, read the item');
 })->with(RunType::cases())->with(Locale::cases());
 
-it('words contract, rules and job in the language of the organization with the calls unchanged', function (RunType $type) use ($prompt) {
+it('words contract, rules and job in the language of the organization with the calls unchanged', function (string $type) use ($prompt) {
     $item = WorkItem::factory()->for($this->project)->create();
     $en = $prompt($item, $type, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]);
-    $full = fn () => RunPrompts::for(AgentRun::factory()->type($type)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'pr_number' => 3, 'head_sha' => str_repeat('a', 40)]));
+    $full = fn () => RunPrompts::for(AgentRun::factory()->step($type)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'pr_number' => 3, 'head_sha' => str_repeat('a', 40)]));
     Organization::current()->update(['locale' => 'de']);
     $de = $full();
 
@@ -113,4 +113,4 @@ it('words contract, rules and job in the language of the organization with the c
     preg_match_all('/`(\{"action"[^`]+\})`/', $en, $a);
     preg_match_all('/`(\{"action"[^`]+\})`/', $de['prompt'], $b);
     expect($b[1])->toBe($a[1]);
-})->with(RunType::cases());
+})->with(['task', 'correction', 'conflict', 'review', 'comment']);

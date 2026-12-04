@@ -6,7 +6,6 @@ use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\Agents\StartTask;
 use App\Domain\Agents\Protocol;
-use App\Domain\Agents\RunType;
 use App\Models\AgentConfig;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -55,15 +54,15 @@ final class AgentWorld
     }
 
     /**
-     * A queued run of the agent at a new item of the project (or the item given).
+     * A queued run of the agent for the step (`AgentRunFactory::step()`) at a new item of the project (or the item given).
      *
      * @param  array<string, mixed>  $attributes
      */
-    public static function run(User $agent, Project|WorkItem $at, RunType $type = RunType::Task, array $attributes = []): AgentRun
+    public static function run(User $agent, Project|WorkItem $at, string $step = 'task', array $attributes = []): AgentRun
     {
         $item = $at instanceof WorkItem ? $at : WorkItem::factory()->create(['project_id' => $at->id]);
 
-        return AgentRun::factory()->type($type)->create(['bot_id' => $agent->id, 'work_item_id' => $item->id, 'project_id' => $item->project_id, ...$attributes]);
+        return AgentRun::factory()->step($step)->create(['bot_id' => $agent->id, 'work_item_id' => $item->id, 'project_id' => $item->project_id, ...$attributes]);
     }
 
     /**

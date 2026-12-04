@@ -64,7 +64,7 @@ final class StartCorrection
                 return null;
             }
 
-            $waiting = $runs->first(fn (AgentRun $run) => $run->type === RunType::Correction && $run->status->pending());
+            $waiting = $runs->first(fn (AgentRun $run) => $run->wokeBy('pull_request', ...self::SOURCES) && $run->status->pending());
             if ($waiting !== null) {
                 $waiting->forceFill(['context' => [...$waiting->context, 'findings' => $waiting->context['findings']."\n\n".$findings],
                     'causes' => [...$waiting->causes, self::cause($locked, $source, $headSha)]])->save();
@@ -74,7 +74,7 @@ final class StartCorrection
 
             // CI and review of a strand whose run is at work judge a push in between (A593): the findings wait at the
             // strand, the end of the run takes them when it pushed nothing and drops them when it pushed (A607)
-            if (in_array($source, ['ci', 'review'], true) && $runs->contains(fn (AgentRun $run) => in_array($run->type, AgentFlow::CODE, true))) {
+            if (in_array($source, ['ci', 'review'], true) && $runs->contains(fn (AgentRun $run) => $run->codes())) {
                 $pending = $locked->pending_findings;
                 $pending = $pending !== null && $pending['head'] === $headSha ? $pending : null;
                 if ($headSha !== null && ($pending === null || ! str_contains($pending['text'], $findings))) {
@@ -84,13 +84,13 @@ final class StartCorrection
                 return null;
             }
 
-            if ($headSha !== null && AgentRun::query()->where('thread_id', $locked->id)->where('type', RunType::Correction->value)->where('head_sha', $headSha)
+            if ($headSha !== null && AgentRun::query()->where('thread_id', $locked->id)->wokeBy('pull_request', ...self::SOURCES)->where('head_sha', $headSha)
                 ->whereNot('status', RunStatus::Canceled->value)->exists()) {
                 return null;
             }
 
             $settings = AgentProjectSettings::of($locked->project_id);
-            if (! Brakes::allows(RunType::Correction, $locked->corrections, $locked->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
+            if (! Brakes::allows($source, $locked->corrections, $locked->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
                 PauseThread::run($actor, $locked, 'brake', $findings);
 
                 return null;
@@ -98,7 +98,7 @@ final class StartCorrection
 
             $bot = User::query()->findOrFail($locked->bot_id);
             try {
-                $run = EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Correction->value, $locked, ['head_sha' => $headSha, 'source' => $source, 'findings' => $findings],
+                $run = EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Work->value, $locked, ['head_sha' => $headSha, 'source' => $source, 'findings' => $findings],
                     [self::cause($locked, $source, $headSha)]);
             } catch (Problem) {
                 return null;

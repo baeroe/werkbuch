@@ -72,9 +72,9 @@ it('reads and sets the agent configuration of a bot as a whole', function () {
     $this->getJson("/api/v1/bots/{$this->admin->id}/agent")->assertNotFound();
     $this->putJson("/api/v1/bots/{$this->admin->id}/agent", [])->assertNotFound();
 
-    $body = ['enabled' => true, 'runner_ids' => [strtoupper($runner->id)], 'cli' => 'claude', 'model' => 'opus', 'models' => ['review' => 'haiku', 'comment' => 'haiku']];
+    $body = ['enabled' => true, 'runner_ids' => [strtoupper($runner->id)], 'cli' => 'claude', 'model' => 'opus', 'models' => ['review' => 'haiku', 'work' => 'haiku']];
     $saved = $this->putJson("/api/v1/bots/{$bot->id}/agent", $body)->assertOk()->json('data');
-    expect($saved)->toMatchArray(['enabled' => true, 'runner_ids' => [$runner->id], 'model' => 'opus', 'models' => ['comment' => 'haiku', 'review' => 'haiku']])
+    expect($saved)->toMatchArray(['enabled' => true, 'runner_ids' => [$runner->id], 'model' => 'opus', 'models' => ['work' => 'haiku', 'review' => 'haiku']])
         ->and(eventsOf(EventType::AgentConfigUpdated)->sole()->changes['enabled'])->toBe(['old' => false, 'new' => true]);
 
     // the answer sent back changes nothing
@@ -100,18 +100,18 @@ it('switches only a bot on that can be an agent', function () {
 });
 
 it('queues runs only of agents that are on and of their own project', function () {
-    $agent = AgentWorld::agent([$this->project], ['models' => ['correction' => 'opus']]);
+    $agent = AgentWorld::agent([$this->project], ['models' => ['work' => 'opus']]);
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $system = Actor::system(User::defaultBot(), 'test');
 
-    expect(EnqueueRun::run($system, $agent, $this->project, $item, 'correction', null)->only(['model', 'model_source']))->toBe(['model' => 'opus', 'model_source' => 'bot'])
+    expect(EnqueueRun::run($system, $agent, $this->project, $item, 'work', null)->only(['model', 'model_source']))->toBe(['model' => 'opus', 'model_source' => 'bot'])
         ->and(fn () => EnqueueRun::run($system, $agent, $this->project, $item, 'deploy', null))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => EnqueueRun::run($system, $agent, Project::factory()->create(), $item, 'task', null))->toThrow(InvalidArgumentException::class);
+        ->and(fn () => EnqueueRun::run($system, $agent, Project::factory()->create(), $item, 'work', null))->toThrow(InvalidArgumentException::class);
 
     AgentConfig::query()->where('bot_id', $agent->id)->update(['enabled' => false]);
-    expect(fn () => EnqueueRun::run($system, $agent, $this->project, $item, 'task', null))->toThrow(Problem::class);
+    expect(fn () => EnqueueRun::run($system, $agent, $this->project, $item, 'work', null))->toThrow(Problem::class);
     $bare = User::factory()->bot($this->admin)->create();
-    expect(fn () => EnqueueRun::run($system, $bare, $this->project, $item, 'task', null))->toThrow(Problem::class);
+    expect(fn () => EnqueueRun::run($system, $bare, $this->project, $item, 'work', null))->toThrow(Problem::class);
 });
 
 it('starts a run again that ended without success and refuses one that did not', function () {
@@ -123,7 +123,7 @@ it('starts a run again that ended without success and refuses one that did not',
     $again = $this->postJson("/api/v1/runs/{$failed->id}/retry")->assertCreated()->json('data');
     // no runner has the CLI yet: it waits
     // it keeps the causes and the lightness of the run before, the retry of an earlier run gives way to this one
-    expect($again)->toMatchArray(['type' => 'task', 'status' => 'waiting', 'head_sha' => 'abc1234', 'work_item_id' => $failed->work_item_id,
+    expect($again)->toMatchArray(['type' => 'work', 'status' => 'waiting', 'head_sha' => 'abc1234', 'work_item_id' => $failed->work_item_id,
         'causes' => [['kind' => 'assigned'], ['kind' => 'retry', 'run_id' => $failed->id]], 'light' => true])
         ->and(AgentRun::query()->find($again['id'])?->context)->toBe(['pr' => 3, 'retry_of' => $failed->id]);
     $this->postJson("/api/v1/runs/{$again['id']}/retry")->assertConflict()->assertJsonPath('reason', 'run_not_retryable');
@@ -157,7 +157,7 @@ it('tells the project of a run live, naming its item', function () {
     $agent = AgentWorld::agent([$this->project]);
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
 
-    EnqueueRun::run(Actor::system(User::defaultBot(), 'test'), $agent, $this->project, $item, 'task', null);
+    EnqueueRun::run(Actor::system(User::defaultBot(), 'test'), $agent, $this->project, $item, 'work', null);
 
     $message = collect($broadcasts->sent())->sole(fn (array $sent) => $sent['payload']['type'] === 'agent_run.queued');
     expect($message['channels'])->toBe(["private-project.{$this->project->id}"])

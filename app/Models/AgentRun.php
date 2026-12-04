@@ -138,7 +138,67 @@ final class AgentRun extends Model
     /** When the run has to end at the latest: its start, the fixed limit of its kind (spec 6.4) and the time werkbuch was down meanwhile (WEBU-97). */
     public function deadline(): ?CarbonImmutable
     {
-        return $this->started_at?->addMinutes($this->type->timeoutMinutes())->addSeconds($this->paused_seconds);
+        return $this->started_at?->addMinutes($this->type->timeoutMinutes($this->light))->addSeconds($this->paused_seconds);
+    }
+
+    /** Whether it changes code: work with a place to write (spec Agenten 6.3); while one waits or runs, CI and review of its strand decide nothing. */
+    public function codes(): bool
+    {
+        return $this->type === RunType::Work && ! $this->light;
+    }
+
+    /**
+     * What the run is for while the contracts and jobs still differ by it (until spec Agenten 7, WEBU-116): a review, the
+     * answer to a `comment`, a `conflict` or a `correction` of its pull request, else a `task`.
+     */
+    public function step(): string
+    {
+        return match (true) {
+            $this->type === RunType::Review => 'review',
+            $this->wokeBy('comment') => 'comment',
+            $this->wokeBy('pull_request', 'conflict') => 'conflict',
+            $this->wokeBy('pull_request') => 'correction',
+            default => 'task',
+        };
+    }
+
+    /**
+     * Whether one of its causes is of the kind and, with reasons, of one of them (a `pull_request` from `ci`, `review` or
+     * `conflict`): until the prompt of spec Agenten 7 tells the situation, the start actions tell work apart by it (WEBU-116).
+     */
+    public function wokeBy(string $kind, string ...$reasons): bool
+    {
+        foreach ($this->causes as $cause) {
+            if ($cause['kind'] === $kind && ($reasons === [] || in_array($cause['reason'] ?? null, $reasons, true))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The runs that change code (`codes()`).
+     *
+     * @param  Builder<AgentRun>  $query
+     */
+    public function scopeCoding(Builder $query): void
+    {
+        $query->where('agent_runs.type', RunType::Work->value)->where('agent_runs.light', false);
+    }
+
+    /**
+     * The runs `wokeBy()` the kind (and one of the reasons).
+     *
+     * @param  Builder<AgentRun>  $query
+     */
+    public function scopeWokeBy(Builder $query, string $kind, string ...$reasons): void
+    {
+        $query->where(function (Builder $query) use ($kind, $reasons): void {
+            foreach ($reasons === [] ? [null] : $reasons as $reason) {
+                $query->orWhereJsonContains('agent_runs.causes', $reason === null ? ['kind' => $kind] : ['kind' => $kind, 'reason' => $reason]);
+            }
+        });
     }
 
     /** Whether werkbuch gives up on it: past its limit and one more lease without a result. */

@@ -2,6 +2,7 @@
 
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\ReadyEpic;
+use App\Actions\Agents\StartCorrection;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Models\AgentRun;
@@ -102,7 +103,7 @@ it('starts a correction when a person gives the item back to the agent', functio
 
     UpdateWorkItem::run(actor($this->mara), $item->fresh(), ['assignee_id' => $this->kira->id]);
 
-    expect(AgentRun::query()->where('type', 'correction')->count())->toBe(1)
+    expect(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(1)
         ->and(AgentThread::query()->sole()->status)->toBe(AgentThread::OPEN);
 });
 

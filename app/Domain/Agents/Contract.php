@@ -92,16 +92,19 @@ final class Contract
         return (string) preg_replace(self::CONTROL_LINE, '', $answer, 1);
     }
 
-    /** The contract of a kind of run: the rules of every run, then what this kind is for and how it answers. */
-    public static function for(RunType $type, string $locale = 'en'): string
+    /**
+     * The contract of a step (`AgentRun::step()`: `task`, `correction`, `conflict`, `review` or `comment`; until spec Agenten 7
+     * gives one contract, the step of a run picks it, WEBU-116): the rules of every run, then what this step is for and how it answers.
+     */
+    public static function for(string $step, string $locale = 'en'): string
     {
         $de = $locale === 'de';
-        $contract = $de ? self::DE_SHARED."\n\n".self::DE_PER_TYPE[$type->value] : self::SHARED."\n\n".self::PER_TYPE[$type->value];
+        $contract = $de ? self::DE_SHARED."\n\n".self::DE_PER_TYPE[$step] : self::SHARED."\n\n".self::PER_TYPE[$step];
 
-        if ($type !== RunType::Review && $type !== RunType::Comment) {
+        if ($step !== 'review' && $step !== 'comment') {
             $contract .= "\n\n".($de ? self::DE_COMMIT."\n\n".self::DE_STEER : self::COMMIT."\n\n".self::STEER);
         }
 
-        return $type === RunType::Comment ? $contract : $contract."\n\n".($de ? self::DE_LANGUAGE : self::LANGUAGE);
+        return $step === 'comment' ? $contract : $contract."\n\n".($de ? self::DE_LANGUAGE : self::LANGUAGE);
     }
 }

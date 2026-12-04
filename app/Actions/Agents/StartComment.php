@@ -50,7 +50,7 @@ final class StartComment
 
             $thread = AgentThread::query()->where('work_item_id', $item->id)->where('bot_id', $bot->id)->where('status', AgentThread::OPEN)->orderByDesc('id')->first();
 
-            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Comment->value, $thread, [
+            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Work->value, $thread, [
                 'comment_id' => $comment->id, 'author' => $comment->author->name, 'question' => $comment->body_text,
             ], [['kind' => 'comment', 'comment_ids' => [$comment->id]]], true);
         }, 3);

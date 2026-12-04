@@ -51,8 +51,8 @@ it('starts only one run of a strand when two runners take two of its runs at onc
     $item = WorkItem::factory()->create(['project_id' => $project->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $agent->id, 'work_item_id' => $item->id, 'project_id' => $project->id]);
     $system = fn () => Actor::system(User::defaultBot(), 'test');
-    $correction = EnqueueRun::run($system(), $agent, $project, $item, 'correction', $thread);
-    $comment = EnqueueRun::run($system(), $agent, $project, $item, 'comment', $thread, light: true);
+    $correction = EnqueueRun::run($system(), $agent, $project, $item, 'work', $thread);
+    $comment = EnqueueRun::run($system(), $agent, $project, $item, 'work', $thread, light: true);
     // the first runner has only a light place: it takes the comment
     [$first] = AgentWorld::runner(['slots_total' => 0, 'slots_per_repo' => 0, 'slots_light' => 1]);
     [$second] = AgentWorld::runner();

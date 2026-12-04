@@ -85,7 +85,7 @@ async function agentWorld(page: Page, what: string, { beforeAssign }: { beforeAs
   return { bot, runner, item, cleanup };
 }
 
-const implement = () => label('settings.runners.run.type.task');
+const implement = () => label('settings.runners.run.type.work');
 
 test('follows a run of an agent at an item with the keyboard: its log live, cancel it, start it again', async ({ page }) => {
   test.setTimeout(240_000);
@@ -217,7 +217,8 @@ test('gives an item back to its agent with the keyboard after a run failed and a
     await page.keyboard.press('Enter');
     await expect(page.getByText(label('items.agents.give_back.done', { key: item.key, bot: bot.name })).first()).toBeVisible();
     // a correction on the strand is queued; its line takes the focus of the button that went
-    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: label('settings.runners.run.type.correction'), bot: bot.name }) });
+    // work too (WEBU-116), the newest line comes first
+    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: implement(), bot: bot.name }) }).first();
     await expect(correction).toBeFocused({ timeout: 30_000 });
   } finally {
     await cleanup();
@@ -264,7 +265,8 @@ test('goes on with the strand of an agent with the keyboard once GitHub is back'
     await page.keyboard.press('Enter');
     await expect(page.getByText(label('items.agents.resume.done', { key: item.key, bot: bot.name })).first()).toBeVisible();
     // a correction in the same strand is queued; its line takes the focus of the button that went
-    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: label('settings.runners.run.type.correction'), bot: bot.name }) });
+    // work too (WEBU-116), the newest line comes first
+    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: implement(), bot: bot.name }) }).first();
     await expect(correction).toBeFocused({ timeout: 30_000 });
   } finally {
     await cleanup();

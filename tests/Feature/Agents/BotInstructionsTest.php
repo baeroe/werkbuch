@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\Agents\SaveAgentRule;
-use App\Domain\Agents\RunType;
 use App\Events\EventType;
 use App\Models\Project;
 use App\Models\User;
@@ -48,7 +47,7 @@ it('lets only org admins change the description', function () {
     $this->actingAs($this->admin)->getJson($this->path)->assertJsonPath('data.instructions', null);
 });
 
-it('puts the description right after the contract into every prompt of the bot, and no layer when empty', function (RunType $type) {
+it('puts the description right after the contract into every prompt of the bot, and no layer when empty', function (string $type) {
     $prompt = fn () => RunPrompts::for(AgentWorld::run($this->agent, $this->project, $type))['system_prompt'];
 
     expect($prompt())->not->toContain('# Who you are');
@@ -62,4 +61,4 @@ it('puts the description right after the contract into every prompt of the bot, 
     // another bot does not get it
     $other = AgentWorld::agent([$this->project], [], 'Rolf');
     expect(RunPrompts::for(AgentWorld::run($other, $this->project, $type))['system_prompt'])->not->toContain('Kira');
-})->with([RunType::Task, RunType::Review]);
+})->with(['task', 'review']);

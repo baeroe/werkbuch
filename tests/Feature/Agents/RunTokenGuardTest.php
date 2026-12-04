@@ -3,7 +3,6 @@
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Access\RunTokenGuard;
-use App\Domain\Agents\RunType;
 use App\Events\EventType;
 use App\Models\AgentThread;
 use App\Models\Attachment;
@@ -195,7 +194,7 @@ it('answers a token of the bot that is no run token with the rights of the bot',
 });
 
 it('gives a run token the abilities of its kind', function () {
-    $review = AgentWorld::run($this->agent, $this->item, RunType::Review);
+    $review = AgentWorld::run($this->agent, $this->item, 'review');
     $token = AgentWorld::token($review);
 
     $this->withToken($token)->getJson("/api/v1/work-items/{$this->item->id}")->assertOk();

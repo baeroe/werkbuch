@@ -127,7 +127,7 @@ export function whyNotAgent(bot: Pick<User, 'is_default_bot' | 'owner_id' | 'dis
 }
 
 /** The kinds of run in the order of the spec (`RunType::VALUES`). */
-export const RUN_TYPES: readonly RunType[] = ['task', 'correction', 'conflict', 'review', 'comment'];
+export const RUN_TYPES: readonly RunType[] = ['work', 'review'];
 
 /** A model as a label or a project names it: the CLI and one of its models (`AgentModel`, stored as `cli:model`). */
 export interface ModelRef {
