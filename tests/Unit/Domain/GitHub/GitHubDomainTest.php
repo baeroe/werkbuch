@@ -10,12 +10,14 @@ use App\Domain\GitHub\WebhookSignature;
  * signature of a delivery.
  */
 
-it('gives code runs write, light runs only read, and never workflows', function () {
+it('gives code runs write and workflows only with the installation, light runs only read', function () {
     foreach ([RunType::Task, RunType::Correction, RunType::Conflict] as $type) {
-        expect(RepoPermissions::forRun($type))->toBe(['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read']);
+        expect(RepoPermissions::forRun($type))->toBe(['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read'])
+            ->and(RepoPermissions::forRun($type, true))->toBe(['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read', 'workflows' => 'write']);
     }
     foreach ([RunType::Review, RunType::Comment] as $type) {
-        expect(RepoPermissions::forRun($type))->toBe(['contents' => 'read', 'pull_requests' => 'read', 'metadata' => 'read']);
+        expect(RepoPermissions::forRun($type))->toBe(['contents' => 'read', 'pull_requests' => 'read', 'metadata' => 'read'])
+            ->and(RepoPermissions::forRun($type, true))->toBe(['contents' => 'read', 'pull_requests' => 'read', 'metadata' => 'read']);
     }
     expect(RepoPermissions::OWN)->not->toHaveKey('workflows');
 });

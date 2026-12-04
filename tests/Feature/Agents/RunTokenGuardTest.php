@@ -241,7 +241,7 @@ it('refuses the answer of an item sent back as a whole: an agent sends only what
     $this->withToken($this->token)->patchJson("/api/v1/work-items/{$this->item->id}", ['description' => 'Plan'])->assertOk();
 });
 
-it('names the run in the events and comments made through its token, not through a token of the bot or a person (A819)', function () {
+it('names the run in the events and comments made through its token, not through a token of the bot or a person (A822)', function () {
     $other = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $person = User::factory()->admin()->create();
 

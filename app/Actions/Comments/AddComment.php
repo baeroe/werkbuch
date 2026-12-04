@@ -32,7 +32,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * `comment.created` hangs on the item (A227) with `meta.comment_id` and `meta.mentioned` (only when it names somebody).
  * A comment changes nothing of the item: its `updated_at` stays (P1). A comment of a bot that answers a run of an agent
  * names it (`$runId`, never from the input: `comments.run_id` and `meta.run_id`, A643), as does one written through the
- * token of a run (A819).
+ * token of a run (A822).
  */
 final class AddComment
 {

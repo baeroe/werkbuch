@@ -25,7 +25,7 @@ final class InstallationTokens
     {
         $link = ProjectRepository::query()->with('repository.installation.app')->where('project_id', $run->project_id)->first();
 
-        return $link === null ? null : ['repo_url' => $link->repository->cloneUrl(), ...self::forLink($link, RepoPermissions::forRun($run->type))];
+        return $link === null ? null : ['repo_url' => $link->repository->cloneUrl(), ...self::forLink($link, RepoPermissions::forRun($run->type, $link->repository->installation->grantsWorkflows()))];
     }
 
     /**

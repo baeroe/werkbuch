@@ -28,6 +28,7 @@ Beim Start migriert die neue Version die Datenbank, schickt die Einstellungen de
 
   Der Start von `werkbuch` findet den Index leer und importiert alles; bis dahin ist die Suche leer. `up -d` allein startet ein `werkbuch` nicht neu, das noch läuft (etwa beim Weg zurück zum älteren Meilisearch), darum das `restart`. Nach dem Heben liest ein älteres Meilisearch die Datenbank nicht mehr; zurück geht es nur mit denselben Schritten.
 - **Laufende Aufträge:** Ein Update des ganzen Stacks, das bis zu 15 Minuten dauert, kostet keinen laufenden Auftrag: die Runner arbeiten weiter und liefern danach nach ([Runner und GitHub](/de/operations#runner-und-github)).
+- **Agenten und CI-Dateien:** werkbuch fragt bei GitHub für Code-Aufträge und Merges `workflows: write` an, sobald eine Installation das Recht hat; so können Agenten `.github/workflows/` ändern. Eine schon angelegte App braucht das Recht dazu: bei GitHub unter **Developer settings → GitHub Apps → \<App\> → Permissions & events** **Workflows** auf *Read and write* stellen, dann auf jeder Installation annehmen ([Berechtigungen](/de/github#berechtigungen)). Ohne das bleibt alles wie bisher.
 - **Zurück:** Migrationen werden nicht zurückgerollt. Die Sicherung wiederherstellen und die alte Version festlegen.
 
 Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
@@ -35,6 +36,18 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 ## Hinweise je Version
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
+
+### 0.5.0
+
+- **Items zurückstellen:** Ein Item, das erst in Monaten dran ist, lässt sich bis zu einem Tag zurückstellen; es verschwindet aus den Listen und kommt an dem Tag von selbst wieder ([Zurückstellen](https://werkbuch.dev/de/concepts/work-items#zuruckstellen)).
+- **Board:** Einzelne Spalten, etwa Backlog, lassen sich mit dem Auge im Kopf ausblenden, eine View speichert sie; die Seite scrollt im Board nicht mehr senkrecht ([Board](https://werkbuch.dev/de/concepts/views#board)).
+- **Release-Tickets:** Je Projekt listet ein offenes Ticket alles, was gemergt, aber noch nicht released ist, nach Tags oder nach einem Release-Branch; standardmäßig aus ([Release-Tickets](https://werkbuch.dev/de/github#release-tickets)).
+- **Agenten:** Ein Kommentar steuert den laufenden Auftrag ([Den laufenden Auftrag steuern](https://werkbuch.dev/de/concepts/agents#den-laufenden-auftrag-steuern)); Items ohne Code enden ohne Pull Request ([Items ohne Code](https://werkbuch.dev/de/concepts/agents#items-ohne-code)); Aufträge, die an etwas Vorübergehendem scheitern (429, 5xx, keine Verbindung, Nutzungsgrenze), laufen von selbst noch einmal ([Wenn ein Auftrag scheitert](https://werkbuch.dev/de/concepts/agents#wenn-ein-auftrag-scheitert)); Korrekturen können mit neuer Sitzung starten ([Bremsen](https://werkbuch.dev/de/concepts/agents#bremsen)); eine Vorlage kann den Status wählen, in dem ein Item beginnt, so startet ein geplantes Item für einen Agenten von selbst; der Verbrauch eines Auftrags zeigt Cache-Lesen und -Schreiben, Codex zählt nicht mehr doppelt.
+- **Agenten und CI-Dateien:** Code-Aufträge und Merges bekommen `workflows: write`, sobald die GitHub-Installation es hat, damit Agenten `.github/workflows/` ändern können; zur Berechtigung siehe den Hinweis oben ([Berechtigungen](https://werkbuch.dev/de/github#berechtigungen)).
+- **Updates:** Laufende Aufträge überstehen ein Update des Stacks von bis zu 15 Minuten ([Runner und GitHub](https://werkbuch.dev/de/operations#runner-und-github)); der Runner aktualisiert sich selbst auf 0.5.0.
+- **MCP:** Schlanke Antworten lassen Rich Text als Tiptap-JSON weg, `work-items` `get` gibt verknüpfte Items schlank aus.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.5.0` für `linux/amd64` und `linux/arm64`.
 
 ### 0.4.2
 

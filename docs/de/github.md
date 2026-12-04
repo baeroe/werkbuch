@@ -32,6 +32,7 @@ Die Seite zeigt danach jede App mit ihren Installationen und ihren freigegebenen
 | Actions | read | Workflow-Läufe und das Log gescheiterter Checks |
 | Commit statuses | read | Status, die eine CI ohne Check-Runs setzt |
 | Metadata | read | verlangt GitHub immer |
+| Workflows | write | Agenten ändern Dateien unter `.github/workflows/`, werkbuch mergt solche Pull Requests (erst, wenn die Installation das Recht hat) |
 
 Die App hört `pull_request`, `push`, `check_suite` und `check_run`, und GitHub schickt ihr immer die Ereignisse ihrer Installationen. Braucht eine neue Version von werkbuch eine Berechtigung, die eine bestehende App nicht hat, fügst du sie selbst hinzu: bei GitHub unter **Developer settings → GitHub Apps → \<App\> → Permissions & events**, dann nimmst du die neue Berechtigung auf jeder Installation der App an (GitHub fragt den Owner jeder Installation). Bis beides erledigt ist, lehnt GitHub jedes Token ab, das werkbuch mit der fehlenden Berechtigung anfragt: Lesen der CI und Merge scheitern.
 
@@ -39,12 +40,14 @@ Die App hört `pull_request`, `push`, `check_suite` und `check_run`, und GitHub 
 
 werkbuch gibt den Private Key nie heraus. Jeder Auftrag bekommt ein Installations-Token für das eine Repo seines Projekts, eine Stunde gültig und vom Runner erneuert, solange der Auftrag läuft:
 
-| Auftrag | Contents | Pull requests | Checks, Actions |
-|---|---|---|---|
-| Umsetzen, Korrektur, Konflikt | write | write | read |
-| Review, Antwort | read | read | – |
+| Auftrag | Contents | Pull requests | Checks, Actions | Workflows |
+|---|---|---|---|---|
+| Umsetzen, Korrektur, Konflikt | write | write | read | write, wenn die Installation es hat |
+| Review, Antwort | read | read | – | – |
 
 Reviews und Antworten bekommen im Auftrag gar kein Token: Der Runner klont damit und gibt dem Agenten Diff und gescheiterte Checks als Dateien. Merges, Reviews, Kommentare an Pull Requests und das Lesen der Checks macht werkbuch selbst, mit eigenen Tokens.
+
+**Workflows** fragt werkbuch nur an, wenn die Installation das Recht hat: Die Rechte jeder Installation liest werkbuch bei GitHub, sobald GitHub eine Änderung meldet (und bei **Neu einlesen**). Eine App ohne das Recht arbeitet wie bisher; nur einen Push oder Merge, der `.github/workflows/` ändert, lehnt GitHub ab.
 
 ## Ein Repo für ein Projekt
 
