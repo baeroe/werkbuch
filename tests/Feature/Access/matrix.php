@@ -37,6 +37,7 @@ use App\Actions\Agents\HandleRunStarted;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\Agents\MarkThreadReady;
 use App\Actions\Agents\MergeThread;
+use App\Actions\Agents\NoteMentionRefusal;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\PostReviewVerdict;
 use App\Actions\Agents\ReadyEpic;
@@ -45,13 +46,10 @@ use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SaveAgentConfig;
 use App\Actions\Agents\SaveAgentRule;
 use App\Actions\Agents\SaveProjectAgents;
-use App\Actions\Agents\StartComment;
-use App\Actions\Agents\StartConflict;
-use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\StartReview;
-use App\Actions\Agents\StartTask;
 use App\Actions\Agents\SteerRun;
 use App\Actions\Agents\SweepAgentThreads;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Attachments\DeleteAttachment;
 use App\Actions\Attachments\GetAttachment;
 use App\Actions\Attachments\IssueUploadUrl;
@@ -1741,19 +1739,9 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => FollowEvent::run($a, Event::query()->where('type', EventType::BotCreated)->firstOrFail()),
         'system' => true,
     ],
-    'StartTask' => [
-        'action' => StartTask::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartTask::run($a, $w->item('project_admin'), $w->account('run_token')),
-        'system' => true,
-    ],
-    'StartCorrection' => [
-        'action' => StartCorrection::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartCorrection::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::MERGED]), 'ci', 'red'),
-        'system' => true,
-    ],
-    'StartConflict' => [
-        'action' => StartConflict::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartConflict::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), str_repeat('a', 40)),
+    'WakeAgent' => [
+        'action' => WakeAgent::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => WakeAgent::run($a, $w->item('project_admin'), $w->account('run_token'), ['kind' => 'assigned']),
         'system' => true,
     ],
     'StartReview' => [
@@ -1772,12 +1760,12 @@ return [
         },
         'system' => true,
     ],
-    'StartComment' => [
-        'action' => StartComment::class,
+    'NoteMentionRefusal' => [
+        'action' => NoteMentionRefusal::class,
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
             $item = $w->item('project_admin');
 
-            return StartComment::run($a, $item, $w->account('run_token'), Comment::factory()->for($item, 'workItem')->create());
+            return NoteMentionRefusal::run($a, $item, Comment::factory()->for($item, 'workItem')->create(), $w->account('run_token'));
         },
         'system' => true,
     ],

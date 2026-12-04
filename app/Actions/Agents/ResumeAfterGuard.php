@@ -33,7 +33,7 @@ final class ResumeAfterGuard
                 ->orderByDesc('id')->first();
 
             if ($last !== null && $last->status === RunStatus::Canceled
-                && StartCorrection::run($actor, $thread, 'guard', (string) __('agents.findings.guard', [], AgentFlow::locale()), null) !== null) {
+                && WakeAgent::pullRequest($actor, $thread, 'guard', (string) __('agents.findings.guard', [], AgentFlow::locale())) !== null) {
                 $count++;
             }
         }

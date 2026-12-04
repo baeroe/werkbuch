@@ -1,7 +1,8 @@
 <?php
 
 use App\Access\ProjectRole;
-use App\Actions\Agents\StartComment;
+use App\Access\RoleAssignments;
+use App\Actions\Agents\NoteMentionRefusal;
 use App\Models\Comment;
 use App\Models\Project;
 use App\Models\User;
@@ -27,14 +28,16 @@ afterEach(fn () => RaceConnections::tearDown());
 $world = function (): array {
     $mara = User::factory()->admin()->create(['name' => 'Mara']);
     $project = Project::factory()->member($mara, ProjectRole::Admin)->create(['lead_id' => $mara->id]);
-    $bob = AgentWorld::agent([$project], ['enabled' => false], 'Bob');
+    // may only read the project: werkbuch refuses its mentions (an agent switched off waits instead, spec Agenten 4.2)
+    $bob = AgentWorld::agent([], [], 'Bob');
+    app(RoleAssignments::class)->setProjectRole($bob, $project, ProjectRole::Viewer);
 
     return [$mara, $project, $bob];
 };
 
 /** One delivery of the mention of the bot in the comment, every model read on the connection it runs on. */
-$deliver = fn (string $itemId, string $botId, string $commentId) => fn () => StartComment::run(
-    Actor::system(User::defaultBot(), 'agents'), WorkItem::query()->findOrFail($itemId), User::query()->findOrFail($botId), Comment::query()->findOrFail($commentId),
+$deliver = fn (string $itemId, string $botId, string $commentId) => fn () => NoteMentionRefusal::run(
+    Actor::system(User::defaultBot(), 'agents'), WorkItem::query()->findOrFail($itemId), Comment::query()->findOrFail($commentId), User::query()->findOrFail($botId),
 );
 
 $notes = fn () => Comment::query()->where('author_id', User::defaultBot()->id)->count();

@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\Agents\StartTask;
+use App\Actions\Agents\WakeAgent;
 use App\Models\AgentThread;
 use App\Models\Project;
 use App\Models\User;
@@ -32,7 +32,7 @@ it('makes one epic strand when two of its children start at once', function () {
     $agent = AgentWorld::agent([$project]);
     $epic = WorkItem::factory()->for($project)->epic()->create(['state_id' => $states['Todo']]);
     [$form, $map] = WorkItem::factory()->for($project)->childOf($epic)->count(2)->create(['state_id' => $states['Todo'], 'assignee_id' => $agent->id]);
-    $start = fn (WorkItem $child) => fn () => StartTask::run(Actor::system(User::defaultBot(), 'test'), $child, $agent);
+    $start = fn (WorkItem $child) => fn () => WakeAgent::run(Actor::system(User::defaultBot(), 'test'), $child, $agent, ['kind' => 'assigned'], [], 'person');
 
     RaceConnections::hold($start($form));
     RaceConnections::expectLockWait(RaceConnections::second($start($map)), 'work_items');

@@ -1,8 +1,7 @@
 <?php
 
 use App\Actions\Agents\HandleRunResult;
-use App\Actions\Agents\StartCorrection;
-use App\Actions\Agents\StartTask;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Templates\RunTemplate;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
@@ -87,8 +86,8 @@ it('works only the children of an epic that stand in Todo and takes up one that 
     $thread = AgentWorld::ruleAEpic($this->kira, $epic);
 
     expect(AgentRun::query()->sole()->work_item_id)->toBe($todo->id)
-        ->and(StartTask::nextChild($thread, $epic, $this->kira)?->id)->toBeNull()
-        ->and(StartTask::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeTrue();
+        ->and(WakeAgent::nextChild($thread, $epic, $this->kira)?->id)->toBeNull()
+        ->and(WakeAgent::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeTrue();
 
     // the first task ends: the epic is not ready while a child waits in the backlog
     AgentRun::query()->update(['status' => 'succeeded']);
@@ -118,7 +117,7 @@ it('leaves an item of the bot in Reopened waiting: no step makes it ready any mo
         ->and(AgentRun::query()->where('work_item_id', $moved->id)->count())->toBe(0);
 });
 
-it('corrects the strand with a PR when a person moves the item to Reopened, and starts no second task', function () use ($move) {
+it('wakes the strand with a PR when a person moves the item back to Todo, and nothing on Reopened (spec Agenten 4.1, 1)', function () use ($move) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     UpdateWorkItem::run(actor($this->mara), $item, ['assignee_id' => $this->kira->id]);
     $thread = AgentThread::query()->sole();
@@ -126,9 +125,12 @@ it('corrects the strand with a PR when a person moves the item to Reopened, and 
     AgentRun::query()->update(['status' => 'succeeded']);
 
     $move($this, $item, 'Reopened');
+    expect(AgentRun::query()->count())->toBe(1);
 
-    expect(AgentRun::query()->wokeBy('assigned')->count())->toBe(1)
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(1);
+    $move($this, $item->fresh(), 'Todo');
+    expect(AgentRun::query()->wokeBy('assigned')->count())->toBe(2)
+        ->and(AgentRun::query()->latest('id')->first()->thread_id)->toBe($thread->id)
+        ->and(AgentThread::query()->count())->toBe(1);
 });
 
 it('leaves an item with a running task and no PR alone when it is moved back to Todo', function () use ($move) {
@@ -149,7 +151,7 @@ it('takes up a child of an epic in Todo and does not wait for a child that is st
     $thread = AgentWorld::ruleAEpic($this->kira, $epic);
 
     expect(AgentRun::query()->sole()->work_item_id)->toBe($ready->id)
-        ->and(StartTask::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeFalse();
+        ->and(WakeAgent::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeFalse();
     expect($started->fresh()->state_id)->toBe($this->states['In Progress']);
 });
 

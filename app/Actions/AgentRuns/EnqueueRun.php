@@ -40,7 +40,7 @@ final class EnqueueRun
      * @param  array<string, mixed>  $context  `head_sha`, `repository_github_id`, `pr_number` (a review), `trigger_event_id`, and what the flow keeps for the prompt
      * @param  list<array<string, mixed>>  $causes  why it wakes, entries `{kind, …facts}` (AgentRun::CAUSES)
      *
-     * @throws Problem 409 `agent_off` for a bot that is no agent (any more)
+     * @throws Problem 409 `agent_off` for a bot without an agent configuration
      */
     public function handle(Actor $actor, User $bot, Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = [], array $causes = [], bool $light = false): AgentRun
     {
@@ -52,7 +52,8 @@ final class EnqueueRun
 
         return DB::transaction(function () use ($actor, $bot, $project, $item, $kind, $thread, $context, $causes, $light): AgentRun {
             $config = AgentConfig::query()->where('bot_id', $bot->id)->first();
-            if ($config === null || ! $config->enabled) {
+            // a bot switched off still gets the run, it waits with `agent_off` (spec Agenten 4.2): no cause is lost
+            if ($config === null) {
                 throw Problem::conflict('agent_off');
             }
 

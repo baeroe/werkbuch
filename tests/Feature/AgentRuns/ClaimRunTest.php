@@ -396,7 +396,8 @@ it('counts a run in the light pot by its field, not its kind (WEBU-115)', functi
     // a light task takes the light place, a task that writes the code place next to it; a second light one waits
     $answer = $claim($token)->assertOk()->json('run');
     expect([$answer['id'], $answer['light']])->toBe([$light->id, true])
-        ->and(PersonalAccessToken::findToken($answer['werkbuch']['token'])?->abilities)->toBe(['read', 'mcp'])
+        // light work writes in werkbuch too (spec Agenten 6.3), only a review reads
+        ->and(PersonalAccessToken::findToken($answer['werkbuch']['token'])?->abilities)->toBe(['read', 'write', 'mcp'])
         ->and($claim($token)->assertOk()->json('run.id'))->toBe($code->id)
         ->and($claim($token)->assertOk()->json('run'))->toBeNull()
         ->and($second->fresh()->status)->toBe(RunStatus::Queued);

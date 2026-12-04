@@ -88,7 +88,7 @@ final class HandleCheckResult
             if ($locked->review_sha !== $locked->head_sha || $locked->review_verdict !== 'approve') {
                 AgentRun::query()->where('thread_id', $locked->id)->where('head_sha', $locked->head_sha)
                     ->whereIn('status', [RunStatus::Succeeded->value, RunStatus::Failed->value, RunStatus::TimedOut->value, RunStatus::Lost->value])->orderBy('id')->get()
-                    ->filter(fn (AgentRun $run) => $run->type === RunType::Review || $run->wokeBy('pull_request', ...StartCorrection::SOURCES))
+                    ->filter(fn (AgentRun $run) => $run->type === RunType::Review || $run->wokeBy('pull_request', ...WakeAgent::SOURCES))
                     ->each(fn (AgentRun $run) => $run->forceFill(['context' => [...($run->context ?? []), 'superseded' => true]])->save());
             }
 
@@ -120,7 +120,7 @@ final class HandleCheckResult
             $failed = $link->checks->where('head_sha', $pr['head_sha'])->filter(fn (WorkItemLinkCheck $check) => $check->status === 'completed' && ! in_array($check->conclusion, ['success', 'neutral', 'skipped'], true))
                 ->map(fn (WorkItemLinkCheck $check) => "- {$check->name}: {$check->conclusion}".($check->url === null ? '' : " ({$check->url})"))->implode("\n");
 
-            return StartCorrection::run($actor, $thread, 'ci', __('agents.findings.ci', ['sha' => substr($pr['head_sha'], 0, 7)], AgentFlow::locale())."\n\n".$failed, $pr['head_sha']) === null ? null : 'correction';
+            return WakeAgent::pullRequest($actor, $thread, 'ci', __('agents.findings.ci', ['sha' => substr($pr['head_sha'], 0, 7)], AgentFlow::locale())."\n\n".$failed, $pr['head_sha']) === null ? null : 'correction';
         }
 
         if ($ci !== 'success' || $thread->pr_draft) {

@@ -74,10 +74,11 @@ There are two kinds of run, **work** and **review**. Every run names why it woke
 
 | Run | Cause | Starts when | May | Ends with | Time limit |
 |---|---|---|---|---|---|
-| work | assigned | the bot is assigned an item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
-| work | pull request (CI, review) | red CI, findings of the review, a person moves the item back to Backlog or Unstarted, or assigns it to the bot again | the same, same strand and session | a new push to the same pull request | 120 min |
+| work | assigned | the bot is assigned an item (with the step `ready` in Todo and not blocked), a person moves its item back to Todo or assigns it again, another agent gives it the item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
+| work | pull request (CI, review) | red CI, findings of the review | the same, same strand and session | a new push to the same pull request | 120 min |
 | work | pull request (conflict) | the pull request conflicts with its base | the same | the base merged in, a push | 120 min |
-| work, light | comment | a person mentions the bot in a new comment | read only | an answer as a comment of the bot | 30 min |
+| work | unblocked | the last open blocker of its item on **Pending** is done or gone | the same | as the agent decides | 120 min |
+| work, light | comment | a person mentions the bot in a new comment, or comments its item on **Pending** | read the code, read and write werkbuch | an answer as a comment of the bot | 30 min |
 | review | – | all checks of the head commit green | read only | a verdict: no findings or findings | 20 min |
 
 Reviews and work at a pull request go first in the queue (finish what was begun), then the priority of the item, then the age.
@@ -92,6 +93,8 @@ In a project without a repo, a work run works in a folder of its own. There is n
 
 So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 corrections** and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Pending** and is assigned to the responsible person of the bot, with a comment naming the last finding. In a workflow without the step Pending the item keeps its state; the rest holds.
 
+**No loops.** Agents wake each other only by assigning a ticket or moving it to Todo at another ticket than the one they work on. When an agent wakes a ticket a strand worked on before, that counts as a correction, also with another bot: two agents passing a ticket to each other stop at the brake. A ticket werkbuch or a person stopped (brake, failure, cancel) an agent neither gives to an agent nor moves to Todo, in progress or review (`409 agent_needs_person`); only a person starts it again, and only a person sets the brakes back to zero.
+
 **New session for corrections** (off by default): work for red CI or findings of the review then starts without the session of the strand and first reads the diff of its branch against the base. Other work (conflicts, comments of people, answers) still continues the session, and from then on the one that work started. This can save tokens when a session has grown long.
 
 ## When a run fails
@@ -105,13 +108,14 @@ A run that fails otherwise (unknown model, CLI not signed in, tests that do not 
 ## People step in
 
 - **Assign the item to a person:** a running run is canceled, the strand pauses; the pull request stays.
-- **Assign it to the bot again:** with an open or paused strand a correction with the comments since the last run as findings, and the brakes start from zero; without a strand a new implement run. A strand paused by an [unauthorized merge](/en/github#unauthorized-merge) goes on only with **Confirm and continue**, one paused by **Disconnect GitHub** only with **Resume**; assigning again does not wake it.
-- **Move it back to Backlog or Unstarted** while the pull request of the bot is open: a correction as well.
+- **Assign it to the bot again:** with an open or paused strand a run with the comments since the last run, and the brakes start from zero; without a strand a new implement run. A strand paused by an [unauthorized merge](/en/github#unauthorized-merge) goes on only with **Confirm and continue**, one paused by **Disconnect GitHub** only with **Resume**; assigning again does not wake it.
+- **Move it back to Todo** (the step `ready`): the same as assigning it again. Backlog wakes nothing.
+- **Switch the agent off** (emergency brake): its running runs stop as if you canceled them; new causes wait until it is on again, none is lost.
 - **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Pending** with a comment; it stays with the bot.
 - **Set the item to Done or Canceled, or archive it** while the strand has no open pull request: the strand ends and its runs are canceled; the item stays as you set it. A later assignment to the bot begins a new strand. With an open pull request a canceled item pauses the strand instead (a later merge leaves the item canceled).
 - **Cancel** a run at the item; whoever may edit the item may. A run at a strand pauses the strand: the item goes to **Pending** and stays with the bot until **Start again**.
 - **Steer:** write a comment while the bot implements, corrects or resolves a conflict; it reaches the running agent (see [steer a running run](#steer-a-running-run)).
-- **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back or assign it again.
+- **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back to Todo or assign it again.
 
 ## Steer a running run
 
@@ -151,7 +155,7 @@ A task outside an epic is a plain task with its own branch and pull request. Wit
 
 Mention the bot with `@handle` in a new comment, and it answers in a comment of its own, from the wiki, the items and the code of the project, naming its sources. Only mentions by accounts that may edit the item count, and only in new comments; mentions in a description or field and edits of a comment start nothing. At an item with an open strand the answer continues its session, else it starts afresh. While a run of the bot changes code at the item, mentioning it [steers that run](#steer-a-running-run) instead of asking. An answer needs none of the four steps of the workflow: it moves no item.
 
-When a bot set up as an agent cannot answer here (its agent is switched off, it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
+A bot whose agent is switched off answers once it is on again: the question waits. When a bot set up as an agent cannot answer here (it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
 
 ## Pull requests of people
 

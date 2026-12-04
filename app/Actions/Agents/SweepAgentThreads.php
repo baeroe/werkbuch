@@ -107,7 +107,7 @@ final class SweepAgentThreads
     public static function stalledEpic(Actor $actor, AgentThread $thread): int
     {
         $epic = WorkItem::query()->findOrFail($thread->work_item_id);
-        $next = StartTask::nextChild($thread, $epic, User::query()->findOrFail($thread->bot_id));
+        $next = WakeAgent::nextChild($thread, $epic, User::query()->findOrFail($thread->bot_id));
         if ($next === null || AgentRun::query()->where('thread_id', $thread->id)->where('work_item_id', $next->id)->exists()) {
             return 0;
         }

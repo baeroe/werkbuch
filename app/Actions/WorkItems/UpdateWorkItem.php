@@ -205,6 +205,9 @@ final class UpdateWorkItem
 
         $assignee = array_key_exists('assignee_id', $fields) && $fields['assignee_id'] !== $locked->assignee_id;
         $previous = $locked->assignee_id;
+        if ($assignee && $fields['assignee_id'] !== null && app(BotIds::class)->isBot($fields['assignee_id'])) {
+            RunTokenGuard::checkHeld($actor, $locked);
+        }
         if ($assignee) {
             $locked->assignee_id = $fields['assignee_id'];
         }
@@ -253,14 +256,15 @@ final class UpdateWorkItem
 
     /**
      * `bot.assigned` when the assignee of the item is a bot and not the actor itself (A371, K9; a bot that takes an item
-     * on its own needs no call to hear of it): subject the item, `meta.bot_id` the bot. After `work_item.assigned` of
+     * on its own needs no call to hear of it, but an agent through the token of a run does, spec Agenten 4.3): subject the item, `meta.bot_id` the bot. After `work_item.assigned` of
      * a change (apply) and after `work_item.created` of an item made for a bot (CreateWorkItem::insert: a request, a
      * template, a schedule). Whether the assignee is a bot answers BotIds (a bulk change preloads its assignees).
      */
     public static function announceAssignedBot(Actor $actor, WorkItem $item): void
     {
         $assignee = $item->assignee_id;
-        if ($assignee === null || $assignee === $actor->user->id) {
+        // an agent in a run that takes another ticket wakes for it (spec Agenten 4.3, 5.4): its run names it
+        if ($assignee === null || ($assignee === $actor->user->id && ! RunTokenGuard::isRunToken($actor))) {
             return;
         }
         if (app(BotIds::class)->isBot($assignee)) {

@@ -1,16 +1,14 @@
 <?php
 
+use App\Access\ProjectRole;
 use App\Actions\Agents\ApproveAndMerge;
 use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\PostReviewVerdict;
-use App\Actions\Agents\StartComment;
-use App\Actions\Agents\StartConflict;
-use App\Actions\Agents\StartCorrection;
-use App\Actions\Agents\StartTask;
 use App\Actions\Agents\SweepAgentThreads;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
@@ -105,29 +103,29 @@ it('decides nothing on the CI of a strand while its run that changes code is at 
     $finish($this, $task, ['commit' => $b]);
     expect($heads('review'))->toBe([$b])->and($heads('correction'))->toBe([]);
 
-    // a person sets the item back while the review runs: its approve merges nothing while the correction waits
+    // a person asks the agent while the review runs: its approve merges nothing while the run of the strand waits
     $review = $claim($this);
-    UpdateWorkItem::run(actor($this->mara), $item->fresh(), ['state_id' => $this->states['Todo']]);
+    AddComment::run(actor($this->mara), $item->fresh(), ['body' => "@{$this->kira->handle} use the office number."]);
     $finish($this, $review, ['verdict' => 'approve', 'text' => 'Verdict: approve']);
     // held: no approve at the PR, the links keep no verdict, the item says why (A610)
     expect(collect($this->github->comments)->contains(fn (array $comment) => str_contains($comment['body'], "werkbuch-run:{$review['id']}")))->toBeFalse()
         ->and(WorkItemLink::query()->sole()->review)->toBeNull()
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('approved while a correction runs')
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->run_id)->toBe($review['id']);
-    expect($this->github->merges)->toBe([])->and($heads('correction'))->toHaveCount(1)
+    expect($this->github->merges)->toBe([])->and($heads('comment'))->toHaveCount(1)
         ->and(ApproveAndMerge::run($this->system, AgentThread::query()->sole()))->toBeFalse()
-        ->and(StartCorrection::run($this->system, AgentThread::query()->sole(), 'ci', 'red', str_repeat('c', 40)))->not->toBeNull()
+        ->and(WakeAgent::pullRequest($this->system, AgentThread::query()->sole(), 'ci', 'red', str_repeat('c', 40)))->not->toBeNull()
         ->and(AgentThread::query()->sole()->only(['review_sha', 'review_verdict']))->toBe(['review_sha' => null, 'review_verdict' => null]);
 
     // the correction ends without a commit (A606) and without a state that says how it goes on: the approve of before
-    // merges nothing, the agent is woken once more (spec Agenten 7.2), its final text is no comment
+    // merges nothing, the agent is woken once more (spec Agenten 7.2), its final text answers Mara
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')->and(AgentRun::query()->findOrFail($correction['id'])->context['start_head'])->toBe($b);
+    expect(AgentRun::query()->findOrFail($correction['id'])->wokeBy('pull_request', 'ci'))->toBeTrue()->and(AgentRun::query()->findOrFail($correction['id'])->context['start_head'])->toBe($b);
     $finish($this, $correction, ['summary' => 'Nothing to change here.', 'text' => 'Nothing to change here.']);
     $thread = AgentThread::query()->sole();
     expect($this->github->merges)->toBe([])->and($thread->merge_sha)->toBeNull()->and($thread->status)->toBe('open')
         ->and($item->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id])
-        ->and(Comment::query()->where('work_item_id', $item->id)->where('run_id', $correction['id'])->exists())->toBeFalse()
+        ->and(Comment::query()->where('work_item_id', $item->id)->where('run_id', $correction['id'])->exists())->toBeTrue()
         ->and(AgentRun::query()->where('status', 'queued')->sole()->causes)->toBe([['kind' => 'unfinished', 'reason' => 'open']])
         ->and($heads('review'))->toBe([$b]);
 });
@@ -137,9 +135,9 @@ it('takes no findings of CI or review while a run of the strand that changes cod
     $assign($this, $item, $this->kira);
     $task = $claim($this);
     $thread = AgentThread::query()->sole();
-    expect(StartCorrection::run($this->system, $thread, 'ci', 'red', str_repeat('a', 40)))->toBeNull()
-        ->and(StartCorrection::run($this->system, $thread, 'review', 'Important: no test', str_repeat('a', 40)))->toBeNull()
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(0);
+    expect(WakeAgent::pullRequest($this->system, $thread, 'ci', 'red', str_repeat('a', 40)))->toBeNull()
+        ->and(WakeAgent::pullRequest($this->system, $thread, 'review', 'Important: no test', str_repeat('a', 40)))->toBeNull()
+        ->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->count())->toBe(0);
 
     // a child of an epic whose task someone stops by hand: the strand does not start it again
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
@@ -165,7 +163,7 @@ it('reads the check runs GitHub had of a head before the PR had it', function ()
 
     $this->github->checkRuns[$b] = [$listed($b, 'completed', 'failure', 3_000_001, 'tests')];
     $pr($this, 'synchronize', $b);
-    $correction = AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->sole();
+    $correction = AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->sole();
     expect($this->github->checkRunCalls)->toContain($b)
         ->and($correction->head_sha)->toBe($b)->and($correction->context['findings'])->toContain('tests: failure')
         ->and(WorkItemLink::query()->sole()->ci())->toBe('failure');
@@ -210,7 +208,7 @@ it('never merges on a CI that GitHub does not have green, whatever reached werkb
     $finish($this, $claim($this), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
 
     expect($this->github->merges)->toBe([])->and(AgentThread::query()->sole()->merge_sha)->toBeNull()
-        ->and($heads('correction'))->toBe([$a])->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->sole()->context['findings'])->toContain('lint: failure');
+        ->and($heads('correction'))->toBe([$a])->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->sole()->context['findings'])->toContain('lint: failure');
 });
 
 it('reviews and merges the PR of an epic only once werkbuch made it ready, also when the agent opened it as no draft', function () use ($claim, $finish, $pr, $ci, $heads) {
@@ -307,12 +305,12 @@ it('merges nothing while the guard holds the project and keeps a strand assigned
     $thread->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person', 'corrections' => 3])->save();
     $assign($this, $item->fresh(), $this->mara);
     $assign($this, $item->fresh(), $this->kira);
-    expect($thread->fresh()->only(['status', 'pause_reason', 'corrections']))->toBe(['status' => 'paused', 'pause_reason' => 'guard', 'corrections' => 1])
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->sole()->status)->toBe(RunStatus::Waiting)
+    expect($thread->fresh()->only(['status', 'pause_reason', 'corrections']))->toBe(['status' => 'paused', 'pause_reason' => 'guard', 'corrections' => 0])
+        ->and(AgentRun::query()->wokeBy('assigned')->latest('id')->first()->status)->toBe(RunStatus::Waiting)
         ->and($claim($this))->toBeNull();
 
     $this->actingAs($this->mara)->postJson('/api/v1/projects/WEBU/repository/confirm-guard')->assertOk();
-    expect($thread->fresh()->status)->toBe('open')->and(AgentRun::query()->findOrFail($claim($this)['id'])->step())->toBe('correction');
+    expect($thread->fresh()->status)->toBe('open')->and(AgentRun::query()->findOrFail($claim($this)['id'])->step())->toBe('task');
 });
 
 it('finishes a merge whose answer got lost and settles it as werkbuch’s own', function () {
@@ -446,13 +444,14 @@ it('starts the next child only once and answers only who may edit items', functi
     $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo'], 'rank' => 'a0']);
     $map = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo'], 'rank' => 'a1']);
     $thread = AgentWorld::ruleAEpic($this->kira, $epic);
-    expect(StartTask::nextChild($thread, $epic, $this->kira)?->id)->toBe($map->id);
+    expect(WakeAgent::nextChild($thread, $epic, $this->kira)?->id)->toBe($map->id);
 
-    // a reader of a public project asks the agent nothing
-    $reader = User::factory()->create();
-    $comment = Comment::factory()->for($form, 'workItem')->create(['author_id' => $reader->id]);
-    expect(StartComment::run($this->system, $form, $this->kira, $comment))->toBeNull()
-        ->and(StartComment::run($this->system, $form, $this->kira, AddComment::run(actor($this->mara), $form, ['body' => '@kira why?'])))->not->toBeNull();
+    // a reader of the project asks the agent nothing (A603), who may edit items does
+    $reader = memberOf($this->project, ProjectRole::Viewer, ['name' => 'Rita']);
+    AddComment::run(actor($reader), $form, ['body' => "@{$this->kira->handle} why?"]);
+    expect(AgentRun::query()->wokeBy('comment')->count())->toBe(0);
+    AddComment::run(actor($this->mara), $form, ['body' => "@{$this->kira->handle} why?"]);
+    expect(AgentRun::query()->wokeBy('comment')->count())->toBe(1);
 });
 
 it('consumes an event that comes twice once', function () {
@@ -486,24 +485,24 @@ it('keeps the findings of CI and a review that come while a correction runs and 
     expect(HandleRunResult::run($this->system, $review))->toBe('changes');
     $ci($this, $a, 'failure', 3_000_002, 'lint');
     $ci($this, $a, 'failure', 3_000_002, 'lint');
-    expect($thread->fresh()->pending_findings)->toMatchArray(['source' => 'review', 'head' => $a])
-        ->and(substr_count($thread->fresh()->pending_findings['text'], 'lint: failure'))->toBe(1)
+    expect(array_map(fn (array $entry) => [$entry['cause']['reason'], $entry['cause']['head_sha']], $thread->fresh()->pending_causes))->toBe([['review', $a], ['ci', $a]])
+        ->and(substr_count((string) json_encode($thread->fresh()->pending_causes), 'lint: failure'))->toBe(1)
         ->and($heads('correction'))->toBe([$a]);
 
     // the correction pushes nothing: the kept findings make the next correction, the brake counts it
     $finish($this, $correction, []);
-    $next = AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->latest('id')->firstOrFail();
-    expect(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(2)
+    $next = AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->latest('id')->firstOrFail();
+    expect(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->count())->toBe(2)
         ->and($next->context['findings'])->toContain('Important: the form has no label.')->toContain('lint: failure')
-        ->and($thread->fresh()->only(['corrections', 'pending_findings', 'status']))->toBe(['corrections' => 2, 'pending_findings' => null, 'status' => 'open'])
+        ->and($thread->fresh()->only(['corrections', 'pending_causes', 'status']))->toBe(['corrections' => 2, 'pending_causes' => null, 'status' => 'open'])
         ->and($item->fresh()->state_id)->toBe($this->states['In Progress']);
 
     // findings while the next correction runs, which pushes: dropped, the new commit is judged anew
     $run = $claim($this);
     $ci($this, $a, 'failure', 3_000_003, 'types');
-    expect($thread->fresh()->pending_findings)->not->toBeNull();
+    expect($thread->fresh()->pending_causes)->not->toBeNull();
     $finish($this, $run, ['commit' => $b]);
-    expect($thread->fresh()->pending_findings)->toBeNull()->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(2);
+    expect($thread->fresh()->pending_causes)->toBeNull()->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->count())->toBe(2);
     $pr($this, 'synchronize', $b);
     $ci($this, $b, 'success', 3_000_004);
     expect($heads('review'))->toBe([$a, $b]);
@@ -517,13 +516,15 @@ it('drops findings a failed run of the strand leaves behind, and findings of ano
     $pr($this, 'opened', $a);
     $ci($this, $a, 'failure');
     $thread = AgentThread::query()->sole();
-    expect($thread->fresh()->pending_findings['head'])->toBe($a)
-        ->and(StartCorrection::run($this->system, $thread, 'ci', 'red at c', str_repeat('c', 40)))->toBeNull()
-        ->and($thread->fresh()->pending_findings)->toMatchArray(['head' => str_repeat('c', 40), 'text' => 'red at c'])
-        ->and(StartCorrection::run($this->system, $thread, 'comments', 'by hand', null))->not->toBeNull();
+    // every cause waits at the strand while its run works (spec Agenten 4.2)
+    expect($thread->fresh()->pending_causes[0]['cause']['head_sha'])->toBe($a)
+        ->and(WakeAgent::pullRequest($this->system, $thread, 'ci', 'red at c', str_repeat('c', 40)))->toBeNull()
+        ->and($thread->fresh()->pending_causes[1]['context'])->toMatchArray(['head_sha' => str_repeat('c', 40), 'findings' => 'red at c'])
+        ->and(WakeAgent::pullRequest($this->system, $thread, 'comments', 'by hand', null))->toBeNull()
+        ->and($thread->fresh()->pending_causes)->toHaveCount(3);
 
     $this->postJson("/api/runner/runs/{$task['id']}/result", ['attempt' => 1, 'status' => 'failed', 'error' => 'crashed'], AgentWorld::headers($this->token))->assertOk();
-    expect($thread->fresh()->pending_findings)->toBeNull();
+    expect($thread->fresh()->pending_causes)->toBeNull();
 });
 
 it('reads workflow runs and commit statuses as CI: a waiting run is no green, a failed status is red', function () use ($claim, $finish, $assign, $pr, $heads) {
@@ -547,7 +548,7 @@ it('reads workflow runs and commit statuses as CI: a waiting run is no green, a 
     expect(SweepAgentThreads::run($this->system))->toBe(0);
     $this->travel(3)->minutes();
     expect(SweepAgentThreads::run($this->system))->toBe(1)
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->sole()->context['findings'])->toContain('ci/jenkins: failure (https://ci.example.com/501)')
+        ->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->sole()->context['findings'])->toContain('ci/jenkins: failure (https://ci.example.com/501)')
         ->and(WorkItemLink::query()->sole()->checks->sortBy('kind')->pluck('kind')->values()->all())->toBe(['status', 'workflow']);
 });
 
@@ -564,7 +565,7 @@ it('merges nothing while a workflow run waits or a commit status is pending, tho
     $finish($this, $claim($this), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
     expect($this->github->merges)->toBe([])->and(AgentThread::query()->sole()->merge_sha)->toBeNull()
         ->and(WorkItemLink::query()->sole()->ci())->toBe('pending')
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(0);
+        ->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->count())->toBe(0);
 
     // the status passes: the approve of the commit merges
     $this->github->statuses[$a] = [['id' => 502, 'context' => 'deploy/preview', 'state' => 'success', 'target_url' => null]];
@@ -600,7 +601,7 @@ it('wakes the agent once more after a conflict run that reports the head it star
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'status' => AgentThread::OPEN,
         'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x']);
-    // StartConflict canceled the review of the head and makes one conflict per head: a recheck would hang in review
+    // the door canceled the review of the head and makes one conflict per head: a recheck would hang in review
     $run = AgentRun::factory()->step('conflict')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
         'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'context' => ['start_head' => $sha], 'result' => ['commit' => $sha]]);
 
@@ -608,7 +609,7 @@ it('wakes the agent once more after a conflict run that reports the head it star
         ->and($thread->fresh()->only(['status', 'pushed_sha']))->toBe(['status' => 'open', 'pushed_sha' => null])
         ->and(AgentRun::query()->where('type', RunType::Review->value)->count())->toBe(0);
 
-    // the item on review does not change that: the conflict stays one (StartConflict makes one per head)
+    // the item on review does not change that: the conflict stays one (the door makes one per head)
     $item->forceFill(['state_id' => $this->states['Pending']])->save();
     $again = $run->replicate(['id'])->fill(['causes' => [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 12, 'head_sha' => $sha]]]);
     $again->save();
@@ -621,12 +622,12 @@ it('leaves a strand that a person paused meanwhile to her when a run of it ends 
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED,
         'pause_reason' => 'needs_person', 'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x',
-        'pending_findings' => ['source' => 'ci', 'head' => $sha, 'text' => 'red']]);
+        'pending_causes' => [['cause' => ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 12, 'head_sha' => $sha], 'context' => ['head_sha' => $sha, 'source' => 'ci', 'findings' => 'red'], 'by' => 'werkbuch']]]);
     $run = AgentRun::factory()->step('correction')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
         'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'context' => ['start_head' => $sha], 'result' => []]);
 
     expect(HandleRunResult::run($this->system, $run))->toBe('nothing')
-        ->and($thread->fresh()->only(['status', 'pause_reason', 'pending_findings']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person', 'pending_findings' => null])
+        ->and($thread->fresh()->only(['status', 'pause_reason', 'pending_causes']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person', 'pending_causes' => null])
         ->and(AgentRun::query()->count())->toBe(1);
 });
 
@@ -670,7 +671,7 @@ it('takes a commit a run reports that is the head it started on as no commit (WE
 
     // a correction while CI waits: green comes while it runs, the agent puts the item back on review (nothing to change)
     // and reports the head it started on: CI and review look at it (Agenten 7.1)
-    StartCorrection::run($this->system, $thread, 'comments', 'Rename it.');
+    WakeAgent::pullRequest($this->system, $thread, 'comments', 'Rename it.');
     $correction = $claim($this);
     $ci($this, $a, 'success');
     UpdateWorkItem::run(actor($this->kira), $item->fresh(), ['state_id' => $this->states['Pending']]);
@@ -755,7 +756,7 @@ it('wakes the agent once more after a run that reports the head it started on wh
     $finish($this, $task, ['commit' => $a]);
     $ci($this, $a, 'failure');
 
-    // the correction of the red CI changes nothing and leaves the item on `working`: StartCorrection makes one correction
+    // the correction of the red CI changes nothing and leaves the item on `working`: the door makes one correction
     // per head, the agent is woken once more (`unfinished`), then a person gets it
     $finish($this, $claim($this), ['commit' => $a]);
     expect(AgentThread::query()->sole()->only(['status', 'pushed_sha']))->toBe(['status' => 'open', 'pushed_sha' => null])
@@ -836,7 +837,7 @@ it('marks an epic ready again when the correction after giving up on it has noth
     $assign($this, $epic->fresh(), $this->mara);
     $assign($this, $epic->fresh(), $this->kira);
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction');
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('task');
     $finish($this, $correction, ['summary' => 'Nothing to change.']);
 
     expect($this->github->ready)->toBe(['PR_fake12'])
@@ -856,7 +857,7 @@ it('goes on with the next child after a conflict at the epic that ran while a ch
     $task = $claim($this);
     $pr($this, 'opened', $a);
     $epic->forceFill(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])->save();
-    expect(StartConflict::run($this->system, $thread->fresh(), $a))->not->toBeNull();
+    expect(WakeAgent::pullRequest($this->system, $thread->fresh(), 'conflict', __('agents.findings.conflict'), $a))->not->toBeNull();
 
     // the task ends while the conflict waits: nothing starts yet
     $finish($this, $task, ['commit' => $a]);

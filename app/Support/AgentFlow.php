@@ -47,9 +47,10 @@ final class AgentFlow
      * a bot with a responsible person (not the default bot), active, that may edit items of the project, and a workflow
      * that names every step of the agents; the project neither archived nor being deleted. The default bot, a deactivated
      * bot and one without a responsible person each have their own code (A647). An answer to a mention (`$steps` false)
-     * moves no item and needs no step of the workflow (A710).
+     * moves no item and needs no step of the workflow (A710). With `$off` false a bot switched off counts as on (its runs
+     * wait with `agent_off`, spec Agenten 4.2); it still needs its agent configuration.
      */
-    public static function refusal(User $bot, Project $project, bool $steps = true): ?string
+    public static function refusal(User $bot, Project $project, bool $steps = true, bool $off = true): ?string
     {
         $config = AgentConfig::query()->where('bot_id', $bot->id)->first();
         $workflow = $steps ? Workflow::query()->find($project->workflow_id) : null;
@@ -59,7 +60,7 @@ final class AgentFlow
             ! $bot->isBot() => 'agent_off',
             $bot->is_default_bot => 'default_bot',
             $bot->isDisabled() => 'disabled',
-            $config === null || ! $config->enabled => 'agent_off',
+            $config === null || ($off && ! $config->enabled) => 'agent_off',
             $bot->owner_id === null => 'no_owner',
             $project->archived_at !== null || $project->deleting_at !== null => 'archived',
             $steps && ($workflow === null || ! $workflow->agentStepsComplete()) => 'no_steps',

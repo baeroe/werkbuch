@@ -3,12 +3,15 @@
 namespace App\Actions\Agents;
 
 use App\Access\Authorize;
+use App\Actions\AgentRuns\CancelRun;
 use App\Domain\Agents\AgentCli;
+use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Models\AgentConfig;
+use App\Models\AgentRun;
 use App\Models\Organization;
 use App\Models\Runner;
 use App\Models\User;
@@ -118,6 +121,14 @@ final class SaveAgentConfig
 
             return $config;
         }, 3);
+
+        // switching an agent off is the emergency brake (spec Agenten 4.2): its runs on a runner stop as if a person
+        // canceled them (CancelRun: the strand holds, the item waits with the agent); the waiting ones wait with `agent_off`
+        if (! $saved->enabled) {
+            foreach (AgentRun::query()->where('bot_id', $bot->id)->where('status', RunStatus::Running->value)->orderBy('id')->get() as $run) {
+                CancelRun::run($actor, $run);
+            }
+        }
 
         // the waiting runs of the bot say at once why they wait (switched off: `agent_off`, A490); after the commit, so
         // no claim ever waits for the configuration while holding a run (Runner → run → configuration)

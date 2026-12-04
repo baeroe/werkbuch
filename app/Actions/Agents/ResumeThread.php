@@ -75,10 +75,10 @@ final class ResumeThread
 
             $strand->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
             $findings = __('agents.findings.resume', [], AgentFlow::locale())."\n\n".AgentFlow::commentsSince($strand, $locked);
-            $run = StartCorrection::run($actor, $strand, 'comments', $findings);
+            $run = WakeAgent::pullRequest($actor, $strand, 'comments', $findings);
 
-            // the brakes kept counting: a strand at its brake paused again (StartCorrection, PauseThread). Nothing else
-            // makes StartCorrection answer null at the strand it just opened: the refusal above read the configuration
+            // the brakes kept counting: a strand at its brake paused again (WakeAgent, PauseThread). Nothing else
+            // makes WakeAgent answer null at the strand it just opened: the refusal above read the configuration
             // of the bot in the snapshot EnqueueRun reads it in, so EnqueueRun refuses nothing here
             return ['run' => $run, 'braked' => $run === null];
         }, 3);

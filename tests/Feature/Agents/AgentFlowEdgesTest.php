@@ -14,12 +14,9 @@ use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\PostReviewVerdict;
 use App\Actions\Agents\ReadyEpic;
-use App\Actions\Agents\StartComment;
-use App\Actions\Agents\StartConflict;
-use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\StartReview;
-use App\Actions\Agents\StartTask;
 use App\Actions\Agents\SweepAgentThreads;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
@@ -128,7 +125,7 @@ it('ends the strand of an item of a project without a repo that the agent closed
 it('works the children of an epic without a repo one by one and then the epic', function () {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo'], 'assignee_id' => $this->kira->id]);
     $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $first = StartTask::run($this->system, $epic, $this->kira);
+    $first = WakeAgent::run($this->system, $epic, $this->kira, ['kind' => 'assigned'], [], 'person');
     expect($first->work_item_id)->toBe($child->id);
 
     $first->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now(), 'result' => ['summary' => 'Done.']])->save();
@@ -137,7 +134,7 @@ it('works the children of an epic without a repo one by one and then the epic', 
 
     // an epic without children is a task of its own
     $alone = WorkItem::factory()->for($this->project)->epic()->create(['assignee_id' => $this->kira->id]);
-    expect(StartTask::run($this->system, $alone, $this->kira)->work_item_id)->toBe($alone->id);
+    expect(WakeAgent::run($this->system, $alone, $this->kira, ['kind' => 'assigned'], [], 'person')->work_item_id)->toBe($alone->id);
 });
 
 it('says why a run failed and holds its strand, in a workflow without the step blocked the state stays (spec Agenten 7.3)', function () use ($strand, $ended) {
@@ -156,7 +153,7 @@ it('says why a run failed and holds its strand, in a workflow without the step b
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain('claude: not logged in');
 
     // without an item nothing to say; a comment without text answers that it has none (at a strand a person let go on
-    // again: a question never runs at a strand that holds, StartComment); a canceled run is nothing
+    // again: a question never runs at a strand that holds, WakeAgent); a canceled run is nothing
     $thread->fresh()->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
     expect(HandleRunResult::run($this->system, $ended($thread, 'review', RunStatus::Failed, ['work_item_id' => null])))->toBe('nothing')
         ->and(HandleRunResult::run($this->system, $ended($thread, 'comment', RunStatus::Succeeded)))->toBe('answered')
@@ -203,11 +200,13 @@ it('leaves an item the agent put on another state it may set, the start state to
         expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('nothing');
     }
 
-    // on `working` without anything else: once `unfinished`; with the agent switched off nothing is queued
+    // on `working` without anything else: once `unfinished`; a bot that is no agent any more gets nothing
     $item->forceFill(['state_id' => $this->states['In Progress']])->save();
-    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
+    $config = AgentConfig::query()->where('bot_id', $this->kira->id)->sole();
+    $config->delete();
     expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('nothing');
-    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => true]);
+    $config->exists = false;
+    $config->save();
     expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('unfinished')
         ->and(AgentRun::query()->wokeBy('unfinished')->sole()->causes)->toBe([['kind' => 'unfinished', 'reason' => 'open']])
         ->and(Comment::query()->count())->toBe(0);
@@ -230,21 +229,22 @@ it('counts a PR without any check as green two minutes after its head came', fun
 
 it('leaves a strand that ended, pauses or already has a correction of the commit, and adds findings to one that waits', function () use ($strand) {
     $thread = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 12]);
-    $first = StartCorrection::run($this->system, $thread, 'ci', 'red one', 'sha1');
+    $first = WakeAgent::pullRequest($this->system, $thread, 'ci', 'red one', 'sha1');
 
     expect([$first->causes, $first->light])->toBe([[['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 12, 'head_sha' => 'sha1']], false])
-        ->and(StartCorrection::run($this->system, $thread, 'review', 'red two', 'sha1')?->id)->toBe($first->id)
+        ->and(WakeAgent::pullRequest($this->system, $thread, 'review', 'red two', 'sha1')?->id)->toBe($first->id)
         ->and($first->fresh()->context['findings'])->toBe("red one\n\nred two")
         ->and(array_column($first->fresh()->causes, 'reason'))->toBe(['ci', 'review']);
 
     $first->forceFill(['status' => RunStatus::Succeeded])->save();
-    expect(StartCorrection::run($this->system, $thread, 'ci', 'again', 'sha1'))->toBeNull()
-        ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::MERGED]), 'ci', 'x'))->toBeNull()
-        ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'guard']), 'ci', 'x', null, true))->toBeNull()
-        ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person']), 'ci', 'x'))->toBeNull();
+    expect(WakeAgent::pullRequest($this->system, $thread, 'ci', 'again', 'sha1'))->toBeNull()
+        ->and(WakeAgent::pullRequest($this->system, $strand(['status' => AgentThread::MERGED]), 'ci', 'x'))->toBeNull()
+        ->and(WakeAgent::pullRequest($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'guard']), 'ci', 'x'))->toBeNull()
+        ->and(WakeAgent::pullRequest($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person']), 'ci', 'x'))->toBeNull();
 
+    // an agent switched off still gets the run: it waits (spec Agenten 4.2)
     AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
-    expect(StartCorrection::run($this->system, $strand(), 'ci', 'x'))->toBeNull();
+    expect(WakeAgent::pullRequest($this->system, $strand(), 'ci', 'x')?->waiting_reason)->toBe('agent_off');
 });
 
 it('pauses a strand at the brake of conflicts and runs one conflict of a commit', function () use ($strand) {
@@ -252,19 +252,19 @@ it('pauses a strand at the brake of conflicts and runs one conflict of a commit'
     $thread = $strand();
     $review = AgentRun::factory()->step('review')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $thread->work_item_id, 'thread_id' => $thread->id]);
 
-    $conflict = StartConflict::run($this->system, $thread, 'sha1');
+    $conflict = WakeAgent::pullRequest($this->system, $thread, 'conflict', __('agents.findings.conflict'), 'sha1');
     expect($conflict)->not->toBeNull()->and($review->fresh()->status)->toBe(RunStatus::Canceled)
         ->and([$conflict->causes, $conflict->light])->toBe([[['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => null, 'head_sha' => 'sha1']], false])
-        ->and(StartConflict::run($this->system, $thread, 'sha2'))->toBeNull();
+        ->and(WakeAgent::pullRequest($this->system, $thread, 'conflict', __('agents.findings.conflict'), 'sha2')?->id)->toBe($conflict->id);
 
     $conflict->forceFill(['status' => RunStatus::Succeeded])->save();
-    expect(StartConflict::run($this->system, $thread, 'sha1'))->toBeNull()
-        ->and(StartConflict::run($this->system, $thread, 'sha2'))->toBeNull()
+    expect(WakeAgent::pullRequest($this->system, $thread, 'conflict', __('agents.findings.conflict'), 'sha1'))->toBeNull()
+        ->and(WakeAgent::pullRequest($this->system, $thread, 'conflict', __('agents.findings.conflict'), 'sha2'))->toBeNull()
         ->and($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain(__('agents.findings.conflict'));
 
     AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
-    expect(StartConflict::run($this->system, $strand(), 'sha3'))->toBeNull();
+    expect(WakeAgent::pullRequest($this->system, $strand(), 'conflict', __('agents.findings.conflict'), 'sha3')?->waiting_reason)->toBe('agent_off');
 });
 
 it('pauses the strand of another bot and starts afresh, and lets a child join the epic of the bot only when its strand is free', function () use ($strand) {
@@ -272,26 +272,26 @@ it('pauses the strand of another bot and starts afresh, and lets a child join th
     $item = WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]);
     $old = $strand(['bot_id' => $otto->id], $item);
 
-    $run = StartTask::run($this->system, $item, $this->kira);
+    $run = WakeAgent::run($this->system, $item, $this->kira, ['kind' => 'assigned'], [], 'person');
     expect($old->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and($run->thread_id)->not->toBe($old->id)
         ->and([$run->causes, $run->light])->toBe([[['kind' => 'assigned']], false]);
 
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['assignee_id' => $this->kira->id]);
     $busy = WorkItem::factory()->for($this->project)->childOf($epic)->create(['assignee_id' => $this->kira->id]);
-    StartTask::run($this->system, $epic, $this->kira);
-    expect(StartTask::run($this->system, $busy, $this->kira))->toBeNull();
+    WakeAgent::run($this->system, $epic, $this->kira, ['kind' => 'assigned'], [], 'person');
+    expect(WakeAgent::run($this->system, $busy, $this->kira, ['kind' => 'assigned'], [], 'person'))->toBeNull();
 
     AgentRun::query()->where('work_item_id', $busy->id)->update(['status' => 'succeeded']);
     $late = WorkItem::factory()->for($this->project)->childOf($epic)->create(['assignee_id' => $this->kira->id]);
-    expect(StartTask::run($this->system, $late, $this->kira)?->thread_id)->toBe(AgentThread::query()->where('work_item_id', $epic->id)->value('id'));
+    expect(WakeAgent::run($this->system, $late, $this->kira, ['kind' => 'assigned'], [], 'person')?->thread_id)->toBe(AgentThread::query()->where('work_item_id', $epic->id)->value('id'));
 
-    // a strand of the bot pausing for the guard stays as it is; an agent switched off starts nothing
+    // a strand of the bot pausing for the guard stays as it is; a bot that is no agent any more starts nothing
     $held = WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]);
     $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'guard'], $held);
-    expect(StartTask::run($this->system, $held, $this->kira))->toBeNull();
-    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
-    expect(StartTask::enqueue($this->system, $this->kira, $old, $item, null))->toBeNull();
+    expect(WakeAgent::run($this->system, $held, $this->kira, ['kind' => 'assigned'], [], 'person'))->toBeNull();
+    AgentConfig::query()->where('bot_id', $this->kira->id)->delete();
+    expect(WakeAgent::task($this->system, $this->kira, $old, $item, null))->toBeNull();
 });
 
 it('reviews with the review agent of the project and falls back to the bot of the strand', function () use ($strand) {
@@ -327,11 +327,13 @@ it('asks nothing of an agent that cannot answer in the project', function () {
     $comment = Comment::factory()->for($item, 'workItem')->create();
     $this->project->forceFill(['archived_at' => now()])->save();
 
-    expect(StartComment::run($this->system, $item->fresh(), $this->kira, $comment))->toBeNull();
+    $ask = fn () => WakeAgent::run($this->system, $item->fresh(), $this->kira, ['kind' => 'comment', 'comment_ids' => [$comment->id]], [], 'person');
+    expect($ask())->toBeNull();
 
+    // switched off it answers later: the run waits (spec Agenten 4.2)
     $this->project->forceFill(['archived_at' => null])->save();
     AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
-    expect(StartComment::run($this->system, $item->fresh(), $this->kira, $comment))->toBeNull();
+    expect($ask()?->only(['status', 'waiting_reason', 'light']))->toBe(['status' => RunStatus::Waiting, 'waiting_reason' => 'agent_off', 'light' => true]);
 });
 
 it('knows why a bot cannot be an agent in a project', function () {
@@ -496,8 +498,12 @@ it('asks GitHub whether the PR of a strand merges and runs a conflict when it do
     $github->pulls[12] = ['state' => 'closed'];
     expect(CheckThreadMergeability::run($this->system, $thread->id))->toBe('closed');
     $github->pulls[12] = ['mergeable' => false, 'mergeable_state' => 'dirty'];
+    // a second look joins the conflict that waits; once it ran, the same head wakes nothing
     expect(CheckThreadMergeability::run($this->system, $thread->id))->toBe('conflict')
-        ->and(CheckThreadMergeability::run($this->system, $thread->id))->toBe('held')
+        ->and(CheckThreadMergeability::run($this->system, $thread->id))->toBe('conflict')
+        ->and(AgentRun::query()->wokeBy('pull_request', 'conflict')->count())->toBe(1);
+    AgentRun::query()->update(['status' => RunStatus::Succeeded->value]);
+    expect(CheckThreadMergeability::run($this->system, $thread->id))->toBe('held')
         ->and(CheckThreadMergeability::run($this->system, 'nope'))->toBe('stale');
 
     // the job comes back while GitHub computes
@@ -656,16 +662,22 @@ it('follows only the events it knows and the mentions it can answer', function (
     expect([(new AgentConsumer)->key(), (new AgentConsumer)->queue(), (new AgentConsumer)->tries(), (new AgentConsumer)->backoff()])->toBe(['agents', 'default', 5, [10, 60, 300]]);
 });
 
-it('sets a strand with a PR back to a correction when a person puts its item back', function () use ($strand) {
+it('wakes the strand with a PR when a person moves its item to Todo (spec Agenten 4.1, 1)', function () use ($strand) {
     $mara = User::factory()->admin()->create();
     $thread = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 12]);
     $item = WorkItem::query()->find($thread->work_item_id);
     $item->forceFill(['state_id' => $this->states['Pending']])->save();
     consumers(AgentConsumer::class);
 
-    UpdateWorkItem::run(actor($mara), $item, ['state_id' => $this->states['Backlog']]);
+    $workflow = Workflow::default();
+    $workflow->forceFill(['agent_states' => [...$workflow->agent_states, 'ready' => $this->states['Todo']]])->save();
 
-    expect(AgentRun::query()->sole()->only(['type', 'thread_id']))->toBe(['type' => RunType::Work, 'thread_id' => $thread->id])->and(AgentRun::query()->sole()->step())->toBe('correction');
+    // to Backlog nothing wakes; to Todo the agent goes on at its strand
+    UpdateWorkItem::run(actor($mara), $item, ['state_id' => $this->states['Backlog']]);
+    expect(AgentRun::query()->count())->toBe(0);
+    UpdateWorkItem::run(actor($mara), $item->fresh(), ['state_id' => $this->states['Todo']]);
+
+    expect(AgentRun::query()->sole()->only(['type', 'thread_id']))->toBe(['type' => RunType::Work, 'thread_id' => $thread->id])->and(AgentRun::query()->sole()->step())->toBe('task');
 });
 
 it('queues a run with the model of the label of its item and names the label', function () {
@@ -709,7 +721,7 @@ it('makes a correction of the findings of a review at the head of the strand and
         'result' => ['verdict' => 'changes', 'text' => 'Important: no test.']]);
 
     expect(HandleRunResult::run($this->system, $review))->toBe('changes')
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->sole()->context)->toMatchArray(['source' => 'review', 'findings' => 'Important: no test.'])
+        ->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->sole()->context)->toMatchArray(['source' => 'review', 'findings' => 'Important: no test.'])
         ->and($thread->fresh()->only(['review_sha', 'review_verdict']))->toBe(['review_sha' => null, 'review_verdict' => null]);
     Queue::assertPushed(PostReviewVerdictJob::class);
 });

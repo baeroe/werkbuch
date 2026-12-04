@@ -99,7 +99,7 @@ it('switches only a bot on that can be an agent', function () {
     $this->putJson("/api/v1/bots/{$orphan->id}/agent", [...$on, 'enabled' => false])->assertOk();
 });
 
-it('queues runs only of agents that are on and of their own project', function () {
+it('queues runs only of agents and of their own project, those of agents switched off waiting', function () {
     $agent = AgentWorld::agent([$this->project], ['models' => ['work' => 'opus']]);
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $system = Actor::system(User::defaultBot(), 'test');
@@ -108,8 +108,9 @@ it('queues runs only of agents that are on and of their own project', function (
         ->and(fn () => EnqueueRun::run($system, $agent, $this->project, $item, 'deploy', null))->toThrow(InvalidArgumentException::class)
         ->and(fn () => EnqueueRun::run($system, $agent, Project::factory()->create(), $item, 'work', null))->toThrow(InvalidArgumentException::class);
 
+    // switched off the run waits (spec Agenten 4.2); without an agent configuration there is none
     AgentConfig::query()->where('bot_id', $agent->id)->update(['enabled' => false]);
-    expect(fn () => EnqueueRun::run($system, $agent, $this->project, $item, 'work', null))->toThrow(Problem::class);
+    expect(EnqueueRun::run($system, $agent, $this->project, $item, 'work', null)->waiting_reason)->toBe('agent_off');
     $bare = User::factory()->bot($this->admin)->create();
     expect(fn () => EnqueueRun::run($system, $bare, $this->project, $item, 'work', null))->toThrow(Problem::class);
 });

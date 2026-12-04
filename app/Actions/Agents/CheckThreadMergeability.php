@@ -43,7 +43,7 @@ final class CheckThreadMergeability
         return match (true) {
             ($pr['state'] ?? null) !== 'open' || ! is_string($head) => 'closed',
             ($pr['mergeable'] ?? null) === null => 'pending',
-            ($pr['mergeable_state'] ?? null) === 'dirty' => StartConflict::run($actor, $thread, $head) === null ? 'held' : 'conflict',
+            ($pr['mergeable_state'] ?? null) === 'dirty' => WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $head) === null ? 'held' : 'conflict',
             default => 'clean',
         };
     }

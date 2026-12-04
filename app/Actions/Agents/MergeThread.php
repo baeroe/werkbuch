@@ -93,7 +93,7 @@ final class MergeThread
 
         if (($pr['mergeable_state'] ?? null) === 'dirty') {
             self::forget($thread, $sha);
-            StartConflict::run($actor, $thread, $sha);
+            WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $sha);
 
             return 'conflict';
         }
