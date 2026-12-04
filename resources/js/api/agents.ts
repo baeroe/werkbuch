@@ -15,7 +15,7 @@ export function getAgentConfig(botId: string): Promise<AgentConfig> {
   return one(get<{ data: AgentConfig }>(path(botId)));
 }
 
-export type AgentConfigInput = Pick<AgentConfig, 'enabled' | 'runner_ids' | 'cli' | 'model' | 'models' | 'effort' | 'efforts'>;
+export type AgentConfigInput = Pick<AgentConfig, 'enabled' | 'runner_ids' | 'cli' | 'model' | 'models' | 'effort' | 'efforts' | 'instructions'>;
 
 export function saveAgentConfig(botId: string, input: AgentConfigInput): Promise<AgentConfig> {
   return one(put<{ data: AgentConfig }>(path(botId), input));

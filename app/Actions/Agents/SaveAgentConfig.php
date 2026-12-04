@@ -26,18 +26,19 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Sets the agent configuration of a bot as a whole (spec 10.4, org admins, A485): on or off, the runner pool (active
  * runners; empty is every runner of the organization), the CLI and its models (the default and per kind of run, each
  * from the fixed list of the CLI, spec 7.7) and the efforts (default and per kind, from the levels of the CLI, none for
- * the default of the CLI; keys left out keep the saved ones, WEBU-66). Switching it on needs a bot that can be an agent (spec 7.2): active, with a
- * responsible person, not the default bot. No instruction, no places, no time limits per bot. Only a real change is
+ * the default of the CLI; keys left out keep the saved ones, WEBU-66) and the description of the bot (Markdown, at most
+ * `SaveAgentRule::BODY_MAX`, empty is none, left out it stays; spec Agenten 9.3). Switching it on needs a bot that can
+ * be an agent (spec 7.2): active, with a responsible person, not the default bot. No places, no time limits per bot. Only a real change is
  * written and recorded; the keys of the answer sent back are passed over.
  */
 final class SaveAgentConfig
 {
     use AsAction;
 
-    public const FIELDS = ['enabled', 'runner_ids', 'cli', 'model', 'models', 'effort', 'efforts'];
+    public const FIELDS = ['enabled', 'runner_ids', 'cli', 'model', 'models', 'effort', 'efforts', 'instructions'];
 
     /**
-     * @param  array<array-key, mixed>  $input  `enabled`, `runner_ids`, `cli`, `model`, `models`, `effort`, `efforts`
+     * @param  array<array-key, mixed>  $input  `enabled`, `runner_ids`, `cli`, `model`, `models`, `effort`, `efforts`, `instructions`
      *
      * @throws Problem 403, 404 for an account that is no bot
      * @throws ValidationException
@@ -68,6 +69,7 @@ final class SaveAgentConfig
             'effort' => ['sometimes', 'nullable', 'string', Rule::in($efforts)],
             'efforts' => ['sometimes', 'nullable', 'array:'.implode(',', RunType::VALUES)],
             'efforts.*' => ['string', Rule::in($efforts)],
+            'instructions' => ['sometimes', 'nullable', 'string', 'max:'.SaveAgentRule::BODY_MAX],
         ], [
             'enabled' => __('field.boolean'),
             'runner_ids' => __('field.runner_ids.invalid'),
@@ -79,6 +81,7 @@ final class SaveAgentConfig
             'effort' => $levels,
             'efforts' => __('field.models.invalid', ['allowed' => implode(', ', RunType::VALUES)]),
             'efforts.*' => $levels,
+            'instructions' => __('field.instructions.max', ['max' => SaveAgentRule::BODY_MAX]),
         ])->validate();
 
         $enabled = filter_var($valid['enabled'], FILTER_VALIDATE_BOOLEAN);
@@ -102,6 +105,8 @@ final class SaveAgentConfig
             $next['effort'] = array_key_exists('effort', $valid) ? $valid['effort'] : ($keep($config->effort) ? $config->effort : null);
             $next['efforts'] = array_filter(array_key_exists('efforts', $valid) ? array_intersect_key($valid['efforts'] ?? [], array_flip(RunType::VALUES)) : ($config->efforts ?? []), $keep);
             ksort($next['efforts']);
+            $instructions = array_key_exists('instructions', $valid) ? trim((string) $valid['instructions']) : (string) $config->instructions;
+            $next['instructions'] = $instructions === '' ? null : $instructions;
             $changes = CatalogInput::changes(self::snapshot($config), $next);
 
             if ($changes === []) {
@@ -135,7 +140,7 @@ final class SaveAgentConfig
     }
 
     /**
-     * @return array{enabled: bool, runner_ids: list<string>, cli: string, model: string, models: array<string, string>, effort: string|null, efforts: array<string, string>}
+     * @return array{enabled: bool, runner_ids: list<string>, cli: string, model: string, models: array<string, string>, effort: string|null, efforts: array<string, string>, instructions: string|null}
      */
     private static function snapshot(AgentConfig $config): array
     {
@@ -144,6 +149,6 @@ final class SaveAgentConfig
         $efforts = $config->efforts ?? [];
         ksort($efforts);
 
-        return ['enabled' => $config->enabled, 'runner_ids' => $config->runner_ids, 'cli' => $config->cli->value, 'model' => $config->model, 'models' => $models, 'effort' => $config->effort, 'efforts' => $efforts];
+        return ['enabled' => $config->enabled, 'runner_ids' => $config->runner_ids, 'cli' => $config->cli->value, 'model' => $config->model, 'models' => $models, 'effort' => $config->effort, 'efforts' => $efforts, 'instructions' => $config->instructions];
     }
 }

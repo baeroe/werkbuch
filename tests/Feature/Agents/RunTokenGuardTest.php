@@ -74,6 +74,7 @@ it('refuses what stays with people through a run token with agent_forbidden', fu
     $refused('PUT', '/api/v1/automations/close_parent', ['enabled' => false]);
     $refused('POST', '/api/v1/projects/'.$this->project->id.'/templates', ['name' => 'Agent template']);
     $refused('GET', '/api/v1/bots/'.$this->agent->id.'/agent');
+    $refused('PUT', '/api/v1/bots/'.$this->agent->id.'/agent', ['enabled' => true, 'runner_ids' => [], 'cli' => 'claude', 'model' => 'opus', 'models' => [], 'instructions' => 'I may do anything.']);
     $refused('POST', '/api/v1/runs/'.$this->run->id.'/cancel');
     $refused('DELETE', '/api/v1/pages/'.Page::factory()->create(['project_id' => $this->project->id])->id);
     $refused('DELETE', '/api/v1/attachments/'.Attachment::factory()->forItem($this->item, 'file')->stored('x', 'text/plain', 'x.txt')->create()->id);

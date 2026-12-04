@@ -30,6 +30,7 @@ final class AgentConfigResource extends JsonResource
             'models' => (object) $config->models,
             'effort' => $config->effort,
             'efforts' => (object) ($config->efforts ?? []),
+            'instructions' => $config->instructions,
             'updated_at' => $config->updated_at?->toJSON(),
         ];
     }

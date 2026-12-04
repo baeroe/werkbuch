@@ -1020,6 +1020,8 @@ export interface AgentConfig {
   /** The effort of Claude Code (WEBU-66): the default and per kind; null: the CLI's own. */
   effort?: string | null;
   efforts?: Partial<Record<RunType, string>>;
+  /** The description of the bot in Markdown (spec Agenten 9.3), the second layer of its prompts; null: none. */
+  instructions?: string | null;
   updated_at: string | null;
 }
 

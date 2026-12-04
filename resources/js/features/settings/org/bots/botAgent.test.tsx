@@ -239,7 +239,7 @@ describe('BotAgent', () => {
     await user.click(save());
 
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toEqual({ enabled: true, runner_ids: ['r_box', 'r_studio'], cli: 'claude', model: 'sonnet', models: { review: 'haiku' }, effort: null, efforts: {} });
+    expect(puts()[0]!.body).toEqual({ enabled: true, runner_ids: ['r_box', 'r_studio'], cli: 'claude', model: 'sonnet', models: { review: 'haiku' }, effort: null, efforts: {}, instructions: null });
     await waitFor(() => expect(toastNamed('Kira: Agent gespeichert')).toBeTruthy());
     expect(toastNamed('Kira: Agent gespeichert')!.description).toBeUndefined();
   });
@@ -283,7 +283,7 @@ describe('BotAgent', () => {
     await user.click(screen.getByRole('button', { name: 'Codex' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toEqual({ enabled: false, runner_ids: ['r_studio'], cli: 'codex', model: 'gpt-5-codex', models: {}, effort: null, efforts: {} });
+    expect(puts()[0]!.body).toEqual({ enabled: false, runner_ids: ['r_studio'], cli: 'codex', model: 'gpt-5-codex', models: {}, effort: null, efforts: {}, instructions: null });
     await waitFor(() => expect(screen.queryByText('Modelle angepasst')).toBeNull());
   });
 
@@ -447,6 +447,32 @@ describe('BotAgent', () => {
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(2));
     expect(puts()[1]!.body).toMatchObject({ cli: 'codex', effort: null, efforts: {} });
+  });
+
+  it('saves the description of the bot, empty as none, and shows a refusal at it (WEBU-114)', async () => {
+    const user = userEvent.setup();
+    renderAgent({ configs: { u_kira: config('u_kira', { instructions: 'Du bist Kira.' }) } });
+
+    const field = await screen.findByRole('textbox', { name: /^Beschreibung/ });
+    expect((field as HTMLTextAreaElement).value).toBe('Du bist Kira.');
+    expect(field.getAttribute('placeholder')).toContain('Du bist …, Mitarbeiter im Team.');
+    await user.type(field, ' Skills: pest.');
+    await user.click(save());
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body).toMatchObject({ instructions: 'Du bist Kira. Skills: pest.' });
+
+    await user.clear(field);
+    await user.type(field, '   ');
+    await user.click(save());
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.body).toMatchObject({ instructions: null });
+
+    api!.restore();
+    api = mockApi({ 'PUT /api/v1/bots/u_kira/agent': () => problem(422, 'validation_failed', { errors: { instructions: ['Der Text hat höchstens 20000 Zeichen.'] } }) });
+    await user.type(field, 'x');
+    await user.click(save());
+    expect(await screen.findByText('Der Text hat höchstens 20000 Zeichen.')).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('keeps the models per kind in their order, so a model chosen and chosen back is no change', async () => {

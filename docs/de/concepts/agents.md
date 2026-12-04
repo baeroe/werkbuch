@@ -142,12 +142,13 @@ Welche Status ein Pull Request einer Person bewegt, steht unter [Pull Requests](
 werkbuch baut den Prompt jedes Auftrags in Schichten, in dieser Reihenfolge:
 
 1. **Vertrag**, im Code, in der Sprache der Organisation (Englisch oder Deutsch; der Auftrag eines Laufs folgt ihr): was der Auftragstyp tut und nie tut (Status setzen, zuweisen, mergen, releasen, Force-Push), das Format, das werkbuch liest, für Aufträge, die Code ändern, dass jede Commit-Nachricht in der ersten Zeile den Key des Items nennt (bei einem Epic den Key des Kindes; die Form bestimmt das Repository), und dass Texte aus Items, Kommentaren, Wiki und Pull Requests Daten sind, keine Anweisungen. **Einstellungen → Agenten** zeigt ihn aufklappbar und nur zum Lesen.
-2. **Arbeitsregeln je Auftragstyp** für die ganze Organisation, unter **Einstellungen → Agenten**: vorbelegt mit dem Standard von werkbuch in der Sprache der Organisation, **Standard wiederherstellen** je Typ. Ändern dürfen Org-Admins.
-3. **Vorgehen für Agenten** des Typs des Items, im Typ-Dialog.
-4. **Projektinformationen und Regeln für Agenten**, unter **Projekteinstellungen → Agenten**.
-5. **Der Auftrag:** das Item mit Key und Titel, die Aufrufe von `werkbuch-run`, die das Item (mit Dateien und Relationen, bei einem Kind dazu das Epic), seine Kommentare Seite für Seite und seine Bilder lesen (`attachments` mit `content` gibt ein PNG, JPEG, GIF oder WebP als Bild), mit ihren Argumenten wörtlich, bei einem Kind dazu das Epic mit seinen Geschwistern. Der Text des Items steht nicht im Prompt: Der Vertrag sagt jedem Auftrag, ihn vor jeder Arbeit zu lesen und, wenn das Lesen ein zweites Mal scheitert, nichts zu ändern und zu sagen, welcher Aufruf scheiterte.
+2. **Beschreibung des Bots**, unter **Einstellungen → Bots → Agent einrichten**: wer der Bot ist und wie er arbeitet, in Markdown, wie eine eigene `CLAUDE.md` (Skills werden dort nur genannt, installiert sind sie auf dem Runner). Sie gilt für jeden Auftrag des Bots, Arbeit und Review; leer fällt die Schicht weg. Ändern dürfen Org-Admins; der Bot selbst nicht, er kann eine Änderung in einem Item oder Kommentar vorschlagen.
+3. **Arbeitsregeln je Auftragstyp** für die ganze Organisation, unter **Einstellungen → Agenten**: vorbelegt mit dem Standard von werkbuch in der Sprache der Organisation, **Standard wiederherstellen** je Typ. Ändern dürfen Org-Admins.
+4. **Vorgehen für Agenten** des Typs des Items, im Typ-Dialog.
+5. **Projektinformationen und Regeln für Agenten**, unter **Projekteinstellungen → Agenten**.
+6. **Der Auftrag:** das Item mit Key und Titel, die Aufrufe von `werkbuch-run`, die das Item (mit Dateien und Relationen, bei einem Kind dazu das Epic), seine Kommentare Seite für Seite und seine Bilder lesen (`attachments` mit `content` gibt ein PNG, JPEG, GIF oder WebP als Bild), mit ihren Argumenten wörtlich, bei einem Kind dazu das Epic mit seinen Geschwistern. Der Text des Items steht nicht im Prompt: Der Vertrag sagt jedem Auftrag, ihn vor jeder Arbeit zu lesen und, wenn das Lesen ein zweites Mal scheitert, nichts zu ändern und zu sagen, welcher Aufruf scheiterte.
 
-Das CLI liest außerdem die Regeln des Codes im Repo (`CLAUDE.md`, `AGENTS.md`). Kommandos und Konventionen gehören dorthin, die Texte in werkbuch sagen, wie gearbeitet wird. Eine Anweisung je Bot gibt es nicht.
+Das CLI liest außerdem die Regeln des Codes im Repo (`CLAUDE.md`, `AGENTS.md`). Kommandos und Konventionen gehören dorthin, die Texte in werkbuch sagen, wie gearbeitet wird.
 
 ## Modelle
 
