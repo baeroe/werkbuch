@@ -709,14 +709,14 @@ func (x *Executor) complete(ctx context.Context, res *protocol.Result, run proto
 		}
 		text := adapters.Cut(answer, protocol.TextMax)
 		res.Verdict, res.Text = &v, &text
-	case run.Type == protocol.Comment:
+	case run.Light:
+		// light work answers in a comment (spec Agenten 6.3)
 		text := adapters.Cut(answer, protocol.TextMax)
 		res.Text = &text
-	case protocol.Codes(run.Type):
-		if run.Type != protocol.Conflict {
-			out := Outcome(answer)
-			res.Outcome = &out
-		}
+	default:
+		// werkbuch keeps the outcome only where it reads one (not after a conflict)
+		out := Outcome(answer)
+		res.Outcome = &out
 		if answer != "" {
 			// the full answer becomes the comment at the item (blocked, no change, no repo), the summary is for lists (WEBU-89)
 			summary, text := adapters.Cut(answer, protocol.SummaryMax), adapters.Cut(answer, protocol.TextMax)

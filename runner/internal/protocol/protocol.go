@@ -5,15 +5,12 @@ package protocol
 import "time"
 
 // Version is the protocol the runner speaks (`X-Werkbuch-Protocol`, App\Domain\Agents\Protocol::VERSION).
-const Version = 2
+const Version = 3
 
-// Kinds of run (spec 7.1).
+// Kinds of run (spec Agenten 6.1): work (with a place to write or light) and review.
 const (
-	Task       = "task"
-	Correction = "correction"
-	Conflict   = "conflict"
-	Review     = "review"
-	Comment    = "comment"
+	Work   = "work"
+	Review = "review"
 )
 
 // Statuses a runner may end a run with (RunStatus::REPORTED).
@@ -41,9 +38,6 @@ const (
 	SummaryMax     = 2000
 	ErrorMax       = 500
 )
-
-// Codes says whether a run changes code (it gets a branch and reports a commit).
-func Codes(kind string) bool { return kind == Task || kind == Correction || kind == Conflict }
 
 // Load is the utilization of the machine (spec 8.6): CPU and GPU in percent (GPU nil without a reading), RAM and disk
 // in GB.
