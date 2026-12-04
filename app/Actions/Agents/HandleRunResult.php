@@ -2,14 +2,12 @@
 
 namespace App\Actions\Agents;
 
-use App\Actions\AgentRuns\EnqueueRun;
 use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
-use App\Exceptions\Problem;
 use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
@@ -69,7 +67,7 @@ final class HandleRunResult
 
         // findings that waited for a run that changes code die with it: the next run starts from the item (A607)
         if ($run->thread !== null && $run->codes()) {
-            AgentThread::query()->whereKey($run->thread->id)->update(['pending_findings' => null]);
+            AgentThread::query()->whereKey($run->thread->id)->update(['pending_causes' => null]);
         }
 
         $reason = $run->error ?? $run->status->value;
@@ -78,6 +76,8 @@ final class HandleRunResult
             PauseThread::run($actor, $run->thread, 'person');
         } elseif ($run->thread !== null) {
             AgentFlow::move($run->bot, $item, AgentStep::Blocked); // a child of an epic by rule A (until Agenten 8)
+        } elseif ($run->type === RunType::Work) {
+            self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)
         }
 
         return 'failed';
@@ -85,11 +85,15 @@ final class HandleRunResult
 
     /**
      * A task of a child of an epic was canceled because the child left the agent (a person took or closed it, A599): the
-     * strand goes on with the next child, or the epic is ready. Any other canceled run: nothing.
+     * strand goes on with the next child, or the epic is ready. A light run wakes with what waited for it (spec Agenten
+     * 4.2). Any other canceled run: nothing.
      */
     private static function canceled(Actor $actor, AgentRun $run): string
     {
         $thread = $run->thread;
+        if ($thread === null && $run->type === RunType::Work && $run->workItem !== null) {
+            return self::wakeWaiting($actor, $run, $run->workItem) ? 'woke' : 'nothing';
+        }
         $child = $run->workItem?->fresh(['state']);
         if (! $run->wokeBy('assigned') || $thread === null || $child === null || $thread->work_item_id === $child->id || $thread->status !== AgentThread::OPEN) {
             return 'nothing';
@@ -122,13 +126,13 @@ final class HandleRunResult
 
         $epic = WorkItem::query()->findOrFail($thread->work_item_id);
         $bot = User::query()->findOrFail($thread->bot_id);
-        $next = StartTask::nextChild($thread, $epic, $bot);
+        $next = WakeAgent::nextChild($thread, $epic, $bot);
 
-        if ($next === null && StartTask::waitsForReady($thread, $epic, $bot)) {
+        if ($next === null && WakeAgent::waitsForReady($thread, $epic, $bot)) {
             return 'waiting_ready'; // children in the backlog: the epic is not ready yet (A772)
         }
 
-        return $next !== null && StartTask::enqueue($actor, $bot, $thread, $next, null) !== null ? 'next_child' : ReadyEpic::run($actor, $thread);
+        return $next !== null && WakeAgent::task($actor, $bot, $thread, $next, null) !== null ? 'next_child' : ReadyEpic::run($actor, $thread);
     }
 
     /**
@@ -200,7 +204,7 @@ final class HandleRunResult
                 return 'approved';
             }
 
-            StartCorrection::run($actor, $thread, 'review', $text, $run->head_sha);
+            WakeAgent::pullRequest($actor, $thread, 'review', $text, $run->head_sha);
 
             return 'changes';
         }, 3);
@@ -221,7 +225,12 @@ final class HandleRunResult
         // whether the session wrote at the ticket itself: read before werkbuch writes anything of its own
         $wrote = Comment::query()->where('work_item_id', $item->id)->where('run_id', $run->id)->exists();
         if ($thread === null) {
-            return self::closing($run, $item, $wrote) ? 'answered' : 'nothing';
+            $answered = self::closing($run, $item, $wrote);
+            if (self::wakeWaiting($actor, $run, $item)) {
+                return 'woke';
+            }
+
+            return self::handOver($actor, $run, $item) ? 'handed' : ($answered ? 'answered' : 'nothing');
         }
 
         return $thread->work_item_id === $item->id ? self::own($actor, $run, $thread, $item, $wrote) : self::child($actor, $run, $thread, $item, $wrote);
@@ -230,28 +239,34 @@ final class HandleRunResult
     /** The rows of the table of spec Agenten 7.2 for the item of the strand itself, in their order (the epic waits for Agenten 8). */
     private static function own(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item, bool $wrote): string
     {
-        // causes that wait at the strand wake it and nothing else counts: comments handed to the run that never reached
-        // its session (WEBU-95, A808)
-        if (($missed = self::missedComments($run, $thread)) !== null && StartCorrection::run($actor, $thread, 'comments', $missed) !== null) {
-            AgentThread::query()->whereKey($thread->id)->update(['pending_findings' => null]);
-
-            return 'correction';
-        }
-
         // a new commit in this session: the commit the runner reports, or the head the strand knew at the start moved
         $fresh = $thread->fresh() ?? $thread;
         $context = $run->context ?? [];
         $start = $context['start_head'] ?? null;
         $commit = self::commit($run);
         $pushed = $commit !== null || (array_key_exists('start_head', $context) && $fresh->head_sha !== $start);
-
-        // findings of CI or a review that waited for the run and judged the head it left as it was (A607); after a push
-        // they judged something else and go, and a commit the PR does not have yet is awaited (A610)
-        $pending = $fresh->pending_findings;
         $unarrived = $commit !== null && $fresh->pr_number !== null && $fresh->head_sha === $start;
-        $fresh->forceFill(['pending_findings' => null] + ($pushed ? ['pushed_sha' => $unarrived ? $commit : null, 'pushed_at' => $unarrived ? now() : null] : []))->save();
-        if (! $pushed && $pending !== null && $pending['head'] === $fresh->head_sha && StartCorrection::run($actor, $fresh, $pending['source'], $pending['text']) !== null) {
-            return 'correction';
+        $pending = $fresh->pending_causes ?? [];
+        $fresh->forceFill(['pending_causes' => null] + ($pushed ? ['pushed_sha' => $unarrived ? $commit : null, 'pushed_at' => $unarrived ? now() : null] : []))->save();
+
+        // causes that wait at the strand wake it and nothing else counts (spec Agenten 4.2, 7.2): comments handed to the run
+        // that never reached its session (WEBU-95, A808), and what came while it ran; a `pull_request` of a head a push
+        // left behind judged something else and goes (A607), a commit the PR does not have yet is awaited (A610)
+        $missed = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
+        if ($missed->isNotEmpty()) {
+            $pending[] = ['cause' => ['kind' => 'comment', 'comment_ids' => $missed->modelKeys()], 'by' => 'werkbuch', 'context' => ['source' => 'comments',
+                'findings' => __('agents.findings.steered', [], AgentFlow::locale())."\n\n".$missed->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n")]];
+        }
+        $woke = null;
+        foreach ($pending as $entry) {
+            $head = $entry['cause']['head_sha'] ?? null;
+            if ($entry['cause']['kind'] === 'pull_request' && $head !== null && ($pushed || $head !== $fresh->head_sha)) {
+                continue;
+            }
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'] + ['kept' => true], $entry['by']) ?? $woke;
+        }
+        if ($woke !== null) {
+            return 'woke';
         }
 
         // a strand a person or werkbuch holds stays held: only a person goes on
@@ -266,7 +281,7 @@ final class HandleRunResult
 
         $item = $item->fresh(['state', 'project']) ?? $item;
         if ($item->assignee_id !== $run->bot_id) {
-            return 'taken'; // the door looks at the new owner (spec Agenten 4.2)
+            return self::handOver($actor, $run, $item) ? 'handed' : 'taken';
         }
 
         self::closing($run, $item, $wrote);
@@ -292,7 +307,7 @@ final class HandleRunResult
             && ! Event::query()->where('type', EventType::WorkItemStateChanged->value)->where('subject_id', $item->id)->where('meta->run_id', $run->id)->exists()) {
             return 'answered';
         }
-        // CI and review judge the PR; a conflict the run did not resolve stays one (StartConflict makes one per head)
+        // CI and review judge the PR; a conflict the run did not resolve stays one (the door makes one per head)
         if (self::on($item, AgentStep::Review) && $openPr && ($pushed || ! $run->wokeBy('pull_request', 'conflict'))) {
             HandleCheckResult::recheck($actor, $fresh);
 
@@ -325,6 +340,42 @@ final class HandleRunResult
     }
 
     /**
+     * The causes that came while a light run worked (spec Agenten 4.2): kept at the run, or at the strand of the bot a
+     * person opened meanwhile (an assignment); its end wakes with them through the door, each once, whether it succeeded,
+     * failed or was canceled: nothing waits for a run that is gone. Answers whether it woke.
+     */
+    private static function wakeWaiting(Actor $actor, AgentRun $run, WorkItem $item): bool
+    {
+        $pending = $run->context['pending_causes'] ?? [];
+        $strand = AgentThread::query()->where('work_item_id', $item->id)->where('bot_id', $run->bot_id)->where('status', AgentThread::OPEN)->whereNotNull('pending_causes')->first();
+        if ($strand !== null) {
+            $pending = [...$pending, ...($strand->pending_causes ?? [])];
+            $strand->forceFill(['pending_causes' => null])->save();
+        }
+
+        $woke = false;
+        foreach ($pending as $entry) {
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], $entry['by']) !== null || $woke;
+        }
+
+        return $woke;
+    }
+
+    /**
+     * After the end of a session (spec Agenten 4.2): when it moved its ticket or assigned it, and it had no strand or the
+     * ticket now belongs to another agent, the door looks at the cause `assigned` for the bot it belongs to now. So a
+     * light run takes the ticket it runs at, and an agent hands its ticket on; own changes never wake mid-session.
+     */
+    private static function handOver(Actor $actor, AgentRun $run, WorkItem $item): bool
+    {
+        $bot = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
+        $touched = Event::query()->where('subject_id', $item->id)->where('meta->run_id', $run->id)
+            ->whereIn('type', [EventType::WorkItemStateChanged->value, EventType::WorkItemAssigned->value])->exists();
+
+        return $touched && $bot !== null && $bot->isBot() && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], [], 'agent') !== null;
+    }
+
+    /**
      * The session ended without it being clear how the ticket goes on (spec Agenten 7.2): once the cause `unfinished`
      * wakes the agent; when the session it woke ended so too, the strand pauses for a person (`needs_person`: „Pending“,
      * the responsible person, a comment of what is missing). Also the sweep for a strand whose PR never came.
@@ -338,13 +389,7 @@ final class HandleRunResult
             return 'needs_person';
         }
 
-        try {
-            EnqueueRun::run($actor, User::query()->findOrFail($thread->bot_id), $item->project, $item, RunType::Work->value, $thread, [], [['kind' => 'unfinished', 'reason' => $reason]]);
-        } catch (Problem) {
-            return 'nothing';
-        }
-
-        return 'unfinished';
+        return WakeAgent::atStrand($actor, $thread, ['kind' => 'unfinished', 'reason' => $reason]) === null ? 'nothing' : 'unfinished';
     }
 
     /**
@@ -361,13 +406,7 @@ final class HandleRunResult
             return null;
         }
 
-        try {
-            EnqueueRun::run($actor, $run->bot, $item->project, $item, RunType::Work->value, $thread, [], [['kind' => 'unblocked', 'keys' => $closed->all()]]);
-        } catch (Problem) {
-            return null;
-        }
-
-        return 'unblocked';
+        return WakeAgent::atStrand($actor, $thread, ['kind' => 'unblocked', 'keys' => $closed->all()]) === null ? null : 'unblocked';
     }
 
     /**
@@ -409,27 +448,6 @@ final class HandleRunResult
         }
 
         return self::continueEpic($actor, $thread) ?? 'waiting';
-    }
-
-    /**
-     * The comments handed to a run that the runner never confirmed (A808), as findings; null without any. Findings of CI
-     * or a review that waited at the strand join them when the run pushed nothing (they judged the head it left as it
-     * was, A607); after a push they judged something else and go.
-     */
-    private static function missedComments(AgentRun $run, AgentThread $thread): ?string
-    {
-        $comments = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
-        if ($comments->isEmpty()) {
-            return null;
-        }
-
-        $missed = __('agents.findings.steered', [], AgentFlow::locale())."\n\n"
-            .$comments->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n");
-        $fresh = $thread->fresh();
-        $pending = $fresh?->pending_findings;
-        $pushed = self::commit($run) !== null || $fresh?->head_sha !== ($run->context['start_head'] ?? null);
-
-        return $pending !== null && ! $pushed && $pending['head'] === $fresh->head_sha ? $missed."\n\n".$pending['text'] : $missed;
     }
 
     /**

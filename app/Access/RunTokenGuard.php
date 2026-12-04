@@ -2,10 +2,12 @@
 
 namespace App\Access;
 
+use App\Actions\Agents\PauseThread;
 use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Exceptions\Problem;
+use App\Models\AgentThread;
 use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\Page;
@@ -80,7 +82,8 @@ final class RunTokenGuard
      * The rules of a move an agent makes through the token of its run (spec 5.3); people and every other token pass.
      * Only states its workflow allows agents (409 `agent_state_not_allowed`, AgentStates), nothing closed while a PR of
      * an agent is open at the item, a draft too (409 `agent_open_pull_request`: done comes from the merge), and an epic
-     * goes to the step `review` or to a completed state only without open children (409 `agent_open_children`).
+     * goes to the step `review` or to a completed state only without open children (409 `agent_open_children`). An item
+     * whose strand holds for a person goes to `ready`, `working` or `review` only by a person (checkHeld).
      *
      * @param  Workflow  $workflow  the workflow of the item, with its states
      *
@@ -92,7 +95,12 @@ final class RunTokenGuard
             return;
         }
 
-        $allowed = AgentStates::allowed($workflow->agentStates(), $workflow->initial_state_id, $workflow->agentExtraStates());
+        $steps = $workflow->agentStates();
+        if (in_array($to->id, [$steps['ready'], $steps['working'], $steps['review']], true)) {
+            self::checkHeld($actor, $item);
+        }
+
+        $allowed = AgentStates::allowed($steps, $workflow->initial_state_id, $workflow->agentExtraStates());
         if (! in_array($to->id, $allowed, true)) {
             throw Problem::conflict('agent_state_not_allowed', [], __('problem.detail.agent_state_not_allowed', [
                 'state' => $to->name, 'workflow' => $workflow->name,
@@ -115,6 +123,20 @@ final class RunTokenGuard
                     'key' => $item->key, 'state' => $to->name, 'keys' => $children->map(fn (WorkItem $child) => $child->key)->implode(', '),
                 ]));
             }
+        }
+    }
+
+    /**
+     * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) a run token neither
+     * gives to an agent nor moves to `ready`, `working` or `review` (409 `agent_needs_person`); only a person goes on.
+     *
+     * @throws Problem
+     */
+    public static function checkHeld(Actor $actor, WorkItem $item): void
+    {
+        $thread = self::isRunToken($actor) ? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first() : null;
+        if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON) {
+            throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
         }
     }
 }

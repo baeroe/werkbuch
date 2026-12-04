@@ -78,7 +78,7 @@ it('hands a comment to the running task, the heartbeat brings it once and the ru
     expect(AgentRun::query()->wokeBy('pull_request')->count())->toBe(0);
 });
 
-it('makes a correction of the comments a run ended without taking', function () use ($start) {
+it('wakes the agent with the comments a run ended without taking', function () use ($start) {
     $run = $start($this);
     AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
 
@@ -86,7 +86,7 @@ it('makes a correction of the comments a run ended without taking', function () 
 
     expect($this->item->fresh()->state_id)->toBe($this->states['Todo']);
     $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('comment')
         ->and($correction['prompt'])->toContain('People wrote these comments while the last run worked')->toContain('Mara: Use the office number.');
 });
 
@@ -94,23 +94,23 @@ it('keeps the findings of CI that waited at the strand in that correction when t
     $run = $start($this);
     $head = str_repeat('b', 40);
     $thread = AgentRun::query()->findOrFail($run['id'])->thread;
-    $thread->forceFill(['head_sha' => $head, 'pending_findings' => ['source' => 'ci', 'head' => $head, 'text' => 'CI: tests failed.']])->save();
+    $thread->forceFill(['head_sha' => $head, 'pending_causes' => [['cause' => ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => null, 'head_sha' => $head], 'context' => ['head_sha' => $head, 'source' => 'ci', 'findings' => 'CI: tests failed.'], 'by' => 'werkbuch']]])->save();
     AgentRun::query()->whereKey($run['id'])->update(['context' => json_encode(['start_head' => $head])]);
     AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
 
     $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => 1, 'status' => 'succeeded'], AgentWorld::headers($this->token))->assertOk();
 
     $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
+    expect(AgentRun::query()->findOrFail($correction['id'])->wokeBy('pull_request', 'ci'))->toBeTrue()
         ->and($correction['prompt'])->toContain('Mara: Use the office number.')->toContain('CI: tests failed.')
-        ->and($thread->fresh()->pending_findings)->toBeNull();
+        ->and($thread->fresh()->pending_causes)->toBeNull();
 });
 
 it('keeps the findings of CI in that correction when the run reports the head it started on as its commit', function () use ($start) {
     $run = $start($this);
     $head = str_repeat('b', 40);
     $thread = AgentRun::query()->findOrFail($run['id'])->thread;
-    $thread->forceFill(['head_sha' => $head, 'pending_findings' => ['source' => 'ci', 'head' => $head, 'text' => 'CI: tests failed.']])->save();
+    $thread->forceFill(['head_sha' => $head, 'pending_causes' => [['cause' => ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => null, 'head_sha' => $head], 'context' => ['head_sha' => $head, 'source' => 'ci', 'findings' => 'CI: tests failed.'], 'by' => 'werkbuch']]])->save();
     AgentRun::query()->whereKey($run['id'])->update(['context' => json_encode(['start_head' => $head])]);
     AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
 
@@ -119,7 +119,7 @@ it('keeps the findings of CI in that correction when the run reports the head it
 
     $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
     expect($correction['prompt'])->toContain('Mara: Use the office number.')->toContain('CI: tests failed.')
-        ->and($thread->fresh()->only(['pending_findings', 'pushed_sha']))->toBe(['pending_findings' => null, 'pushed_sha' => null]);
+        ->and($thread->fresh()->only(['pending_causes', 'pushed_sha']))->toBe(['pending_causes' => null, 'pushed_sha' => null]);
 });
 
 it('never steers by a comment of a bot, an edit, a reader or a comment that answers a run', function () use ($start, $beat) {

@@ -3,8 +3,8 @@
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
-use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\SweepAgentThreads;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\EditComment;
 use App\Actions\WorkItems\TransitionWorkItem;
@@ -232,7 +232,7 @@ it('continues a paused strand when a person assigns the bot again', function () 
     $this->postJson("/api/runner/runs/{$task['id']}/result", ['attempt' => 1, 'status' => 'canceled'], AgentWorld::headers($this->token))->assertOk();
 
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')->and($correction['prompt'])->toContain('Mara: Use the number of the office')
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('task')->and($correction['prompt'])->toContain('Mara: Use the number of the office')
         ->and($correction['thread']['id'])->toBe(AgentThread::query()->sole()->id)
         ->and(AgentThread::query()->sole()->status)->toBe('open');
 });
@@ -303,7 +303,7 @@ it('reviews the PR of a person, approves it on GitHub and neither corrects nor m
         // the line `Verdict:` werkbuch read stays out of the comment and the review on GitHub (WEBU-99)
         ->and($this->github->reviews[1]['body'])->toContain('Important: no test.')->not->toContain('Verdict:')
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('Important: no test.')->not->toContain('Verdict:')
-        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(0);
+        ->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->count())->toBe(0);
 });
 
 it('reviews with the bot of the strand without a review agent and leaves PRs of persons then', function () use ($claim, $finish, $assign, $pr, $ci) {

@@ -3,10 +3,11 @@
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\Agents\FollowEvent;
-use App\Actions\Agents\StartComment;
+use App\Actions\Agents\NoteMentionRefusal;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\EditComment;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\RunStatus;
 use App\Enums\Locale;
 use App\Events\EventType;
 use App\Models\AgentRun;
@@ -39,6 +40,14 @@ beforeEach(function () {
 /** The notes of the default bot at an item. */
 $notes = fn (WorkItem $item) => Comment::query()->where('work_item_id', $item->id)->where('author_id', User::defaultBot()->id)->orderBy('id')->get();
 
+/** An agent of the runner that may only read the project: werkbuch refuses its mentions (`not_member`). */
+$reader = function (Project $project, string $name = 'Bob'): User {
+    $bot = AgentWorld::agent([], [], $name);
+    app(RoleAssignments::class)->setProjectRole($bot, $project, ProjectRole::Viewer);
+
+    return $bot;
+};
+
 /** Mara asks a bot in a new comment. */
 $ask = fn (TestCase $test, User $bot, string $more = '') => AddComment::run(actor($test->mara), $test->item, ['body' => "@{$bot->handle} where is the footer built?{$more}"]);
 
@@ -58,8 +67,8 @@ it('answers a mention in a project whose workflow has no step of the agents', fu
         ->and($notes($this->item))->toHaveCount(0);
 });
 
-it('says once at the item why an agent that is switched off does not answer', function () use ($ask, $notes) {
-    $bob = AgentWorld::agent([$this->project], ['enabled' => false], 'Bob');
+it('says once at the item why an agent that may not edit here does not answer', function () use ($reader, $ask, $notes) {
+    $bob = $reader($this->project);
 
     $question = $ask($this, $bob);
 
@@ -67,8 +76,8 @@ it('says once at the item why an agent that is switched off does not answer', fu
     expect(AgentRun::query()->count())->toBe(0)
         ->and($question->fresh()->refusal_noted_at)->not->toBeNull()
         ->and($question->fresh()->updated_at->eq($question->updated_at))->toBeTrue()
-        ->and($note->body_text)->toBe('Bob does not answer this mention. Bob is not switched on as an agent. An org admin can change that: Set up Bob as an agent')
-        ->and($note->body['content'][0]['content'][1]['marks'][0]['attrs']['href'])->toBe(config('app.url')."/settings/bots?agent={$bob->id}");
+        ->and($note->body_text)->toBe('Bob does not answer this mention. Bob may not change items of WEBU: it is no member who may edit. A project admin can change that: Members of WEBU')
+        ->and($note->body['content'][0]['content'][1]['marks'][0]['attrs']['href'])->toBe(config('app.url').'/projects/WEBU/settings/members');
 
     // the note is a comment of the default bot as the agent: it mentions nobody and sets off nothing
     $event = eventsOf(EventType::CommentCreated)->last();
@@ -79,7 +88,7 @@ it('says once at the item why an agent that is switched off does not answer', fu
     $mentioned = eventsOf(EventType::BotMentioned)->sole();
     expect(FollowEvent::run(Actor::system(User::defaultBot(), 'agents'), $mentioned))->toBe('ignored')
         ->and($notes($this->item))->toHaveCount(1)
-        ->and(StartComment::run(Actor::system(User::defaultBot(), 'agents'), $this->item, $bob, $question))->toBeNull()
+        ->and(NoteMentionRefusal::run(Actor::system(User::defaultBot(), 'agents'), $this->item, $question, $bob))->toBeNull()
         ->and($notes($this->item))->toHaveCount(1);
 
     // an edit of the question explains nothing again, a new question does
@@ -89,17 +98,17 @@ it('says once at the item why an agent that is switched off does not answer', fu
     expect($notes($this->item))->toHaveCount(2);
 });
 
-it('writes in the language of the organization', function () use ($ask, $notes) {
+it('writes in the language of the organization', function () use ($reader, $ask, $notes) {
     Organization::current()->update(['locale' => Locale::De]);
-    $bob = AgentWorld::agent([$this->project], ['enabled' => false], 'Bob');
+    $bob = $reader($this->project);
 
     $ask($this, $bob);
 
-    expect($notes($this->item)->sole()->body_text)->toBe('Bob beantwortet diese Erwähnung nicht. Bob ist nicht als Agent eingeschaltet. Ein Org-Admin kann das ändern: Bob als Agent einrichten');
+    expect($notes($this->item)->sole()->body_text)->toBe('Bob beantwortet diese Erwähnung nicht. Bob darf Items von WEBU nicht ändern: kein Mitglied mit Schreibrecht. Ein Projekt-Admin kann das ändern: Mitglieder von WEBU');
 });
 
-it('names every agent of the comment that does not answer in one note and lets the others work', function () use ($ask, $notes) {
-    $bob = AgentWorld::agent([$this->project], ['enabled' => false], 'Bob');
+it('names every agent of the comment that does not answer in one note and lets the others work', function () use ($reader, $ask, $notes) {
+    $bob = $reader($this->project);
     $kira = AgentWorld::agent([$this->project]);
     // a bot never set up as an agent of the runner (it may wake by a webhook, A364) and the default bot get no line
     $otto = User::factory()->bot()->create(['name' => 'Otto']);
@@ -114,7 +123,7 @@ it('names every agent of the comment that does not answer in one note and lets t
     $paragraphs = collect($note->body['content'])->map(fn (array $paragraph) => collect($paragraph['content'])->pluck('text')->implode(''));
     expect(AgentRun::query()->sole()->bot_id)->toBe($kira->id)
         ->and($paragraphs->all())->toBe([
-            'Bob does not answer this mention. Bob is not switched on as an agent. An org admin can change that: Set up Bob as an agent',
+            'Bob does not answer this mention. Bob may not change items of WEBU: it is no member who may edit. A project admin can change that: Members of WEBU',
             'Vera does not answer this mention. Vera may not change items of WEBU: it is no member who may edit. A project admin can change that: Members of WEBU',
         ])
         ->and($note->body['content'][1]['content'][1]['marks'][0]['attrs']['href'])->toBe(config('app.url').'/projects/WEBU/settings/members');
@@ -142,8 +151,8 @@ it('names the way for a bot without a responsible person and a deactivated bot',
     $comment = Comment::factory()->for($this->item, 'workItem')->create(['author_id' => $this->mara->id]);
     $gone->forceFill(['disabled_at' => now()])->save();
 
-    StartComment::run(Actor::system(User::defaultBot(), 'agents'), $this->item, $gone, $comment);
-    StartComment::run(Actor::system(User::defaultBot(), 'agents'), $this->item, $nobody, Comment::factory()->for($this->item, 'workItem')->create(['author_id' => $this->mara->id]));
+    NoteMentionRefusal::run(Actor::system(User::defaultBot(), 'agents'), $this->item, $comment, $gone);
+    NoteMentionRefusal::run(Actor::system(User::defaultBot(), 'agents'), $this->item, Comment::factory()->for($this->item, 'workItem')->create(['author_id' => $this->mara->id]), $nobody);
 
     [$disabled, $owner] = $notes($this->item)->all();
     expect($disabled->body_text)->toBe('Gus does not answer this mention. Gus is deactivated. An org admin can change that: Reactivate it under Bots')
@@ -152,8 +161,8 @@ it('names the way for a bot without a responsible person and a deactivated bot',
         ->and($owner->body['content'][0]['content'][1]['marks'][0]['attrs']['href'])->toBe(config('app.url')."/settings/bots?agent={$nobody->id}");
 });
 
-it('explains nothing to a reader, a bot, a gone comment or item and an archived or deleted project', function () use ($notes) {
-    $bob = AgentWorld::agent([$this->project], ['enabled' => false], 'Bob');
+it('explains nothing to a reader, a bot, a gone comment or item and an archived or deleted project', function () use ($reader, $notes) {
+    $bob = $reader($this->project);
     $reader = memberOf($this->project, ProjectRole::Viewer, ['name' => 'Rita']);
     $other = AgentWorld::agent([$this->project], [], 'Otto');
 
@@ -168,23 +177,34 @@ it('explains nothing to a reader, a bot, a gone comment or item and an archived 
     // the comment went before the event came
     $gone = $comment();
     $gone->delete();
-    expect(StartComment::run($system, $this->item, $bob, $gone))->toBeNull();
+    expect(NoteMentionRefusal::run($system, $this->item, $gone, $bob))->toBeNull();
 
     // the item went before the event came: the lock finds it no more
     $doomed = WorkItem::factory()->for($this->project)->create()->load('project');
     $question = Comment::factory()->for($doomed, 'workItem')->create(['author_id' => $this->mara->id]);
     WorkItem::query()->whereKey($doomed->id)->delete();
-    expect(StartComment::run($system, $doomed, $bob, $question))->toBeNull()
+    expect(NoteMentionRefusal::run($system, $doomed, $question, $bob))->toBeNull()
         ->and(Comment::query()->where('author_id', User::defaultBot()->id)->count())->toBe(0);
 
     // an archived item, an archived project, a project being deleted
     $this->item->forceFill(['archived_at' => now()])->save();
-    StartComment::run($system, $this->item, $bob, $comment());
+    NoteMentionRefusal::run($system, $this->item, $comment(), $bob);
     $this->item->forceFill(['archived_at' => null])->save();
     $this->project->forceFill(['archived_at' => now()])->save();
-    StartComment::run($system, $this->item->fresh(), $bob, $comment());
+    NoteMentionRefusal::run($system, $this->item->fresh(), $comment(), $bob);
     $this->project->forceFill(['archived_at' => null, 'deleting_at' => now()])->save();
-    StartComment::run($system, $this->item->fresh(), $bob, $comment());
+    NoteMentionRefusal::run($system, $this->item->fresh(), $comment(), $bob);
 
     expect($notes($this->item))->toHaveCount(0);
+});
+
+it('lets a mention of an agent that is switched off wait for it, without a note (spec Agenten 4.2)', function () use ($ask, $notes) {
+    $bob = AgentWorld::agent([$this->project], ['enabled' => false], 'Bob');
+
+    $ask($this, $bob);
+
+    $run = AgentRun::query()->sole();
+    expect($notes($this->item))->toHaveCount(0)
+        ->and($run->only(['bot_id', 'status', 'waiting_reason', 'light']))->toBe(['bot_id' => $bob->id, 'status' => RunStatus::Waiting, 'waiting_reason' => 'agent_off', 'light' => true])
+        ->and($run->causes[0]['kind'])->toBe('comment');
 });

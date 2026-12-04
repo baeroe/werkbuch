@@ -74,10 +74,11 @@ Es gibt zwei Auftragstypen, **Arbeit** und **Review**. Jeder Auftrag nennt, waru
 
 | Auftrag | Anlass | Startet, wenn | Darf | Endet mit | Zeitlimit |
 |---|---|---|---|---|---|
-| Arbeit | zugewiesen | dem Bot ein Item zugewiesen wird | Worktree, Commits, Push, Pull Request öffnen, werkbuch lesen und schreiben | einem offenen Pull Request | 120 Min. |
-| Arbeit | Pull Request (CI, Review) | CI rot, Befunde im Review, eine Person stellt das Item auf Backlog oder Unstarted zurück oder weist es dem Bot wieder zu | dasselbe, selber Strang und Session | einem neuen Push auf denselben Pull Request | 120 Min. |
+| Arbeit | zugewiesen | dem Bot ein Item zugewiesen wird (mit dem Schritt `ready` in Todo und nicht blockiert), eine Person sein Item zurück auf Todo stellt oder es ihm wieder zuweist, ein anderer Agent ihm das Item gibt | Worktree, Commits, Push, Pull Request öffnen, werkbuch lesen und schreiben | einem offenen Pull Request | 120 Min. |
+| Arbeit | Pull Request (CI, Review) | CI rot, Befunde im Review | dasselbe, selber Strang und Session | einem neuen Push auf denselben Pull Request | 120 Min. |
 | Arbeit | Pull Request (Konflikt) | der Pull Request mit seiner Basis kollidiert | dasselbe | der hineingemergten Basis, einem Push | 120 Min. |
-| Arbeit, leicht | Kommentar | eine Person den Bot in einem neuen Kommentar erwähnt | nur lesen | einer Antwort als Kommentar des Bots | 30 Min. |
+| Arbeit | entblockt | der letzte offene Blocker seines Items auf **Pending** erledigt oder weg ist | dasselbe | was der Agent entscheidet | 120 Min. |
+| Arbeit, leicht | Kommentar | eine Person den Bot in einem neuen Kommentar erwähnt oder sein Item auf **Pending** kommentiert | Code lesen, werkbuch lesen und schreiben | einer Antwort als Kommentar des Bots | 30 Min. |
 | Review | – | alle Checks des Head-Commits grün sind | nur lesen | einem Urteil: keine Befunde oder Befunde | 20 Min. |
 
 Reviews und Arbeit an einem Pull Request kommen in der Warteschlange zuerst (Angefangenes fertig machen), danach die Priorität des Items, dann das Alter.
@@ -92,6 +93,8 @@ In einem Projekt ohne Repo arbeitet ein Auftrag **Arbeit** in einem eigenen Ordn
 
 Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Korrekturen** und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Pending** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. In einem Workflow ohne den Schritt Pending behält das Item seinen Status; der Rest gilt.
 
+**Keine Schleifen.** Agenten wecken einander nur, indem sie an einem anderen Ticket als ihrem eigenen zuweisen oder auf Todo stellen. Weckt ein Agent ein Ticket, an dem schon ein Strang arbeitete, zählt das als Korrektur, auch mit einem anderen Bot: zwei Agenten, die sich ein Ticket zuschieben, halten an der Bremse. Ein Ticket, das werkbuch oder eine Person angehalten hat (Bremse, Scheitern, Abbruch), gibt ein Agent keinem Agenten und setzt es nicht auf Todo, in Arbeit oder Review (`409 agent_needs_person`); nur eine Person startet es neu, und nur eine Person setzt die Bremsen auf null.
+
 **Neue Sitzung für Korrekturen** (standardmäßig aus): Arbeit wegen roter CI oder Befunden im Review startet dann ohne die Session des Strangs und liest zuerst den Diff ihres Branches gegen die Basis. Andere Arbeit (Konflikte, Kommentare von Personen, Antworten) setzt die Session weiter fort, ab dann die, die jene Arbeit begonnen hat. Das kann Tokens sparen, wenn eine Session lang geworden ist.
 
 ## Wenn ein Auftrag scheitert
@@ -105,13 +108,14 @@ Ein Auftrag, der anders scheitert (unbekanntes Modell, CLI nicht angemeldet, Tes
 ## Personen greifen ein
 
 - **Das Item einer Person zuweisen:** Ein laufender Auftrag wird abgebrochen, der Strang pausiert; der Pull Request bleibt.
-- **Es wieder dem Bot zuweisen:** Mit offenem oder pausiertem Strang eine Korrektur mit den Kommentaren seit dem letzten Auftrag als Befund, und die Bremsen beginnen von vorn; ohne Strang ein neuer Auftrag Umsetzen. Ein Strang, den ein [eigenmächtiger Merge](/de/github#eigenmachtiger-merge) pausiert hat, geht nur mit **Bestätigen und fortsetzen** weiter, einer, den **GitHub trennen** pausiert hat, nur mit **Weitermachen**; Wiederzuweisen weckt ihn nicht.
-- **Auf Backlog oder Unstarted zurückstellen**, solange der Pull Request des Bots offen ist: ebenfalls eine Korrektur.
+- **Es wieder dem Bot zuweisen:** Mit offenem oder pausiertem Strang ein Auftrag mit den Kommentaren seit dem letzten Auftrag, und die Bremsen beginnen von vorn; ohne Strang ein neuer Auftrag Umsetzen. Ein Strang, den ein [eigenmächtiger Merge](/de/github#eigenmachtiger-merge) pausiert hat, geht nur mit **Bestätigen und fortsetzen** weiter, einer, den **GitHub trennen** pausiert hat, nur mit **Weitermachen**; Wiederzuweisen weckt ihn nicht.
+- **Zurück auf Todo stellen** (der Schritt `ready`): wie wieder zuweisen. Backlog weckt nichts.
+- **Den Agenten ausschalten** (Notbremse): seine laufenden Aufträge brechen ab, als hättest du sie abgebrochen; neue Anlässe warten, bis er wieder an ist, keiner geht verloren.
 - **Den Pull Request selbst auf GitHub mergen:** werkbuch behandelt das wie den eigenen Merge; das Item geht auf **Gemergt**. Schließt du ihn ohne Merge, endet der Strang, und das Item geht mit einem Kommentar auf **Pending**; es bleibt beim Bot.
 - **Das Item auf Done oder Canceled setzen oder archivieren**, solange der Strang keinen offenen Pull Request hat: Der Strang endet, seine Aufträge werden abgebrochen; das Item bleibt, wie du es gesetzt hast. Eine spätere Zuweisung an den Bot beginnt einen neuen Strang. Mit offenem Pull Request pausiert ein storniertes Item den Strang stattdessen (ein späterer Merge lässt das Item storniert).
 - **Abbrechen** eines Auftrags am Item; das darf, wer das Item bearbeiten darf. Ein Auftrag an einem Strang pausiert den Strang: das Item geht auf **Pending** und bleibt beim Bot bis **Erneut starten**.
 - **Steuern:** einen Kommentar schreiben, während der Bot umsetzt, korrigiert oder einen Konflikt löst; er erreicht den laufenden Agenten (siehe [Den laufenden Auftrag steuern](#den-laufenden-auftrag-steuern)).
-- **Fragen:** den Bot in einem Kommentar erwähnen (siehe [Erwähnungen](#erwahnungen)). Eine Frage ändert nie Code; wer eine Änderung will, stellt das Item zurück oder weist es wieder zu.
+- **Fragen:** den Bot in einem Kommentar erwähnen (siehe [Erwähnungen](#erwahnungen)). Eine Frage ändert nie Code; wer eine Änderung will, stellt das Item zurück auf Todo oder weist es wieder zu.
 
 ## Den laufenden Auftrag steuern
 
@@ -151,7 +155,7 @@ Ein Task ohne Epic ist ein normaler Task mit eigenem Branch und Pull Request. Oh
 
 Erwähnst du den Bot mit `@handle` in einem neuen Kommentar, antwortet er in einem eigenen Kommentar, aus Wiki, Items und Code des Projekts, mit Quellen. Es zählen nur Erwähnungen von Konten, die das Item bearbeiten dürfen, und nur in neuen Kommentaren; Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nichts. An einem Item mit offenem Strang setzt die Antwort dessen Session fort, sonst beginnt sie frisch. Solange ein Auftrag des Bots am Item Code ändert, [steuert](#den-laufenden-auftrag-steuern) die Erwähnung diesen Auftrag, statt zu fragen. Eine Antwort braucht keinen der vier Schritte des Workflows: Sie bewegt kein Item.
 
-Kann ein als Agent eingerichteter Bot hier nicht antworten (sein Agent ist ausgeschaltet, er hat keine verantwortliche Person, ist deaktiviert oder darf Items des Projekts nicht ändern), sagt es der Standard-Bot in einem Kommentar am Item, einmal je Kommentar: warum, und wer es mit einem Link an die richtige Stelle ändert (ein Org-Admin für Agent und Bot, ein Projekt-Admin für die Mitglieder). Ein Bot, der nie als Agent eingerichtet war, bekommt keinen Hinweis (er wacht womöglich über einen Webhook auf `bot.mentioned` auf, siehe [Einen Agenten wecken](/de/bots#einen-agenten-wecken)), der Standard-Bot auch nicht. Eine Erwähnung durch einen Bot, durch ein Konto, das das Item nicht bearbeiten darf, oder in einem bearbeiteten Kommentar bekommt ebenfalls keinen Hinweis, und der Hinweis selbst löst nichts aus; die Beobachter des Items hören davon wie von jedem Kommentar.
+Ein Bot, dessen Agent ausgeschaltet ist, antwortet, sobald er wieder an ist: die Frage wartet. Kann ein als Agent eingerichteter Bot hier nicht antworten (er hat keine verantwortliche Person, ist deaktiviert oder darf Items des Projekts nicht ändern), sagt es der Standard-Bot in einem Kommentar am Item, einmal je Kommentar: warum, und wer es mit einem Link an die richtige Stelle ändert (ein Org-Admin für Agent und Bot, ein Projekt-Admin für die Mitglieder). Ein Bot, der nie als Agent eingerichtet war, bekommt keinen Hinweis (er wacht womöglich über einen Webhook auf `bot.mentioned` auf, siehe [Einen Agenten wecken](/de/bots#einen-agenten-wecken)), der Standard-Bot auch nicht. Eine Erwähnung durch einen Bot, durch ein Konto, das das Item nicht bearbeiten darf, oder in einem bearbeiteten Kommentar bekommt ebenfalls keinen Hinweis, und der Hinweis selbst löst nichts aus; die Beobachter des Items hören davon wie von jedem Kommentar.
 
 ## Pull Requests von Personen
 

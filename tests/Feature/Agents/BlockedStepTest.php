@@ -83,12 +83,14 @@ it('wakes the agent at once when the last blocker closed during its session (spe
     $run->forceFill(['started_at' => now()->subMinute()])->save();
     expect($finishBlocked($this, $run))->toBe('blocked')->and(AgentRun::query()->count())->toBe(1);
 
-    // Mara closed it before the agent set Pending: the agent wakes with `unblocked` (switched off, it waits)
-    $again = AgentWorld::run($this->kira, $item, 'task', ['thread_id' => AgentThread::query()->sole()->id]);
+    // Mara closed it before the agent set Pending: the agent wakes with `unblocked` (a bot that is no agent any more: nothing)
+    $again = AgentWorld::run($this->kira, $item, 'task', ['thread_id' => AgentThread::query()->sole()->id, 'status' => 'running']);
     UpdateWorkItem::run(actor($this->mara), $key->fresh(), ['state_id' => $this->states['Done']]);
-    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
+    $config = AgentConfig::query()->where('bot_id', $this->kira->id)->sole();
+    $config->delete();
     expect($finishBlocked($this, $again))->toBe('blocked');
-    AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => true]);
+    $config->exists = false;
+    $config->save();
     expect($finishBlocked($this, $again))->toBe('unblocked')
         ->and(AgentRun::query()->wokeBy('unblocked')->sole()->causes)->toBe([['kind' => 'unblocked', 'keys' => [$key->key]]]);
 });

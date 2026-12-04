@@ -22,7 +22,7 @@ use RuntimeException;
  * - its draft PR into the base of the project, once a child merged into the branch of the epic (GitHub takes no PR
  *   without a difference); werkbuch opens it with a token of its own (no HTTP under a lock);
  * - while a child strand is open, nothing (one child at a time);
- * - an epic the bot of its strand has: the strand of the next open child that may begin (StartTask::nextOfEpic);
+ * - an epic the bot of its strand has: the strand of the next open child that may begin (WakeAgent::nextOfEpic);
  * - no child open any more: the epic is ready (ReadyEpic: ready PR, then the review of the whole epic);
  * - children open, none can begin (a blocker, the backlog, a person): the epic waits, the agent says so at it once
  *   for every set of children it waits for.
@@ -52,7 +52,7 @@ final class AdvanceEpic
         $outcome = DB::transaction(function () use ($actor, $thread): string {
             $epic = WorkItem::query()->findOrFail($thread->work_item_id);
             // the child before its epic (A592): the child that would begin is locked first, as a child assigned alone does
-            $next = StartTask::nextCandidate($epic, User::query()->findOrFail($thread->bot_id));
+            $next = WakeAgent::nextCandidate($epic, User::query()->findOrFail($thread->bot_id));
             if ($next !== null) {
                 ItemLock::take($next);
             }
@@ -67,7 +67,7 @@ final class AdvanceEpic
 
             $bot = User::query()->findOrFail($locked->bot_id);
             $worked = $epic->assignee_id === $bot->id && AgentFlow::refusal($bot, $epic->project) === null;
-            if ($worked && StartTask::nextOfEpic($actor, $locked, $epic, $bot, null) !== null) {
+            if ($worked && WakeAgent::nextOfEpic($actor, $locked, $epic, $bot, null) !== null) {
                 return 'next_child';
             }
 

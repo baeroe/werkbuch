@@ -4,7 +4,7 @@ namespace Tests\Support;
 
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
-use App\Actions\Agents\StartTask;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Agents\Protocol;
 use App\Domain\Workflow\AgentStep;
@@ -82,9 +82,9 @@ final class AgentWorld
             'bot_id' => $bot->id, 'work_item_id' => $epic->id, 'repository_github_id' => $repo?->repository->github_id,
             'base_branch' => $repo?->base_branch, 'branch' => AgentThread::branchFor($epic),
         ]);
-        $first = StartTask::nextChild($thread, $epic, $bot);
+        $first = WakeAgent::nextChild($thread, $epic, $bot);
         if ($first !== null) {
-            StartTask::enqueue(Actor::system($bot, 'test'), $bot, $thread, $first, null);
+            WakeAgent::task(Actor::system($bot, 'test'), $bot, $thread, $first, null);
         }
 
         return $thread;
