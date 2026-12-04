@@ -290,7 +290,7 @@ jobs:
     name: load (50 000 items)
     # after the Pest shards, so they get the runners first (A785)
     needs: [changes, pest]
-    if: "!cancelled() && needs.changes.outputs.load == 'true'"
+    if: "!cancelled() && needs.changes.outputs.load == 'true' && (github.event_name == 'push' || github.base_ref == 'main')"
     runs-on: ubuntu-24.04
     timeout-minutes: 40
 
@@ -434,11 +434,13 @@ jobs:
           retention-days: 3
 
   # Playwright against `php artisan serve` with MariaDB, Meilisearch and Mailpit as services, one job per project.
+  # e2e, e2e-coverage, load, clickdummy and image run on main and on pull requests against main only: a pull request of
+  # a child into the branch of its epic waits for the gate alone, the pull request of the epic runs everything (A821).
   e2e:
     name: e2e (${{ matrix.project }})
     # after the Pest shards, so they get the runners first (A785); a failed shard does not hold the suite back
     needs: [e2e-build, pest]
-    if: "!cancelled() && needs.e2e-build.result == 'success'"
+    if: "!cancelled() && needs.e2e-build.result == 'success' && (github.event_name == 'push' || github.base_ref == 'main')"
     runs-on: ubuntu-24.04
     # one project takes about a quarter of the suite (about 23 minutes of tests in CI, Phase 15)
     timeout-minutes: 60
@@ -646,7 +648,7 @@ jobs:
     name: e2e coverage (merge, 100 % lines)
     # needs.e2e-build is only readable for a job that needs it
     needs: [e2e-build, e2e]
-    if: "!cancelled() && needs.e2e-build.result == 'success'"
+    if: "!cancelled() && needs.e2e-build.result == 'success' && (github.event_name == 'push' || github.base_ref == 'main')"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -759,7 +761,7 @@ jobs:
   clickdummy:
     # after the Pest shards, so they get the runners first (A785)
     needs: pest
-    if: "!cancelled()"
+    if: "!cancelled() && (github.event_name == 'push' || github.base_ref == 'main')"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -808,7 +810,7 @@ jobs:
   image:
     # after the Pest shards, so they get the runners first (A785)
     needs: [changes, pest]
-    if: "!cancelled() && needs.changes.outputs.image == 'true'"
+    if: "!cancelled() && needs.changes.outputs.image == 'true' && (github.event_name == 'push' || github.base_ref == 'main')"
     strategy:
       fail-fast: false
       matrix:
