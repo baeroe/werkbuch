@@ -24,6 +24,6 @@
 ## Ein Epic leiten
 
 - Epic und alle Kinder lesen und einen Plan machen: Reihenfolge, Abhängigkeiten als `blocks`, fehlende Kinder anlegen.
-- Ein Kind nach dem anderen: es dir zuweisen und auf `ready` setzen, das startet es.
+- Ein Kind nach dem anderen: es dir zuweisen und auf `ready` setzen, das startet es. Dann das Epic auf `working` setzen und die Session beenden: werkbuch weckt dich am Epic, wenn ein Kind zugeht, auf `blocked` geht oder sich sonst ändert.
 - Ein Kind im Backlog ist geparkt: nicht starten, am Epic fragen, ob es dazugehört. Kinder, die einer Person gehören, bleiben ihre.
 - Sind alle Kinder zu, das Ganze prüfen (passt alles zusammen, ist das Ziel des Epics erreicht) und das Epic auf `review` setzen.

@@ -4,8 +4,6 @@ namespace App\Actions\Agents;
 
 use App\Access\Permission;
 use App\Access\Visibility;
-use App\Actions\AgentRuns\CancelRun;
-use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
@@ -33,13 +31,17 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   blocker went begins (`assigned`);
  * - `comment`: a mention of the bot in a new comment of a person, and any new comment of a person at an item of a bot
  *   that stands on `blocked`; a comment while a run changes code at the item steers that run instead (WEBU-95, A808);
- * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses; a child of an
- *   epic the agent works through given to someone else ends its task, the epic goes on (A599);
+ * - `epic`: a change at a child of an epic with a strand (spec Agenten 8, 3), whoever made it but the session at the
+ *   epic: at once when the child closed or went to `blocked`, any other change (new, moved, assigned, a blocker gone)
+ *   only while no child is with an agent; an epic on `review` gets ready with its last child, an epic of nobody whose
+ *   children are all closed goes to the bot of its strand;
+ * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses;
  * - `work_item.state_changed` of a person to Canceled pauses the strand (A595), to Completed or Canceled a strand
- *   without an open PR ends (A804); a child of an epic the agent works through that a person closed ends its task;
- * - `agent_run.started`, `agent_run.finished`: the moves and what comes of the result;
+ *   without an open PR ends (A804);
+ * - `agent_run.finished`: what comes of the result;
  * - `project.merge_guard_confirmed`: the work the guard held back;
- * - `work_item.state_changed` to the step `review`, by anyone: the PR of the strand is looked at again (Agenten 7.1).
+ * - `work_item.state_changed` to the step `review`, by anyone: the PR of the strand is looked at again (Agenten 7.1), the
+ *   PR of an epic gets ready (ReadyEpic).
  * Only people (and templates) wake, and an agent in a run at another ticket than the one of its run, for `assigned`
  * and `unblocked` (spec Agenten 4.3, changes A561). Never: what the flow does itself (the actor `agent`), comments of
  * bots, a bot with a token of its own, what a session does at its own ticket (its end looks, HandleRunResult).
@@ -52,17 +54,87 @@ final class FollowEvent
     public function handle(Actor $actor, Event $event): string
     {
         return match ($event->type) {
-            EventType::AgentRunStarted => self::ofRun($event, fn (AgentRun $run) => HandleRunStarted::run($actor, $run)) ?? 'started',
             EventType::AgentRunFinished => self::ofRun($event, fn (AgentRun $run) => HandleRunResult::run($actor, $run)) ?? 'finished',
             EventType::ProjectMergeGuardConfirmed => (string) ResumeAfterGuard::run($actor, array_values((array) ($event->meta['thread_ids'] ?? []))),
-            default => self::both(self::byPeople($actor, $event), self::wake($actor, $event) ?? self::toReview($actor, $event)),
+            EventType::WorkItemCreated, EventType::WorkItemUpdated => self::epic($actor, $event) ?? 'ignored',
+            default => self::both(self::byPeople($actor, $event), self::wake($actor, $event) ?? self::toReview($actor, $event), self::epic($actor, $event)),
         };
     }
 
-    /** A blocker leaving the way must not hide what the people's move did (a canceled strand pauses, A595): both run. */
-    private static function both(string $byPeople, ?string $woke): string
+    /** A blocker leaving the way must not hide what the people's move did (a canceled strand pauses, A595): all run. */
+    private static function both(string $byPeople, ?string $woke, ?string $epic): string
     {
-        return $woke ?? $byPeople;
+        return $woke ?? $epic ?? $byPeople;
+    }
+
+    /** The changes at a child that reach its epic (spec Agenten 8, 3); `work_item.updated` only for its parent or rank. */
+    private const EPIC_EVENTS = [EventType::WorkItemCreated, EventType::WorkItemUpdated, EventType::WorkItemStateChanged, EventType::WorkItemAssigned, EventType::WorkItemRelationRemoved];
+
+    /**
+     * A change at a child of an epic with a strand before its PR is ready (spec Agenten 8, 3); null for any other event.
+     * Each epic the change reaches once: the parent of the item (also the one it left), and of the items a closed
+     * blocker frees.
+     */
+    private static function epic(Actor $actor, Event $event): ?string
+    {
+        $item = in_array($event->type, self::EPIC_EVENTS, true) && $event->subject_type === 'work_item' ? WorkItem::query()->find($event->subject_id) : null;
+        $changes = $event->changes ?? [];
+        if ($item === null || ($event->type === EventType::WorkItemUpdated && ! isset($changes['parent_id']) && ! isset($changes['rank']))) {
+            return null;
+        }
+        $new = $event->type === EventType::WorkItemStateChanged ? ($changes['state_id']['new'] ?? null) : null;
+        $to = is_string($new) ? WorkflowState::query()->find($new) : null;
+
+        /** @var array<string, WorkItem> $epics the epic → the child that changed */
+        $epics = array_filter([(string) $item->parent_id => $item, (string) ($changes['parent_id']['old'] ?? '') => $item], fn ($key) => $key !== '', ARRAY_FILTER_USE_KEY);
+        if ($to?->category->isClosed()) {
+            // a blocker that closed frees the children it blocks: a change at their epics too
+            foreach (WorkItem::query()->whereNotNull('parent_id')->whereIn('id', fn ($q) => $q->select('blocks.target_id')->from('work_item_relations as blocks')
+                ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
+                ->where('block_types.built_in', 'blocks')->where('blocks.source_id', $item->id))->orderBy('id')->get() as $freed) {
+                $epics[(string) $freed->parent_id] ??= $freed;
+            }
+        }
+
+        $run = is_string($event->meta['run_id'] ?? null) ? AgentRun::query()->find($event->meta['run_id']) : null;
+        $woke = null;
+        foreach ($epics as $epicId => $child) {
+            $thread = AgentThread::query()->where('work_item_id', $epicId)->where('per_child', true)->where('status', AgentThread::OPEN)->whereNull('ready_requested_at')->first();
+            // the session at the epic made it itself: its end looks (spec Agenten 8, 3)
+            if ($thread === null || $run?->work_item_id === $epicId) {
+                continue;
+            }
+            $now = $child->is($item) && $to !== null && ($to->category->isClosed() || self::on($item, AgentStep::Blocked));
+            $woke = self::wakeEpic($actor, $event, $thread, $child, $now) ?? $woke;
+        }
+
+        return $woke;
+    }
+
+    /**
+     * Wakes the agent of an epic with `epic` for a change at one of its children (`$now`: it closed or went to
+     * `blocked`, else only while no child is with an agent). An epic on `review` with its last child closed gets ready
+     * instead; an epic of nobody whose children are all closed goes to the bot of its strand first. An epic of a person
+     * or a closed one: nothing.
+     */
+    private static function wakeEpic(Actor $actor, Event $event, AgentThread $thread, WorkItem $child, bool $now): ?string
+    {
+        $epic = WorkItem::query()->findOrFail($thread->work_item_id);
+        $ready = ReadyEpic::run($actor, $thread);
+        if ($ready !== 'waiting') {
+            return $ready;
+        }
+        if ($epic->state->category->isClosed() || (! $now && ReadyEpic::atWork($thread))) {
+            return null;
+        }
+
+        if ($epic->assignee_id === null && ReadyEpic::done($thread, $epic)) {
+            $bot = User::query()->findOrFail($thread->bot_id);
+            DB::transaction(fn () => AgentFlow::assign($bot, ItemLock::take($epic), $bot->id), 3);
+        }
+        $bot = User::query()->find($epic->fresh()?->assignee_id);
+
+        return $bot !== null && $bot->isBot() && WakeAgent::run($actor, $epic, $bot, ['kind' => 'epic', 'keys' => [$child->key]], ['trigger_event_id' => $event->id]) !== null ? 'epic' : null;
     }
 
     /**
@@ -120,6 +192,11 @@ final class FollowEvent
     {
         // recheck itself asks whether the item stands on `review` now (a move away and back again looks twice, harmless)
         $thread = $event->type === EventType::WorkItemStateChanged && $event->subject_type === 'work_item' ? AgentFlow::threadAt((string) $event->subject_id) : null;
+        if ($thread !== null && $thread->per_child && $thread->ready_requested_at === null) {
+            $ready = ReadyEpic::run($actor, $thread); // it asks whether the epic stands on `review`, with no child open
+
+            return $ready === 'waiting' ? null : $ready;
+        }
         if ($thread?->pr_number === null) {
             return null;
         }
@@ -238,12 +315,6 @@ final class FollowEvent
     {
         $thread = AgentThread::query()->where('work_item_id', $item->id)->where('status', AgentThread::OPEN)->orderByDesc('id')->first();
         $new = $event->changes['assignee_id']['new'] ?? null;
-        $epic = self::epicOf($item);
-
-        // a child of an epic the agent works through, given to someone else: its task ends, the epic goes on (A599)
-        if ($thread === null && $epic !== null && $new !== $epic->bot_id) {
-            return self::leaveChild($actor, $item, $epic);
-        }
 
         if ($thread === null || $new === $thread->bot_id) {
             return 'ignored';
@@ -252,32 +323,6 @@ final class FollowEvent
         PauseThread::run($actor, $thread, 'left');
 
         return 'paused';
-    }
-
-    /** The open strand of the epic of an item, when its parent has one. */
-    private static function epicOf(WorkItem $item): ?AgentThread
-    {
-        return $item->parent_id === null ? null : AgentThread::query()->where('work_item_id', $item->parent_id)->where('status', AgentThread::OPEN)->orderByDesc('id')->first();
-    }
-
-    /**
-     * A child left the agent of its epic (a person took or closed it, A599): its task that waits or runs is canceled
-     * (one on a runner ends with `canceled`, HandleRunResult goes on then); with nothing of the strand open the epic goes
-     * on at once.
-     */
-    private static function leaveChild(Actor $actor, WorkItem $item, AgentThread $epic): string
-    {
-        $canceled = DB::transaction(function () use ($actor, $item, $epic): int {
-            ItemLock::take($item);
-            $runs = AgentFlow::openRuns($epic)->where('work_item_id', $item->id)->filter(fn (AgentRun $run) => $run->wokeBy('assigned'));
-            foreach ($runs->filter(fn (AgentRun $run) => $run->status !== RunStatus::Canceling) as $run) {
-                CancelRun::stop($actor, $run);
-            }
-
-            return $runs->count();
-        }, 3);
-
-        return HandleRunResult::continueEpic($actor, $epic) ?? ($canceled > 0 ? 'canceled' : 'ignored');
     }
 
     private static function setBack(Actor $actor, Event $event, WorkItem $item, string $who): string
@@ -289,16 +334,16 @@ final class FollowEvent
             // a person closed an item of an agent: its strand without an open PR ends (WEBU-90, A804); one with an open PR
             // pauses at Canceled, its PR merged later leaves it canceled (A595)
             $own = AgentFlow::threadAt($item->id);
-            $ended = $own !== null && EndClosedThread::run($actor, $own);
-            $paused = false;
-            if (! $ended && $own !== null && $own->status === AgentThread::OPEN && $to->category === StateCategory::Canceled) {
+            if ($own !== null && EndClosedThread::run($actor, $own)) {
+                return 'closed';
+            }
+            if ($own !== null && $own->status === AgentThread::OPEN && $to->category === StateCategory::Canceled) {
                 PauseThread::run($actor, $own, 'left');
-                $paused = true;
+
+                return 'paused';
             }
 
-            $epic = self::epicOf($item);
-
-            return $epic !== null ? self::leaveChild($actor, $item, $epic) : ($ended ? 'closed' : ($paused ? 'paused' : 'ignored'));
+            return 'ignored';
         }
 
         // to Todo: the bot it is assigned to begins it, or goes on with it (a person moving it back resolves a hold)
@@ -314,19 +359,13 @@ final class FollowEvent
     }
 
     /**
-     * An item came to Todo (`ready`) or its last blocker went: the bot it is assigned to begins it or goes on (`assigned`);
-     * a child of an epic the agent works through is taken up by the epic (A772).
+     * An item came to Todo (`ready`) or its last blocker went: the bot it is assigned to begins it or goes on (`assigned`).
      */
     private static function begin(Actor $actor, Event $event, WorkItem $item, string $who): string
     {
         $bot = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
-        if ($bot !== null && $bot->isBot() && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], ['trigger_event_id' => $event->id], $who) !== null) {
-            return 'task';
-        }
 
-        $epic = self::epicOf($item);
-
-        return $epic !== null && ($item->assignee_id === null || $item->assignee_id === $epic->bot_id) && in_array(HandleRunResult::continueEpic($actor, $epic), ['next_child', 'advance_epic'], true) ? 'task' : 'ignored';
+        return $bot !== null && $bot->isBot() && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], ['trigger_event_id' => $event->id], $who) !== null ? 'task' : 'ignored';
     }
 
     /**

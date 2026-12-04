@@ -24,6 +24,6 @@
 ## Leading an epic
 
 - Read the epic and all its children and make a plan: the order, dependencies as `blocks`, missing children created.
-- One child after the other: assign it to yourself and set it to `ready`; that starts it.
+- One child after the other: assign it to yourself and set it to `ready`; that starts it. Then set the epic to `working` and end the session: werkbuch wakes you at the epic when a child closes, goes to `blocked` or changes otherwise.
 - A child in the backlog is parked: do not start it, ask at the epic whether it belongs. Children that belong to a person stay theirs.
 - When all children are closed, check the whole (does it fit together, is the goal of the epic reached) and set the epic to `review`.

@@ -7,26 +7,17 @@ use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
 use App\Models\AgentThread;
 use App\Models\ProjectRepository;
-use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
-use App\Support\AgentFlow;
-use App\Support\ItemLock;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
 /**
- * The next step of an epic on its own branch (WEBU-71), after a child merged into it and every minute (the sweep):
- * - its draft PR into the base of the project, once a child merged into the branch of the epic (GitHub takes no PR
- *   without a difference); werkbuch opens it with a token of its own (no HTTP under a lock);
- * - while a child strand is open, nothing (one child at a time);
- * - an epic the bot of its strand has: the strand of the next open child that may begin (WakeAgent::nextOfEpic);
- * - no child open any more: the epic is ready (ReadyEpic: ready PR, then the review of the whole epic);
- * - children open, none can begin (a blocker, the backlog, a person): the epic waits, the agent says so at it once
- *   for every set of children it waits for.
- * Answers what it did.
+ * The technique of an epic on its own branch (WEBU-71, spec Agenten 8), after a child merged into it and every minute
+ * (the sweep): its draft PR into the base of the project, once a child merged into the branch of the epic (GitHub takes
+ * no PR without a difference); werkbuch opens it with a token of its own (no HTTP under a lock). Then an epic that
+ * waits on `review` gets ready (ReadyEpic). Which child comes next the agent decides. Answers what it did.
  */
 final class AdvanceEpic
 {
@@ -49,43 +40,7 @@ final class AdvanceEpic
             self::openPr($thread);
         }
 
-        $outcome = DB::transaction(function () use ($actor, $thread): string {
-            $epic = WorkItem::query()->findOrFail($thread->work_item_id);
-            // the child before its epic (A592): the child that would begin is locked first, as a child assigned alone does
-            $next = WakeAgent::nextCandidate($epic, User::query()->findOrFail($thread->bot_id));
-            if ($next !== null) {
-                ItemLock::take($next);
-            }
-            $epic = ItemLock::take($epic);
-            [, $locked] = AgentFlow::lockStrand($thread);
-            if ($locked->status !== AgentThread::OPEN || $locked->ready_requested_at !== null) {
-                return 'stale';
-            }
-            if (AgentThread::query()->where('parent_thread_id', $locked->id)->where('status', AgentThread::OPEN)->exists()) {
-                return 'working';
-            }
-
-            $bot = User::query()->findOrFail($locked->bot_id);
-            $worked = $epic->assignee_id === $bot->id && AgentFlow::refusal($bot, $epic->project) === null;
-            if ($worked && WakeAgent::nextOfEpic($actor, $locked, $epic, $bot, null) !== null) {
-                return 'next_child';
-            }
-
-            $open = ReadyEpic::openChildren($epic)->orderBy('rank')->orderBy('id')->get();
-            if ($open->isEmpty()) {
-                return 'done';
-            }
-
-            $mark = hash('sha256', $open->pluck('id')->implode(','));
-            if ($worked && $locked->epic_waiting !== $mark) {
-                $locked->forceFill(['epic_waiting' => $mark])->save();
-                AgentFlow::comment($bot, $epic, __('agents.comment.epic_waiting', ['children' => $open->pluck('key')->implode(', ')], AgentFlow::locale()));
-            }
-
-            return 'waiting';
-        }, 3);
-
-        return $outcome === 'done' ? ReadyEpic::run($actor, $thread) : $outcome;
+        return ReadyEpic::run($actor, $thread);
     }
 
     /**

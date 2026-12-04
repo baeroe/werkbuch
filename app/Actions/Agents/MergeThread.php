@@ -31,7 +31,8 @@ use RuntimeException;
  * otherwise (a ruleset that wants an approval) pauses the strand for a person (spec Agenten 7.3). The PR of a child of an epic opened into
  * another base than the branch of the epic goes there before it merges (WEBU-71). When the answer to a merge got lost, the
  * next attempt finds the PR merged at that head and finishes (A600). Right before the merge, under the locks of item and
- * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), else it is `held`. No HTTP
+ * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), an epic without an open
+ * child (Agenten 8), else it is `held`. No HTTP
  * under a lock.
  */
 final class MergeThread
@@ -113,7 +114,10 @@ final class MergeThread
             $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
             $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
 
-            return $locked->merge_sha === $sha && AgentFlow::onReview($locked, $item) ? OwnMerges::expect($link->repository_id, (int) $thread->pr_number) : null;
+            // an epic merges only with no child open (spec Agenten 8): a child opened after it got ready holds it
+            $open = $locked->per_child && ! ReadyEpic::done($locked, $item);
+
+            return $locked->merge_sha === $sha && AgentFlow::onReview($locked, $item) && ! $open ? OwnMerges::expect($link->repository_id, (int) $thread->pr_number) : null;
         }, 3);
         if ($merge === null) {
             self::forget($thread, $sha);

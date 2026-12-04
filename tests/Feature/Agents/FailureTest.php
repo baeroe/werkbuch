@@ -115,15 +115,3 @@ it('ends the strand of a PR closed without a merge and sets the item to Pending 
         ->and($run->workItem->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])
         ->and(Comment::query()->where('work_item_id', $run->work_item_id)->sole()->body_text)->toContain('#12');
 });
-
-it('sets a child of an epic by rule A to Pending when its task fails, the strand of the epic stays open', function () {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
-    $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $thread = AgentWorld::ruleAEpic($this->kira, $epic);
-    $run = AgentRun::query()->sole();
-    $run->forceFill(['status' => RunStatus::Failed, 'error' => 'claude: overloaded', 'finished_at' => now()])->save();
-
-    expect(HandleRunResult::run(actor($this->kira), $run))->toBe('failed')
-        ->and($child->fresh()->state_id)->toBe($this->states['Pending'])
-        ->and($thread->fresh()->status)->toBe(AgentThread::OPEN);
-});

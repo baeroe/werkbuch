@@ -8,7 +8,6 @@ use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
-use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -32,7 +31,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - work at the item of a strand: the table of 7.2 (causes that wait, taken, `blocked`, closed, a question answered,
  *   `review` with a PR, another state the agent may set, a forgotten `review`, else `unfinished` once, then a person).
  *   The final text becomes a comment of the bot only when the session wrote none at the item and it was asked or the
- *   item now waits or is closed. Work without a strand only answers; a child of an epic by rule A goes on as before.
+ *   item now waits or is closed. An epic in planning ends clearly on `working` or `blocked` only while a child is at
+ *   work or none can begin; on `review` its PR gets ready (spec Agenten 7.2, 8). Work without a strand only answers.
  * - `failed`, `timed_out`, `lost`: a comment with the reason; at a strand it holds for a person (spec Agenten 7.3).
  * - `canceled`: nothing.
  */
@@ -72,10 +72,8 @@ final class HandleRunResult
 
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
-        if ($run->thread?->work_item_id === $item->id) {
+        if ($run->thread !== null) {
             PauseThread::run($actor, $run->thread, 'person');
-        } elseif ($run->thread !== null) {
-            AgentFlow::move($run->bot, $item, AgentStep::Blocked); // a child of an epic by rule A (until Agenten 8)
         } elseif ($run->type === RunType::Work) {
             self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)
         }
@@ -83,56 +81,10 @@ final class HandleRunResult
         return 'failed';
     }
 
-    /**
-     * A task of a child of an epic was canceled because the child left the agent (a person took or closed it, A599): the
-     * strand goes on with the next child, or the epic is ready. A light run wakes with what waited for it (spec Agenten
-     * 4.2). Any other canceled run: nothing.
-     */
+    /** A light run canceled wakes with what waited for it (spec Agenten 4.2). Any other canceled run: nothing. */
     private static function canceled(Actor $actor, AgentRun $run): string
     {
-        $thread = $run->thread;
-        if ($thread === null && $run->type === RunType::Work && $run->workItem !== null) {
-            return self::wakeWaiting($actor, $run, $run->workItem) ? 'woke' : 'nothing';
-        }
-        $child = $run->workItem?->fresh(['state']);
-        if (! $run->wokeBy('assigned') || $thread === null || $child === null || $thread->work_item_id === $child->id || $thread->status !== AgentThread::OPEN) {
-            return 'nothing';
-        }
-
-        // a child still with the agent: someone stopped the run itself, the strand waits for them
-        if (in_array($child->assignee_id, [$run->bot_id, null], true) && ! $child->state->category->isClosed()) {
-            return 'nothing';
-        }
-
-        return self::continueEpic($actor, $thread) ?? 'nothing';
-    }
-
-    /**
-     * The next step of an epic the agent works through, once none of its runs is open any more: the task of the next
-     * child, else ReadyEpic. Null while a run of the strand is open.
-     */
-    public static function continueEpic(Actor $actor, AgentThread $thread): ?string
-    {
-        if ($thread->fresh()?->status !== AgentThread::OPEN || AgentFlow::openRuns($thread)->isNotEmpty()) {
-            return null;
-        }
-
-        // an epic on its own branch never goes by rule A: its children run in strands of their own (WEBU-71, WEBU-77)
-        if ($thread->per_child) {
-            AdvanceAgentEpic::dispatch($thread->id)->afterCommit();
-
-            return 'advance_epic';
-        }
-
-        $epic = WorkItem::query()->findOrFail($thread->work_item_id);
-        $bot = User::query()->findOrFail($thread->bot_id);
-        $next = WakeAgent::nextChild($thread, $epic, $bot);
-
-        if ($next === null && WakeAgent::waitsForReady($thread, $epic, $bot)) {
-            return 'waiting_ready'; // children in the backlog: the epic is not ready yet (A772)
-        }
-
-        return $next !== null && WakeAgent::task($actor, $bot, $thread, $next, null) !== null ? 'next_child' : ReadyEpic::run($actor, $thread);
+        return $run->thread === null && $run->type === RunType::Work && $run->workItem !== null && self::wakeWaiting($actor, $run, $run->workItem) ? 'woke' : 'nothing';
     }
 
     /**
@@ -212,7 +164,7 @@ final class HandleRunResult
 
     /**
      * The end of a session of work (spec Agenten 7.2): werkbuch reads how the ticket stands, never a line of the answer.
-     * A run without a strand only answers; a child of an epic by rule A goes on as before (Agenten 8 replaces it).
+     * A run without a strand only answers.
      */
     private static function code(Actor $actor, AgentRun $run): string
     {
@@ -233,10 +185,10 @@ final class HandleRunResult
             return self::handOver($actor, $run, $item) ? 'handed' : ($answered ? 'answered' : 'nothing');
         }
 
-        return $thread->work_item_id === $item->id ? self::own($actor, $run, $thread, $item, $wrote) : self::child($actor, $run, $thread, $item, $wrote);
+        return self::own($actor, $run, $thread, $item, $wrote);
     }
 
-    /** The rows of the table of spec Agenten 7.2 for the item of the strand itself, in their order (the epic waits for Agenten 8). */
+    /** The rows of the table of spec Agenten 7.2 for the item of the strand, in their order. */
     private static function own(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item, bool $wrote): string
     {
         // a new commit in this session: the commit the runner reports, or the head the strand knew at the start moved
@@ -248,6 +200,11 @@ final class HandleRunResult
         $unarrived = $commit !== null && $fresh->pr_number !== null && $fresh->head_sha === $start;
         $pending = $fresh->pending_causes ?? [];
         $fresh->forceFill(['pending_causes' => null] + ($pushed ? ['pushed_sha' => $unarrived ? $commit : null, 'pushed_at' => $unarrived ? now() : null] : []))->save();
+
+        // an epic its session set to `review` with no child open gets ready: what came for the epic meanwhile is moot (spec Agenten 8, 6)
+        if ($fresh->per_child && $fresh->ready_requested_at === null && ($ready = ReadyEpic::run($actor, $fresh)) !== 'waiting') {
+            return $ready;
+        }
 
         // causes that wait at the strand wake it and nothing else counts (spec Agenten 4.2, 7.2): comments handed to the run
         // that never reached its session (WEBU-95, A808), and what came while it ran; a `pull_request` of a head a push
@@ -273,12 +230,6 @@ final class HandleRunResult
         if ($fresh->status !== AgentThread::OPEN) {
             return 'nothing';
         }
-        // an epic still working through its children goes on (until Agenten 8): on its own branch ReadyEpic, by rule A
-        // the next child or ready
-        if (AgentFlow::epicPending($fresh)) {
-            return $fresh->per_child ? ReadyEpic::run($actor, $fresh) : (self::continueEpic($actor, $fresh) ?? 'waiting');
-        }
-
         $item = $item->fresh(['state', 'project']) ?? $item;
         if ($item->assignee_id !== $run->bot_id) {
             return self::handOver($actor, $run, $item) ? 'handed' : 'taken';
@@ -287,8 +238,9 @@ final class HandleRunResult
         self::closing($run, $item, $wrote);
         $openPr = EndClosedThread::openPr($fresh);
         $closed = $item->state->category->isClosed();
+        $planning = $fresh->per_child && $fresh->ready_requested_at === null;
 
-        if (self::on($item, AgentStep::Blocked)) {
+        if (self::on($item, AgentStep::Blocked) && (! $planning || self::settled($fresh, $item))) {
             return self::unblocked($actor, $run, $fresh, $item) ?? 'blocked';
         }
         // closed without code: done ends the strand as merged (a child of an epic has the epic go on), canceled as closed (A804)
@@ -307,17 +259,17 @@ final class HandleRunResult
             && ! Event::query()->where('type', EventType::WorkItemStateChanged->value)->where('subject_id', $item->id)->where('meta->run_id', $run->id)->exists()) {
             return 'answered';
         }
+        if ($planning && ! $closed) {
+            return self::planning($actor, $run, $fresh, $item, $wrote);
+        }
         // CI and review judge the PR; a conflict the run did not resolve stays one (the door makes one per head)
         if (self::on($item, AgentStep::Review) && $openPr && ($pushed || ! $run->wokeBy('pull_request', 'conflict'))) {
             HandleCheckResult::recheck($actor, $fresh);
 
             return 'review';
         }
-        if (! $closed && ! self::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review)) {
-            $workflow = Workflow::query()->find($item->project->workflow_id);
-            if (in_array($item->state_id, [...($workflow?->agentExtraStates() ?? []), $workflow?->initial_state_id], true)) {
-                return 'nothing'; // the agent put it there on purpose (spec Agenten 5.3)
-            }
+        if (! $closed && self::onPurpose($item)) {
+            return 'nothing'; // the agent put it there on purpose (spec Agenten 5.3)
         }
 
         // commits without a PR yet: its webhook may come a little later, the sweep says „no PR“ after that (noPr)
@@ -434,20 +386,51 @@ final class HandleRunResult
         return $workflow !== null && in_array($item->state_id, array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps), true);
     }
 
-    /**
-     * A child of an epic by rule A (until Agenten 8): the agent set its state; a child still with it, open and not
-     * waiting (the agent's or nobody's) goes to „In Review“ for the PR of the epic (without a repo to „Gemergt“), then
-     * the epic goes on.
-     */
-    private static function child(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item, bool $wrote): string
+    /** Whether the agent put its item on a state other than its steps that it may set (spec Agenten 5.3). */
+    private static function onPurpose(WorkItem $item): bool
     {
-        self::closing($run, $item, $wrote);
-        $item = $item->fresh(['state', 'project']) ?? $item;
-        if (in_array($item->assignee_id, [$run->bot_id, null], true) && ! $item->state->category->isClosed() && ! self::on($item, AgentStep::Blocked)) {
-            AgentFlow::move($run->bot, $item, $thread->repository_github_id === null ? AgentStep::Merged : AgentStep::Review);
+        $workflow = Workflow::query()->find($item->project->workflow_id);
+
+        return ! self::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review)
+            && in_array($item->state_id, [...($workflow?->agentExtraStates() ?? []), $workflow?->initial_state_id], true);
+    }
+
+    /**
+     * The end of a session at an epic in planning, open (spec Agenten 7.2, 8): on `review` it waits for its last child
+     * (a person moved it there, ReadyEpic went first); `working` ends clearly while `settled`, as does a state the agent
+     * put it on on purpose; else `unfinished` once.
+     */
+    private static function planning(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $epic, bool $wrote): string
+    {
+        if (self::on($epic, AgentStep::Review)) {
+            return 'waiting';
+        }
+        if ((self::on($epic, AgentStep::Working) && self::settled($thread, $epic)) || self::onPurpose($epic)) {
+            return 'planning';
         }
 
-        return self::continueEpic($actor, $thread) ?? 'waiting';
+        return self::unfinished($actor, $thread, $epic, 'epic', $wrote ? null : self::report($run));
+    }
+
+    /**
+     * Whether an epic in planning waits clearly (spec Agenten 7.2): it has open children, and one is with an agent (in
+     * work, in review, queued) or none can begin: every open child is blocked, parked in the backlog, held for a person
+     * or with a person.
+     */
+    private static function settled(AgentThread $thread, WorkItem $epic): bool
+    {
+        $open = ReadyEpic::openChildren($epic);
+        if (! $open->clone()->exists()) {
+            return false;
+        }
+        if (ReadyEpic::atWork($thread)) {
+            return true;
+        }
+
+        return ! $open->whereHas('state', fn ($state) => $state->whereNot('category', StateCategory::Backlog->value))
+            ->where(fn ($whose) => $whose->whereNull('assignee_id')->orWhereIn('assignee_id', User::query()->select('id')->where('type', 'bot')))
+            ->whereNotExists(fn ($held) => $held->selectRaw('1')->from('agent_threads')->whereColumn('agent_threads.work_item_id', 'work_items.id')->where('agent_threads.status', AgentThread::PAUSED))
+            ->get()->contains(fn (WorkItem $child) => AgentFlow::blockers($child) === []);
     }
 
     /**

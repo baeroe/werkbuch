@@ -9,8 +9,6 @@ use App\Domain\Agents\Brakes;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
-use App\Domain\Workflow\StateCategory;
-use App\Exceptions\Problem;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -21,18 +19,18 @@ use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\ItemLock;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * The one door every cause goes through (spec Agenten 4.2): `assigned`, `pull_request`, `unblocked`, `comment`,
+ * The one door every cause goes through (spec Agenten 4.2): `assigned`, `pull_request`, `unblocked`, `comment`, `epic`,
  * `unfinished` wake the agent `$bot` at `$item` with at most one run of work per ticket and bot.
  * - It checks whether the bot works here (AgentFlow::refusal): an agent switched off still gets its run, it waits with
  *   `agent_off` (as with the merge guard); any other refusal makes no run.
  * - The strand: the open or held strand of the bot while the item is his; a new one when the item is his and the cause
  *   is `assigned` (in Todo and not blocked) or it stands on `working`, `review` or `blocked`; else none (a question at
- *   someone else's ticket: a light run). A strand of another bot pauses, the item went to this one.
+ *   someone else's ticket: a light run). A strand of another bot pauses, the item went to this one; the strand of an
+ *   epic goes with the epic.
  * - A held strand (`needs_person`) goes on only for a person (`$by` `person`), who sets the brakes back to zero, as does
  *   any assignment by a person; the guard and GitHub disconnected wait for the admins.
  * - A run that waits takes the cause (strand and `light` anew); while one runs at the strand the cause waits there
@@ -40,8 +38,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - Brakes (spec 4.4, 7.1): a `pull_request` once per head commit, counted against `max_corrections` (a conflict against
  *   `max_conflicts`); an agent that wakes a ticket a strand worked on before counts one round too, even with another
  *   bot or after the strand ended. At the brake the strand holds for a person.
- * Epics keep their way until Agenten 8 (WEBU-121): an assignment of an epic or of a child of one goes through `epic`.
- * Locks the item, the runs, then the strand (A592).
+ * Epics (spec Agenten 8): the agent leads them; a strand at an epic holds its branch and PR (`per_child`), a child gets a
+ * strand of its own into it, and work at the epic is light while its PR is missing or a draft (6.3). The cause `epic`
+ * comes from the changes of its children (FollowEvent).
+ * Locks the item (a child, then its epic), the runs, then the strand (A592).
  */
 final class WakeAgent
 {
@@ -64,6 +64,10 @@ final class WakeAgent
     {
         return DB::transaction(function () use ($actor, $item, $bot, $cause, $context, $by): ?AgentRun {
             $locked = ItemLock::take($item);
+            // a child locks its epic too, before the runs (A592): the strand it opens may make the one of the epic
+            if ($locked->parent_id !== null) {
+                WorkItem::query()->lockForUpdate()->find($locked->parent_id);
+            }
             $kind = $cause['kind'];
             $own = $locked->assignee_id === $bot->id;
             if ($locked->archived_at !== null || (! $own && $kind !== 'comment')) {
@@ -72,10 +76,6 @@ final class WakeAgent
             // a bot switched off still gets the run: it waits with `agent_off` (spec Agenten 4.2)
             if (AgentFlow::refusal($bot, $locked->project, steps: $kind !== 'comment', off: false) !== null) {
                 return null;
-            }
-
-            if ($kind === 'assigned' && ($epic = self::epic($actor, $locked, $bot, $context)) !== false) {
-                return $epic;
             }
 
             $runs = AgentRun::query()->lockForUpdate()->where('work_item_id', $locked->id)->where('bot_id', $bot->id)->where('type', RunType::Work->value)
@@ -92,8 +92,7 @@ final class WakeAgent
 
             $waiting = $runs->first(fn (AgentRun $run) => $run->status->pending());
             if ($waiting !== null) {
-                // a run that waits at a strand keeps it (a child of an epic by rule A runs at the strand of the epic)
-                return self::join($waiting, $thread ?? $waiting->thread, $cause, $context);
+                return self::join($waiting, $thread, $cause, $context);
             }
             // while a run of the bot works at the ticket the cause waits for its end: at the strand, or, without one, at the
             // light run itself (spec Agenten 4.2); one being canceled goes, the cause gets a run of its own
@@ -155,8 +154,14 @@ final class WakeAgent
         $thread = $previous = AgentFlow::threadAt($item->id);
         $own = $item->assignee_id === $bot->id;
         if ($thread !== null && $thread->bot_id !== $bot->id && $own) {
-            PauseThread::run($actor, $thread, 'left'); // the item went to this bot: the strand of the other one holds
-            $thread = null;
+            if ($thread->per_child) {
+                // the strand of an epic holds its branch and PR and the strands of its children: it goes with the epic
+                [, $thread] = AgentFlow::lockStrand($thread);
+                $thread->forceFill(['bot_id' => $bot->id])->save();
+            } else {
+                PauseThread::run($actor, $thread, 'left'); // the item went to this bot: the strand of the other one holds
+                $thread = null;
+            }
         }
         $begins = AgentFlow::readyToBegin($item) && AgentFlow::blockers($item) === [];
 
@@ -187,18 +192,43 @@ final class WakeAgent
     }
 
     /**
-     * A new strand of the bot at the item from the base of the project. Woken by an agent at an item a strand worked on
+     * A new strand of the bot at the item from the base of the project; at an epic it holds the branch and PR of the epic
+     * (`per_child`), a child works into the branch of its epic (WEBU-71). Woken by an agent at an item a strand worked on
      * before, it keeps the brake where that one stood (spec Agenten 4.4).
      */
-    private static function open(WorkItem $item, User $bot, ?ProjectRepository $repo, string $by, bool $perChild = false, ?AgentThread $previous = null): AgentThread
+    private static function open(WorkItem $item, User $bot, ?ProjectRepository $repo, string $by, ?AgentThread $previous = null): AgentThread
     {
         $before = $by === 'agent' ? $previous ?? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('updated_at')->orderByDesc('id')->first() : null;
+        $epic = $item->parent_id === null ? null : self::epicStrand($bot, $item->parent_id, $repo);
 
         return AgentThread::query()->create([
             'bot_id' => $bot->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'status' => AgentThread::OPEN,
-            'repository_github_id' => $repo?->repository->github_id, 'base_branch' => $repo?->base_branch,
-            'branch' => AgentThread::freshBranchFor($item), 'corrections' => $before->corrections ?? 0, 'conflicts' => 0, 'per_child' => $perChild,
+            'repository_github_id' => $repo?->repository->github_id, 'base_branch' => $repo === null ? null : ($epic->branch ?? $repo->base_branch),
+            'branch' => AgentThread::freshBranchFor($item), 'corrections' => $before->corrections ?? 0, 'conflicts' => 0,
+            'per_child' => $item->type->is_epic, 'parent_thread_id' => $epic?->id,
         ]);
+    }
+
+    /**
+     * The strand of the epic of a child, locked after the child (A592): the open or paused one, else in a project with a
+     * repo a new one from the base for the bot (its branch takes the child); without a repo none. Two children that
+     * start at once make one: the epic row is locked first.
+     */
+    private static function epicStrand(User $bot, string $epicId, ?ProjectRepository $repo): ?AgentThread
+    {
+        $epic = WorkItem::query()->lockForUpdate()->findOrFail($epicId);
+        $thread = AgentFlow::threadAt($epic->id);
+        if ($thread !== null) {
+            return AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
+        }
+
+        return $repo === null ? null : self::open($epic, $bot, $repo, 'werkbuch');
+    }
+
+    /** Whether work at a strand runs light (spec Agenten 6.3): without a strand, or at an epic while its PR is missing or a draft (8). */
+    public static function light(?AgentThread $thread): bool
+    {
+        return $thread === null || ($thread->per_child && ($thread->pr_number === null || $thread->pr_draft));
     }
 
     /**
@@ -216,9 +246,9 @@ final class WakeAgent
                 $context[$text] = $mine[$text]."\n\n".$context[$text];
             }
         }
-        $light = $thread === null;
+        $light = self::light($thread);
         $merged = array_diff_key($context, array_flip(EnqueueRun::COLUMNS)) + $mine;
-        if (! $light && ! array_key_exists('start_head', $merged)) {
+        if ($thread !== null && ! $light && ! array_key_exists('start_head', $merged)) {
             $merged['start_head'] = $thread->head_sha;
         }
 
@@ -257,7 +287,7 @@ final class WakeAgent
         }
 
         // the refusal above read the agent configuration EnqueueRun needs: it refuses nothing here
-        $run = EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Work->value, $thread, $context, [$cause], $thread === null);
+        $run = EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Work->value, $thread, $context, [$cause], self::light($thread));
 
         if ($counts) {
             // a conflict (a push follows) stops the reviews of the PR; every round ends what a review decided before (A606)
@@ -301,213 +331,5 @@ final class WakeAgent
         $workflow = Workflow::query()->find($item->project->workflow_id);
 
         return $workflow === null ? [] : array_values(array_filter(array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps)));
-    }
-
-    /**
-     * An assignment of an epic or of a child of one, as before Agenten 8 (WEBU-121 replaces it): false when the item is
-     * neither, so the door goes on.
-     * - an epic with children in a project with a repo (WEBU-71): a strand at the epic for its branch and PR, and for its
-     *   first open child a strand of the child into the branch of the epic; an epic strand of before goes on with its
-     *   next child (another bot takes it);
-     * - a child of an epic in a project with a repo: a strand of its own into the branch of the epic (the epic strand is
-     *   made first); a strand it had on the base of the project ends;
-     * - a child of an epic the bot works through by rule A: it joins the strand of the epic;
-     * - an epic without a repo: a strand at the epic, a task for its first open child.
-     *
-     * @param  array<string, mixed>  $context
-     */
-    private static function epic(Actor $actor, WorkItem $item, User $bot, array $context): AgentRun|false|null
-    {
-        $trigger = is_string($context['trigger_event_id'] ?? null) ? $context['trigger_event_id'] : null;
-        $thread = AgentFlow::threadAt($item->id);
-        $repo = AgentFlow::repositoryOf($item->project_id);
-        $parent = $item->parent_id === null || $item->type->is_epic ? null : WorkItem::query()->find($item->parent_id);
-        $epic = $parent === null ? null : AgentFlow::threadAt($parent->id);
-        // the branch of the epic takes its children (WEBU-71), not a strand of before at a rule A epic
-        $onEpicBranch = $parent !== null && $repo !== null && ($epic === null || $epic->per_child);
-        $hasChildren = $item->type->is_epic && WorkItem::query()->where('parent_id', $item->id)->exists();
-
-        if ($thread !== null && $onEpicBranch && $thread->parent_thread_id === null) {
-            self::retire($actor, $thread);
-            $thread = null;
-        }
-
-        if ($thread !== null && $thread->per_child && $thread->ready_requested_at === null) {
-            [, $thread] = AgentFlow::lockStrand($thread);
-            $thread->forceFill(['bot_id' => $bot->id, 'status' => AgentThread::OPEN, 'pause_reason' => null])->save();
-
-            return self::nextOfEpic($actor, $thread, $item, $bot, $trigger);
-        }
-
-        $ruleA = $epic !== null && ! $onEpicBranch && $epic->bot_id === $bot->id && $epic->status === AgentThread::OPEN;
-        if ($thread !== null || ! ($onEpicBranch || $hasChildren || $ruleA)) {
-            return false;
-        }
-        if (! AgentFlow::readyToBegin($item) || AgentFlow::blockers($item) !== []) {
-            return null; // it waits for Todo (A772) and for its blockers (WEBU-51)
-        }
-
-        if ($onEpicBranch) {
-            return self::childStrand($actor, self::epicStrand($bot, $parent, $repo), $item, $bot, $trigger);
-        }
-        if ($ruleA) {
-            [$runs] = AgentFlow::lockStrand($epic);
-
-            return $runs->isEmpty() ? self::task($actor, $bot, $epic, $item, $trigger) : null;
-        }
-
-        $thread = self::open($item, $bot, $repo, 'person', $repo !== null);
-        if ($thread->per_child) {
-            return self::nextOfEpic($actor, $thread, $item, $bot, $trigger);
-        }
-        $first = self::nextChild($thread, $item, $bot);
-
-        return $first === null ? null : self::task($actor, $bot, $thread, $first, $trigger);
-    }
-
-    /**
-     * The next child of an epic the agent works on (rule A): open (not Completed or Canceled), not archived, nobody's or
-     * the bot's, neither done in this strand nor with a task of it that waits or runs; in order of rank.
-     */
-    public static function nextChild(AgentThread $thread, WorkItem $epic, User $bot): ?WorkItem
-    {
-        return self::candidates($thread, $epic, $bot)
-            ->when(self::readyStates($epic) !== null, fn ($query) => $query->whereIn('state_id', self::readyStates($epic)))
-            ->orderBy('rank')->orderBy('id')->first();
-    }
-
-    /** Whether open children wait for Todo: the epic is not ready while some do (A772). */
-    public static function waitsForReady(AgentThread $thread, WorkItem $epic, User $bot): bool
-    {
-        $ready = self::readyStates($epic);
-
-        // only children still in Backlog or Unstarted wait for Todo; a child that is started or failed is not waited for
-        return $ready !== null && self::candidates($thread, $epic, $bot)
-            ->whereNotIn('state_id', $ready)
-            ->whereHas('state', fn ($query) => $query->whereIn('category', [StateCategory::Backlog->value, StateCategory::Unstarted->value]))
-            ->exists();
-    }
-
-    /** @return Builder<WorkItem> */
-    private static function candidates(AgentThread $thread, WorkItem $epic, User $bot)
-    {
-        return self::openChildren(WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at'))
-            ->where(fn ($query) => $query->whereNull('assignee_id')->orWhere('assignee_id', $bot->id))
-            ->whereNotExists(fn ($done) => $done->selectRaw('1')->from('agent_runs')->where('agent_runs.thread_id', $thread->id)
-                ->whereColumn('agent_runs.work_item_id', 'work_items.id')->whereJsonContains('agent_runs.causes', ['kind' => 'assigned'])
-                ->whereIn('agent_runs.status', [RunStatus::Succeeded->value, RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value, RunStatus::Canceling->value]));
-    }
-
-    /**
-     * The states a child of the epic may begin from (`ready`), null without the step `ready`.
-     *
-     * @return list<string>|null
-     */
-    private static function readyStates(WorkItem $epic): ?array
-    {
-        $steps = Workflow::query()->find($epic->project->workflow_id)?->agentStates();
-
-        return $steps === null || $steps['ready'] === null ? null : [$steps['ready']];
-    }
-
-    /**
-     * The next child of an epic on its own branch (WEBU-71): none while a child strand of it is open (one child at a
-     * time), else the first open child (in order of rank) that nobody or the bot has, is not blocked, may begin and
-     * has no strand: a strand of its own into the branch of the epic, and its task.
-     */
-    public static function nextOfEpic(Actor $actor, AgentThread $epicThread, WorkItem $epic, User $bot, ?string $triggerId): ?AgentRun
-    {
-        if (AgentThread::query()->where('parent_thread_id', $epicThread->id)->where('status', AgentThread::OPEN)->exists()) {
-            return null;
-        }
-
-        $child = self::nextCandidate($epic, $bot);
-
-        return $child === null ? null : self::childStrand($actor, $epicThread, ItemLock::take($child), $bot, $triggerId);
-    }
-
-    /** The child of an epic on its own branch that would begin next (nextOfEpic), read without a lock. */
-    public static function nextCandidate(WorkItem $epic, User $bot): ?WorkItem
-    {
-        return self::childCandidates($epic, $bot)
-            ->when(self::readyStates($epic) !== null, fn ($query) => $query->whereIn('state_id', self::readyStates($epic)))
-            ->orderBy('rank')->orderBy('id')->first();
-    }
-
-    /**
-     * The open children of an epic on its own branch that wait for a strand: nobody's or the bot's, not blocked, without
-     * a strand that is open or paused.
-     *
-     * @return Builder<WorkItem>
-     */
-    public static function childCandidates(WorkItem $epic, User $bot)
-    {
-        return self::openChildren(WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at'))
-            ->where(fn ($query) => $query->whereNull('assignee_id')->orWhere('assignee_id', $bot->id))
-            ->whereNotExists(fn ($strand) => $strand->selectRaw('1')->from('agent_threads')->whereColumn('agent_threads.work_item_id', 'work_items.id')
-                ->whereIn('agent_threads.status', [AgentThread::OPEN, AgentThread::PAUSED]));
-    }
-
-    /**
-     * The strand of an epic on its own branch (WEBU-71): the open or paused one, else a new one from the base of the
-     * project for the bot. The epic row is locked: two children that start at once make one.
-     */
-    private static function epicStrand(User $bot, WorkItem $epic, ProjectRepository $repo): AgentThread
-    {
-        WorkItem::query()->lockForUpdate()->findOrFail($epic->id);
-        $thread = AgentFlow::threadAt($epic->id);
-        if ($thread !== null) {
-            return AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
-        }
-
-        return self::open($epic, $bot, $repo, 'person', true);
-    }
-
-    /** A strand of a child on a branch from the branch of its epic, its PR into it (WEBU-71), and its task. */
-    private static function childStrand(Actor $actor, AgentThread $epicThread, WorkItem $child, User $bot, ?string $triggerId): ?AgentRun
-    {
-        $thread = AgentThread::query()->create([
-            'bot_id' => $bot->id, 'project_id' => $child->project_id, 'work_item_id' => $child->id, 'status' => AgentThread::OPEN,
-            'repository_github_id' => $epicThread->repository_github_id, 'base_branch' => $epicThread->branch,
-            'branch' => AgentThread::freshBranchFor($child), 'corrections' => 0, 'conflicts' => 0, 'per_child' => false,
-            'parent_thread_id' => $epicThread->id,
-        ]);
-
-        return self::task($actor, $bot, $thread, $child, $triggerId);
-    }
-
-    /** Ends a strand the child had of its own before WEBU-71: what of it waits or runs stops, the item stays as it is. */
-    private static function retire(Actor $actor, AgentThread $thread): void
-    {
-        [$runs, $locked] = AgentFlow::lockStrand($thread);
-        foreach ($runs as $run) {
-            CancelRun::stop($actor, $run);
-        }
-        $locked->forceFill(['status' => AgentThread::CLOSED])->save();
-    }
-
-    /**
-     * @param  Builder<WorkItem>  $query
-     * @return Builder<WorkItem>
-     */
-    private static function openChildren(Builder $query): Builder
-    {
-        return $query->whereHas('state', fn ($state) => $state->whereNotIn('category', [StateCategory::Completed->value, StateCategory::Canceled->value]))
-            ->whereNotExists(fn ($blocked) => $blocked->selectRaw('1')->from('work_item_relations as blocks')
-                ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
-                ->join('work_items as blocker', 'blocker.id', '=', 'blocks.source_id')
-                ->join('workflow_states as blocker_states', 'blocker_states.id', '=', 'blocker.state_id')
-                ->where('block_types.built_in', 'blocks')->whereColumn('blocks.target_id', 'work_items.id')
-                ->whereNotIn('blocker_states.category', [StateCategory::Completed->value, StateCategory::Canceled->value]));
-    }
-
-    /** Queues the task of a child (or epic) at a strand of an epic. */
-    public static function task(Actor $actor, User $bot, AgentThread $thread, WorkItem $item, ?string $triggerId): ?AgentRun
-    {
-        try {
-            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Work->value, $thread, ['trigger_event_id' => $triggerId], [['kind' => 'assigned']]);
-        } catch (Problem) {
-            return null;
-        }
     }
 }

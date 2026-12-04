@@ -33,7 +33,6 @@ use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\HandleAgentPullRequest;
 use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\HandleRunResult;
-use App\Actions\Agents\HandleRunStarted;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\Agents\MarkThreadReady;
 use App\Actions\Agents\MergeThread;
@@ -232,7 +231,6 @@ use App\Actions\WorkItemTypes\ListWorkItemTypes;
 use App\Actions\WorkItemTypes\SaveWorkItemType;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Domain\Automations\AutomationKey;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
@@ -1772,11 +1770,6 @@ return [
     'PauseThread' => [
         'action' => PauseThread::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), 'left'),
-        'system' => true,
-    ],
-    'HandleRunStarted' => [
-        'action' => HandleRunStarted::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => HandleRunStarted::run($a, $w->run('project_admin', ['type' => RunType::Review])),
         'system' => true,
     ],
     'HandleRunResult' => [
