@@ -135,13 +135,13 @@ final class FollowEvent
 
     /**
      * A new comment of a person steers the code run running at the item (A808); one that mentions a bot is left to
-     * `bot.mentioned`, one that answers a run (`run_id`) is the agent's own.
+     * `bot.mentioned`. A comment of a bot (with `run_id` or without) never comes here (`byPeople`, A819).
      */
     private static function commented(Actor $actor, Event $event, WorkItem $item): string
     {
         $comment = is_string($event->meta['comment_id'] ?? null) ? Comment::query()->find($event->meta['comment_id']) : null;
         $mentioned = array_values((array) ($event->meta['mentioned'] ?? []));
-        if ($comment === null || $comment->run_id !== null || User::query()->whereIn('id', $mentioned)->where('type', 'bot')->exists()) {
+        if ($comment === null || User::query()->whereIn('id', $mentioned)->where('type', 'bot')->exists()) {
             return 'ignored';
         }
 

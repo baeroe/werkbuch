@@ -793,9 +793,9 @@ describe('review round of PR #77', () => {
     const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Ohne Befunde.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ohne Befunde.' }] }] }, created_at: minutesAgo(10), edited_at: null, reactions: [], run_id: 'run_1' };
     const elsewhere = { ...comment, id: 'c_2', body: 'Anderswo.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Anderswo.' }] }] }, run_id: 'run_other' };
     renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment, elsewhere]) }) });
-    const link = await screen.findByRole('button', { name: 'Ergebnis eines Auftrags' });
+    const link = await screen.findByRole('button', { name: 'Aus einem Auftrag' });
     // only a run of the item's own runs has a line to jump to
-    expect(screen.getAllByRole('button', { name: 'Ergebnis eines Auftrags' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Aus einem Auftrag' })).toHaveLength(1);
     await userEvent.click(link);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('article', { name: 'Auftrag „Review“ von Kira' })));
   });
@@ -806,7 +806,7 @@ describe('review round of PR #77', () => {
     const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Bitte auch die Doku.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bitte auch die Doku.' }] }] }, created_at: minutesAgo(1), edited_at: null, reactions: [], run_id: null, steered_run_id: 'run_1' };
     renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment]) }) });
     expect(await screen.findByRole('button', { name: 'An den laufenden Auftrag übergeben' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Ergebnis eines Auftrags' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aus einem Auftrag' })).toBeNull();
   });
 
   it('says a comment steered a run also when that run is not on the page (A808)', async () => {

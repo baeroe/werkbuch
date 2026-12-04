@@ -171,7 +171,7 @@ A runner takes as many runs as its places allow (**Settings → Runners**: 2 in 
 
 Every run is a line of the item's activity (filter **Runs**): its kind, the model and where it came from, the runner, how long it took, and why it waits. **Log** unfolds what the runner read from the CLI and grows while the run runs. Under the title a chip says that the agent is at work, and a notice says what needs a person: a brake, a run that failed or was canceled (**Start again**), a run that waits for its offline runner or for a runner with its CLI, an unauthorized merge, a bot that does not work as an agent in this project. Whoever may edit the item cancels a run, starts it again or gives the item back to the agent; after **Disconnect GitHub**, **Resume** goes on once the project has its repo again.
 
-The section **Pull requests** lists the linked pull requests with their state, the checks of the head commit and the verdict of the review. A comment of the agent that answers a run (a review, an answer, a summary) links to it with **Result of a run**. The log is no live region for screen readers: a status says how many new lines came, at most every five seconds.
+The section **Pull requests** lists the linked pull requests with their state, the checks of the head commit and the verdict of the review. A comment of the agent from a run (a review, an answer, a summary, or a comment it wrote itself during the run) links to it with **From a run**. The log is no live region for screen readers: a status says how many new lines came, at most every five seconds.
 
 ## REST and MCP
 

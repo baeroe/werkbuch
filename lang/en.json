@@ -1134,7 +1134,7 @@
     "items.comments.edited": "edited",
     "items.comments.empty": "The comment is still empty. Write something first.",
     "items.comments.failed": "Comment not sent",
-    "items.comments.from_run": "Result of a run",
+    "items.comments.from_run": "From a run",
     "items.comments.later": "Continue later",
     "items.comments.parked": "Your comment was not sent",
     "items.comments.react": "Add reaction",

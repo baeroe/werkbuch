@@ -2,7 +2,9 @@
 
 use App\Access\RunTokenGuard;
 use App\Domain\Agents\RunType;
+use App\Events\EventType;
 use App\Models\Attachment;
+use App\Models\Comment;
 use App\Models\Page;
 use App\Models\PersonalAccessToken;
 use App\Models\Project;
@@ -132,4 +134,27 @@ it('refuses the answer of an item sent back as a whole: an agent sends only what
     $refused('PATCH', "/api/v1/work-items/{$this->item->id}", $answer);
     forgetApiAuth();
     $this->withToken($this->token)->patchJson("/api/v1/work-items/{$this->item->id}", ['description' => 'Plan'])->assertOk();
+});
+
+it('names the run in the events and comments made through its token, not through a token of the bot or a person (A819)', function () {
+    $other = WorkItem::factory()->create(['project_id' => $this->project->id]);
+    $person = User::factory()->admin()->create();
+
+    $this->withToken($this->token)->patchJson("/api/v1/work-items/{$other->id}", ['description' => 'Seen by the agent.'])->assertOk();
+    $this->withToken($this->token)->postJson("/api/v1/work-items/{$other->id}/comments", ['body' => 'Through the run.'])
+        ->assertCreated()->assertJsonPath('data.run_id', $this->run->id);
+    forgetApiAuth();
+    McpClient::for($this, $this->token)->call('manage-comments', ['action' => 'add', 'item' => $this->item->key, 'input' => ['body' => 'Over MCP.']]);
+    forgetApiAuth();
+    $this->withToken(apiToken($this->agent, ['read', 'write']))->postJson("/api/v1/work-items/{$other->id}/comments", ['body' => 'Own token.'])
+        ->assertCreated()->assertJsonPath('data.run_id', null);
+    forgetApiAuth();
+    $this->actingAs($person)->postJson("/api/v1/work-items/{$other->id}/comments", ['body' => 'A person.'])->assertCreated()->assertJsonPath('data.run_id', null);
+
+    $runIds = fn (EventType $type) => eventsOf($type)->map(fn ($event) => $event->meta['run_id'] ?? null)->all();
+    expect($runIds(EventType::WorkItemUpdated))->toBe([$this->run->id])
+        ->and($runIds(EventType::CommentCreated))->toBe([$this->run->id, $this->run->id, null, null])
+        ->and(Comment::query()->orderBy('id')->pluck('run_id', 'body_text')->all())->toBe([
+            'Through the run.' => $this->run->id, 'Over MCP.' => $this->run->id, 'Own token.' => null, 'A person.' => null,
+        ]);
 });
