@@ -117,6 +117,11 @@ final class TransitionWorkItem
         $locked->resolution_id = $resolution;
         $locked->setAttribute('started_at', $stamps['started_at']);
         $locked->setAttribute('closed_at', $stamps['closed_at']);
+        // closing ends a deferral without a notification (WEBU-141); other moves keep it
+        if ($to->category->isClosed() && $locked->deferred_until !== null) {
+            $changes['deferred_until'] = ['old' => $locked->deferred_until->format('Y-m-d'), 'new' => null];
+            $locked->setAttribute('deferred_until', null);
+        }
         $locked->updated_at = $now;
         $locked->save();
 

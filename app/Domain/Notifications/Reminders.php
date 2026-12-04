@@ -20,6 +20,18 @@ final class Reminders
         return $nowUtc->setTimezone($zone)->format('G') === '8';
     }
 
+    /**
+     * Whether a deferral until `$until` is over at `$nowUtc` in the zone (WEBU-141): from 08:00 of its day on, so a run
+     * after a server that was off still ends it (the day of the person, as the reminders).
+     */
+    public static function deferralOver(string $until, DateTimeImmutable $nowUtc, DateTimeZone $zone): bool
+    {
+        $local = $nowUtc->setTimezone($zone);
+        $order = strcmp($local->format('Y-m-d'), $until);
+
+        return $order > 0 || ($order === 0 && (int) $local->format('G') >= 8);
+    }
+
     /** The day it is at `$nowUtc` in the zone, `YYYY-MM-DD`. */
     public static function localDay(DateTimeImmutable $nowUtc, DateTimeZone $zone): string
     {

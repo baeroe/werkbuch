@@ -150,7 +150,7 @@ final class SendDueReminders
     }
 
     /**
-     * The open items of these people that are due on `$day` or before, of projects that are neither archived nor
+     * The open items of these people that are due on `$day` or before and not deferred (WEBU-141), of projects that are neither archived nor
      * being deleted, which their person still sees; by ID. The members of all their projects come in one query.
      *
      * @param  EloquentCollection<string, User>  $people
@@ -158,7 +158,7 @@ final class SendDueReminders
      */
     private function dueItems(EloquentCollection $people, string $day): array
     {
-        $items = WorkItem::query()->whereIn('assignee_id', $people->keys())->whereNull('archived_at')->where('due_date', '<=', $day)
+        $items = WorkItem::query()->whereIn('assignee_id', $people->keys())->whereNull('archived_at')->whereNull('deferred_until')->where('due_date', '<=', $day)
             ->whereIn('state_id', WorkflowState::query()->select('id')->whereNotIn('category', [StateCategory::Completed, StateCategory::Canceled]))
             ->whereIn('project_id', Project::query()->select('id')->whereNull('archived_at')->whereNull('deleting_at'))
             ->with('project')->orderBy('id')->get(['id', 'project_id', 'assignee_id', 'due_date']);

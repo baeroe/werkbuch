@@ -190,20 +190,20 @@ final class AgentSchemas
         $brake = fn (string $what) => ['type' => 'integer', 'minimum' => 1, 'maximum' => Brakes::MAX, 'description' => $what];
         $model = ['type' => 'string', 'enum' => AgentModel::values()];
 
-        return self::object('The agent settings of the project as a whole (every key required); its admins write.', [
-            'review_bot_id' => ['type' => ['string', 'null'], 'pattern' => self::ULID, 'description' => 'The review agent: a bot with a responsible person that may edit items of the project; `null`: the bot of the strand reviews, PRs of persons are not reviewed.'],
-            'instructions' => $text(SaveProjectAgents::TEXT_MAX, 'Markdown for every run of the project (after the rules and the guidance of the type).'),
-            'models' => ['type' => ['object', 'array'], 'maxItems' => 0, 'propertyNames' => ['enum' => RunType::VALUES], 'additionalProperties' => $model, 'description' => 'A model per kind of run, `cli:model`; it counts only for agents with that CLI. An empty map may come as `[]`.'],
+        return self::object('The agent settings of the project as a whole; its admins write.', [
+            'review_bot_id' => ['type' => ['string', 'null'], 'pattern' => self::ULID, 'description' => 'The review agent, a bot with a responsible person that may edit items; `null`: the bot of the strand, PRs of persons get none.'],
+            'instructions' => $text(SaveProjectAgents::TEXT_MAX, 'Markdown for every run of the project, after the rules and the type guidance.'),
+            'models' => ['type' => ['object', 'array'], 'maxItems' => 0, 'propertyNames' => ['enum' => RunType::VALUES], 'additionalProperties' => $model, 'description' => 'A model per kind of run, `cli:model`, used only by agents with that CLI; may be `[]`.'],
             'efforts' => ['$ref' => '#/components/schemas/Efforts'],
             'max_corrections' => $brake('Corrections per strand before it pauses.'),
             'max_conflicts' => $brake('Conflicts per strand before it pauses.'),
             'fresh_correction_session' => ['type' => 'boolean', 'description' => 'Corrections start a new session; left out it stays.'],
             'review_person_prs' => ['type' => 'boolean', 'description' => 'Whether PRs of persons get a review.'],
-            'comment_on_pr' => ['type' => 'boolean', 'description' => 'Whether the app comments the linked items at a PR.'],
+            'comment_on_pr' => ['type' => 'boolean', 'description' => 'Whether the app comments linked items at a PR.'],
             'merge_method' => ['type' => 'string', 'enum' => AgentProjectSettings::MERGE_METHODS],
-            'setup_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run by the runner after it made a worktree.'),
-            'stop_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run in the worktree after every code run, e.g. `ddev stop`.'),
-            'teardown_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run by the runner before it removes a worktree.'),
+            'setup_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run after the worktree is made.'),
+            'stop_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run after every code run, e.g. `ddev stop`.'),
+            'teardown_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run before the worktree is removed.'),
             'project_id' => ['type' => 'string', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'steps_complete' => ['type' => 'boolean', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'bots' => ['type' => 'array', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],

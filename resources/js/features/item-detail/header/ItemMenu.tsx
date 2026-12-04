@@ -1,14 +1,16 @@
 /*
  * The actions of the detail's header: watch (on and off), copy the link, in the preview "Als Seite öffnen", and the
  * "more" menu with the item's own actions: a child item (epics only; without a type that can be a child the entry says
- * why instead of a toast, 13c), a relation (the dialog of the relations section, as `r`), archive (closed items only)
+ * why instead of a toast, 13c), a relation (the dialog of the relations section, as `r`), "Zurückstellen" (open items,
+ * WEBU-141), archive (closed items only)
  * or restore, delete (with the right `item.delete`). Archive and delete wait for their undo toast (5 s,
  * `useItemRemoval`).
  */
 
 import { Link } from '@inertiajs/react';
-import { Archive, ArchiveRestore, ArrowRightLeft, CornerDownRight, Ellipsis, Eye, Link2, Maximize2, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, CornerDownRight, Ellipsis, Eye, Hourglass, Link2, Maximize2, Trash2 } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
+import { askDefer } from '@/components/fields/ItemDialogs';
 import { useEditReason } from '@/components/fields/itemData';
 import { IconButton } from '@/components/ui/IconButton';
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/Menu';
@@ -116,6 +118,11 @@ export function ItemMenu({ detail }: { detail: WorkItemDetail }) {
         {!editReason && (
           <MenuItem icon={ArrowRightLeft} shortcut={SHORTCUTS['item.relation'].keys} onClick={() => actions.current.addRelation?.()}>
             {t('items.detail.relations.menu')}
+          </MenuItem>
+        )}
+        {!editReason && !closed && (
+          <MenuItem icon={Hourglass} onClick={() => askDefer(item)}>
+            {t('items.commands.defer')}
           </MenuItem>
         )}
       </MenuGroup>

@@ -153,10 +153,11 @@ final class RunDailyAutomations
         $body = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]]]];
 
         self::each(
-            WorkItem::query()->where('project_id', $project->id)->whereNull('archived_at')->whereIn('state_id', $open)
+            // a deferred item is waiting on purpose (WEBU-141)
+            WorkItem::query()->where('project_id', $project->id)->whereNull('archived_at')->whereNull('deferred_until')->whereIn('state_id', $open)
                 ->whereRaw(self::ACTIVITY.' <= ?', [$cutoff->format('Y-m-d H:i:s.u')]),
             function (WorkItem $locked) use ($bot, $cutoff, $open, $target, $body): string {
-                if ($locked->archived_at !== null || ! in_array($locked->state_id, $open, true) || self::active($locked, $cutoff)) {
+                if ($locked->archived_at !== null || $locked->deferred_until !== null || ! in_array($locked->state_id, $open, true) || self::active($locked, $cutoff)) {
                     return 'none';
                 }
 

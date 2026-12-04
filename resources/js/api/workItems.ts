@@ -44,6 +44,8 @@ export interface ListWorkItemsArgs extends PageArgs {
   sort?: SortSpec;
   /** `false` leaves out the items with a parent; by default that of the view, else `true`. */
   show_sub_items?: boolean;
+  /** `false` leaves out the items deferred past today (WEBU-141); by default that of the view, else `true`. */
+  show_deferred?: boolean;
   /** With `group`: only the items of one group (a key `groupWorkItems` answered). */
   group_by?: GroupBy;
   group?: string;
@@ -176,6 +178,8 @@ export interface WorkItemPatch {
   label_ids?: string[];
   start_date?: string | null;
   due_date?: string | null;
+  /** A day after today, or null to end the deferral (WEBU-141). */
+  deferred_until?: string | null;
   parent_id?: string | null;
   /** Only the properties named here change; an empty value removes one. */
   values?: Record<string, PropertyValue>;

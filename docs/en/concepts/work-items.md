@@ -87,6 +87,20 @@ Watchers hear about comments, state changes and other changes of the item in the
 
 `mod+backspace` on an item archives it if it is closed and deletes it otherwise, both with undo. On a selection it acts only when that is the same for every item (all closed to archive, or none closed to delete).
 
+## Deferring
+
+Some items are not due for months, say a customer is interested but has no budget yet. **Defer** keeps such an item out of the way and brings it back by itself. Unlike a due date, it is no deadline: nothing reminds you of it as overdue.
+
+- **Defer:** on the item, the menu **⋯ → Defer …** or the palette (`mod+k`, "Defer"). Pick a day after today under **Until** and, if you like, a **Reason**, which becomes your comment on the item. Whoever may change the item may defer it.
+- **The item keeps its status.** It is out of every list until that day, in every layout: Meine Items, projects and views. The numbers of the list and its groups leave it out too. A list says how many it leaves out ("2 deferred"); a click on it shows them, and **Display → Show deferred** switches it on and off (see [Views](/en/concepts/views#deferred-items)). Shown, a deferred item carries a mark with its day.
+- **Always there:** in the search, under its own link, in relations and among the children on the page of its epic.
+- **On the item:** "Deferred until 01/04/2027" with **Change** and **Lift**.
+- **The day comes:** from that day on (the calendar of the organization, like `today` in a filter) the item is back in the lists by its date alone. In the morning, at 08:00 in their time zone, its assignee hears of it once in the inbox; without an assignee, or when it is a bot, whoever created the item. The run then empties the field, which the history shows as a change by werkbuch. When the server was off at 08:00, the next run makes up for it, without a second notice.
+- **While it is deferred** the item gets no [due reminders](/en/concepts/notifications#reminders) and [Auto-close](/en/concepts/automations#auto-close) passes it over. The end of the deferral counts as activity, so Auto-close does not close it the next night.
+- **Closing and archiving** end the deferral without a notice. Other moves of the status keep it.
+
+The field is `deferred_until` (a day or `null`). `PATCH /api/v1/work-items/{item}` sets it (`422` at `deferred_until` for today or a day before) and `null` lifts it; the filter field `deferred_until` finds the deferred items (`is_not_empty`) and those still out of the lists (`after today`). Lists over the API without a view show deferred items; with a view, its display decides, and `show_deferred` in the body of `POST /work-items/query` and `/groups` says it for the one request.
+
 ## Bulk changes
 
 Several items can get the same change at once: status, resolution, assignee, priority, labels (set, add or remove), dates, archive and restore. Each item follows its own rules: its workflow, its project, your role in it. What is refused for one item does not stop the others; the answer lists the refused ones with their reason. In the interface, select items in a [list](/en/concepts/views) (`x`, `shift+x`, `mod+a`): the bar above the list changes them all, the item shortcuts act on the selection, and one toast names whatever was refused. The interface offers an action for a selection only when it is allowed for every selected item, so it never changes just a part of them because of rights or archived items.

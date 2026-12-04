@@ -30,6 +30,7 @@ import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { t } from '@/lib/i18n';
 import type { ItemRef, ListedItem } from '@/types';
 import { BlockedHint } from './BlockedHint';
+import { DeferredMark } from './DeferredMark';
 import { isPlainClick, ItemLink, linkFocusRing } from './ItemLink';
 import { listItemName } from './names';
 
@@ -179,6 +180,7 @@ export function ItemCard({
             <DayValue value={item.due_date} today={today} overdue={overdue} short empty="" />
           </span>
         )}
+        <DeferredMark item={item} className="min-w-0" />
         {item.archived_at && (
           <span className="inline-flex items-center gap-1">
             <Archive className="size-3.5" aria-hidden="true" />

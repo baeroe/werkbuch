@@ -36,7 +36,7 @@ import { useLabels } from '@/hooks/catalog';
 import { useProjects } from '@/hooks/projects';
 import { useProperties } from '@/hooks/properties';
 import { useAllUsers } from '@/hooks/users';
-import { ALL_GROUP, ListGoneError, useGroupedWorkItems, useWorkItemGroups, type InfiniteWorkItems } from '@/hooks/workItems';
+import { ALL_GROUP, ListGoneError, useGroupedWorkItems, useWorkItemCounts, useWorkItemGroups, type InfiniteWorkItems } from '@/hooks/workItems';
 import { useWorkflows } from '@/hooks/workflows';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import type { Condition, GroupBy, GroupCount, ListedItem, StateCategory } from '@/types';
@@ -53,6 +53,8 @@ export interface ListData {
   fellBack: boolean;
   /** Every match of the list, also of the pages not loaded yet. */
   total: number;
+  /** The items deferred past today the list leaves out (WEBU-141); 0 while they show or the number is not there yet. */
+  deferred: number;
   status: 'pending' | 'error' | 'success';
   error: ApiError | null;
   retry(): void;
@@ -69,12 +71,17 @@ export interface ListData {
   current: boolean;
 }
 
-type Shown = Omit<ListData, 'retry' | 'retrying' | 'loadAll' | 'current'>;
+type Shown = Omit<ListData, 'retry' | 'retrying' | 'loadAll' | 'current' | 'deferred'>;
 
 const EMPTY: Shown = { groups: [], groupBy: 'none', fellBack: false, total: 0, status: 'pending', error: null, items: [] };
 
 /** What the timeline asks for besides the list's filter (P20): the epics. */
 const EPICS: Condition = { field: 'epic', op: 'is', value: true };
+/** What a list leaves out unless it shows them (WEBU-141): its items deferred past today. */
+const DEFERRED: Condition = { field: 'deferred_until', op: 'after', value: 'today' };
+/** What a list without sub-items leaves out, as the server adds it. */
+const NO_PARENT: Condition = { field: 'parent', op: 'is_empty' };
+
 /** The timeline reads in the order of time. */
 const BY_START = { field: 'start_date', direction: 'asc' } as const;
 
@@ -96,8 +103,9 @@ export function useListData(state: ViewState, scope: Condition[]): ListData {
       filter: { version: 1 as const, conditions: [...scope, ...state.filter.conditions.filter(isComplete), ...(timeline ? [EPICS] : [])] },
       sort: sort ?? MANUAL_SORT,
       show_sub_items: display.show_sub_items,
+      show_deferred: display.show_deferred === true,
     }),
-    [scope, state.filter.conditions, sort, display.show_sub_items, timeline],
+    [scope, state.filter.conditions, sort, display.show_sub_items, display.show_deferred, timeline],
   );
   const argsKey = JSON.stringify([common, chosen]);
 
@@ -123,6 +131,11 @@ export function useListData(state: ViewState, scope: Condition[]): ListData {
   );
   const keys = grouped ? (answer.data?.groups.map((group) => group.key) ?? null) : [ALL_GROUP];
   const pages = useGroupedWorkItems(listArgs, ask ? keys : null, grouped && !timeline ? enabled : 'all', timeline);
+
+  // how many it leaves out: the same filter, narrowed to the deferred items past today (the counts know no sub-items flag)
+  const hidden = useWorkItemCounts(
+    ask && !common.show_deferred ? { deferred: { version: 1, conditions: [...conditions, ...(common.show_sub_items ? [] : [NO_PARENT]), DEFERRED] } } : null,
+  );
 
   /* --------------------------------------------------------------------- catalogs */
 
@@ -287,5 +300,6 @@ export function useListData(state: ViewState, scope: Condition[]): ListData {
     return loaded.flat().filter((item) => !seen.has(item.id) && seen.add(item.id));
   }, [argsKey, served, pages, current]);
 
-  return { ...shown, current, retry, retrying, loadAll };
+  const deferred = common.show_deferred || matchesNothing ? 0 : (hidden.data?.deferred ?? 0);
+  return { ...shown, deferred, current, retry, retrying, loadAll };
 }

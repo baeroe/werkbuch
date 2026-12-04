@@ -12,6 +12,7 @@ werkbuch sagt Personen Bescheid, wenn sich etwas an ihrer Arbeit tut: in der **I
 | Statuswechsel | Die Beobachter des Items | aus |
 | Sonstige Änderungen | Die Beobachter des Items: Titel, Beschreibung, Priorität, Daten, Labels, Properties, Typ, Eltern-Item, Relationen, Dateien und eine Zuweisung an jemand anderen | aus |
 | Fällig oder überfällig | Die Person, der ein Item zugewiesen ist, jeden Morgen (siehe [Erinnerungen](#erinnerungen)) | an |
+| Zurückstellung beendet | Einmal, am Morgen seines Tages, die Person, der ein [zurückgestelltes Item](/de/concepts/work-items#zuruckstellen) zugewiesen ist; ohne Assignee, oder wenn er ein Bot ist, wer es angelegt hat | aus |
 | Neues Item im Projekt | Nur der Lead des Projekts | aus |
 | Vorlage fehlgeschlagen | Der Lead des Projekts und wer die Vorlage angelegt hat, wenn ein Lauf nach Zeitplan oder mit **Jetzt ausführen** scheitert (siehe [Vorlagen](/de/concepts/templates#fehler-und-protokoll)) | aus |
 | Webhook abgeschaltet | Jede aktive Person mit Org-Rolle Admin, wenn das System einen [Webhook](/de/webhooks#abgeschaltet-und-wieder-an) abschaltet, der 24 Stunden lang gescheitert ist | aus |
@@ -23,7 +24,7 @@ Wer ein Item beobachtet, steht unter [Work Items](/de/concepts/work-items#beobac
 - **Wer ein Item abbestellt hat,** erfährt davon nur, wenn er darin erwähnt wird oder es ihm zugewiesen wird.
 - **Nie die Person, die die Änderung gemacht hat**, auch nicht über eine Erwähnung oder Zuweisung an sich selbst, und nicht die Person, deren Statuswechsel eine [Automatisierung](/de/concepts/automations) auslöste oder die bei einer Vorlage **Jetzt ausführen** gedrückt hat. Nie Bots, deaktivierte Konten oder Konten, die das Projekt nicht mehr sehen.
 - **Ein Eintrag je Person und Änderung.** Treffen mehrere Ereignisse zusammen (du wirst in einem Kommentar zu einem Item erwähnt, das du beobachtest), bekommst du das stärkste: erwähnt, dann zugewiesen, dann Kommentar, Statuswechsel, sonstige Änderungen, fällig, neues Item. Sind für das stärkste bei dir beide Kanäle aus, zählt das nächste.
-- **Keine Benachrichtigung** für Archivieren, Wiederherstellen oder Löschen eines Items, für Beobachten, Reaktionen, einen gelöschten Kommentar oder eine Änderung der manuellen Reihenfolge. Bekommen Items durch einen Workflow-Wechsel einen anderen Status, wird auch niemand benachrichtigt; die History des Items zeigt den Zug. Ebenso bei den nächtlichen Automatisierungen (Auto-Archiv, Auto-Close und sein Kommentar, auch ein Eltern-Item, das Auto-Close über „Eltern schließen“ schließt). [Wiki-Seiten](/de/concepts/wiki) benachrichtigen niemanden, auch keine Person, die in ihnen erwähnt wird.
+- **Keine Benachrichtigung** für Archivieren, Wiederherstellen oder Löschen eines Items, für Beobachten, Reaktionen, einen gelöschten Kommentar oder eine Änderung der manuellen Reihenfolge, und keine für das Zurückstellen eines Items oder das Aufheben: der Tag, an dem es endet, hat eine eigene Benachrichtigung. Bekommen Items durch einen Workflow-Wechsel einen anderen Status, wird auch niemand benachrichtigt; die History des Items zeigt den Zug. Ebenso bei den nächtlichen Automatisierungen (Auto-Archiv, Auto-Close und sein Kommentar, auch ein Eltern-Item, das Auto-Close über „Eltern schließen“ schließt). [Wiki-Seiten](/de/concepts/wiki) benachrichtigen niemanden, auch keine Person, die in ihnen erwähnt wird.
 
 Der Zugriff wird dreimal geprüft: wenn die Benachrichtigung entsteht, wenn du sie liest und wenn eine Mail rausgeht. Wer den Zugriff auf ein Projekt verliert, sieht ab dann keine seiner Benachrichtigungen mehr, auch die alten nicht; mit dem Zugriff kommen sie zurück. Eine Benachrichtigung geht mit ihrem Item und ihrem Projekt, wenn sie gelöscht werden.
 
@@ -60,9 +61,11 @@ Ein Auszug kommt immer aus dem aktuellen Text: ein bearbeiteter Kommentar zeigt 
 
 ## Erinnerungen
 
-Jeden Morgen um 08:00 in deiner Zeitzone (der deines Profils, sonst der der Organisation) erinnert werkbuch an jedes dir zugewiesene Item, dessen Due-Date heute (**fällig**) oder früher (**überfällig**) ist, gezählt in deinem eigenen Kalender. Das geschieht jeden Tag, solange das Item offen ist. Geschlossene und archivierte Items und Items archivierter Projekte bleiben außen vor. Jedes Item ist eine Benachrichtigung in der Inbox; die Mail fasst alle Erinnerungen des Tages in einer Mail zusammen („Deine fälligen und überfälligen Items“).
+Jeden Morgen um 08:00 in deiner Zeitzone (der deines Profils, sonst der der Organisation) erinnert werkbuch an jedes dir zugewiesene Item, dessen Due-Date heute (**fällig**) oder früher (**überfällig**) ist, gezählt in deinem eigenen Kalender. Das geschieht jeden Tag, solange das Item offen ist. Geschlossene und archivierte Items, [zurückgestellte Items](/de/concepts/work-items#zuruckstellen) und Items archivierter Projekte bleiben außen vor. Jedes Item ist eine Benachrichtigung in der Inbox; die Mail fasst alle Erinnerungen des Tages in einer Mail zusammen („Deine fälligen und überfälligen Items“).
 
 Der Scheduler startet die Erinnerungen jede Stunde, für alle, bei denen es gerade 08:00 ist, auch in Zeitzonen mit halben Stunden und an den Tagen der Zeitumstellung.
+
+Derselbe Lauf beendet vorher die Zurückstellungen, deren Tag gekommen ist: ab 08:00 dieses Tages in der Zeitzone der Person, die davon erfährt (sein Assignee, sonst wer das Item angelegt hat), leert werkbuch das Feld und schreibt einmal eine Benachrichtigung **Zurückstellung beendet**. Ein Lauf nach einem Ausfall des Servers holt das nach. Ihre Mail, wenn du sie einschaltest, kommt zu den Erinnerungen des Tages.
 
 ## Aufräumen
 
@@ -120,7 +123,7 @@ curl -H "Authorization: Bearer <token>" \
 }
 ```
 
-`event` ist eins von `assigned`, `mentioned`, `comment`, `state_changed`, `item_changed`, `due`, `item_created`, `template_run_failed`, `webhook_disabled`, `merge_guard_detected`. `data` enthält nur IDs und Namen von Feldern: `{source, comment_id}` bei einer Erwähnung, `{comment_id}` bei einem Kommentar, `{from, to}` (die Status, wie sie damals hießen) bei einem Statuswechsel, `{fields}` bei sonstigen Änderungen, `{due_date, overdue}` bei einer Erinnerung, `{template_id, error}` bei einer fehlgeschlagenen Vorlage (ihr `item` ist `null`), `{webhook_id, name}` bei einem abgeschalteten Webhook (ohne Projekt und Item), `{sha, branch, deleted, item_ids}` bei einem eigenmächtigen Merge (ohne Item). `mailed_at` ist der Zeitpunkt, zu dem die Mail mit dieser Benachrichtigung rausging, `item` das Item in der kurzen Form der Listen.
+`event` ist eins von `assigned`, `mentioned`, `comment`, `state_changed`, `item_changed`, `due`, `deferral_ended`, `item_created`, `template_run_failed`, `webhook_disabled`, `merge_guard_detected`. `data` enthält nur IDs und Namen von Feldern: `{source, comment_id}` bei einer Erwähnung, `{comment_id}` bei einem Kommentar, `{from, to}` (die Status, wie sie damals hießen) bei einem Statuswechsel, `{fields}` bei sonstigen Änderungen, `{due_date, overdue}` bei einer Erinnerung, `{deferred_until}` bei einer beendeten Zurückstellung, `{template_id, error}` bei einer fehlgeschlagenen Vorlage (ihr `item` ist `null`), `{webhook_id, name}` bei einem abgeschalteten Webhook (ohne Projekt und Item), `{sha, branch, deleted, item_ids}` bei einem eigenmächtigen Merge (ohne Item). `mailed_at` ist der Zeitpunkt, zu dem die Mail mit dieser Benachrichtigung rausging, `item` das Item in der kurzen Form der Listen.
 
 Eine Benachrichtigung als gelesen markieren, oder alle Erwähnungen auf einmal:
 

@@ -254,7 +254,7 @@ Im Workflow-Editor (Organisation → Workflows, Abschnitt „Agenten“) stellt 
 
 - Claude Code headless: `claude -p --output-format stream-json --verbose`, Session fortsetzen mit `--resume <session-id>`; Codex: `codex exec` bzw. `codex exec resume <id>`. Sessions liegen auf der Maschine und hängen am Arbeitsordner: der Worktree lebt je Strang bis zu dessen Ende.
 - `correction`, `conflict` und `comment` an einem offenen Strang setzen dessen Session fort; `review` nie.
-- Änderung vom 2026-12-03 (WEBU-109, A817): Die Projekteinstellung „Neue Sitzung für Korrekturen“ (`fresh_correction_session`, Standard aus) startet eine `correction` ohne Session (der Claim schickt `thread.session_id` `null`, der Runner läuft ohne `--resume`), und ihr Auftrag sagt, zuerst den Diff des Branches gegen die Basis zu lesen. `conflict` und `comment` setzen weiter fort; die neue Session der Korrektur wird die des Strangs.
+- Änderung vom 2026-12-03 (WEBU-109, A818): Die Projekteinstellung „Neue Sitzung für Korrekturen“ (`fresh_correction_session`, Standard aus) startet eine `correction` ohne Session (der Claim schickt `thread.session_id` `null`, der Runner läuft ohne `--resume`), und ihr Auftrag sagt, zuerst den Diff des Branches gegen die Basis zu lesen. `conflict` und `comment` setzen weiter fort; die neue Session der Korrektur wird die des Strangs.
 
 ## 8. Der Runner
 

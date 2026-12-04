@@ -11,6 +11,8 @@
 import { hashKey, useMutation, useQueries, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Page } from '@/api/client';
+import { addComment } from '@/api/comments';
+import { textDoc } from '@/lib/richtext';
 import {
   archiveWorkItem,
   bulkUpdateWorkItems,
@@ -656,6 +658,21 @@ export function useUpdateWorkItem() {
     apply: (item, { patch }) => applyPatch(item, patch),
     failureTitle: 'items.failed.update',
   });
+}
+
+/**
+ * Defers an item until a day, or ends the deferral (`until` null); a reason becomes a comment of the person (WEBU-141).
+ * Waits for the server, so a refusal stays with the dialog that asked. Variables: `{ id, until, reason? }`.
+ */
+export function useDeferWorkItem() {
+  return useApiMutation(
+    async ({ id, until, reason = '' }: { id: string; until: string | null; reason?: string }) => {
+      const item = await updateWorkItem(id, { deferred_until: until });
+      if (reason.trim() !== '') await addComment(item.id, textDoc(reason.trim()));
+      return item;
+    },
+    [qk.workItems.all, qk.activity.all, qk.comments.all, qk.stateUsage.all],
+  );
 }
 
 /** Moves an item to a state. Variables: `{ id, to_state_id, resolution_id? }`. */

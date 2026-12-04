@@ -54,6 +54,7 @@ final class WorkItemResource extends JsonResource
             'label_ids' => $item->labels->modelKeys(),
             'start_date' => $item->start_date?->format('Y-m-d'),
             'due_date' => $item->due_date?->format('Y-m-d'),
+            'deferred_until' => $item->deferred_until?->format('Y-m-d'),
             'parent_id' => $item->parent_id,
             'parent' => $parent === null ? null : ['id' => $parent->id, 'key' => $parent->key, 'title' => $parent->title, 'type_id' => $parent->type_id],
             'rank' => $item->rank,

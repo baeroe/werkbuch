@@ -16,7 +16,7 @@ import { qk } from '@/hooks/keys';
 import { mockApi, type MockApi } from '@/test/api';
 import { agency, labels, lene, list, makeView, makeWorkItem, mara, organization, project, properties, standard, types } from '@/test/fixtures';
 import { useUiStore } from '@/store/ui';
-import type { Condition, GroupBy, Project, View, WorkItem } from '@/types';
+import type { Condition, Filter, GroupBy, Project, View, WorkItem } from '@/types';
 import { resultMessage, selectionMessage } from './ListAnnouncer';
 import { ListSkeleton } from './ListStates';
 import { ItemsScreen, type ItemsScreenProps } from './ItemsScreen';
@@ -211,6 +211,9 @@ function groupsOf(body: Body) {
   return { data: { group_by: by, total: found.length, groups: order.map((key) => ({ key, count: found.filter((entry) => keyOf(entry, by) === key).length })) } };
 }
 
+/** How many deferred items the counts say a list leaves out (WEBU-141). */
+let deferredCount = 0;
+
 const UNAVAILABLE = { status: 503, body: { reason: 'unavailable', detail: 'Wartung.' } };
 
 const queryBodies = () => (api?.calls ?? []).filter((call) => call.url === '/api/v1/work-items/query').map((call) => call.body as Body);
@@ -222,6 +225,7 @@ beforeEach(() => {
   projects = [project('WEB', 'admin', { name: 'Website-Relaunch' })];
   views = [];
   fallBack = false;
+  deferredCount = 0;
   failing = new Set();
   pageSize = 100;
   inertia.go('/projects/WEB');
@@ -246,6 +250,7 @@ beforeEach(() => {
       const view = views.find((entry) => entry.id === 'v_due_week');
       return view ? { body: { data: view } } : { status: 404, body: { reason: 'not_found' } };
     },
+    'POST /api/v1/work-items/counts': () => ({ body: { data: { deferred: deferredCount } } }),
     'POST /api/v1/work-items/groups': (body) => (failing.has('groups') ? UNAVAILABLE : { body: groupsOf(body as Body) }),
     'POST /api/v1/work-items/query': (body) => {
       const query = body as Body;
@@ -1048,6 +1053,31 @@ describe('the item list screen', () => {
     failing.delete('project');
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     expect(await screen.findByText('Kontaktformular sendet doppelt')).toBeTruthy();
+  });
+});
+
+describe('deferred items (WEBU-141)', () => {
+  afterEach(() => localStorage.clear());
+
+  const countBodies = () => (api?.calls ?? []).filter((call) => call.url === '/api/v1/work-items/counts').map((call) => call.body as { filters: Record<string, Filter> });
+
+  it('leaves them out, says how many, and shows them on a click', async () => {
+    deferredCount = 2;
+    inertia.go('/projects/WEB?sub=0');
+    renderScreen();
+    const hint = await screen.findByRole('button', { name: '2 zurückgestellt' });
+    expect(queryBodies()[0]).toMatchObject({ show_deferred: false, show_sub_items: false });
+    // what the list leaves out: its own filter, without sub-items, deferred past today
+    expect(countBodies()[0]!.filters.deferred!.conditions).toEqual([
+      { field: 'project', op: 'is', value: 'p_web' },
+      { field: 'parent', op: 'is_empty' },
+      { field: 'deferred_until', op: 'after', value: 'today' },
+    ]);
+
+    fireEvent.click(hint);
+    // a built-in list remembers its display (WEBU-92): no unsaved change, nothing in the address
+    await waitFor(() => expect(queryBodies().at(-1)).toMatchObject({ show_deferred: true }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /zurückgestellt$/ })).toBeNull());
   });
 });
 

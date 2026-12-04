@@ -607,6 +607,12 @@ describe('the display menu', () => {
     expect(onChange).toHaveBeenLastCalledWith(shown({ show_sub_items: false }));
   });
 
+  it('shows deferred items (WEBU-141)', () => {
+    const { menu, onChange } = renderMenu();
+    fireEvent.click(within(menu).getByRole('switch', { name: 'Zurückgestellte zeigen' }));
+    expect(onChange).toHaveBeenLastCalledWith(shown({ show_deferred: true }));
+  });
+
   it('offers "Leere Spalten ausblenden" on the board only (WEBU-79)', () => {
     const list = renderMenu();
     expect(within(list.menu).queryByRole('switch', { name: 'Leere Spalten ausblenden' })).toBeNull();

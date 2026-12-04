@@ -19,7 +19,7 @@
  * renamed or removed status still reads.
  */
 
-import { CalendarClock, CalendarSync, Check, CircleDot, Ellipsis, ShieldAlert, Trash2, Webhook, type LucideIcon } from 'lucide-react';
+import { CalendarClock, CalendarSync, Check, CircleDot, Ellipsis, Hourglass, type LucideIcon, ShieldAlert, Trash2, Webhook } from 'lucide-react';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { botWord, formatDay } from '@/components/fields/format';
 import { linkFocusRing } from '@/components/items/ItemLink';
@@ -72,6 +72,7 @@ const HIDE_ON_ROW =
 /** The lead of a row without a person behind it: a reminder or something the system did. */
 const SYSTEM_ICONS: Partial<Record<Notification['event'], LucideIcon>> = {
   due: CalendarClock,
+  deferral_ended: Hourglass,
   template_run_failed: CalendarSync,
   webhook_disabled: Webhook,
   merge_guard_detected: ShieldAlert,
@@ -151,6 +152,10 @@ function sentenceOf(notification: Notification, ctx: RowContext): { sentence: Re
       if (!data.due_date) return { sentence: tx('inbox.kind.due_undated', { actor: system }), excerpt: null };
       return { sentence: tx(data.overdue ? 'inbox.kind.overdue' : 'inbox.kind.due', { actor: system, day: formatDay(data.due_date) }), excerpt: null };
     }
+    case 'deferral_ended': {
+      const system = <span className={cx(unread ? 'font-semibold' : 'font-medium', 'text-ink')}>{t('inbox.system')}</span>;
+      return { sentence: tx('inbox.kind.deferral_ended', { actor: system }), excerpt: null };
+    }
     case 'template_run_failed':
       return { sentence: t('inbox.kind.template_run_failed'), excerpt: data.error ?? null };
     case 'webhook_disabled':
@@ -185,7 +190,7 @@ export function NotificationRow({ notification, ctx, subject, current, tabStop, 
   const href = hrefOf(notification, ctx.project(notification.project_id));
 
   const SystemIcon = SYSTEM_ICONS[notification.event];
-  const alarming = notification.event !== 'due' || notification.data.overdue === true;
+  const alarming = (notification.event !== 'due' && notification.event !== 'deferral_ended') || notification.data.overdue === true;
   const lead = actor ? (
     <Avatar user={actor} decorative className="mt-0.5" />
   ) : (

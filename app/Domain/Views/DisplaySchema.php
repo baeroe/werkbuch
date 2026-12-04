@@ -10,12 +10,13 @@ use App\Domain\Filter\PropertyCatalog;
  * The schema of a display, `{group_by, sort, fields, show_sub_items}`, all four required, the optional `hide_empty` (a
  * board leaves out its empty columns; missing reads as `false`, WEBU-79) and the optional `hidden_groups` (the keys of
  * the columns a board leaves out, any texts of 1 to `MAX_GROUP_KEY` characters, at most `MAX_HIDDEN_GROUPS`; a key no
- * group has is no error, doubles are dropped; missing reads as none, WEBU-140): `parse` checks input
+ * group has is no error, doubles are dropped; missing reads as none, WEBU-140) and the optional `show_deferred` (items
+ * deferred past today show; missing reads as `false`, WEBU-141): `parse` checks input
  * strictly, `read` reads a stored display without ever refusing it. A `layout` of an older client is passed over, of
  * any value (WEBU-68: the layout belongs to each list in the browser, no view stores one, A75).
  *
  * Codes, at paths relative to the display: `shape` (no object, or a key it does not know; at `''`), `invalid` (at
- * `group_by`, `sort`, `fields`, `fields.<n>`, `show_sub_items`, `hide_empty`, `hidden_groups`, `hidden_groups.<n>`: missing or of the
+ * `group_by`, `sort`, `fields`, `fields.<n>`, `show_sub_items`, `hide_empty`, `show_deferred`, `hidden_groups`, `hidden_groups.<n>`: missing or of the
  * wrong form), `too_many` (more than `MAX_FIELDS` fields, at `fields`), `too_many_hidden` (more than
  * `MAX_HIDDEN_GROUPS` keys, at `hidden_groups`). A field is one of `FIELDS` or `property:<key>` of any property of the
  * catalog; doubles are dropped, the order stays.
@@ -35,7 +36,7 @@ final class DisplaySchema
     /** The fields a list shows when a stored display has none to read (`DEFAULT_FIELDS` of `viewState.ts`, a test compares them, T2-M1). */
     public const DEFAULT_FIELDS = ['key', 'state', 'priority', 'labels', 'due_date', 'assignee'];
 
-    private const KEYS = ['layout', 'group_by', 'sort', 'fields', 'show_sub_items', 'hide_empty', 'hidden_groups'];
+    private const KEYS = ['layout', 'group_by', 'sort', 'fields', 'show_sub_items', 'hide_empty', 'hidden_groups', 'show_deferred'];
 
     /**
      * @throws InvalidInput
@@ -83,6 +84,11 @@ final class DisplaySchema
             $errors['hide_empty'] = 'invalid';
         }
 
+        $showDeferred = $raw['show_deferred'] ?? false;
+        if (! is_bool($showDeferred)) {
+            $errors['show_deferred'] = 'invalid';
+        }
+
         $hidden = $raw['hidden_groups'] ?? [];
         if (! is_array($hidden) || ! array_is_list($hidden)) {
             $errors['hidden_groups'] = 'invalid';
@@ -96,11 +102,11 @@ final class DisplaySchema
             }
         }
 
-        if ($errors !== [] || $groupBy === null || $sort === null || ! is_array($fields) || ! is_bool($showSubItems) || ! is_bool($hideEmpty) || ! is_array($hidden)) {
+        if ($errors !== [] || $groupBy === null || $sort === null || ! is_array($fields) || ! is_bool($showSubItems) || ! is_bool($hideEmpty) || ! is_bool($showDeferred) || ! is_array($hidden)) {
             throw new InvalidInput($errors);
         }
 
-        return new Display($groupBy, $sort, self::fields($fields, $catalog), $showSubItems, $hideEmpty, self::hidden($hidden));
+        return new Display($groupBy, $sort, self::fields($fields, $catalog), $showSubItems, $hideEmpty, self::hidden($hidden), $showDeferred);
     }
 
     /**
@@ -120,7 +126,7 @@ final class DisplaySchema
 
         $hidden = is_array($stored['hidden_groups'] ?? null) ? self::hidden($stored['hidden_groups']) : [];
 
-        return new Display($groupBy ?? GroupBy::None, $sort, $fields, is_bool($showSubItems) ? $showSubItems : true, ($stored['hide_empty'] ?? false) === true, array_slice($hidden, 0, self::MAX_HIDDEN_GROUPS));
+        return new Display($groupBy ?? GroupBy::None, $sort, $fields, is_bool($showSubItems) ? $showSubItems : true, ($stored['hide_empty'] ?? false) === true, array_slice($hidden, 0, self::MAX_HIDDEN_GROUPS), ($stored['show_deferred'] ?? false) === true);
     }
 
     /**
