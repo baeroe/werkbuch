@@ -455,7 +455,7 @@ function EditorForm({ initial, existing, projects, readOnlyReason, focusTitle, m
         )}
       </Panel>
 
-      <AgentSteps draft={draft} saved={base} readOnly={readOnly} errorOf={stepError} onChange={(agent_states) => patch({ agent_states })} />
+      <AgentSteps draft={draft} saved={base} readOnly={readOnly} errorOf={stepError} onExtraChange={(agent_extra_states) => patch({ agent_extra_states })} onChange={(agent_states) => patch({ agent_states })} />
 
       <LeaveGuard dirty={dirty && !readOnly} what={t('settings.workflows.editor.leave_what')} bypass={leaving} />
 

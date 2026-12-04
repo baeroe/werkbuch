@@ -823,10 +823,12 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     name: 'workflow editor with agent steps',
     page: 'Settings/Organization',
     path: () => '/settings/workflows',
-    // the editor of a demo workflow, its section "Agents" with the steps included (WEBU-27)
+    // the editor of a demo workflow, its section "Agents" with the steps (WEBU-27) and the boxes of the statuses the
+    // agents may set, the always allowed ones locked with their reason (WEBU-112)
     state: async (page) => {
       await press(page, page.getByRole('link', { name: new RegExp(`^${en('settings.workflows.edit')} `) }).first());
       await expect(page.getByRole('region', { name: en('settings.workflows.agents.title') })).toBeVisible();
+      await expect(page.getByRole('group', { name: en('settings.workflows.agents.allowed.title') })).toBeVisible();
     },
   }),
   state({

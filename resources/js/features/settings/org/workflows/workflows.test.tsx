@@ -85,6 +85,7 @@ function saved(input: WorkflowInput, id: string): Workflow {
     agent_states: input.agent_states
       ? (Object.fromEntries(Object.entries(input.agent_states).map(([step, state]) => [step, state && mapped(state)])) as Workflow['agent_states'])
       : (stored.find((entry) => entry.id === id)?.agent_states ?? { working: null, review: null, correction: null, merged: null }),
+    agent_extra_states: (input.agent_extra_states ?? []).map(mapped),
   };
 }
 
@@ -946,7 +947,7 @@ describe('the steps of the agents in the workflow editor', () => {
 
     await user.click(save());
     await waitFor(() => expect(callsTo('PUT', '/api/v1/workflows/wf_standard')).toHaveLength(1));
-    expect(sent('/api/v1/workflows/wf_standard').agent_states).toEqual({ working: 'std_progress', review: 'std_pending', correction: 'std_backlog', merged: 'std_done', ready: null, blocked: 'std_pending' });
+    expect(sent('/api/v1/workflows/wf_standard').agent_states).toEqual({ working: 'std_progress', review: 'std_pending', correction: 'std_backlog', merged: 'std_done', ready: null, blocked: null });
   });
 
   it('keeps In Arbeit and In Review apart', async () => {
@@ -960,6 +961,36 @@ describe('the steps of the agents in the workflow editor', () => {
     await user.click(save());
     await waitFor(() => expect(document.activeElement).toBe(step('In Review')));
     expect(callsTo('PUT', '/api/v1/workflows/wf_agency')).toHaveLength(0);
+  });
+
+  it('ticks the statuses agents may set besides, with the always allowed ones fixed (spec 5.3)', async () => {
+    const user = userEvent.setup();
+    renderAt('/settings/workflows?workflow=wf_agency');
+
+    const group = await screen.findByRole('group', { name: 'Agenten dürfen diesen Status setzen' });
+    const box = (name: string) => within(group).getByRole('checkbox', { name });
+    // the start status and the statuses of the steps: ticked and fixed; the correction gives no right
+    for (const name of ['Backlog', 'In Progress', 'Review', 'Done']) {
+      expect(box(name).getAttribute('aria-checked')).toBe('true');
+      expect(box(name).getAttribute('aria-disabled')).toBe('true');
+    }
+    expect(box('Todo').getAttribute('aria-checked')).toBe('false');
+    await user.click(box('Backlog'));
+    expect(box('Backlog').getAttribute('aria-checked')).toBe('true');
+
+    await user.click(box('Cancelled'));
+    await user.click(box('Kundenfreigabe'));
+    expect(box('Cancelled').getAttribute('aria-checked')).toBe('true');
+    await user.click(save());
+    await waitFor(() => expect(callsTo('PUT', '/api/v1/workflows/wf_agency')).toHaveLength(1));
+    // in the order of the statuses, and the steps stay with the server
+    expect(sent('/api/v1/workflows/wf_agency').agent_extra_states).toEqual(['app_approval', 'app_cancelled']);
+    expect(sent('/api/v1/workflows/wf_agency')).not.toHaveProperty('agent_states');
+
+    await user.click(within(await screen.findByRole('group', { name: 'Agenten dürfen diesen Status setzen' })).getByRole('checkbox', { name: 'Cancelled' }));
+    await user.click(save());
+    await waitFor(() => expect(callsTo('PUT', '/api/v1/workflows/wf_agency')).toHaveLength(2));
+    expect((callsTo('PUT', '/api/v1/workflows/wf_agency')[1]!.body as WorkflowInput).agent_extra_states).toEqual(['app_approval']);
   });
 
   it('keeps the category of a status that holds a step, with the error at the status', async () => {

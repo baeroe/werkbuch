@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { agency, standard } from '@/test/fixtures';
-import { agentProjectReason, botModels, boundStates, isModelLabel, missingSteps, modelLabelName, modelsFor, modelValue, NO_STEPS, parseModel, RUN_TYPES, stepsComplete, suggestSteps, whyNotAgent } from './agents';
+import { agentProjectReason, alwaysAllowed, botModels, boundStates, isModelLabel, missingSteps, modelLabelName, modelsFor, modelValue, NO_STEPS, parseModel, RUN_TYPES, stepsComplete, suggestSteps, whyNotAgent } from './agents';
 
 describe('suggestSteps', () => {
   it('proposes the first started status, a review by name, an unstarted correction and the first completed one', () => {
-    expect(suggestSteps(agency.states)).toEqual({ working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done', ready: null, blocked: 'app_review' });
+    expect(suggestSteps(agency.states)).toEqual({ working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done', ready: null, blocked: null });
   });
 
   it('takes the second started status for the review when none is named so', () => {
-    expect(suggestSteps(standard.states)).toEqual({ working: 'std_progress', review: 'std_pending', correction: 'std_todo', merged: 'std_done', ready: null, blocked: 'std_pending' });
+    expect(suggestSteps(standard.states)).toEqual({ working: 'std_progress', review: 'std_pending', correction: 'std_todo', merged: 'std_done', ready: null, blocked: null });
+  });
+
+  it('proposes a pending status for blocked only when it is neither working nor review (spec 5.3)', () => {
+    const states = [
+      { id: 'a', name: 'Doing', category: 'started' as const },
+      { id: 'b', name: 'In Review', category: 'started' as const },
+      { id: 'c', name: 'Waiting', category: 'started' as const },
+    ];
+    expect(suggestSteps(states)).toMatchObject({ working: 'a', review: 'b', blocked: 'c' });
   });
 
   it('falls back to the one started status and to a backlog one, and leaves a step without a fitting status empty', () => {
@@ -17,6 +26,14 @@ describe('suggestSteps', () => {
       { id: 'b', name: 'Doing', category: 'started' as const },
     ];
     expect(suggestSteps(states)).toEqual({ working: 'b', review: 'b', correction: 'a', merged: null, ready: null, blocked: null });
+  });
+});
+
+describe('alwaysAllowed', () => {
+  it('names the start status and the statuses of every step but the correction (spec 5.3)', () => {
+    const steps = { ...suggestSteps(agency.states), ready: 'app_todo', blocked: null };
+    expect([...alwaysAllowed(steps, 'app_backlog')].sort()).toEqual(['app_backlog', 'app_done', 'app_progress', 'app_review', 'app_todo']);
+    expect([...alwaysAllowed(NO_STEPS, 'app_backlog')]).toEqual(['app_backlog']);
   });
 });
 

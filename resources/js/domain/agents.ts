@@ -32,6 +32,14 @@ export const NO_STEPS: AgentSteps = { working: null, review: null, correction: n
 
 type StateLike = Pick<State, 'id' | 'name' | 'category'>;
 
+/** The steps whose statuses an agent may always set (`AgentStates::ALWAYS`, spec 5.3). */
+export const ALWAYS_ALLOWED_STEPS: readonly AgentStep[] = ['ready', 'working', 'review', 'blocked', 'merged'];
+
+/** The statuses an agent may always set, whatever is ticked: those of these steps and the start status (spec 5.3). */
+export function alwaysAllowed(steps: AgentSteps, initial: string): Set<string> {
+  return new Set([initial, ...ALWAYS_ALLOWED_STEPS.flatMap((step) => steps[step] ?? [])]);
+}
+
 /** Whether a status may hold a step. */
 export const fitsStep = (step: AgentStep, category: StateCategory) => STEP_CATEGORIES[step].includes(category);
 
@@ -70,14 +78,15 @@ export function suggestSteps(states: readonly StateLike[]): AgentSteps {
   const started = fitting('working');
   const review = started.find((state) => /review/i.test(state.name)) ?? started[1] ?? started[0];
   const correction = fitting('correction').find((state) => state.category === 'unstarted') ?? fitting('correction')[0];
-  const blocked = started.find((state) => /pending|block|wait/i.test(state.name)) ?? review;
+  // a status of its own only: waiting for a person is neither working nor a request to merge (spec 5.3)
+  const blocked = started.find((state) => /pending|block|wait/i.test(state.name) && state !== started[0] && state !== review);
   return {
     working: started[0]?.id ?? null,
     review: review?.id ?? null,
     correction: correction?.id ?? null,
     merged: fitting('merged')[0]?.id ?? null,
     ready: null, // Todo is a decision of the team, never guessed
-    blocked: blocked !== undefined && blocked.id !== started[0]?.id ? blocked.id : null,
+    blocked: blocked?.id ?? null,
   };
 }
 

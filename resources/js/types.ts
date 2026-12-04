@@ -121,6 +121,8 @@ export interface Workflow {
   transitions: Transition[];
   /** The status werkbuch sets in each step of an agent (spec 7.4, WEBU-25); always all four keys, `null` for none. */
   agent_states: Record<Exclude<AgentStep, 'ready' | 'blocked'>, string | null> & { ready?: string | null; blocked?: string | null };
+  /** The statuses an agent may set beyond those of its steps and the start status (spec 5.3), in the order of the statuses. */
+  agent_extra_states: string[];
 }
 
 /** The steps of an agent's work that set a status (spec 7.4). */
