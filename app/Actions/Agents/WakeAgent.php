@@ -95,18 +95,34 @@ final class WakeAgent
                 // a run that waits at a strand keeps it (a child of an epic by rule A runs at the strand of the epic)
                 return self::join($waiting, $thread ?? $waiting->thread, $cause, $context);
             }
-            // one being canceled goes: the cause gets a run of its own
-            if ($thread !== null && $runs->contains(fn (AgentRun $run) => $run->thread_id === $thread->id && $run->status === RunStatus::Running)) {
-                $entry = ['cause' => $cause, 'context' => $context, 'by' => $by];
-                if (! in_array($entry, $thread->pending_causes ?? [], true)) {
-                    $thread->forceFill(['pending_causes' => [...($thread->pending_causes ?? []), $entry]])->save();
-                }
+            // while a run of the bot works at the ticket the cause waits for its end: at the strand, or, without one, at the
+            // light run itself (spec Agenten 4.2); one being canceled goes, the cause gets a run of its own
+            $running = $runs->first(fn (AgentRun $run) => $run->status === RunStatus::Running && in_array($run->thread_id, [null, $thread?->id], true));
+            if ($running !== null) {
+                self::remember($thread ?? $running, ['cause' => $cause, 'context' => $context, 'by' => $by]);
 
                 return null;
             }
 
             return self::enqueue($actor, $locked, $bot, $thread, $cause, $context, $by);
         }, 3);
+    }
+
+    /**
+     * A cause that waits for the end of the run that works: in `pending_causes` of the strand, else in the context of the
+     * light run (HandleRunResult wakes with it). The same cause waits once.
+     *
+     * @param  array{cause: array<string, mixed>, context: array<string, mixed>, by: string}  $entry
+     */
+    private static function remember(AgentThread|AgentRun $holder, array $entry): void
+    {
+        $pending = $holder instanceof AgentThread ? ($holder->pending_causes ?? []) : ($holder->context['pending_causes'] ?? []);
+        if (in_array($entry, $pending, true)) {
+            return;
+        }
+        $holder instanceof AgentThread
+            ? $holder->forceFill(['pending_causes' => [...$pending, $entry]])->save()
+            : $holder->forceFill(['context' => [...($holder->context ?? []), 'pending_causes' => [...$pending, $entry]]])->save();
     }
 
     /**

@@ -25,11 +25,22 @@ return new class extends Migration
         Schema::table('agent_threads', fn (Blueprint $table) => $table->dropColumn('pending_findings'));
     }
 
+    // The way back keeps the first waiting `pull_request` with a head as `{source, head, text}` (the old column held one);
+    // other causes (a comment, an assignment) had no place before and go.
     public function down(): void
     {
-        Schema::table('agent_threads', function (Blueprint $table): void {
-            $table->json('pending_findings')->nullable()->after('pending_causes');
-            $table->dropColumn('pending_causes');
-        });
+        Schema::table('agent_threads', fn (Blueprint $table) => $table->json('pending_findings')->nullable()->after('pending_causes'));
+
+        foreach (DB::table('agent_threads')->whereNotNull('pending_causes')->get(['id', 'pending_causes']) as $thread) {
+            $entry = collect(json_decode((string) $thread->pending_causes, true))
+                ->first(fn (array $entry) => $entry['cause']['kind'] === 'pull_request' && is_string($entry['cause']['head_sha'] ?? null));
+            if ($entry !== null) {
+                DB::table('agent_threads')->where('id', $thread->id)->update(['pending_findings' => json_encode([
+                    'source' => $entry['cause']['reason'], 'head' => $entry['cause']['head_sha'], 'text' => (string) ($entry['context']['findings'] ?? ''),
+                ])]);
+            }
+        }
+
+        Schema::table('agent_threads', fn (Blueprint $table) => $table->dropColumn('pending_causes'));
     }
 };

@@ -24,4 +24,11 @@ it('turns the findings that waited at a strand into a cause that waits', functio
         'context' => ['head_sha' => 'abc', 'source' => 'review', 'findings' => 'Important: no test.'],
         'by' => 'werkbuch',
     ]])->and($calm->fresh()->pending_causes)->toBeNull();
+
+    // the way back keeps the findings of a pull request, a comment has no place there
+    $calm->forceFill(['pending_causes' => [['cause' => ['kind' => 'comment', 'comment_ids' => ['c1']], 'context' => [], 'by' => 'person']]])->save();
+    $this->artisan('migrate:rollback', ['--path' => PENDING_CAUSES_MIGRATION])->assertSuccessful();
+    expect(json_decode((string) DB::table('agent_threads')->where('id', $waits->id)->value('pending_findings'), true))->toBe(['source' => 'review', 'head' => 'abc', 'text' => 'Important: no test.'])
+        ->and(DB::table('agent_threads')->where('id', $calm->id)->value('pending_findings'))->toBeNull();
+    $this->artisan('migrate')->assertSuccessful();
 });

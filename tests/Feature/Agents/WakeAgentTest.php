@@ -183,6 +183,11 @@ it('holds a ticket a person stopped: an agent may neither give it to an agent no
     $thread = AgentThread::query()->sole();
     expect($thread->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person']);
 
+    // the ticket stays with Kira; werkbuch itself wakes nothing at the held strand
+    expect($child->fresh()->assignee_id)->toBe($this->kira->id)
+        ->and(WakeAgent::run($this->system, $child->fresh(), $this->kira, ['kind' => 'unblocked', 'keys' => []]))->toBeNull()
+        ->and(AgentRun::query()->count())->toBe(1);
+
     // the epic agent at another ticket tries to start it again: 409, for an assignment to a bot and a move on
     $epic = $item('In Progress', ['assignee_id' => $this->otto->id]);
     [, $token] = $session($this->otto, $epic);
@@ -191,8 +196,6 @@ it('holds a ticket a person stopped: an agent may neither give it to an agent no
     }
     // to a person it may give it
     $this->withToken($token)->patchJson("/api/v1/work-items/{$child->id}", ['assignee_id' => $this->mara->id])->assertOk();
-    // and werkbuch itself wakes nothing at a held strand
-    expect(WakeAgent::run($this->system, $child->fresh(), $this->mara, ['kind' => 'comment']))->toBeNull();
 
     // a person gives it back: the strand goes on, its brakes start again
     $thread->forceFill(['corrections' => 2])->save();
@@ -286,4 +289,28 @@ it('wakes for a conflict only while the ticket stands on review with the agent (
     expect(WakeAgent::pullRequest($this->system, $thread, 'conflict', 'conflict', str_repeat('a', 40)))->toBeNull();
     $ticket->forceFill(['state_id' => $this->states['In Review']])->save();
     expect(WakeAgent::pullRequest($this->system, $thread, 'conflict', 'conflict', str_repeat('a', 40))?->causes[0]['reason'])->toBe('conflict');
+});
+
+it('lets a second question and an assignment wait for the light run that works at the ticket: one run at a time (spec Agenten 4.2)', function () use ($item, $end) {
+    $ticket = $item();
+    AddComment::run(actor($this->mara), $ticket, ['body' => "@{$this->kira->handle} where is the footer?"]);
+    $answer = AgentRun::query()->sole();
+    $answer->forceFill(['status' => RunStatus::Running])->save();
+
+    // a second mention and an assignment while it answers: no second run, both wait for its end
+    AddComment::run(actor($this->mara), $ticket, ['body' => "@{$this->kira->handle} and the header?"]);
+    AddComment::run(actor($this->mara), $ticket, ['body' => "@{$this->kira->handle} and the header?"]);
+    UpdateWorkItem::run(actor($this->mara), $ticket, ['assignee_id' => $this->kira->id]);
+    $thread = AgentThread::query()->sole();
+    expect(AgentRun::query()->count())->toBe(1)
+        ->and($answer->fresh()->context['pending_causes'])->toHaveCount(2)
+        ->and(array_column(array_column($thread->pending_causes, 'cause'), 'kind'))->toBe(['assigned']);
+
+    // its end wakes with them: one run at the new strand with all three causes
+    expect($end($answer->fresh(), ['text' => 'In the shell.']))->toBe('woke');
+    $next = AgentRun::query()->latest('id')->first();
+    expect(AgentRun::query()->count())->toBe(2)
+        ->and(array_column($next->causes, 'kind'))->toBe(['comment', 'comment', 'assigned'])
+        ->and([$next->light, $next->thread_id])->toBe([false, $thread->id])
+        ->and($thread->fresh()->pending_causes)->toBeNull();
 });

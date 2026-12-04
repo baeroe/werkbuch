@@ -2,14 +2,12 @@
 
 namespace App\Actions\Agents;
 
-use App\Actions\AgentRuns\EnqueueRun;
 use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
-use App\Exceptions\Problem;
 use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
@@ -222,6 +220,9 @@ final class HandleRunResult
         $wrote = Comment::query()->where('work_item_id', $item->id)->where('run_id', $run->id)->exists();
         if ($thread === null) {
             $answered = self::closing($run, $item, $wrote);
+            if (self::wakeWaiting($actor, $run, $item)) {
+                return 'woke';
+            }
 
             return self::handOver($actor, $run, $item) ? 'handed' : ($answered ? 'answered' : 'nothing');
         }
@@ -333,6 +334,27 @@ final class HandleRunResult
     }
 
     /**
+     * The causes that came while a light run worked (spec Agenten 4.2): kept at the run, or at the strand of the bot a
+     * person opened meanwhile (an assignment); the end wakes with them through the door, each once. Answers whether it woke.
+     */
+    private static function wakeWaiting(Actor $actor, AgentRun $run, WorkItem $item): bool
+    {
+        $pending = $run->context['pending_causes'] ?? [];
+        $strand = AgentThread::query()->where('work_item_id', $item->id)->where('bot_id', $run->bot_id)->where('status', AgentThread::OPEN)->whereNotNull('pending_causes')->first();
+        if ($strand !== null) {
+            $pending = [...$pending, ...($strand->pending_causes ?? [])];
+            $strand->forceFill(['pending_causes' => null])->save();
+        }
+
+        $woke = false;
+        foreach ($pending as $entry) {
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], $entry['by']) !== null || $woke;
+        }
+
+        return $woke;
+    }
+
+    /**
      * After the end of a session (spec Agenten 4.2): when it moved its ticket or assigned it, and it had no strand or the
      * ticket now belongs to another agent, the door looks at the cause `assigned` for the bot it belongs to now. So a
      * light run takes the ticket it runs at, and an agent hands its ticket on; own changes never wake mid-session.
@@ -360,13 +382,7 @@ final class HandleRunResult
             return 'needs_person';
         }
 
-        try {
-            EnqueueRun::run($actor, User::query()->findOrFail($thread->bot_id), $item->project, $item, RunType::Work->value, $thread, [], [['kind' => 'unfinished', 'reason' => $reason]]);
-        } catch (Problem) {
-            return 'nothing';
-        }
-
-        return 'unfinished';
+        return WakeAgent::atStrand($actor, $thread, ['kind' => 'unfinished', 'reason' => $reason]) === null ? 'nothing' : 'unfinished';
     }
 
     /**
@@ -383,13 +399,7 @@ final class HandleRunResult
             return null;
         }
 
-        try {
-            EnqueueRun::run($actor, $run->bot, $item->project, $item, RunType::Work->value, $thread, [], [['kind' => 'unblocked', 'keys' => $closed->all()]]);
-        } catch (Problem) {
-            return null;
-        }
-
-        return 'unblocked';
+        return WakeAgent::atStrand($actor, $thread, ['kind' => 'unblocked', 'keys' => $closed->all()]) === null ? null : 'unblocked';
     }
 
     /**
