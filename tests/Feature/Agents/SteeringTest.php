@@ -152,10 +152,10 @@ it('steers by a mention of the bot of the strand and asks another bot as before'
 
 it('steers nothing without a running code run: a mention asks as before', function () {
     $comment = AddComment::run(actor($this->mara), $this->item, ['body' => 'Just a note.']);
-    AddComment::run(actor($this->mara), $this->item, ['body' => "@{$this->kira->handle} where is the footer?"]);
+    $mention = AddComment::run(actor($this->mara), $this->item, ['body' => "@{$this->kira->handle} where is the footer?"]);
 
     expect($comment->fresh()->steer_run_id)->toBeNull()
-        ->and(AgentRun::query()->sole()->type)->toBe(RunType::Comment);
+        ->and(AgentRun::query()->sole()->only(['type', 'causes', 'light']))->toBe(['type' => RunType::Comment, 'causes' => [['kind' => 'comment', 'comment_ids' => [$mention->id]]], 'light' => true]);
 });
 
 it('refuses a heartbeat with confirmations that are no list of IDs', function () use ($start) {

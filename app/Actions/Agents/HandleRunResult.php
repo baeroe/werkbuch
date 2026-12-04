@@ -69,7 +69,7 @@ final class HandleRunResult
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
         // a review of the PR of an agent that failed holds the strand as a failed correction would (A598)
-        if (! $run->type->light() || ($run->type === RunType::Review && $run->thread !== null)) {
+        if (! $run->light || ($run->type === RunType::Review && $run->thread !== null)) {
             AgentFlow::move($run->bot, $item, AgentStep::Correction);
         }
 

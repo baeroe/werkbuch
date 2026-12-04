@@ -86,7 +86,7 @@ it('hands no claude run to a runner at its limit, lets the run wait with usage_l
     $runner->forceFill(['clis' => [...$runner->clis, ['cli' => 'codex', 'installed' => true, 'version' => '1', 'logged_in' => true, 'path' => null]]])->save();
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $run = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null);
-    $other = EnqueueRun::run($system(), $codex, $this->project, $item, 'comment', null);
+    $other = EnqueueRun::run($system(), $codex, $this->project, $item, 'comment', null, light: true);
 
     // the week reached the limit: the claude run stays, a codex run still goes
     $claim($token, $usage(10, 80))->assertOk()->assertJsonPath('run.id', $other->id);

@@ -28,6 +28,9 @@ class AgentRunFactory extends Factory
         return [
             'bot_id' => fn () => AgentConfig::factory()->create()->bot_id,
             'type' => RunType::Task,
+            'causes' => [],
+            // reviews and comments run light, as the start actions queue them
+            'light' => fn (array $attributes) => in_array($attributes['type'], [RunType::Review, RunType::Comment, 'review', 'comment'], true),
             'status' => RunStatus::Queued,
             'cli' => AgentCli::Claude,
             'model' => 'sonnet',

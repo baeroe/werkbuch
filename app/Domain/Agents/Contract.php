@@ -98,7 +98,7 @@ final class Contract
         $de = $locale === 'de';
         $contract = $de ? self::DE_SHARED."\n\n".self::DE_PER_TYPE[$type->value] : self::SHARED."\n\n".self::PER_TYPE[$type->value];
 
-        if (! $type->light()) {
+        if ($type !== RunType::Review && $type !== RunType::Comment) {
             $contract .= "\n\n".($de ? self::DE_COMMIT."\n\n".self::DE_STEER : self::COMMIT."\n\n".self::STEER);
         }
 

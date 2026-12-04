@@ -2,8 +2,6 @@
 
 namespace App\Domain\GitHub;
 
-use App\Domain\Agents\RunType;
-
 /**
  * What an installation token of a run may do in its one repo (spec 11.3, A511): a run that changes code pushes, opens
  * and updates its PR, reads checks and the logs of CI (`actions: read`, ticket WEBU-24); a review or an answer to a
@@ -22,12 +20,13 @@ final class RepoPermissions
     public const WORKFLOWS = ['workflows' => 'write'];
 
     /**
+     * @param  bool  $light  whether the run has no place to write (`agent_runs.light`): it only reads
      * @param  bool  $workflows  whether the installation has `workflows: write`
      * @return array<string, string>
      */
-    public static function forRun(RunType $type, bool $workflows = false): array
+    public static function forRun(bool $light, bool $workflows = false): array
     {
-        return $type->light()
+        return $light
             ? ['contents' => 'read', 'pull_requests' => 'read', 'metadata' => 'read']
             : ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read', ...($workflows ? self::WORKFLOWS : [])];
     }

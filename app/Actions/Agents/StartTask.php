@@ -265,7 +265,7 @@ final class StartTask
     public static function enqueue(Actor $actor, User $bot, AgentThread $thread, WorkItem $item, ?string $triggerId): ?AgentRun
     {
         try {
-            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Task->value, $thread, ['trigger_event_id' => $triggerId]);
+            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Task->value, $thread, ['trigger_event_id' => $triggerId], [['kind' => 'assigned']]);
         } catch (Problem) {
             return null;
         }

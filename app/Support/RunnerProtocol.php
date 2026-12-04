@@ -6,7 +6,6 @@ use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\Places;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\Runner;
 use Carbon\CarbonImmutable;
@@ -148,17 +147,17 @@ final class RunnerProtocol
     }
 
     /**
-     * What runs on the runner now, as the places count it: its kind and its repo (the project until projects have
+     * What runs on the runner now, as the places count it: whether it is light and its repo (the project until projects have
      * repos, A476: repo and project are one to one).
      *
-     * @return list<array{type: RunType, repo: string}>
+     * @return list<array{light: bool, repo: string}>
      */
     public static function running(Runner $runner): array
     {
         return array_values(AgentRun::query()->where('runner_id', $runner->id)
             ->whereIn('status', [RunStatus::Running->value, RunStatus::Canceling->value])
-            ->get(['type', 'project_id'])
-            ->map(fn (AgentRun $run) => ['type' => $run->type, 'repo' => $run->project_id])
+            ->get(['light', 'project_id'])
+            ->map(fn (AgentRun $run) => ['light' => $run->light, 'repo' => $run->project_id])
             ->all());
     }
 

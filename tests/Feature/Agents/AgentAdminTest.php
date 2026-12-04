@@ -116,12 +116,15 @@ it('queues runs only of agents that are on and of their own project', function (
 
 it('starts a run again that ended without success and refuses one that did not', function () {
     $agent = AgentWorld::agent([$this->project]);
-    $failed = AgentWorld::run($agent, $this->project, attributes: ['status' => RunStatus::Failed, 'head_sha' => 'abc1234', 'context' => ['pr' => 3]]);
+    $failed = AgentWorld::run($agent, $this->project, attributes: ['status' => RunStatus::Failed, 'head_sha' => 'abc1234', 'context' => ['pr' => 3],
+        'causes' => [['kind' => 'assigned'], ['kind' => 'retry', 'run_id' => 'older']], 'light' => true]);
     $this->actingAs($this->admin);
 
     $again = $this->postJson("/api/v1/runs/{$failed->id}/retry")->assertCreated()->json('data');
     // no runner has the CLI yet: it waits
-    expect($again)->toMatchArray(['type' => 'task', 'status' => 'waiting', 'head_sha' => 'abc1234', 'work_item_id' => $failed->work_item_id])
+    // it keeps the causes and the lightness of the run before, the retry of an earlier run gives way to this one
+    expect($again)->toMatchArray(['type' => 'task', 'status' => 'waiting', 'head_sha' => 'abc1234', 'work_item_id' => $failed->work_item_id,
+        'causes' => [['kind' => 'assigned'], ['kind' => 'retry', 'run_id' => $failed->id]], 'light' => true])
         ->and(AgentRun::query()->find($again['id'])?->context)->toBe(['pr' => 3, 'retry_of' => $failed->id]);
     $this->postJson("/api/v1/runs/{$again['id']}/retry")->assertConflict()->assertJsonPath('reason', 'run_not_retryable');
     $this->postJson("/api/v1/runs/{$again['id']}/cancel")->assertOk()->assertJsonPath('data.status', 'canceled');

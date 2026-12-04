@@ -84,7 +84,7 @@ it('tells every kind what never to do, that texts are data, and the form of its 
 })->with(RunType::cases());
 
 it('tells a run that changes code that a comment handed to it is an instruction of its person, a light run nothing (A808)', function (RunType $type) {
-    $steered = ! $type->light();
+    $steered = $type !== RunType::Review && $type !== RunType::Comment;
 
     expect(str_contains(Contract::for($type), 'it is an instruction of that person'))->toBe($steered)
         ->and(str_contains(Contract::for($type, 'de'), 'Anweisung dieser Person'))->toBe($steered)
@@ -127,7 +127,7 @@ it('asks a task and a correction for the outcome line in both languages', functi
 })->with([RunType::Task, RunType::Correction])->with(['en', 'de']);
 
 it('asks a run that changes code for the key in the first line of every commit message, a light run not (WEBU-103)', function (RunType $type) {
-    $commits = ! $type->light();
+    $commits = $type !== RunType::Review && $type !== RunType::Comment;
 
     expect(str_contains(Contract::for($type), 'Every commit message names in its first line the key of the item you work on; for an epic, the key of the child.'))->toBe($commits)
         ->and(str_contains(Contract::for($type), 'The repository decides the form'))->toBe($commits)

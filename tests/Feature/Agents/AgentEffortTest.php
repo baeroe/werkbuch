@@ -62,7 +62,7 @@ it('chooses the effort of a run when it is queued and sends it with the claim', 
 
     $run = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null);
     expect([$run->effort, $run->effort_source])->toBe(['high', 'default']);
-    expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', null)->effort)->toBe('low');
+    expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', null, light: true)->effort)->toBe('low');
 
     AgentProjectSettings::query()->updateOrCreate(['project_id' => $this->project->id], [...AgentProjectSettings::DEFAULTS, 'efforts' => ['task' => 'medium']]);
     expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null)->effort_source)->toBe('project');
