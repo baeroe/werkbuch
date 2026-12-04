@@ -337,3 +337,21 @@ it('waits on review for the last child and asks again when every child is closed
     $finish($this, $claim($this));
     expect(AgentRun::query()->wokeBy('unfinished')->sole()->causes)->toBe([['kind' => 'unfinished', 'reason' => 'epic']]);
 });
+
+it('counts the green CI of the head of the epic PR once GitHub marks it ready without a new commit', function () use ($pr, $green) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Review'], 'assignee_id' => $this->kira->id]);
+    $strand = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $epic->id, 'per_child' => true,
+        'repository_github_id' => 700_000_001, 'base_branch' => 'main', 'branch' => AgentThread::branchFor($epic)]);
+    $head = str_repeat('a', 40);
+
+    // the draft PR with green CI: nothing counts while the epic is not ready
+    $pr($this, $strand, 'opened', $head, 100, ['draft' => true, 'body' => "Fixes {$epic->key}"]);
+    $green($this, $head, 3_000_100);
+    $strand->fresh()->forceFill(['ready_requested_at' => now()])->save();
+    expect(AgentRun::query()->where('type', 'review')->exists())->toBeFalse();
+
+    // ready for review at the same head: its green CI counts now, the review of the whole epic starts
+    $pr($this, $strand, 'ready_for_review', $head, 100, ['body' => "Fixes {$epic->key}"]);
+    expect($strand->fresh()->pr_draft)->toBeFalse()
+        ->and(AgentRun::query()->where('type', 'review')->sole()->head_sha)->toBe($head);
+});
