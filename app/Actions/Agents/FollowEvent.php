@@ -135,7 +135,7 @@ final class FollowEvent
 
     /**
      * A new comment of a person steers the code run running at the item (A808); one that mentions a bot is left to
-     * `bot.mentioned`. A comment of a bot (with `run_id` or without) never comes here (`byPeople`, A819).
+     * `bot.mentioned`. A comment of a bot (with `run_id` or without) never comes here (`byPeople`, A822).
      */
     private static function commented(Actor $actor, Event $event, WorkItem $item): string
     {
