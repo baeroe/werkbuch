@@ -7,6 +7,7 @@ use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunPrompt;
 use App\Domain\Agents\RunType;
 use App\Enums\Locale;
+use App\Models\AgentConfig;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -14,7 +15,7 @@ use App\Models\WorkItem;
 
 /**
  * Builds the prompts of a run when a runner takes it (spec 6.3, 7.3): the system prompt from the layers (the contract,
- * the rules of the organization for the kind, the guidance of the type of the item, the text of the project) and the
+ * the description of its bot, the rules of the organization for the kind, the guidance of the type of the item, the text of the project) and the
  * job of the run from what the flow kept in its context (findings, the comment, the PR). Read fresh at the claim: a
  * change of the rules reaches runs that wait. Texts of people (findings, comments, titles) go in as quoted data. The
  * item itself stays out (A770): the job names the calls of `werkbuch-run` (`Protocol::MCP_SERVER`) that read it, its
@@ -33,6 +34,7 @@ final class RunPrompts
 
         return RunPrompt::build(
             Contract::for($run->type, $locale),
+            AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
             $item?->type->agent_guidance,
             $settings->instructions,
