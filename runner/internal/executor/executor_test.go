@@ -102,9 +102,15 @@ func newWorld(t *testing.T) *world {
 
 func str(s string) *string { return &s }
 
+// lightWork asks w.run for work without a place to write, as werkbuch queues the answer to a comment (spec Agenten 6.3).
+const lightWork = "light"
+
 func (w *world) run(id, kind, prompt string, edit ...func(*protocol.Run)) protocol.Run {
-	// light as werkbuch queues the kinds today (WEBU-115); a test sets it otherwise to show the runner reads the field
-	r := protocol.Run{ID: id, Attempt: 1, Type: kind, Light: kind == protocol.Review || kind == protocol.Comment, CLI: "claude", Model: "sonnet", TimeoutMinutes: 120, Prompt: prompt, SystemPrompt: "contract"}
+	// light as werkbuch queues reviews and answers (WEBU-115); a test sets it otherwise to show the runner reads the field
+	r := protocol.Run{ID: id, Attempt: 1, Type: kind, Light: kind == protocol.Review || kind == lightWork, CLI: "claude", Model: "sonnet", TimeoutMinutes: 120, Prompt: prompt, SystemPrompt: "contract"}
+	if kind == lightWork {
+		r.Type = protocol.Work
+	}
 	r.Project = protocol.ProjectRef{ID: "01p", Identifier: "WEB"}
 	r.Item = &protocol.ItemRef{ID: "01i", Key: "WEB-1", Title: "A thing"}
 	r.Thread = &protocol.Thread{ID: "thread-" + id, Branch: str("agent/WEB-1-a-thing"), BaseBranch: str("main")}
@@ -136,7 +142,7 @@ func (w *world) texts(id string) string {
 
 func TestTaskRun(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01task", protocol.Task, "commit please")
+	run := w.run("01task", protocol.Work, "commit please")
 	e, status := w.execute(run)
 	if status != protocol.Succeeded {
 		t.Fatalf("status %q\n%s", status, w.log.String())
@@ -180,7 +186,7 @@ func TestTaskRun(t *testing.T) {
 
 func TestCorrectionResumesTheSession(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01corr", protocol.Correction, "fix", func(r *protocol.Run) { r.Thread.SessionID = str("sess-old") })
+	run := w.run("01corr", protocol.Work, "fix", func(r *protocol.Run) { r.Thread.SessionID = str("sess-old") })
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatal(status)
 	}
@@ -195,7 +201,7 @@ func TestCorrectionResumesTheSession(t *testing.T) {
 
 func TestCancelFromWerkbuch(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01cancel", protocol.Task, "sleep")
+	run := w.run("01cancel", protocol.Work, "sleep")
 	go func() {
 		for !strings.Contains(w.texts(run.ID), "git status") {
 			time.Sleep(20 * time.Millisecond)
@@ -212,7 +218,7 @@ func TestCancelFromWerkbuch(t *testing.T) {
 
 func TestLocalCancel(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01local", protocol.Task, "sleep")
+	run := w.run("01local", protocol.Work, "sleep")
 	e := NewExecution(run)
 	go func() {
 		for len(w.fake.State(run.ID).Events) == 0 {
@@ -228,7 +234,7 @@ func TestLocalCancel(t *testing.T) {
 
 func TestTimeLimitKillsAStubbornCLI(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01slow", protocol.Task, "stubborn", func(r *protocol.Run) {
+	run := w.run("01slow", protocol.Work, "stubborn", func(r *protocol.Run) {
 		d := time.Now().Add(700 * time.Millisecond)
 		r.DeadlineAt = &d
 		r.TimeoutMinutes = 1
@@ -245,7 +251,7 @@ func TestTimeLimitKillsAStubbornCLI(t *testing.T) {
 
 func TestReplacedRunStopsWithoutResult(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01lost", protocol.Task, "sleep")
+	run := w.run("01lost", protocol.Work, "sleep")
 	go func() {
 		for len(w.fake.State(run.ID).Events) == 0 {
 			time.Sleep(20 * time.Millisecond)
@@ -260,7 +266,7 @@ func TestReplacedRunStopsWithoutResult(t *testing.T) {
 
 func TestFailedRun(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01fail", protocol.Task, "fail")
+	run := w.run("01fail", protocol.Work, "fail")
 	if _, status := w.execute(run); status != protocol.Failed {
 		t.Fatal(status)
 	}
@@ -271,7 +277,7 @@ func TestFailedRun(t *testing.T) {
 
 func TestTransientFailure(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01transient", protocol.Task, "transient")
+	run := w.run("01transient", protocol.Work, "transient")
 	if _, status := w.execute(run); status != protocol.Failed {
 		t.Fatal(status)
 	}
@@ -335,7 +341,7 @@ func TestReviewWithoutVerdictFails(t *testing.T) {
 func TestCommentWithoutRepository(t *testing.T) {
 	w := newWorld(t)
 	w.x.Repos = nil
-	run := w.run("01comment", protocol.Comment, "answer", func(r *protocol.Run) { r.Thread = nil })
+	run := w.run("01comment", lightWork, "answer", func(r *protocol.Run) { r.Thread = nil })
 	e, status := w.execute(run)
 	res := w.fake.State(run.ID).Result
 	if status != protocol.Succeeded || *res.Text != "Done: the change is pushed." || res.Commit != nil {
@@ -348,7 +354,7 @@ func TestCommentWithoutRepository(t *testing.T) {
 
 func TestSecretsNeverLeave(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01leak", protocol.Task, "leak second-access")
+	run := w.run("01leak", protocol.Work, "leak second-access")
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatal(status)
 	}
@@ -366,11 +372,11 @@ func TestSecretsNeverLeave(t *testing.T) {
 
 func TestUnknownOrMissingCLI(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01codex", protocol.Task, "x", func(r *protocol.Run) { r.CLI = "codex" })
+	run := w.run("01codex", protocol.Work, "x", func(r *protocol.Run) { r.CLI = "codex" })
 	if _, status := w.execute(run); status != protocol.Failed || !strings.Contains(*w.fake.State(run.ID).Result.Error, "codex is not installed") {
 		t.Fatal(status)
 	}
-	run = w.run("01other", protocol.Task, "x", func(r *protocol.Run) { r.CLI = "gemini" })
+	run = w.run("01other", protocol.Work, "x", func(r *protocol.Run) { r.CLI = "gemini" })
 	if _, status := w.execute(run); status != protocol.Failed {
 		t.Fatal(status)
 	}
@@ -413,7 +419,7 @@ func TestTheLeaseHoldsThroughALongSetupAndADelayedResult(t *testing.T) {
 	w := newWorld(t)
 	w.fake.Lease = 400 * time.Millisecond
 	w.fake.FailResults = 2
-	run := w.run("01longsetup", protocol.Task, "answer", func(r *protocol.Run) { r.SetupCommand = str("sleep 1.2; echo set up") })
+	run := w.run("01longsetup", protocol.Work, "answer", func(r *protocol.Run) { r.SetupCommand = str("sleep 1.2; echo set up") })
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatalf("%q\n%s", status, w.log.String())
 	}
@@ -434,7 +440,7 @@ func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
 		t.Run(http.StatusText(down), func(t *testing.T) {
 			w := newWorld(t)
 			w.x.Retry = 3 * time.Second
-			run := w.run("01update", protocol.Task, "answer")
+			run := w.run("01update", protocol.Work, "answer")
 			w.fake.DownWith(time.Now().Add(2*time.Second), down)
 			if _, status := w.execute(run); status != protocol.Succeeded {
 				t.Fatalf("%q\n%s", status, w.log.String())
@@ -449,7 +455,7 @@ func TestARunOutlastsAnUpdateOfWerkbuch(t *testing.T) {
 	// the counter-check with the old 2 minutes: the result is lost
 	w := newWorld(t)
 	w.x.Retry = 400 * time.Millisecond
-	run := w.run("01gaveup", protocol.Task, "answer", func(r *protocol.Run) { r.Thread.ID = "thread-gaveup" })
+	run := w.run("01gaveup", protocol.Work, "answer", func(r *protocol.Run) { r.Thread.ID = "thread-gaveup" })
 	w.fake.Down(time.Now().Add(2 * time.Second))
 	w.execute(run)
 	if w.fake.State(run.ID).Result != nil {
@@ -465,7 +471,7 @@ func TestAResultDoesNotWaitForALogWerkbuchRefuses(t *testing.T) {
 			w := newWorld(t)
 			w.x.Retry = 5 * time.Second
 			w.fake.FailEvents = refusal
-			run := w.run("01badlog", protocol.Task, "answer")
+			run := w.run("01badlog", protocol.Work, "answer")
 			start := time.Now()
 			if _, status := w.execute(run); status != protocol.Succeeded || time.Since(start) > 3*time.Second {
 				t.Fatalf("%q after %v\n%s", status, time.Since(start), w.log.String())
@@ -482,7 +488,7 @@ func TestWithoutHeartbeatsTheLeaseRunsOut(t *testing.T) {
 	w := newWorld(t)
 	w.x.Heartbeat = 5 * time.Second
 	w.fake.Lease = 300 * time.Millisecond
-	run := w.run("01silent", protocol.Task, "answer", func(r *protocol.Run) { r.SetupCommand = str("sleep 0.8") })
+	run := w.run("01silent", protocol.Work, "answer", func(r *protocol.Run) { r.SetupCommand = str("sleep 0.8") })
 	if _, status := w.execute(run); status != "" || w.fake.State(run.ID).Lost != 1 {
 		t.Fatalf("%q %+v", status, w.fake.State(run.ID))
 	}
@@ -490,7 +496,7 @@ func TestWithoutHeartbeatsTheLeaseRunsOut(t *testing.T) {
 
 func TestCancelAndTimeLimitDuringSetup(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01cancelsetup", protocol.Task, "answer", func(r *protocol.Run) { r.SetupCommand = str("sleep 30") })
+	run := w.run("01cancelsetup", protocol.Work, "answer", func(r *protocol.Run) { r.SetupCommand = str("sleep 30") })
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		w.fake.Cancel(run.ID)
@@ -499,7 +505,7 @@ func TestCancelAndTimeLimitDuringSetup(t *testing.T) {
 	if _, status := w.execute(run); status != protocol.Canceled || time.Since(start) > 5*time.Second {
 		t.Fatalf("%q after %v", status, time.Since(start))
 	}
-	run = w.run("01slowsetup", protocol.Task, "answer", func(r *protocol.Run) {
+	run = w.run("01slowsetup", protocol.Work, "answer", func(r *protocol.Run) {
 		r.Thread.ID, r.Thread.Branch = "thread-other", str("agent/other")
 		r.SetupCommand = str("sleep 30")
 		d := time.Now().Add(400 * time.Millisecond)
@@ -513,8 +519,8 @@ func TestCancelAndTimeLimitDuringSetup(t *testing.T) {
 
 func TestTwoRunsOfOneStrandTakeTurns(t *testing.T) {
 	w := newWorld(t)
-	a := w.run("01napa", protocol.Correction, "nap", func(r *protocol.Run) { r.Thread.ID = "thread-shared" })
-	b := w.run("01napb", protocol.Comment, "nap", func(r *protocol.Run) { r.Thread.ID = "thread-shared" })
+	a := w.run("01napa", protocol.Work, "nap", func(r *protocol.Run) { r.Thread.ID = "thread-shared" })
+	b := w.run("01napb", lightWork, "nap", func(r *protocol.Run) { r.Thread.ID = "thread-shared" })
 	var wg sync.WaitGroup
 	statuses := make([]string, 2)
 	for i, run := range []protocol.Run{a, b} {
@@ -534,7 +540,7 @@ func TestCommentGetsLogAndStatus(t *testing.T) {
 	w := newWorld(t)
 	kept := t.TempDir()
 	t.Setenv("FAKE_CONTEXT", kept)
-	run := w.run("01ask", protocol.Comment, "answer")
+	run := w.run("01ask", lightWork, "answer")
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatal(status)
 	}
@@ -554,7 +560,7 @@ func TestANaturalEndKeepsItsStatusAndEndsTheGroup(t *testing.T) {
 	t.Setenv("FAKE_BG", bg)
 	// the CLI ends at once, but what it left in its group ignores SIGTERM: ending it takes the group grace, and the
 	// time limit passes meanwhile; the run stays succeeded
-	run := w.run("01bg", protocol.Task, "background", func(r *protocol.Run) {
+	run := w.run("01bg", protocol.Work, "background", func(r *protocol.Run) {
 		d := time.Now().Add(800 * time.Millisecond)
 		r.DeadlineAt = &d
 	})
@@ -582,11 +588,11 @@ func TestSetupRunsInEveryCodeRunOfAStrandAndTeardownStaysForLightOnes(t *testing
 		r.SetupCommand = str("echo x >> " + counter)
 		r.TeardownCommand = str("touch " + torn)
 	}
-	w.execute(w.run("01a", protocol.Task, "answer", same))
-	e, _ := w.execute(w.run("01b", protocol.Correction, "answer", same))
+	w.execute(w.run("01a", protocol.Work, "answer", same))
+	e, _ := w.execute(w.run("01b", protocol.Work, "answer", same))
 	dir := e.Summary().Dir
 	// a light run in the worktree of the strand: no setup, and it does not erase the teardown
-	w.execute(w.run("01c", protocol.Comment, "answer", same))
+	w.execute(w.run("01c", lightWork, "answer", same))
 	if data, _ := os.ReadFile(counter); strings.Count(string(data), "x") != 2 {
 		t.Fatalf("setup ran %q times for task, correction and comment", data)
 	}
@@ -605,9 +611,9 @@ func TestStopRunsAfterEveryCodeRunAndNeverAfterALightOne(t *testing.T) {
 		r.Thread.ID = "strand"
 		r.StopCommand = str("echo x >> " + counter)
 	}
-	w.execute(w.run("01a", protocol.Task, "answer", stop))
-	w.execute(w.run("01b", protocol.Correction, "fail", stop))
-	w.execute(w.run("01c", protocol.Comment, "answer", stop))
+	w.execute(w.run("01a", protocol.Work, "answer", stop))
+	w.execute(w.run("01b", protocol.Work, "fail", stop))
+	w.execute(w.run("01c", lightWork, "answer", stop))
 	w.execute(w.run("01d", protocol.Review, "answer", stop))
 	data, _ := os.ReadFile(counter)
 	if strings.Count(string(data), "x") != 2 {
@@ -620,7 +626,7 @@ func TestStopRunsAfterEveryCodeRunAndNeverAfterALightOne(t *testing.T) {
 
 func TestAFailedSetupEndsTheRunWithItsMessage(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01bad", protocol.Task, "answer", func(r *protocol.Run) { r.SetupCommand = str("echo broken; exit 3") })
+	run := w.run("01bad", protocol.Work, "answer", func(r *protocol.Run) { r.SetupCommand = str("echo broken; exit 3") })
 	w.execute(run)
 	res := w.fake.State(run.ID).Result
 	if res.Status != protocol.Failed || !strings.Contains(w.texts(run.ID), "setup: broken") {
@@ -652,7 +658,7 @@ func TestTheRunEndsWithTheFirstResult(t *testing.T) {
 	envFile := filepath.Join(t.TempDir(), "env")
 	t.Setenv("FAKE_ENV", envFile)
 	start := time.Now()
-	_, status := w.execute(w.run("01lr", protocol.Task, "lateresult", func(*protocol.Run) {}))
+	_, status := w.execute(w.run("01lr", protocol.Work, "lateresult", func(*protocol.Run) {}))
 	if status != protocol.Succeeded || time.Since(start) > 20*time.Second {
 		t.Fatalf("%q after %s", status, time.Since(start))
 	}
@@ -666,7 +672,7 @@ func TestTheRunEndsWithTheFirstResult(t *testing.T) {
 
 func TestCodeRunSendsTheFullAnswer(t *testing.T) {
 	w := newWorld(t)
-	run := w.run("01long", protocol.Task, "longanswer please")
+	run := w.run("01long", protocol.Work, "longanswer please")
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatalf("status %q\n%s", status, w.log.String())
 	}
@@ -683,7 +689,7 @@ func TestASteeredRunWritesCommentsIntoTheSessionAndConfirmsThem(t *testing.T) {
 	w := newWorld(t)
 	steered := filepath.Join(t.TempDir(), "steer")
 	t.Setenv("FAKE_STEER", steered)
-	run := w.run("01steer", protocol.Task, "steer please")
+	run := w.run("01steer", protocol.Work, "steer please")
 	// werkbuch hands a comment to the run while it works: the fake CLI waits for it before its result
 	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "Please also update **the docs**."})
 	if _, status := w.execute(run); status != protocol.Succeeded {
@@ -712,7 +718,7 @@ func TestAMessageTheCLITakesAfterItsResultGetsATurnOfItsOwn(t *testing.T) {
 	w := newWorld(t)
 	steered := filepath.Join(t.TempDir(), "steer")
 	t.Setenv("FAKE_STEER", steered)
-	run := w.run("01late", protocol.Task, "steerlate please")
+	run := w.run("01late", protocol.Work, "steerlate please")
 	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "One more thing."})
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatalf("status %q\n%s", status, w.log.String())
@@ -732,7 +738,7 @@ func TestAMessageTheCLITakesAfterItsResultGetsATurnOfItsOwn(t *testing.T) {
 func TestALightRunIsNeverSteered(t *testing.T) {
 	w := newWorld(t)
 	w.x.Repos = nil
-	run := w.run("01light", protocol.Comment, "answer", func(r *protocol.Run) { r.Thread = nil })
+	run := w.run("01light", lightWork, "answer", func(r *protocol.Run) { r.Thread = nil })
 	w.fake.Steer(run.ID, protocol.Steer{ID: "01comment", Author: "Mara", Body: "hi"})
 	if _, status := w.execute(run); status != protocol.Succeeded {
 		t.Fatal(status)
@@ -751,8 +757,8 @@ func TestLightComesFromTheClaimNotFromTheKind(t *testing.T) {
 		r.SetupCommand = str("echo setup >> " + counter)
 		r.StopCommand = str("echo stop >> " + counter)
 	}
-	// a task werkbuch hands as light: no setup, no stop, reading tools only
-	w.execute(w.run("01task", protocol.Task, "answer", hooks, func(r *protocol.Run) { r.Light = true }))
+	// work werkbuch hands as light: no setup, no stop, reading tools only
+	w.execute(w.run("01task", protocol.Work, "answer", hooks, func(r *protocol.Run) { r.Light = true }))
 	args, _ := os.ReadFile(w.args)
 	if !strings.Contains(string(args), "dontAsk") || strings.Contains(string(args), "bypassPermissions") {
 		t.Fatalf("a light task got writing tools: %s", args)
@@ -760,8 +766,8 @@ func TestLightComesFromTheClaimNotFromTheKind(t *testing.T) {
 	if data, _ := os.ReadFile(counter); len(data) != 0 {
 		t.Fatalf("hooks ran for a light task: %q", data)
 	}
-	// a comment werkbuch hands as one that writes: set up, stopped, writing tools
-	w.execute(w.run("01comment", protocol.Comment, "answer", hooks, func(r *protocol.Run) { r.Light = false }))
+	// an answer werkbuch hands as one that writes: set up, stopped, writing tools
+	w.execute(w.run("01comment", lightWork, "answer", hooks, func(r *protocol.Run) { r.Light = false }))
 	args, _ = os.ReadFile(w.args)
 	if !strings.Contains(string(args), "bypassPermissions") {
 		t.Fatalf("a comment that writes got reading tools: %s", args)

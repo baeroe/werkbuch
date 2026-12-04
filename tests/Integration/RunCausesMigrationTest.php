@@ -1,7 +1,5 @@
 <?php
 
-use App\Domain\Agents\RunType;
-use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Project;
 use Illuminate\Support\Facades\DB;
@@ -20,14 +18,20 @@ it('gives every old run the cause of its kind and makes reviews and comments lig
     $project = Project::factory()->create();
     $agent = AgentWorld::agent([$project]);
     $thread = AgentThread::factory()->create(['bot_id' => $agent->id, 'project_id' => $project->id, 'pr_number' => 41]);
-    $run = fn (RunType $type, array $attributes = []) => AgentWorld::run($agent, $project, $type, $attributes)->id;
+    // the kinds of before WEBU-116, written past the model: the later migration to `work` stays done
+    $run = function (string $type, array $attributes = []) use ($agent, $project): string {
+        $id = AgentWorld::run($agent, $project, $type, $attributes)->id;
+        DB::table('agent_runs')->where('id', $id)->update(['type' => $type]);
+
+        return $id;
+    };
     $runs = [
-        'task' => $run(RunType::Task),
-        'correction' => $run(RunType::Correction, ['thread_id' => $thread->id, 'head_sha' => 'abc1234', 'context' => ['source' => 'review', 'findings' => 'x']]),
-        'old_correction' => $run(RunType::Correction),
-        'conflict' => $run(RunType::Conflict, ['thread_id' => $thread->id, 'head_sha' => 'def5678']),
-        'comment' => $run(RunType::Comment, ['context' => ['comment_id' => '01kzcomment']]),
-        'review' => $run(RunType::Review, ['head_sha' => 'abc1234']),
+        'task' => $run('task'),
+        'correction' => $run('correction', ['thread_id' => $thread->id, 'head_sha' => 'abc1234', 'context' => ['source' => 'review', 'findings' => 'x']]),
+        'old_correction' => $run('correction'),
+        'conflict' => $run('conflict', ['thread_id' => $thread->id, 'head_sha' => 'def5678']),
+        'comment' => $run('comment', ['context' => ['comment_id' => '01kzcomment']]),
+        'review' => $run('review', ['head_sha' => 'abc1234']),
     ];
 
     $this->artisan('migrate:rollback', ['--path' => RUN_CAUSES_MIGRATION])->assertSuccessful();
@@ -37,9 +41,9 @@ it('gives every old run the cause of its kind and makes reviews and comments lig
     $read = fn (string $id) => [json_decode((string) DB::table('agent_runs')->where('id', $id)->value('causes'), true), (bool) DB::table('agent_runs')->where('id', $id)->value('light')];
 
     expect($read($runs['task']))->toBe([[['kind' => 'assigned']], false])
-        ->and(AgentRun::query()->find($runs['correction'])?->causes)->toEqual([['kind' => 'pull_request', 'reason' => 'review', 'pr_number' => 41, 'head_sha' => 'abc1234']])
-        ->and(AgentRun::query()->find($runs['old_correction'])?->causes)->toEqual([['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => null, 'head_sha' => null]])
-        ->and(AgentRun::query()->find($runs['conflict'])?->causes)->toEqual([['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 41, 'head_sha' => 'def5678']])
+        ->and($read($runs['correction'])[0])->toEqual([['kind' => 'pull_request', 'reason' => 'review', 'pr_number' => 41, 'head_sha' => 'abc1234']])
+        ->and($read($runs['old_correction'])[0])->toEqual([['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => null, 'head_sha' => null]])
+        ->and($read($runs['conflict'])[0])->toEqual([['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 41, 'head_sha' => 'def5678']])
         ->and($read($runs['comment']))->toBe([[['kind' => 'comment', 'comment_ids' => ['01kzcomment']]], true])
         ->and($read($runs['review']))->toBe([[], true])
         ->and(DB::selectOne("select is_nullable from information_schema.columns where table_schema = database() and table_name = 'agent_runs' and column_name = 'causes'")->is_nullable)->toBe('NO');

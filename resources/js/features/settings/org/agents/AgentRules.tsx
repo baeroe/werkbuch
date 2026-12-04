@@ -67,7 +67,7 @@ function RulesForm({ rules, readOnly }: { rules: AgentRule[]; readOnly: boolean 
   const form = useRef<HTMLFormElement>(null);
   const save = useSaveAgentRule();
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<RunType>('task');
+  const [tab, setTab] = useState<RunType>('work');
   const source = useMemo(() => valueOf(rules), [rules]);
   const draft = useDraft(source);
   const problems = useFieldErrors(form);

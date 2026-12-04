@@ -6,10 +6,9 @@ use App\Domain\Agents\Places;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 
-it('knows the kinds of run with their fixed limits and order', function () {
-    expect(array_map(fn (RunType $type) => $type->value, RunType::cases()))->toBe(RunType::VALUES)
-        ->and(array_map(fn (RunType $type) => $type->timeoutMinutes(), RunType::cases()))->toBe([120, 120, 30, 20, 10])
-        ->and(array_map(fn (RunType $type) => $type->urgent(), RunType::cases()))->toBe([false, true, true, true, false]);
+it('knows the kinds of run with their fixed limits', function () {
+    expect(array_map(fn (RunType $type) => $type->value, RunType::cases()))->toBe(RunType::VALUES)->toBe(['work', 'review'])
+        ->and([RunType::Work->timeoutMinutes(false), RunType::Work->timeoutMinutes(true), RunType::Review->timeoutMinutes(true)])->toBe([120, 30, 20]);
 });
 
 it('knows the life of a run', function () {

@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Domain\Agents\Contract;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunPrompt;
-use App\Domain\Agents\RunType;
 use App\Enums\Locale;
 use App\Models\AgentConfig;
 use App\Models\AgentProjectSettings;
@@ -33,7 +32,7 @@ final class RunPrompts
         $locale = Locale::default()->value;
 
         return RunPrompt::build(
-            Contract::for($run->type, $locale),
+            Contract::for($run->step(), $locale),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
             $item?->type->agent_guidance,
@@ -58,20 +57,20 @@ final class RunPrompts
         $context = $run->context;
         $say = fn (string $key, string $otherwise) => is_string($context[$key] ?? null) ? $context[$key] : $otherwise;
 
-        $job = match ($run->type) {
-            RunType::Task => $t("Run `task` for {$subject} of the project {$project}.", "Führe `task` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale).self::epic($thread, $item, $locale),
-            RunType::Correction => $t("Run `correction` for {$subject} of the project {$project}.", "Führe `correction` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale).self::fresh($run, $locale)
+        $job = match ($run->step()) {
+            'task' => $t("Run `task` for {$subject} of the project {$project}.", "Führe `task` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale).self::epic($thread, $item, $locale),
+            'correction' => $t("Run `correction` for {$subject} of the project {$project}.", "Führe `correction` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale).self::fresh($run, $locale)
                 .$t("Findings to work through (from {$say('source', 'werkbuch')}):", "Abzuarbeitende Befunde (von {$say('source', 'werkbuch')}):")."\n\n"
                 .RunPrompt::quote($say('findings', $t('Look at the item and the pull request again.', 'Sieh dir das Item und den Pull Request noch einmal an.'))),
-            RunType::Conflict => $t("Run `conflict` for {$subject} of the project {$project}.", "Führe `conflict` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale)
+            'conflict' => $t("Run `conflict` for {$subject} of the project {$project}.", "Führe `conflict` für {$subject} des Projekts {$project} aus.")."\n\n{$titled}".self::where($thread, $locale)
                 .$t("The pull request has conflicts with its base branch `{$thread?->base_branch}`: merge it into your branch, resolve them and push.",
                     "Der Pull Request hat Konflikte mit seinem Basis-Branch `{$thread?->base_branch}`: merge ihn in deinen Branch, löse sie und pushe."),
-            RunType::Review => $t("Run `review` of the pull request #{$run->pr_number} of `{$say('repository', 'the repository')}` at the commit `{$run->head_sha}` (base branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).",
+            'review' => $t("Run `review` of the pull request #{$run->pr_number} of `{$say('repository', 'the repository')}` at the commit `{$run->head_sha}` (base branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).",
                 "Führe `review` des Pull Requests #{$run->pr_number} von `{$say('repository', 'dem Repository')}` am Commit `{$run->head_sha}` aus (Basis-Branch `{$say('base_branch', $thread->base_branch ?? 'main')}`).")."\n\n"
                 .($item === null ? $t('It names no item of the project.', 'Er nennt kein Item des Projekts.') : $t("Its item is {$item->key}.", "Sein Item ist {$item->key}.")."\n\n".trim($titled))
                 ."\n\n".$t('The runner put the diff of the pull request against its base (`pull-request.diff`) and the log of its commits (`pull-request-log.txt`) into the private folder it names at the head of this prompt; read them and the files of the worktree you are given (checked out at that commit). You have no shell and no `gh`: everything you need is in those files, the worktree and `'.Protocol::MCP_SERVER.'`.',
                     'Der Runner hat den Diff des Pull Requests gegen seine Basis (`pull-request.diff`) und das Log seiner Commits (`pull-request-log.txt`) in den privaten Ordner gelegt, den er am Anfang dieses Prompts nennt; lies sie und die Dateien des Worktrees, den du bekommst (an diesem Commit ausgecheckt). Du hast keine Shell und kein `gh`: alles, was du brauchst, steht in diesen Dateien, im Worktree und in `'.Protocol::MCP_SERVER.'`.'),
-            RunType::Comment => $t("Run `comment` at {$subject} of the project {$project}.", "Führe `comment` an {$subject} des Projekts {$project} aus.")."\n\n{$titled}"
+            default => $t("Run `comment` at {$subject} of the project {$project}.", "Führe `comment` an {$subject} des Projekts {$project} aus.")."\n\n{$titled}"
                 .$t("{$say('author', 'Someone')} asked you in a comment:", "{$say('author', 'Jemand')} hat dich in einem Kommentar gefragt:")."\n\n"
                 .RunPrompt::quote($say('question', ''))."\n\n"
                 .$t('Answer the question. werkbuch posts your answer as your comment at the item.', 'Beantworte die Frage. werkbuch stellt deine Antwort als deinen Kommentar am Item ein.'),
@@ -89,13 +88,13 @@ final class RunPrompts
     }
 
     /**
-     * A correction with a new session (WEBU-109) knows nothing of the work so far: it reads the diff of its branch
+     * Work for CI or a review of its PR with a new session (WEBU-109, spec Agenten 6.5) knows nothing of the work so far: it reads the diff of its branch
      * against the base first.
      */
     private static function fresh(AgentRun $run, string $locale): string
     {
         $thread = $run->thread;
-        if ($thread === null || $thread->repository_github_id === null || ! AgentProjectSettings::of($run->project_id)->fresh_correction_session) {
+        if ($thread === null || $thread->repository_github_id === null || ! $run->wokeBy('pull_request', 'ci', 'review') || ! AgentProjectSettings::of($run->project_id)->fresh_correction_session) {
             return '';
         }
 

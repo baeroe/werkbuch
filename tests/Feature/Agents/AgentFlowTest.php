@@ -3,6 +3,7 @@
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
+use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\EditComment;
@@ -80,7 +81,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
 
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    expect($task['type'])->toBe('task')
+    expect(AgentRun::query()->findOrFail($task['id'])->step())->toBe('task')
         ->and($task['item']['key'])->toBe($item->key)
         ->and($task['model'])->toBe('sonnet')->and($task['model_source'])->toBe('default')
         ->and($task['system_prompt'])->toContain('# Contract')->toContain('# Working rules of the organization')->toContain('Fixes <KEY>')
@@ -97,7 +98,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
     $ci($this, $a, 'failure');
     expect($item->fresh()->state_id)->toBe($this->states['Todo']);
     $correction = $claim($this);
-    expect($correction['type'])->toBe('correction')
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
         ->and($correction['prompt'])->toContain('from ci')->toContain('tests: failure')
         ->and($item->fresh()->state_id)->toBe($this->states['In Progress']);
     $pr($this, 'synchronize', $b);
@@ -118,7 +119,7 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
         ->and($this->github->deletedBranches)->toBe([AgentThread::query()->sole()->branch])
         ->and(collect($this->github->comments)->pluck('body')->implode("\n"))->toContain('approve')
         ->and(Comment::query()->where('work_item_id', $item->id)->where('author_id', $this->kira->id)->count())->toBe(1)
-        ->and(AgentRun::query()->orderBy('id')->pluck('type')->map->value->all())->toBe(['task', 'correction', 'review']);
+        ->and(AgentRun::query()->orderBy('id')->get()->map->step()->all())->toBe(['task', 'correction', 'review']);
 
     // GitHub tells of the merge and of its push: nothing twice, the guard stays quiet
     $pr($this, 'closed', $b, ['state' => 'closed', 'merged' => true, 'merged_at' => '2026-11-24T10:00:00Z']);
@@ -142,7 +143,7 @@ it('runs a conflict before the review', function () use ($claim, $finish, $assig
     $ci($this, $a, 'success');
 
     $conflict = $claim($this);
-    expect($conflict['type'])->toBe('conflict')->and($conflict['prompt'])->toContain('conflicts with its base branch `main`')
+    expect(AgentRun::query()->findOrFail($conflict['id'])->step())->toBe('conflict')->and($conflict['prompt'])->toContain('conflicts with its base branch `main`')
         ->and(AgentRun::query()->where('type', 'review')->count())->toBe(0)
         ->and(AgentThread::query()->sole()->conflicts)->toBe(1);
 
@@ -170,7 +171,7 @@ it('cancels a review when a push comes and an approve frees only its own commit'
     expect($this->github->merges)->toBe([])->and($item->fresh()->state_id)->toBe($this->states['Pending']);
 
     // an approve of the old commit that comes anyway merges nothing
-    $old = AgentRun::factory()->type(RunType::Review)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
+    $old = AgentRun::factory()->step('review')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
         'thread_id' => AgentThread::query()->sole()->id, 'head_sha' => $a, 'repository_github_id' => 700_000_001, 'pr_number' => 12]);
     HandleRunResult::run(Actor::system(User::defaultBot(), 'test'), tap($old)->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now(), 'result' => ['verdict' => 'approve', 'text' => 'ok']])->save() ? $old : $old);
     expect($this->github->merges)->toBe([]);
@@ -222,7 +223,7 @@ it('continues a paused strand when a person assigns the bot again', function () 
     $this->postJson("/api/runner/runs/{$task['id']}/result", ['attempt' => 1, 'status' => 'canceled'], AgentWorld::headers($this->token))->assertOk();
 
     $correction = $claim($this);
-    expect($correction['type'])->toBe('correction')->and($correction['prompt'])->toContain('Mara: Use the number of the office')
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')->and($correction['prompt'])->toContain('Mara: Use the number of the office')
         ->and($correction['thread']['id'])->toBe(AgentThread::query()->sole()->id)
         ->and(AgentThread::query()->sole()->status)->toBe('open');
 });
@@ -253,7 +254,7 @@ it('answers a question by mention as a comment of the bot', function () use ($cl
 
     AddComment::run(actor($this->mara), $item, ['body' => "@{$this->kira->handle} where is the footer built?"]);
     $run = $claim($this);
-    expect($run['type'])->toBe('comment')->and($run['prompt'])->toContain('Mara asked you')->toContain('where is the footer built?')
+    expect(AgentRun::query()->findOrFail($run['id'])->step())->toBe('comment')->and($run['prompt'])->toContain('Mara asked you')->toContain('where is the footer built?')
         ->and($run['git'])->not->toBeNull();
 
     $finish($this, $run, ['text' => 'In `resources/js/shell/Footer.tsx`.']);
@@ -293,7 +294,7 @@ it('reviews the PR of a person, approves it on GitHub and neither corrects nor m
         // the line `Verdict:` werkbuch read stays out of the comment and the review on GitHub (WEBU-99)
         ->and($this->github->reviews[1]['body'])->toContain('Important: no test.')->not->toContain('Verdict:')
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('Important: no test.')->not->toContain('Verdict:')
-        ->and(AgentRun::query()->where('type', 'correction')->count())->toBe(0);
+        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(0);
 });
 
 it('reviews with the bot of the strand without a review agent and leaves PRs of persons then', function () use ($claim, $finish, $assign, $pr, $ci) {
@@ -378,7 +379,7 @@ it('works an epic on its own branch: a PR per child into it, Done at its merge, 
     expect(collect($this->github->merges)->pluck('number')->all())->toBe([12, 13, 14, 100])
         ->and($epic->fresh()->state_id)->toBe($this->states['Done'])
         ->and($epicStrand->fresh()->status)->toBe(AgentThread::MERGED)
-        ->and(AgentRun::query()->where('type', 'conflict')->exists())->toBeFalse();
+        ->and(AgentRun::query()->wokeBy('pull_request', 'conflict')->exists())->toBeFalse();
 });
 
 it('never merges a child PR opened into main: werkbuch sends it to the branch of the epic first', function () use ($claim, $finish, $assign, $pr, $ci) {
@@ -498,7 +499,7 @@ it('picks up the work the guard held back once a project admin confirms', functi
     // one at a time (one place per repo): the correction of the strand first, then the task held back
     $first = $claim($this);
     $finish($this, $first, []);
-    expect([$first['type'], $claim($this)['type']])->toBe(['correction', 'task'])
+    expect([AgentRun::query()->findOrFail($first['id'])->step(), AgentRun::query()->findOrFail($claim($this)['id'])->step()])->toBe(['correction', 'task'])
         ->and($first['prompt'])->toContain('from guard')
         // nothing to change after the guard: the head no review judged is looked at, the strand does not pause (A610)
         ->and(AgentThread::query()->where('work_item_id', $item->id)->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'open', 'pause_reason' => null])
@@ -522,7 +523,7 @@ it('ends a strand paused by a reassignment once a person sets the item done, and
     $move($this, $item, 'Todo');
     $assign($this, $item, $this->kira);
     $task = $claim($this);
-    expect($task['type'])->toBe('task')->and(AgentThread::query()->count())->toBe(2)
+    expect(AgentRun::query()->findOrFail($task['id'])->step())->toBe('task')->and(AgentThread::query()->count())->toBe(2)
         ->and($task['thread']['id'])->toBe(AgentThread::query()->where('status', 'open')->sole()->id);
 });
 

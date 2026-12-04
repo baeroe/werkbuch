@@ -60,8 +60,8 @@ describe('boundStates', () => {
 
 describe('modelsFor', () => {
   it('keeps the models the new CLI knows and falls back to its default', () => {
-    expect(modelsFor('codex', 'opus', { task: 'gpt-5-codex-mini', review: 'haiku' })).toEqual({ model: 'gpt-5-codex', models: { task: 'gpt-5-codex-mini' }, dropped: ['opus', 'haiku'] });
-    expect(modelsFor('claude', 'opus', { task: 'opus' })).toEqual({ model: 'opus', models: { task: 'opus' }, dropped: [] });
+    expect(modelsFor('codex', 'opus', { work: 'gpt-5-codex-mini', review: 'haiku' })).toEqual({ model: 'gpt-5-codex', models: { work: 'gpt-5-codex-mini' }, dropped: ['opus', 'haiku'] });
+    expect(modelsFor('claude', 'opus', { work: 'opus' })).toEqual({ model: 'opus', models: { work: 'opus' }, dropped: [] });
   });
 });
 
@@ -79,7 +79,7 @@ describe('models of agents', () => {
     expect(parseModel('codex:gpt-5-codex')).toEqual({ cli: 'codex', model: 'gpt-5-codex' });
     expect([parseModel('claude:gpt-5-codex'), parseModel('gemini:pro'), parseModel('haiku'), parseModel('claude:haiku:x'), parseModel(''), parseModel(null), parseModel(undefined)]).toEqual([null, null, null, null, null, null, null]);
     expect(modelValue({ cli: 'claude', model: 'opus' })).toBe('claude:opus');
-    expect(RUN_TYPES).toEqual(['task', 'correction', 'conflict', 'review', 'comment']);
+    expect(RUN_TYPES).toEqual(['work', 'review']);
   });
 
   it('knows a model label and suggests its name', () => {
@@ -93,13 +93,13 @@ describe('models of agents', () => {
       { bot_id: 'u_off', enabled: false, member: true, reviews: true, cli: 'claude' as const, model: 'haiku', models: {} },
     ];
     expect(botModels(bots, 'review')).toEqual([{ bot_id: 'u_kira', model: 'opus' }]);
-    expect(botModels(bots, 'task')).toEqual([{ bot_id: 'u_kira', model: 'sonnet' }]);
+    expect(botModels(bots, 'work')).toEqual([{ bot_id: 'u_kira', model: 'sonnet' }]);
   });
 
   it('counts an org admin bot without a membership only for reviews: it takes no items there', () => {
     const boss = { bot_id: 'u_boss', enabled: true, member: false, reviews: true, cli: 'claude' as const, model: 'haiku', models: {} };
     expect(botModels([boss], 'review')).toEqual([{ bot_id: 'u_boss', model: 'haiku' }]);
-    expect([botModels([boss], 'task'), botModels([boss], 'correction'), botModels([boss], 'conflict'), botModels([boss], 'comment')]).toEqual([[], [], [], []]);
+    expect(botModels([boss], 'work')).toEqual([]);
   });
 });
 

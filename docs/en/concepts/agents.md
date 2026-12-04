@@ -8,7 +8,7 @@ An item an agent works on looks like any other: the same history, the same notif
 |---|---|
 | Agent | a bot with its agent switched on: runner pool, CLI, models |
 | Runner | a machine with the daemon `werkbuch-runner` |
-| Run | one go of an agent on a runner: implement, correction, conflict, review or answer |
+| Run | one go of an agent on a runner: work (implement, correction, conflict, answer) or review |
 | Strand | the ongoing work on an item or epic: branch, worktree, session of the CLI, pull request |
 
 ## Before the first run
@@ -50,13 +50,17 @@ While a run that changes code is waiting or running, CI and review decide nothin
 
 ## Kinds of runs
 
-| Run | Starts when | May | Ends with | Time limit |
-|---|---|---|---|---|
-| implement | the bot is assigned an item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
-| correction | red CI, findings of the review, a person moves the item back to Backlog or Unstarted, or assigns it to the bot again | like implement, same strand and session | a new push to the same pull request | 120 min |
-| conflict | the pull request conflicts with its base | like correction | the base merged in, a push | 30 min |
-| review | all checks of the head commit green | read only | a verdict: no findings or findings | 20 min |
-| answer | a person mentions the bot in a new comment | read only | an answer as a comment of the bot | 10 min |
+There are two kinds of run, **work** and **review**. Every run names why it woke (its cause), and the activity says it in a sentence.
+
+| Run | Cause | Starts when | May | Ends with | Time limit |
+|---|---|---|---|---|---|
+| work | assigned | the bot is assigned an item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
+| work | pull request (CI, review) | red CI, findings of the review, a person moves the item back to Backlog or Unstarted, or assigns it to the bot again | the same, same strand and session | a new push to the same pull request | 120 min |
+| work | pull request (conflict) | the pull request conflicts with its base | the same | the base merged in, a push | 120 min |
+| work, light | comment | a person mentions the bot in a new comment | read only | an answer as a comment of the bot | 30 min |
+| review | – | all checks of the head commit green | read only | a verdict: no findings or findings | 20 min |
+
+Reviews and work at a pull request go first in the queue (finish what was begun), then the priority of the item, then the age.
 
 What a run may do, the tokens enforce, not only the prompt; see [what a run may do](/en/runner#what-a-run-may-do). Changes werkbuch makes in the flow (state, assignment), comments of bots, mentions in a description or field and edited comments never start a run.
 
@@ -68,7 +72,7 @@ In a project without a repo, an implement run works in a folder of its own and e
 
 So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 corrections** and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Correction** and is assigned to the responsible person of the bot, with a comment naming the last finding. The same happens when a run ends without any change.
 
-**New session for corrections** (off by default): a correction then starts without the session of the strand and first reads the diff of its branch against the base. Conflicts and answers still continue the session, and from then on they continue the one the correction started. This can save tokens when a session has grown long.
+**New session for corrections** (off by default): work for red CI or findings of the review then starts without the session of the strand and first reads the diff of its branch against the base. Other work (conflicts, comments of people, answers) still continues the session, and from then on the one that work started. This can save tokens when a session has grown long.
 
 ## When a run fails
 
@@ -166,7 +170,7 @@ For agents with Claude Code you also choose how much it thinks, the **effort** (
 
 ## Places and order
 
-A runner takes as many runs as its places allow (**Settings → Runners**: 2 in all, 1 per repo, 2 light). Reviews and answers count only in their own pot. Conflicts, corrections and reviews go before implement runs and answers, then by priority of the item, then by age. A strand stays on its runner; a run of it waits while the runner is busy, and moves to another runner of the pool after 30 minutes offline. An epic always runs one child after the other.
+A runner takes as many runs as its places allow (**Settings → Runners**: 2 in all, 1 per repo, 2 light). Reviews and answers count only in their own pot. Reviews and work at a pull request (corrections, conflicts) go first, then by priority of the item, then by age. A strand stays on its runner; a run of it waits while the runner is busy, and moves to another runner of the pool after 30 minutes offline. An epic always runs one child after the other.
 
 ## At the item
 

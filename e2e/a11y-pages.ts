@@ -149,7 +149,7 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
       "$erik = App\\Models\\User::query()->where('email', $p['email'])->value('id');",
       "$item = fn ($id) => App\\Models\\WorkItem::query()->findOrFail($id);",
       "$thread = fn ($item, $more = []) => App\\Models\\AgentThread::query()->create(['bot_id' => $kira->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'runner_id' => $p['runner'], 'branch' => 'agent/a11y', 'base_branch' => 'main', 'status' => 'open', 'corrections' => 0, 'conflicts' => 0, ...$more]);",
-      "$run = fn ($item, $thread, $more) => App\\Models\\AgentRun::query()->create(['type' => 'task', 'status' => 'succeeded', 'bot_id' => $kira->id, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'bot', 'runner_id' => $p['runner'], 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'thread_id' => $thread?->id, 'context' => [], 'attempt' => 1, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(5), ...$more]);",
+      "$run = fn ($item, $thread, $more) => App\\Models\\AgentRun::query()->create(['type' => 'work', 'causes' => [['kind' => 'assigned']], 'status' => 'succeeded', 'bot_id' => $kira->id, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'bot', 'runner_id' => $p['runner'], 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'thread_id' => $thread?->id, 'context' => [], 'attempt' => 1, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(5), ...$more]);",
       "$link = fn ($item, $more) => App\\Models\\WorkItemLink::query()->create(['work_item_id' => $item->id, 'kind' => 'pull_request', 'repository_github_id' => 1, 'repository' => 'example/site', 'number' => 7, 'title' => 'E2E a11y pull request', 'url' => 'https://github.com/example/site/pull/7', 'state' => 'open', 'draft' => false, 'head_branch' => 'agent/a11y', 'base_branch' => 'main', 'head_sha' => str_repeat('a', 40), 'closes' => true, 'author' => 'jonas', 'thread_id' => null, 'review' => null, ...$more]);",
       // running, with a log, a review with findings and a PR with red CI
       "$a = $item($p['running']); App\\Models\\WorkItem::query()->whereKey($a->id)->update(['assignee_id' => $kira->id]); $ta = $thread($a);",
@@ -164,7 +164,7 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
       "$link($b, ['number' => 8, 'state' => 'merged', 'review' => 'approve', 'merged_at' => now()]);",
       // a bot that is no agent here, a run waiting for its offline runner
       "$c = $item($p['refused']); App\\Models\\WorkItem::query()->whereKey($c->id)->update(['assignee_id' => $kira->id]);",
-      "$run($c, null, ['type' => 'correction', 'status' => 'waiting', 'waiting_reason' => 'runner_offline', 'started_at' => null, 'finished_at' => null]);",
+      "$run($c, null, ['causes' => [['kind' => 'pull_request', 'reason' => 'ci']], 'status' => 'waiting', 'waiting_reason' => 'runner_offline', 'started_at' => null, 'finished_at' => null]);",
       // the open PR of an open strand waits for its CI: one check done, one running (WEBU-78)
       "$d = $item($p['ci']); App\\Models\\WorkItem::query()->whereKey($d->id)->update(['assignee_id' => $kira->id]); $td = $thread($d, ['pr_number' => 9]); $run($d, $td, []);",
       "$wait = $link($d, ['number' => 9, 'thread_id' => $td->id, 'author' => 'werkbuch[bot]']);",
@@ -197,7 +197,7 @@ async function a11yAgentGitHub(page: Page): Promise<{ github: string; guard: str
       "  $item = App\\Models\\WorkItem::query()->findOrFail($p[$what]);",
       "  App\\Models\\WorkItem::query()->whereKey($item->id)->update(['assignee_id' => $kira->id]);",
       "  $thread = App\\Models\\AgentThread::query()->create(['bot_id' => $kira->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'branch' => 'agent/a11y-'.$what, 'base_branch' => 'main', 'status' => 'paused', 'pause_reason' => $what, 'pr_number' => 9, 'corrections' => 1, 'conflicts' => 0]);",
-      "  $run = App\\Models\\AgentRun::query()->create(['type' => 'task', 'status' => 'succeeded', 'bot_id' => $kira->id, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'bot', 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'context' => [], 'attempt' => 1, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(5)]);",
+      "  $run = App\\Models\\AgentRun::query()->create(['type' => 'work', 'causes' => [['kind' => 'assigned']], 'status' => 'succeeded', 'bot_id' => $kira->id, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'bot', 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'context' => [], 'attempt' => 1, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(5)]);",
       "  if ($what === 'guard') App\\Models\\ProjectRepository::query()->where('project_id', $item->project_id)->update(['guard_runs' => json_encode([['run_id' => $run->id, 'item_id' => $item->id, 'bot_id' => $kira->id]])]);",
       '}',
       "echo 'ok', PHP_EOL;",
@@ -357,7 +357,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     state: async (page) => {
       const { running } = await a11yAgentItems(page);
       await page.goto(`/items/${running}`);
-      await expect(page.getByRole('log', { name: en('items.agents.log.label', { run: en('settings.runners.run.type.task') }) })).toContainText('12 passed');
+      await expect(page.getByRole('log', { name: en('items.agents.log.label', { run: en('settings.runners.run.type.work') }) })).toContainText('12 passed');
       await expect(page.getByRole('list', { name: en('items.prs.list', { key: running }) })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
@@ -418,9 +418,9 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     state: async (page) => {
       const { running } = await a11yAgentItems(page);
       await page.goto(`/items/${running}`);
-      const card = page.getByRole('article', { name: en('items.agents.run.label', { run: en('settings.runners.run.type.task'), bot: 'Kira' }) }).last();
+      const card = page.getByRole('article', { name: en('items.agents.run.label', { run: en('settings.runners.run.type.work'), bot: 'Kira' }) }).last();
       await press(page, card.getByRole('button', { name: en('settings.runners.runs.cancel') }));
-      await expect(page.getByRole('alertdialog', { name: en('items.agents.cancel.title', { run: en('settings.runners.run.type.task') }) })).toBeVisible();
+      await expect(page.getByRole('alertdialog', { name: en('items.agents.cancel.title', { run: en('settings.runners.run.type.work') }) })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
   }),
@@ -703,7 +703,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     path: () => '/settings/runners',
     state: async (page) => {
       const { online, item } = await a11yRunners(page);
-      const task = en('settings.runners.run.type.task');
+      const task = en('settings.runners.run.type.work');
       await press(page, page.getByRole('article', { name: online.name, exact: true }).getByRole('button', { name: en('settings.runners.runs.cancel_named', { run: task, subject: item.key }) }));
       await expect(page.getByRole('alertdialog', { name: en('settings.runners.cancel.title', { run: task, key: item.key }) })).toBeVisible();
     },

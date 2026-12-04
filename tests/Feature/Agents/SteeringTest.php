@@ -75,7 +75,7 @@ it('hands a comment to the running task, the heartbeat brings it once and the ru
 
     // nothing missed: the end goes on as before
     $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => 1, 'status' => 'succeeded', 'commit' => str_repeat('a', 40)], AgentWorld::headers($this->token))->assertOk();
-    expect(AgentRun::query()->where('type', RunType::Correction->value)->count())->toBe(0);
+    expect(AgentRun::query()->wokeBy('pull_request')->count())->toBe(0);
 });
 
 it('makes a correction of the comments a run ended without taking', function () use ($start) {
@@ -86,7 +86,7 @@ it('makes a correction of the comments a run ended without taking', function () 
 
     expect($this->item->fresh()->state_id)->toBe($this->states['Todo']);
     $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect($correction['type'])->toBe('correction')
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
         ->and($correction['prompt'])->toContain('People wrote these comments while the last run worked')->toContain('Mara: Use the office number.');
 });
 
@@ -101,7 +101,7 @@ it('keeps the findings of CI that waited at the strand in that correction when t
     $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => 1, 'status' => 'succeeded'], AgentWorld::headers($this->token))->assertOk();
 
     $correction = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect($correction['type'])->toBe('correction')
+    expect(AgentRun::query()->findOrFail($correction['id'])->step())->toBe('correction')
         ->and($correction['prompt'])->toContain('Mara: Use the office number.')->toContain('CI: tests failed.')
         ->and($thread->fresh()->pending_findings)->toBeNull();
 });
@@ -146,7 +146,7 @@ it('steers by a mention of the bot of the strand and asks another bot as before'
     AddComment::run(actor($this->mara), $this->item, ['body' => "@{$otto->handle} what do you think?"]);
 
     expect($steering->fresh()->steer_run_id)->toBe($run['id'])
-        ->and(AgentRun::query()->where('type', RunType::Comment->value)->pluck('bot_id')->all())->toBe([$otto->id])
+        ->and(AgentRun::query()->wokeBy('comment')->pluck('bot_id')->all())->toBe([$otto->id])
         ->and($beat($this, $run, ['steer' => true])->json('steer'))->toHaveCount(1);
 });
 
@@ -155,7 +155,7 @@ it('steers nothing without a running code run: a mention asks as before', functi
     $mention = AddComment::run(actor($this->mara), $this->item, ['body' => "@{$this->kira->handle} where is the footer?"]);
 
     expect($comment->fresh()->steer_run_id)->toBeNull()
-        ->and(AgentRun::query()->sole()->only(['type', 'causes', 'light']))->toBe(['type' => RunType::Comment, 'causes' => [['kind' => 'comment', 'comment_ids' => [$mention->id]]], 'light' => true]);
+        ->and(AgentRun::query()->sole()->only(['type', 'causes', 'light']))->toBe(['type' => RunType::Work, 'causes' => [['kind' => 'comment', 'comment_ids' => [$mention->id]]], 'light' => true]);
 });
 
 it('refuses a heartbeat with confirmations that are no list of IDs', function () use ($start) {

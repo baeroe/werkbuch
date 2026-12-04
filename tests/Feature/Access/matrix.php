@@ -1579,7 +1579,7 @@ return [
     // the work of the runner protocol and of jobs (WEBU-20): the runner is no account, the actor is the system
     'EnqueueRun' => [
         'action' => EnqueueRun::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => EnqueueRun::run($a, $w->account('run_token'), $w->web, $w->item('project_admin'), 'task', null),
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => EnqueueRun::run($a, $w->account('run_token'), $w->web, $w->item('project_admin'), 'work', null),
         'system' => true,
         'event' => EventType::AgentRunQueued,
     ],

@@ -8,7 +8,7 @@ Ein Item, an dem ein Agent arbeitet, sieht aus wie jedes andere: dieselbe Histor
 |---|---|
 | Agent | ein Bot mit eingeschaltetem Agenten: Runner-Pool, CLI, Modelle |
 | Runner | eine Maschine mit dem Daemon `werkbuch-runner` |
-| Auftrag | ein Lauf eines Agenten auf einem Runner: Umsetzen, Korrektur, Konflikt, Review oder Antwort |
+| Auftrag | ein Lauf eines Agenten auf einem Runner: Arbeit (Umsetzen, Korrektur, Konflikt, Antwort) oder Review |
 | Strang | die laufende Arbeit an einem Item oder Epic: Branch, Worktree, Session des CLI, Pull Request |
 
 ## Vor dem ersten Auftrag
@@ -50,13 +50,17 @@ Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Re
 
 ## Auftragstypen
 
-| Auftrag | Startet, wenn | Darf | Endet mit | Zeitlimit |
-|---|---|---|---|---|
-| Umsetzen | dem Bot ein Item zugewiesen wird | Worktree, Commits, Push, Pull Request öffnen, werkbuch lesen und schreiben | einem offenen Pull Request | 120 Min. |
-| Korrektur | CI rot, Befunde im Review, eine Person stellt das Item auf Backlog oder Unstarted zurück oder weist es dem Bot wieder zu | wie Umsetzen, selber Strang und Session | einem neuen Push auf denselben Pull Request | 120 Min. |
-| Konflikt | der Pull Request mit seiner Basis kollidiert | wie Korrektur | der hineingemergten Basis, einem Push | 30 Min. |
-| Review | alle Checks des Head-Commits grün sind | nur lesen | einem Urteil: keine Befunde oder Befunde | 20 Min. |
-| Antwort | eine Person den Bot in einem neuen Kommentar erwähnt | nur lesen | einer Antwort als Kommentar des Bots | 10 Min. |
+Es gibt zwei Auftragstypen, **Arbeit** und **Review**. Jeder Auftrag nennt, warum er geweckt wurde (seinen Anlass), und die Aktivität sagt es in einem Satz.
+
+| Auftrag | Anlass | Startet, wenn | Darf | Endet mit | Zeitlimit |
+|---|---|---|---|---|---|
+| Arbeit | zugewiesen | dem Bot ein Item zugewiesen wird | Worktree, Commits, Push, Pull Request öffnen, werkbuch lesen und schreiben | einem offenen Pull Request | 120 Min. |
+| Arbeit | Pull Request (CI, Review) | CI rot, Befunde im Review, eine Person stellt das Item auf Backlog oder Unstarted zurück oder weist es dem Bot wieder zu | dasselbe, selber Strang und Session | einem neuen Push auf denselben Pull Request | 120 Min. |
+| Arbeit | Pull Request (Konflikt) | der Pull Request mit seiner Basis kollidiert | dasselbe | der hineingemergten Basis, einem Push | 120 Min. |
+| Arbeit, leicht | Kommentar | eine Person den Bot in einem neuen Kommentar erwähnt | nur lesen | einer Antwort als Kommentar des Bots | 30 Min. |
+| Review | – | alle Checks des Head-Commits grün sind | nur lesen | einem Urteil: keine Befunde oder Befunde | 20 Min. |
+
+Reviews und Arbeit an einem Pull Request kommen in der Warteschlange zuerst (Angefangenes fertig machen), danach die Priorität des Items, dann das Alter.
 
 Was ein Auftrag darf, erzwingen die Tokens, nicht nur der Prompt; siehe [was ein Auftrag darf](/de/runner#was-ein-auftrag-darf). Änderungen, die werkbuch im Ablauf selbst macht (Status, Zuweisung), Kommentare von Bots, Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nie einen Auftrag.
 
@@ -68,7 +72,7 @@ In einem Projekt ohne Repo arbeitet ein Auftrag **Umsetzen** in einem eigenen Or
 
 Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Korrekturen** und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Korrektur** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. Dasselbe passiert, wenn ein Auftrag ganz ohne Änderung endet.
 
-**Neue Sitzung für Korrekturen** (standardmäßig aus): eine Korrektur startet dann ohne die Session des Strangs und liest zuerst den Diff ihres Branches gegen die Basis. Konflikte und Antworten setzen die Session weiter fort, ab dann die, die die Korrektur begonnen hat. Das kann Tokens sparen, wenn eine Session lang geworden ist.
+**Neue Sitzung für Korrekturen** (standardmäßig aus): Arbeit wegen roter CI oder Befunden im Review startet dann ohne die Session des Strangs und liest zuerst den Diff ihres Branches gegen die Basis. Andere Arbeit (Konflikte, Kommentare von Personen, Antworten) setzt die Session weiter fort, ab dann die, die jene Arbeit begonnen hat. Das kann Tokens sparen, wenn eine Session lang geworden ist.
 
 ## Wenn ein Auftrag scheitert
 
@@ -166,7 +170,7 @@ Für Agenten mit Claude Code wählst du außerdem, wie viel es nachdenkt, den **
 
 ## Plätze und Reihenfolge
 
-Ein Runner nimmt so viele Aufträge, wie seine Plätze erlauben (**Einstellungen → Runner**: 2 gesamt, 1 je Repo, 2 leicht). Reviews und Antworten zählen nur in ihrem eigenen Topf. Konflikte, Korrekturen und Reviews kommen vor Umsetzen und Antworten; danach zählt die Priorität des Items, dann das Alter des Auftrags. Ein Strang bleibt auf seinem Runner; ein Auftrag des Strangs wartet, solange der Runner belegt ist, und zieht nach 30 Minuten offline auf einen anderen Runner des Pools um. Ein Epic läuft immer ein Kind nach dem anderen.
+Ein Runner nimmt so viele Aufträge, wie seine Plätze erlauben (**Einstellungen → Runner**: 2 gesamt, 1 je Repo, 2 leicht). Reviews und Antworten zählen nur in ihrem eigenen Topf. Reviews und Arbeit an einem Pull Request (Korrekturen, Konflikte) kommen zuerst; danach zählt die Priorität des Items, dann das Alter des Auftrags. Ein Strang bleibt auf seinem Runner; ein Auftrag des Strangs wartet, solange der Runner belegt ist, und zieht nach 30 Minuten offline auf einen anderen Runner des Pools um. Ein Epic läuft immer ein Kind nach dem anderen.
 
 ## Am Item
 

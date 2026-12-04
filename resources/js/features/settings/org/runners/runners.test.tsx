@@ -61,7 +61,7 @@ function makeRunner(id: string, changes: Partial<Runner> = {}): Runner {
 function makeRun(id: string, changes: Partial<AgentRun> = {}): AgentRun {
   return {
     id,
-    type: 'task',
+    type: 'work',
     status: 'running',
     waiting_reason: null,
     bot_id: 'u_kira',
@@ -151,10 +151,10 @@ describe('Runners', () => {
     expect(within(runs).getAllByRole('listitem')).toHaveLength(2);
     const link = await within(runs).findByRole('link', { name: 'WEB-47 Kontaktformular prüfen' });
     expect(link.getAttribute('href')).toBe('/items/WEB-47');
-    expect(within(runs).getByText('Umsetzen, Läuft seit 09:41')).toBeTruthy();
+    expect(within(runs).getByText('Arbeit, Läuft seit 09:41')).toBeTruthy();
     expect(within(runs).getByText('Ohne Item')).toBeTruthy();
     expect(within(runs).getByText('Review, Wird abgebrochen')).toBeTruthy();
-    expect(within(runs).getByRole('button', { name: 'Abbrechen: Umsetzen an WEB-47' }).getAttribute('aria-disabled')).toBeNull();
+    expect(within(runs).getByRole('button', { name: 'Abbrechen: Arbeit an WEB-47' }).getAttribute('aria-disabled')).toBeNull();
     expect(within(runs).getByRole('button', { name: 'Abbrechen: Review an Ohne Item' }).getAttribute('aria-disabled')).toBe('true');
     // the list asks for the active runs
     expect(api!.calls.some((call) => call.url.startsWith('/api/v1/runs?') && call.url.includes('filter%5Bstatus%5D=queued%2Cwaiting%2Crunning%2Ccanceling'))).toBe(true);
@@ -182,7 +182,7 @@ describe('Runners', () => {
     expect(fact(offline, 'Auslastung').textContent).toContain('Letzter Stand vom 28.10.2026, 08:12');
     // an item the reader does not see
     expect(await within(offline).findByText('Verborgenes Item')).toBeTruthy();
-    expect(within(offline).getByText('Umsetzen, Wartet auf Runner')).toBeTruthy();
+    expect(within(offline).getByText('Arbeit, Wartet auf Runner')).toBeTruthy();
     expect(screen.getByText('1 Auftrag wartet auf „mac-r1“')).toBeTruthy();
 
     const silent = await cardOf('mac-r2');
@@ -656,14 +656,14 @@ describe('Places, name and revoking', () => {
     };
     renderRunners(world);
     const card = await cardOf('mac-r1');
-    await user.click(await within(card).findByRole('button', { name: 'Abbrechen: Umsetzen an WEB-47' }));
-    let question = await screen.findByRole('alertdialog', { name: 'Auftrag „Umsetzen“ an WEB-47 abbrechen?' });
+    await user.click(await within(card).findByRole('button', { name: 'Abbrechen: Arbeit an WEB-47' }));
+    let question = await screen.findByRole('alertdialog', { name: 'Auftrag „Arbeit“ an WEB-47 abbrechen?' });
     expect(within(question).getByText(/Der Runner beendet das CLI/)).toBeTruthy();
     await user.click(within(question).getByRole('button', { name: 'Weiterlaufen lassen' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(calls('POST', '/api/v1/runs/run1/cancel')).toHaveLength(0);
-    await user.click(within(card).getByRole('button', { name: 'Abbrechen: Umsetzen an WEB-47' }));
-    question = await screen.findByRole('alertdialog', { name: 'Auftrag „Umsetzen“ an WEB-47 abbrechen?' });
+    await user.click(within(card).getByRole('button', { name: 'Abbrechen: Arbeit an WEB-47' }));
+    question = await screen.findByRole('alertdialog', { name: 'Auftrag „Arbeit“ an WEB-47 abbrechen?' });
     await user.click(within(question).getByRole('button', { name: 'Auftrag abbrechen' }));
     await waitFor(() => expect(toastNamed('Auftrag nicht abgebrochen')).toBeTruthy());
 
@@ -675,8 +675,8 @@ describe('Places, name and revoking', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('runner-card-r1')));
 
     // a run without an item, from the queue
-    await user.click(within(card).getByRole('button', { name: 'Abbrechen: Umsetzen an Ohne Item' }));
-    const plain = await screen.findByRole('alertdialog', { name: 'Auftrag „Umsetzen“ abbrechen?' });
+    await user.click(within(card).getByRole('button', { name: 'Abbrechen: Arbeit an Ohne Item' }));
+    const plain = await screen.findByRole('alertdialog', { name: 'Auftrag „Arbeit“ abbrechen?' });
     expect(within(plain).getByText('Der Auftrag kommt aus der Warteschlange. Am Item lässt er sich erneut starten.')).toBeTruthy();
     await user.click(within(plain).getByRole('button', { name: 'Auftrag abbrechen' }));
     await waitFor(() => expect(toastNamed('Auftrag wird abgebrochen')).toBeTruthy());

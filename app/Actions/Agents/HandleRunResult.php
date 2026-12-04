@@ -48,7 +48,7 @@ final class HandleRunResult
             $run->status === RunStatus::Canceled => self::canceled($actor, $run),
             ! $run->status->finished() => 'nothing',
             $run->status !== RunStatus::Succeeded => self::failed($run),
-            $run->type === RunType::Comment => self::answer($run),
+            $run->type === RunType::Work && $run->wokeBy('comment') => self::answer($run),
             $run->type === RunType::Review => self::review($actor, $run),
             default => self::code($actor, $run),
         };
@@ -62,7 +62,7 @@ final class HandleRunResult
         }
 
         // findings that waited for a run that changes code die with it: the next run starts from the item (A607)
-        if ($run->thread !== null && in_array($run->type, AgentFlow::CODE, true)) {
+        if ($run->thread !== null && $run->codes()) {
             AgentThread::query()->whereKey($run->thread->id)->update(['pending_findings' => null]);
         }
 
@@ -84,7 +84,7 @@ final class HandleRunResult
     {
         $thread = $run->thread;
         $child = $run->workItem?->fresh(['state']);
-        if ($run->type !== RunType::Task || $thread === null || $child === null || $thread->work_item_id === $child->id || $thread->status !== AgentThread::OPEN) {
+        if (! $run->wokeBy('assigned') || $thread === null || $child === null || $thread->work_item_id === $child->id || $thread->status !== AgentThread::OPEN) {
             return 'nothing';
         }
 
@@ -170,7 +170,7 @@ final class HandleRunResult
 
             // a run that changes code is at work (a correction a person asked for, A606): an approve of the commit it
             // starts on is no verdict the strand keeps, and none goes to GitHub; findings wait for its end (A607)
-            $coding = $thread !== null && $runs->contains(fn (AgentRun $open) => in_array($open->type, AgentFlow::CODE, true));
+            $coding = $thread !== null && $runs->contains(fn (AgentRun $open) => $open->codes());
             $held = $coding && $verdict === 'approve';
 
             WorkItemLink::query()->where('repository_github_id', $run->repository_github_id)->where('number', $run->pr_number)
@@ -328,7 +328,7 @@ final class HandleRunResult
 
             // a correction that only set the proof of the item changed nothing to review in the code: the head is judged
             // again (the review of it no longer counts, so a new one may start)
-            if ($run->type === RunType::Correction && self::setProof($run, $item)) {
+            if ($run->wokeBy('pull_request', ...StartCorrection::SOURCES) && self::setProof($run, $item)) {
                 AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
                     ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->get()
                     ->each(fn (AgentRun $review) => $review->forceFill(['context' => [...($review->context ?? []), 'superseded' => true]])->save());
@@ -349,7 +349,7 @@ final class HandleRunResult
             $reviewed = AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
                 ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->whereNot('status', RunStatus::Canceled->value)->get()
                 ->contains(fn (AgentRun $review) => ! ($review->context['superseded'] ?? false));
-            if ($run->type !== RunType::Conflict && ! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
+            if (! $run->wokeBy('pull_request', 'conflict') && ! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
                 return 'recheck';
             }
 

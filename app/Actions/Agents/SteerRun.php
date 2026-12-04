@@ -5,13 +5,11 @@ namespace App\Actions\Agents;
 use App\Access\Permission;
 use App\Access\Visibility;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\Comment;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
-use App\Support\AgentFlow;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -35,7 +33,7 @@ final class SteerRun
 
         return DB::transaction(function () use ($item, $comment, $bot): ?AgentRun {
             $run = AgentRun::query()->lockForUpdate()->where('work_item_id', $item->id)->where('status', RunStatus::Running->value)
-                ->whereIn('type', array_map(fn (RunType $type) => $type->value, AgentFlow::CODE))
+                ->coding()
                 ->when($bot !== null, fn ($query) => $query->where('bot_id', $bot?->id))
                 ->orderByDesc('id')->first();
             if ($run === null) {

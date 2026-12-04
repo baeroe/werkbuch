@@ -3,7 +3,6 @@
 use App\Actions\AgentRuns\FinishRun;
 use App\Actions\GitHub\DetectUnauthorizedPush;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Project;
@@ -33,7 +32,7 @@ it('lets the guard wait at the run while the run reports its result, then pauses
     $item = WorkItem::factory()->create(['project_id' => $project->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $agent->id, 'project_id' => $project->id, 'work_item_id' => $item->id]);
     [$runner] = AgentWorld::runner();
-    $run = AgentWorld::run($agent, $item, RunType::Task, ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'thread_id' => $thread->id, 'started_at' => now(), 'lease_expires_at' => now()->addMinutes(5)]);
+    $run = AgentWorld::run($agent, $item, 'task', ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'thread_id' => $thread->id, 'started_at' => now(), 'lease_expires_at' => now()->addMinutes(5)]);
     $bot = fn () => Actor::system(User::defaultBot(), 'test');
 
     // the run reports its result (and the session of its strand) and holds its transaction open ...

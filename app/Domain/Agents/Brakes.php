@@ -10,13 +10,9 @@ final class Brakes
 {
     public const MAX = 10;
 
-    /** Whether one more run of the kind may start at a strand that had so many. */
-    public static function allows(RunType $type, int $corrections, int $conflicts, int $maxCorrections, int $maxConflicts): bool
+    /** Whether one more run for the reason of its pull request (`ci`, `review` or `conflict`) may start at a strand that had so many. */
+    public static function allows(string $reason, int $corrections, int $conflicts, int $maxCorrections, int $maxConflicts): bool
     {
-        return match ($type) {
-            RunType::Correction => $corrections < $maxCorrections,
-            RunType::Conflict => $conflicts < $maxConflicts,
-            default => true,
-        };
+        return $reason === 'conflict' ? $conflicts < $maxConflicts : $corrections < $maxCorrections;
     }
 }

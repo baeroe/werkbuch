@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Agents\HandleRunResult;
+use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\StartTask;
 use App\Actions\Templates\RunTemplate;
 use App\Actions\WorkItems\UpdateWorkItem;
@@ -126,8 +127,8 @@ it('corrects the strand with a PR when a person moves the item to Reopened, and 
 
     $move($this, $item, 'Reopened');
 
-    expect(AgentRun::query()->where('type', 'task')->count())->toBe(1)
-        ->and(AgentRun::query()->where('type', 'correction')->count())->toBe(1);
+    expect(AgentRun::query()->wokeBy('assigned')->count())->toBe(1)
+        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->count())->toBe(1);
 });
 
 it('leaves an item with a running task and no PR alone when it is moved back to Todo', function () use ($move) {

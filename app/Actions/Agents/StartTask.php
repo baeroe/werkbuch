@@ -150,7 +150,7 @@ final class StartTask
         return self::open(WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at'))
             ->where(fn ($query) => $query->whereNull('assignee_id')->orWhere('assignee_id', $bot->id))
             ->whereNotExists(fn ($done) => $done->selectRaw('1')->from('agent_runs')->where('agent_runs.thread_id', $thread->id)
-                ->whereColumn('agent_runs.work_item_id', 'work_items.id')->where('agent_runs.type', RunType::Task->value)
+                ->whereColumn('agent_runs.work_item_id', 'work_items.id')->whereJsonContains('agent_runs.causes', ['kind' => 'assigned'])
                 ->whereIn('agent_runs.status', [RunStatus::Succeeded->value, RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value, RunStatus::Canceling->value]));
     }
 
@@ -265,7 +265,7 @@ final class StartTask
     public static function enqueue(Actor $actor, User $bot, AgentThread $thread, WorkItem $item, ?string $triggerId): ?AgentRun
     {
         try {
-            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Task->value, $thread, ['trigger_event_id' => $triggerId], [['kind' => 'assigned']]);
+            return EnqueueRun::run($actor, $bot, $item->project, $item, RunType::Work->value, $thread, ['trigger_event_id' => $triggerId], [['kind' => 'assigned']]);
         } catch (Problem) {
             return null;
         }

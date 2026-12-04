@@ -42,9 +42,9 @@ it('sets the settings as a whole once and only what changed makes an event', fun
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)->putJson('/api/v1/projects/WEB/agents', $body([
-        'review_bot_id' => strtoupper($reviewer->id), 'instructions' => 'Run `pest` in DDEV.', 'models' => ['review' => 'claude:opus', 'comment' => 'claude:haiku'],
+        'review_bot_id' => strtoupper($reviewer->id), 'instructions' => 'Run `pest` in DDEV.', 'models' => ['review' => 'claude:opus', 'work' => 'claude:haiku'],
         'max_corrections' => 5, 'merge_method' => 'rebase', 'setup_command' => 'ddev start', 'comment_on_pr' => false,
-    ]))->assertOk()->assertJsonPath('data.review_bot_id', $reviewer->id)->assertJsonPath('data.models.comment', 'claude:haiku');
+    ]))->assertOk()->assertJsonPath('data.review_bot_id', $reviewer->id)->assertJsonPath('data.models.work', 'claude:haiku');
 
     $answer = $this->getJson('/api/v1/projects/WEB/agents')->json('data');
     $this->putJson('/api/v1/projects/WEB/agents', $answer)->assertOk();
@@ -73,9 +73,9 @@ it('refuses a reviewer that cannot work in the project, a model of no list and e
     $this->actingAs(User::factory()->admin()->create());
 
     $this->putJson('/api/v1/projects/WEB/agents', $body(['review_bot_id' => $outside->id]))->assertUnprocessable()->assertJsonPath('errors.review_bot_id.0', __('field.review_bot_id.invalid'));
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['review_bot_id' => 'nope', 'models' => ['task' => 'claude:gpt-5', 'nope' => 'x'], 'max_conflicts' => 0, 'merge_method' => 'cherry']))
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['review_bot_id' => 'nope', 'models' => ['work' => 'claude:gpt-5', 'nope' => 'x'], 'max_conflicts' => 0, 'merge_method' => 'cherry']))
         ->assertUnprocessable()->assertJsonValidationErrors(['review_bot_id', 'models', 'max_conflicts', 'merge_method']);
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['models' => ['task' => 'claude:gpt-5']]))->assertJsonPath('errors', ['models.task' => [__('field.models.agent_model', ['allowed' => implode(', ', AgentModel::values())])]]);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['models' => ['work' => 'claude:gpt-5']]))->assertJsonPath('errors', ['models.work' => [__('field.models.agent_model', ['allowed' => implode(', ', AgentModel::values())])]]);
     $this->putJson('/api/v1/projects/WEB/agents', [])->assertUnprocessable()->assertJsonPath('errors.instructions.0', __('field.required'));
 
     // only the admins of the project

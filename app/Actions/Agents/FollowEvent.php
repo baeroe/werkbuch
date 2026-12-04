@@ -4,7 +4,6 @@ namespace App\Actions\Agents;
 
 use App\Actions\AgentRuns\CancelRun;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
 use App\Models\AgentRun;
@@ -183,7 +182,7 @@ final class FollowEvent
     {
         $canceled = DB::transaction(function () use ($actor, $item, $epic): int {
             ItemLock::take($item);
-            $runs = AgentFlow::openRuns($epic, RunType::Task)->where('work_item_id', $item->id);
+            $runs = AgentFlow::openRuns($epic)->where('work_item_id', $item->id)->filter(fn (AgentRun $run) => $run->wokeBy('assigned'));
             foreach ($runs->filter(fn (AgentRun $run) => $run->status !== RunStatus::Canceling) as $run) {
                 CancelRun::stop($actor, $run);
             }

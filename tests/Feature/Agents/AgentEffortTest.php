@@ -34,7 +34,7 @@ it('saves the efforts of a bot, keeps them when left out and refuses a level the
     expect(eventsOf(EventType::AgentConfigUpdated)->last()->changes)->toMatchArray(['effort' => ['old' => null, 'new' => 'high']]);
     $this->putJson($path, $body)->assertOk()->assertJsonPath('data.effort', 'high')->assertJsonPath('data.efforts', ['review' => 'low']);
     $this->putJson($path, [...$body, 'effort' => null, 'efforts' => []])->assertOk()->assertJsonPath('data.effort', null)->assertJsonPath('data.efforts', []);
-    $this->putJson($path, [...$body, 'effort' => 'turbo', 'efforts' => ['task' => 'huge']])->assertUnprocessable()->assertJsonValidationErrors(['effort', 'efforts.task']);
+    $this->putJson($path, [...$body, 'effort' => 'turbo', 'efforts' => ['work' => 'huge']])->assertUnprocessable()->assertJsonValidationErrors(['effort', 'efforts.work']);
     // Codex has no levels: one sent is refused, a saved one goes with the change of CLI
     $this->putJson($path, [...$body, 'effort' => 'max'])->assertOk();
     $this->putJson($path, [...$body, 'cli' => 'codex', 'model' => 'gpt-5-codex', 'effort' => 'max'])->assertUnprocessable()->assertJsonValidationErrors(['effort']);
@@ -46,9 +46,9 @@ it('saves the efforts of a project and the effort of a label', function () {
     $settings = $this->getJson('/api/v1/projects/WEB/agents')->assertOk()->json('data');
     $send = array_intersect_key($settings, array_flip(['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'review_person_prs', 'comment_on_pr', 'merge_method', 'setup_command', 'stop_command', 'teardown_command']));
 
-    $this->putJson('/api/v1/projects/WEB/agents', [...$send, 'efforts' => ['task' => 'xhigh']])->assertOk()->assertJsonPath('data.efforts', ['task' => 'xhigh']);
-    $this->putJson('/api/v1/projects/WEB/agents', $send)->assertOk()->assertJsonPath('data.efforts', ['task' => 'xhigh']);
-    $this->putJson('/api/v1/projects/WEB/agents', [...$send, 'efforts' => ['task' => 'nope']])->assertUnprocessable()->assertJsonValidationErrors(['efforts.task']);
+    $this->putJson('/api/v1/projects/WEB/agents', [...$send, 'efforts' => ['work' => 'xhigh']])->assertOk()->assertJsonPath('data.efforts', ['work' => 'xhigh']);
+    $this->putJson('/api/v1/projects/WEB/agents', $send)->assertOk()->assertJsonPath('data.efforts', ['work' => 'xhigh']);
+    $this->putJson('/api/v1/projects/WEB/agents', [...$send, 'efforts' => ['work' => 'nope']])->assertUnprocessable()->assertJsonValidationErrors(['efforts.work']);
 
     $label = $this->postJson('/api/v1/labels', ['name' => 'Knifflig', 'color' => 'moss', 'agent_effort' => 'max'])->assertCreated()->assertJsonPath('data.agent_effort', 'max')->json('data');
     $this->putJson("/api/v1/labels/{$label['id']}", ['name' => 'Knifflig', 'color' => 'moss'])->assertOk()->assertJsonPath('data.agent_effort', 'max');
@@ -60,16 +60,16 @@ it('chooses the effort of a run when it is queued and sends it with the claim', 
     AgentConfig::query()->where('bot_id', $this->agent->id)->update(['effort' => 'high', 'efforts' => json_encode(['review' => 'low'])]);
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
 
-    $run = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null);
+    $run = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'work', null);
     expect([$run->effort, $run->effort_source])->toBe(['high', 'default']);
     expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'review', null, light: true)->effort)->toBe('low');
 
-    AgentProjectSettings::query()->updateOrCreate(['project_id' => $this->project->id], [...AgentProjectSettings::DEFAULTS, 'efforts' => ['task' => 'medium']]);
-    expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null)->effort_source)->toBe('project');
+    AgentProjectSettings::query()->updateOrCreate(['project_id' => $this->project->id], [...AgentProjectSettings::DEFAULTS, 'efforts' => ['work' => 'medium']]);
+    expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'work', null)->effort_source)->toBe('project');
 
     $label = Label::factory()->create(['agent_effort' => 'max']);
     $item->labels()->attach($label->id);
-    $labeled = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null);
+    $labeled = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'work', null);
     expect([$labeled->effort, $labeled->effort_source])->toBe(['max', 'label']);
 
     [, $token] = AgentWorld::runner();
@@ -78,5 +78,5 @@ it('chooses the effort of a run when it is queued and sends it with the claim', 
 
     // a Codex agent gets none
     AgentConfig::query()->where('bot_id', $this->agent->id)->update(['cli' => 'codex', 'model' => 'gpt-5-codex']);
-    expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'task', null)->effort)->toBeNull();
+    expect(EnqueueRun::run($system(), $this->agent, $this->project, $item, 'work', null)->effort)->toBeNull();
 });

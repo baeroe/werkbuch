@@ -9,7 +9,7 @@ import (
 
 func TestSummaryNamesTheStrand(t *testing.T) {
 	branch, session := "agent/WEB-51-cookie-banner", "4f2c9e1a"
-	run := protocol.Run{ID: "01run", Type: protocol.Task, Thread: &protocol.Thread{Branch: &branch, SessionID: &session}}
+	run := protocol.Run{ID: "01run", Type: protocol.Work, Thread: &protocol.Thread{Branch: &branch, SessionID: &session}}
 	if s := NewExecution(run).Summary(); s.Branch != branch || s.Session != session {
 		t.Fatalf("%+v", s)
 	}

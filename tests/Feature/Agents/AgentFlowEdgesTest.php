@@ -83,7 +83,7 @@ $strand = fn (array $attributes = [], ?WorkItem $item = null) => AgentThread::fa
 ]);
 
 /** A run of Kira that ended at a strand. */
-$ended = fn (AgentThread $thread, RunType $type, RunStatus $status, array $attributes = []) => AgentRun::factory()->type($type)->create([
+$ended = fn (AgentThread $thread, string $type, RunStatus $status, array $attributes = []) => AgentRun::factory()->step($type)->create([
     'bot_id' => test()->kira->id, 'project_id' => test()->project->id, 'work_item_id' => $thread->work_item_id, 'thread_id' => $thread->id,
     'status' => $status, 'finished_at' => now(), ...$attributes,
 ]);
@@ -105,12 +105,12 @@ it('works an item of a project without a repo to „Gemergt“ with its summary 
 
     // the full text of a newer runner wins over the summary (WEBU-89)
     $texted = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]);
-    expect(HandleRunResult::run($this->system, $ended($texted, RunType::Task, RunStatus::Succeeded, ['result' => ['summary' => 'Wrote…', 'text' => 'Wrote the whole letter.']])))->toBe('done')
+    expect(HandleRunResult::run($this->system, $ended($texted, 'task', RunStatus::Succeeded, ['result' => ['summary' => 'Wrote…', 'text' => 'Wrote the whole letter.']])))->toBe('done')
         ->and(Comment::query()->where('work_item_id', $texted->work_item_id)->sole()->body_text)->toBe('Wrote the whole letter.');
 
     // no summary: „Erledigt“
     $other = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id]);
-    expect(HandleRunResult::run($this->system, $ended($other, RunType::Task, RunStatus::Succeeded)))->toBe('done')
+    expect(HandleRunResult::run($this->system, $ended($other, 'task', RunStatus::Succeeded)))->toBe('done')
         ->and(Comment::query()->where('work_item_id', $other->work_item_id)->sole()->body_text)->toBe(__('agents.comment.done'));
 });
 
@@ -133,26 +133,26 @@ it('says why a run failed and sets the item back, a light run only comments', fu
     $thread = $strand();
     $item = WorkItem::query()->find($thread->work_item_id);
 
-    expect(HandleRunResult::run($this->system, $ended($thread, RunType::Task, RunStatus::TimedOut)))->toBe('failed')
+    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::TimedOut)))->toBe('failed')
         ->and($item->fresh()->state_id)->toBe($this->states['Todo'])
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain('timed_out');
 
     $item->forceFill(['state_id' => $this->states['Pending']])->save();
-    expect(HandleRunResult::run($this->system, $ended($thread, RunType::Comment, RunStatus::Failed, ['error' => 'claude: not logged in'])))->toBe('failed')
+    expect(HandleRunResult::run($this->system, $ended($thread, 'comment', RunStatus::Failed, ['error' => 'claude: not logged in'])))->toBe('failed')
         ->and($item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain('claude: not logged in');
 
     // without an item nothing to say; a comment without text answers that it has none; a canceled run is nothing
-    expect(HandleRunResult::run($this->system, $ended($thread, RunType::Review, RunStatus::Failed, ['work_item_id' => null])))->toBe('nothing')
-        ->and(HandleRunResult::run($this->system, $ended($thread, RunType::Comment, RunStatus::Succeeded)))->toBe('answered')
+    expect(HandleRunResult::run($this->system, $ended($thread, 'review', RunStatus::Failed, ['work_item_id' => null])))->toBe('nothing')
+        ->and(HandleRunResult::run($this->system, $ended($thread, 'comment', RunStatus::Succeeded)))->toBe('answered')
         ->and(Comment::query()->latest('id')->first()->body_text)->toBe(__('agents.comment.no_answer'))
-        ->and(HandleRunResult::run($this->system, $ended($thread, RunType::Task, RunStatus::Running)))->toBe('nothing')
-        ->and(HandleRunResult::run($this->system, $ended($thread, RunType::Task, RunStatus::Succeeded, ['thread_id' => null])))->toBe('nothing');
+        ->and(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Running)))->toBe('nothing')
+        ->and(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded, ['thread_id' => null])))->toBe('nothing');
 });
 
 it('waits two minutes for the PR of a task, then says there is none', function () use ($strand, $ended) {
     $thread = $strand(['repository_github_id' => 700_000_001]);
-    expect(HandleRunResult::run($this->system, $ended($thread, RunType::Task, RunStatus::Succeeded)))->toBe('awaiting_pr');
+    expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::Succeeded)))->toBe('awaiting_pr');
 
     expect(SweepAgentThreads::run($this->system))->toBe(0);
     $this->travel(3)->minutes();
@@ -199,7 +199,7 @@ it('leaves a strand that ended, pauses or already has a correction of the commit
 it('pauses a strand at the brake of conflicts and runs one conflict of a commit', function () use ($strand) {
     AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'max_conflicts' => 1]);
     $thread = $strand();
-    $review = AgentRun::factory()->type(RunType::Review)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $thread->work_item_id, 'thread_id' => $thread->id]);
+    $review = AgentRun::factory()->step('review')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $thread->work_item_id, 'thread_id' => $thread->id]);
 
     $conflict = StartConflict::run($this->system, $thread, 'sha1');
     expect($conflict)->not->toBeNull()->and($review->fresh()->status)->toBe(RunStatus::Canceled)
@@ -349,7 +349,7 @@ it('reads only the comments of people since the last run as findings', function 
     $mara = User::factory()->admin()->create(['name' => 'Mara']);
     AddComment::run(actor($mara), $item, ['body' => 'Before.']);
     $this->travel(1)->minutes();
-    $ended($thread, RunType::Task, RunStatus::Failed);
+    $ended($thread, 'task', RunStatus::Failed);
     $this->travel(1)->minutes();
     AddComment::run(actor($mara), $item, ['body' => 'After.']);
     AddComment::run(actor($this->kira), $item, ['body' => 'A bot.']);
@@ -471,7 +471,7 @@ it('merges at the commit decided on and handles what GitHub answers', function (
 
     $github->pulls[12] = ['head' => ['sha' => $sha], 'mergeable' => false, 'mergeable_state' => 'dirty'];
     $thread = $make();
-    expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('conflict')->and(AgentRun::query()->where('thread_id', $thread->id)->sole()->type)->toBe(RunType::Conflict);
+    expect(MergeThread::run($this->system, $thread->id, $sha))->toBe('conflict')->and(AgentRun::query()->where('thread_id', $thread->id)->sole()->step())->toBe('conflict');
 
     $github->pulls[12] = ['head' => ['sha' => $sha]];
     $github->refuse = ['/repos/*/*/pulls/12/merge' => 409];
@@ -522,7 +522,7 @@ it('posts nothing and marks nothing ready for what is gone, and only a draft', f
     (new MarkPullRequestReady($thread->id))->handle();
     expect($github->ready)->toBe(['PR_fake12']);
 
-    $run = AgentRun::factory()->type(RunType::Review)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'pr_number' => 12, 'head_sha' => str_repeat('a', 40),
+    $run = AgentRun::factory()->step('review')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'pr_number' => 12, 'head_sha' => str_repeat('a', 40),
         'status' => RunStatus::Succeeded, 'result' => ['verdict' => 'changes', 'text' => 'Important: x'], 'context' => ['person' => false]]);
     (new PostReviewVerdictJob($run->id))->handle();
     expect($github->comments[0]['body'])->toContain('Important: x');
@@ -597,19 +597,19 @@ it('sets a strand with a PR back to a correction when a person puts its item bac
 
     UpdateWorkItem::run(actor($mara), $item, ['state_id' => $this->states['Backlog']]);
 
-    expect(AgentRun::query()->sole()->only(['type', 'thread_id']))->toBe(['type' => RunType::Correction, 'thread_id' => $thread->id]);
+    expect(AgentRun::query()->sole()->only(['type', 'thread_id']))->toBe(['type' => RunType::Work, 'thread_id' => $thread->id])->and(AgentRun::query()->sole()->step())->toBe('correction');
 });
 
 it('queues a run with the model of the label of its item and names the label', function () {
     $label = Label::factory()->create(['agent_model' => 'claude:haiku']);
     $item = WorkItem::factory()->for($this->project)->create();
     $item->labels()->attach($label->id);
-    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'models' => ['task' => 'claude:opus']]);
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'models' => ['work' => 'claude:opus']]);
 
-    $run = EnqueueRun::run($this->system, $this->kira, $this->project, $item, 'task', null, ['repository_github_id' => 1, 'pr_number' => 2]);
+    $run = EnqueueRun::run($this->system, $this->kira, $this->project, $item, 'work', null, ['repository_github_id' => 1, 'pr_number' => 2]);
     expect($run->only(['model', 'model_source', 'model_label_id', 'repository_github_id', 'pr_number']))
         ->toBe(['model' => 'haiku', 'model_source' => 'label', 'model_label_id' => $label->id, 'repository_github_id' => 1, 'pr_number' => 2])
-        ->and(EnqueueRun::run($this->system, $this->kira, $this->project, null, 'task', null)->only(['model', 'model_source']))->toBe(['model' => 'opus', 'model_source' => 'project']);
+        ->and(EnqueueRun::run($this->system, $this->kira, $this->project, null, 'work', null)->only(['model', 'model_source']))->toBe(['model' => 'opus', 'model_source' => 'project']);
 });
 
 it('builds the job of every kind with the layers of the organization, the type and the project', function () use ($strand) {
@@ -617,16 +617,16 @@ it('builds the job of every kind with the layers of the organization, the type a
     $item->type->update(['agent_guidance' => 'Start with a failing test.']);
     AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'instructions' => 'Run pest in DDEV.']);
     $thread = $strand(['repository_github_id' => 700_000_001, 'branch' => 'agent/x', 'base_branch' => 'main', 'pr_number' => 3], $item);
-    $make = fn (RunType $type, array $context, array $more = []) => RunPrompts::for(AgentRun::factory()->type($type)->create([
+    $make = fn (string $type, array $context, array $more = []) => RunPrompts::for(AgentRun::factory()->step($type)->create([
         'bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'context' => $context, ...$more,
     ]));
 
-    $correction = $make(RunType::Correction, ['source' => 'review', 'findings' => 'Important: no test']);
+    $correction = $make('correction', ['source' => 'review', 'findings' => 'Important: no test']);
     expect($correction['system_prompt'])->toContain('# How to work on items of this type')->toContain('Start with a failing test.')->toContain('# The project')->toContain('Run pest in DDEV.')
         ->and($correction['prompt'])->toContain("```text\nFooter phone\n```")->toContain('The pull request is #3.')->toContain('from review')->toContain('Important: no test')
-        ->and($make(RunType::Conflict, [])['prompt'])->toContain('base branch `main`')
-        ->and($make(RunType::Comment, ['author' => 'Mara', 'question' => 'Why?'])['prompt'])->toContain('Mara asked you')
-        ->and($make(RunType::Review, ['repository' => 'feldwerk/website', 'base_branch' => 'main'], ['pr_number' => 3, 'head_sha' => 'abc', 'work_item_id' => null])['prompt'])->toContain('It names no item of the project.')
+        ->and($make('conflict', [])['prompt'])->toContain('base branch `main`')
+        ->and($make('comment', ['author' => 'Mara', 'question' => 'Why?'])['prompt'])->toContain('Mara asked you')
+        ->and($make('review', ['repository' => 'feldwerk/website', 'base_branch' => 'main'], ['pr_number' => 3, 'head_sha' => 'abc', 'work_item_id' => null])['prompt'])->toContain('It names no item of the project.')
         // a review has no shell and no token: it reads the files the runner put down (A493), never `gh`
         ->toContain('`pull-request.diff`')->toContain('`pull-request-log.txt`')->not->toContain('gh pr')
         ->and($correction['prompt'])->toEndWith(RunPrompts::DATA);
@@ -637,18 +637,18 @@ it('makes a correction of the findings of a review at the head of the strand and
     $thread = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha]);
     Queue::fake([PostReviewVerdictJob::class]);
 
-    $review = $ended($thread, RunType::Review, RunStatus::Succeeded, ['head_sha' => $sha, 'repository_github_id' => 700_000_001, 'pr_number' => 12,
+    $review = $ended($thread, 'review', RunStatus::Succeeded, ['head_sha' => $sha, 'repository_github_id' => 700_000_001, 'pr_number' => 12,
         'result' => ['verdict' => 'changes', 'text' => 'Important: no test.']]);
 
     expect(HandleRunResult::run($this->system, $review))->toBe('changes')
-        ->and(AgentRun::query()->where('type', 'correction')->sole()->context)->toMatchArray(['source' => 'review', 'findings' => 'Important: no test.'])
+        ->and(AgentRun::query()->wokeBy('pull_request', ...StartCorrection::SOURCES)->sole()->context)->toMatchArray(['source' => 'review', 'findings' => 'Important: no test.'])
         ->and($thread->fresh()->only(['review_sha', 'review_verdict']))->toBe(['review_sha' => null, 'review_verdict' => null]);
     Queue::assertPushed(PostReviewVerdictJob::class);
 });
 
 it('cancels what of a strand still runs when it completes', function () use ($strand) {
     $thread = $strand();
-    $run = AgentRun::factory()->type(RunType::Task)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $thread->work_item_id, 'thread_id' => $thread->id]);
+    $run = AgentRun::factory()->step('task')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $thread->work_item_id, 'thread_id' => $thread->id]);
 
     CompleteThread::run($this->system, $thread, 'merged');
 

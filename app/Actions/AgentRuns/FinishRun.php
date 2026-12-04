@@ -92,7 +92,8 @@ final class FinishRun
 
             $result = array_filter([
                 'verdict' => $run->type === RunType::Review ? ($valid['verdict'] ?? null) : null,
-                'outcome' => in_array($run->type, [RunType::Task, RunType::Correction], true) ? ($valid['outcome'] ?? null) : null,
+                // the first line `Outcome:` of work that changes code; a conflict has none (spec Agenten 11: never a 422)
+                'outcome' => $run->codes() && ! $run->wokeBy('pull_request', 'conflict') ? ($valid['outcome'] ?? null) : null,
                 'text' => isset($valid['text']) ? Secrets::blank($valid['text']) : null,
                 'commit' => $valid['commit'] ?? null,
                 'summary' => isset($valid['summary']) ? Secrets::blank($valid['summary']) : null,

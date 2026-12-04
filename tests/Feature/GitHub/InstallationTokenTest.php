@@ -5,7 +5,6 @@ use App\Access\RoleAssignments;
 use App\Actions\AgentRuns\ClaimRun;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Events\EventType;
 use App\Models\AgentRun;
 use App\Models\GitHubInstallation;
@@ -46,7 +45,7 @@ it('takes the token of a repo from the app whose installation reaches it', funct
     app(RoleAssignments::class)->setProjectRole($this->agent, $labs, ProjectRole::Member);
     FakeGitHub::link($labs, 'feldwerk-labs/app');
 
-    AgentWorld::run($this->agent, $labs, RunType::Task);
+    AgentWorld::run($this->agent, $labs, 'task');
     $run = $claim($token)->assertOk()->json('run');
 
     expect($run['git'])->toMatchArray(['repo_url' => 'https://github.com/feldwerk-labs/app.git', 'token' => $this->github->tokens[0]])
@@ -60,7 +59,7 @@ it('scopes the installation token to the one repo and the permissions of the run
         $logged[] = $message->message.json_encode($message->context);
     });
 
-    AgentWorld::run($this->agent, $this->project, RunType::Task);
+    AgentWorld::run($this->agent, $this->project, 'task');
     $task = $claim($token)->assertOk()->json('run');
     expect($task['git'])->toMatchArray(['repo_url' => 'https://github.com/feldwerk/website.git', 'token' => $this->github->tokens[0]])
         ->and($task['git']['expires_at'])->toEndWith('Z');
@@ -69,7 +68,7 @@ it('scopes the installation token to the one repo and the permissions of the run
         && $request['permissions'] === ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read']
         && str_starts_with($request->header('Authorization')[0], 'Bearer ey'));
 
-    AgentWorld::run($this->agent, $this->project, RunType::Review);
+    AgentWorld::run($this->agent, $this->project, 'review');
     $review = $claim($token)->assertOk()->json('run');
     expect($review['type'])->toBe('review')->and($review['git']['token'])->toBe($this->github->tokens[1]);
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens')
@@ -88,13 +87,13 @@ it('asks workflows: write for code runs only when the installation has it (WEBU-
     [, $token] = AgentWorld::runner();
     GitHubInstallation::query()->where('installation_id', 55_000_001)->update(['permissions' => json_encode(['contents' => 'write', 'workflows' => 'write'])]);
 
-    AgentWorld::run($this->agent, $this->project, RunType::Task);
-    $claim($token)->assertOk()->assertJsonPath('run.type', 'task');
+    AgentWorld::run($this->agent, $this->project, 'task');
+    $claim($token)->assertOk()->assertJsonPath('run.type', 'work');
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens')
         && $request['permissions'] === ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read', 'workflows' => 'write']);
 
     // a review still only reads
-    AgentWorld::run($this->agent, $this->project, RunType::Review);
+    AgentWorld::run($this->agent, $this->project, 'review');
     $claim($token)->assertOk()->assertJsonPath('run.type', 'review');
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens')
         && $request['permissions'] === ['contents' => 'read', 'pull_requests' => 'read', 'metadata' => 'read']);
@@ -196,7 +195,7 @@ it('hands out no run that was canceled while GitHub answered', function () use (
 
 it('fails a run at once whose repo the app no longer reaches, on the second attempt', function () use ($claim) {
     [, $token] = AgentWorld::runner();
-    $run = AgentWorld::run($this->agent, $this->project, RunType::Task, ['attempt' => 2]);
+    $run = AgentWorld::run($this->agent, $this->project, 'task', ['attempt' => 2]);
     GitHubRepository::query()->update(['removed_at' => now()]);
 
     expect($claim($token)->assertOk()->json('run'))->toBeNull()

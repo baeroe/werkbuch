@@ -4,7 +4,6 @@ use App\Access\ProjectRole;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Comments\AddComment;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Events\EventType;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -35,12 +34,12 @@ beforeEach(function () {
 });
 
 /** A run of Kira at the item that ended. */
-$ended = fn (RunType $type, RunStatus $status, array $attributes = []) => AgentWorld::run(test()->kira, test()->item, $type, [
+$ended = fn (string $type, RunStatus $status, array $attributes = []) => AgentWorld::run(test()->kira, test()->item, $type, [
     'status' => $status, 'finished_at' => now(), ...$attributes,
 ]);
 
 it('names the run whose answer a comment of the bot is', function () use ($ended) {
-    $run = $ended(RunType::Comment, RunStatus::Succeeded, ['result' => ['text' => 'The form is in `Contact.vue`.']]);
+    $run = $ended('comment', RunStatus::Succeeded, ['result' => ['text' => 'The form is in `Contact.vue`.']]);
 
     expect(HandleRunResult::run($this->system, $run))->toBe('answered');
 
@@ -50,18 +49,18 @@ it('names the run whose answer a comment of the bot is', function () use ($ended
 });
 
 it('names the run that failed, and the run whose summary ends an item without a repo', function () use ($ended) {
-    $failed = $ended(RunType::Task, RunStatus::TimedOut);
+    $failed = $ended('task', RunStatus::TimedOut);
     expect(HandleRunResult::run($this->system, $failed))->toBe('failed')
         ->and(Comment::query()->latest('id')->firstOrFail()->run_id)->toBe($failed->id);
 
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $this->item->id]);
-    $done = $ended(RunType::Task, RunStatus::Succeeded, ['thread_id' => $thread->id, 'result' => ['summary' => 'Wrote the letter.']]);
+    $done = $ended('task', RunStatus::Succeeded, ['thread_id' => $thread->id, 'result' => ['summary' => 'Wrote the letter.']]);
     expect(HandleRunResult::run($this->system, $done))->toBe('done')
         ->and(Comment::query()->latest('id')->firstOrFail()->only(['body_text', 'run_id']))->toBe(['body_text' => 'Wrote the letter.', 'run_id' => $done->id]);
 });
 
 it('answers the run of a comment over REST, null for a person and once the run is gone', function () use ($ended) {
-    $run = $ended(RunType::Comment, RunStatus::Succeeded, ['result' => ['text' => 'Done.']]);
+    $run = $ended('comment', RunStatus::Succeeded, ['result' => ['text' => 'Done.']]);
     HandleRunResult::run($this->system, $run);
     $person = AddComment::run(actor($this->mara), $this->item, ['body' => 'Thanks.']);
 

@@ -22,7 +22,7 @@ final class RunTokens
             "run {$run->id}",
             // a light run only reads (spec 11.2)
             $run->light ? ['read', 'mcp'] : ['read', 'write', 'mcp'],
-            now()->addMinutes($run->type->timeoutMinutes() + Protocol::TOKEN_GRACE_MINUTES),
+            now()->addMinutes($run->type->timeoutMinutes($run->light) + Protocol::TOKEN_GRACE_MINUTES),
         );
         $token->accessToken->forceFill(['agent_run_id' => $run->id])->save();
 

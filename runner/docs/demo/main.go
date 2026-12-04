@@ -72,7 +72,7 @@ func newDemo(now time.Time) *demo {
 	home, _ := os.UserHomeDir() // the sandbox of screenshots.sh: the TUI shows it as ~
 	start := now.Add(-6*time.Minute - 12*time.Second)
 	at := func(s int) time.Time { return start.Add(time.Duration(s) * time.Second) }
-	r51 := run("01kfdemo51", protocol.Task, "sonnet", "WEB-51", "Cookie-Banner auf Consent v2 umstellen")
+	r51 := run("01kfdemo51", protocol.Work, "sonnet", "WEB-51", "Cookie-Banner auf Consent v2 umstellen")
 	r51.Thread = &protocol.Thread{Branch: str("agent/WEB-51-cookie-banner-consent-v2"), SessionID: str("4f2c9e1a5b")}
 	d.running = executor.Fake(r51, start, "running", "", home+"/.local/share/werkbuch-runner/worktrees/WEB-51", time.Time{},
 		protocol.Event{Kind: protocol.KindSystem, Text: "worktree ~/…/worktrees/WEB-51 on agent/WEB-51-cookie-banner-consent-v2, setup: ddev start", At: at(4)},
@@ -104,9 +104,9 @@ func newDemo(now time.Time) *demo {
 	}
 	d.recent = []*executor.Execution{
 		ended("01kfdemo44", protocol.Review, "opus", "WEB-44", "Footer-Links auf die neue Seitenstruktur", protocol.Succeeded, 31*time.Minute, 20*time.Minute, "changes requested (2 findings)"),
-		ended("01kfdemo42", protocol.Comment, "haiku", "WEB-42", "Hero-Bild in WebP", protocol.Succeeded, 38*time.Minute, 36*time.Minute, "answer posted"),
-		ended("01kfdemo53", protocol.Task, "haiku", "WEB-53", "Sitemap für die Leistungsseiten", protocol.TimedOut, 119*time.Minute, 59*time.Minute, "60 min limit, nothing pushed"),
-		ended("01kfdemo49c", protocol.Correction, "sonnet", "WEB-49", "Kontaktformular mit Spam-Schutz", protocol.Succeeded, 130*time.Minute, 121*time.Minute, "pushed 2 commits"),
+		ended("01kfdemo42", protocol.Work, "haiku", "WEB-42", "Hero-Bild in WebP", protocol.Succeeded, 38*time.Minute, 36*time.Minute, "answer posted"),
+		ended("01kfdemo53", protocol.Work, "haiku", "WEB-53", "Sitemap für die Leistungsseiten", protocol.TimedOut, 119*time.Minute, 59*time.Minute, "60 min limit, nothing pushed"),
+		ended("01kfdemo49c", protocol.Work, "sonnet", "WEB-49", "Kontaktformular mit Spam-Schutz", protocol.Succeeded, 130*time.Minute, 121*time.Minute, "pushed 2 commits"),
 		ended("01kfdemo49r", protocol.Review, "opus", "WEB-49", "Kontaktformular mit Spam-Schutz", protocol.Canceled, 140*time.Minute, 138*time.Minute, "canceled from werkbuch"),
 	}
 	for i := range load.History {
