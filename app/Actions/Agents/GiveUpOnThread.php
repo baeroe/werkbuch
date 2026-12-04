@@ -2,9 +2,7 @@
 
 namespace App\Actions\Agents;
 
-use App\Domain\Workflow\AgentStep;
 use App\Models\AgentThread;
-use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -15,8 +13,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * A job of a strand gave up on GitHub (A601): the merge of a head (`merge`) or making the draft PR of an epic ready
  * (`ready`). What it noted goes (`merge_sha` of that head, `ready_requested_at`: a new head, or ReadyEpic, decides
- * again), the agent says so in a comment at the item and the item goes to „Korrektur“. Nothing at a strand that ended
- * or decided otherwise meanwhile. Locks the item, the runs of the strand, then the strand.
+ * again), and the strand holds for a person as after a failed run (spec Agenten 7.3): a comment, „Pending“, the
+ * responsible person. Nothing at a strand that ended or decided otherwise meanwhile. Locks the item, the runs of the strand, then the strand.
  */
 final class GiveUpOnThread
 {
@@ -31,7 +29,7 @@ final class GiveUpOnThread
             return 'stale';
         }
 
-        return DB::transaction(function () use ($thread, $what, $sha): string {
+        return DB::transaction(function () use ($actor, $thread, $what, $sha): string {
             $item = WorkItem::query()->findOrFail($thread->work_item_id);
             ItemLock::take($item);
             [, $locked] = AgentFlow::lockStrand($thread);
@@ -42,9 +40,7 @@ final class GiveUpOnThread
             }
 
             $locked->forceFill($what === 'merge' ? ['merge_sha' => null] : ['ready_requested_at' => null])->save();
-            $bot = User::query()->findOrFail($locked->bot_id);
-            AgentFlow::comment($bot, $item, __('agents.comment.gave_up.'.$what, ['pr' => '#'.$locked->pr_number], AgentFlow::locale()));
-            AgentFlow::move($bot, $item, AgentStep::Correction);
+            PauseThread::run($actor, $locked, 'person', __('agents.comment.gave_up.'.$what, ['pr' => '#'.$locked->pr_number], AgentFlow::locale()));
 
             return 'gave_up';
         }, 3);

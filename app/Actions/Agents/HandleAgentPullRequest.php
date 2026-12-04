@@ -27,7 +27,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * commit before (an approve frees only its own commit) and has GitHub asked whether the PR still merges. An open PR that
  * is no draft puts the item to „In Review“ (an epic only once werkbuch made its PR ready). Merged (by werkbuch or a
  * person) the strand is merged (a merge werkbuch asked for is settled as its own, A600); a draft that became ready has
- * the CI of its head looked at (GitHub runs none for that); closed without a merge it ends and the item goes to „Korrektur“. Deliveries out of order
+ * the CI of its head looked at (GitHub runs none for that); closed without a merge it ends and the item goes to „Pending“. Deliveries out of order
  * change nothing a later one decided: a strand that ended stays, and a delivery older than the newest the links know
  * (`pr_updated_at`) sets neither head nor draft back.
  */

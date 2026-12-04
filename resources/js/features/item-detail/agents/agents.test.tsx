@@ -381,13 +381,13 @@ describe('the ways back', () => {
   });
 
   it('gives an item that somebody else has back to the bot', async () => {
-    item = { ...item, assignee_id: 'u_mara' };
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'reassigned', pr_number: 214 }) });
+    item = { ...item, assignee_id: 'u_ida' };
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person', pr_number: 214 }) });
     runs = [makeRun({ status: 'failed' })];
     renderItem();
 
     const banner = await screen.findByText('Kira arbeitet nicht mehr daran');
-    expect(within(notice()!).getByText(/Das Item wurde Mara Lindqvist zugewiesen; der Strang ist pausiert #214\./)).toBeTruthy();
+    expect(within(notice()!).getByText(/Das Item wurde Ida Brenner zugewiesen; der Strang ist pausiert #214\./)).toBeTruthy();
     expect(banner).toBeTruthy();
     const card = await runCard('Auftrag „Arbeit“ von Kira');
     expect(within(card).getByText(/WEB-51 ist nicht mehr bei Kira/)).toBeTruthy();
@@ -396,29 +396,33 @@ describe('the ways back', () => {
     expect(sent('PATCH', '/api/v1/work-items/wi_web_51').map((call) => call.body)).toEqual([{ assignee_id: 'u_kira' }]);
   });
 
-  it('names the brake, a run that changed nothing, and gives the item back from the notice', async () => {
+  it('names the brake, a strand werkbuch stopped for a person, one a person stopped, and gives the item back from the notice', async () => {
     item = { ...item, assignee_id: 'u_mara' };
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'brake', corrections: 3, pr_number: 208 }) });
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person', corrections: 3, pr_number: 208 }) });
     renderItem();
     expect(await screen.findByText('Bremse gezogen: Kira hat nach 3 Korrekturen aufgehört')).toBeTruthy();
     expect(within(notice()!).getByText(/Das Item ging an Mara Lindqvist/)).toBeTruthy();
 
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'brake', conflicts: 1, corrections: 0 }), brakes: { max_corrections: 3, max_conflicts: 1 } });
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person', conflicts: 1, corrections: 0 }), brakes: { max_corrections: 3, max_conflicts: 1 } });
     await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
     expect(await screen.findByText('Bremse gezogen: Kira hat nach 1 Konflikt mit der Basis aufgehört')).toBeTruthy();
 
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'brake' }) });
-    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
-    expect(await screen.findByText('Kira arbeitet nicht mehr daran')).toBeTruthy();
-
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'no_change' }) });
-    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
-    expect(await screen.findByText('Kira hat aufgehört: der letzte Auftrag hat nichts geändert')).toBeTruthy();
+    // a failure or a session without an end: werkbuch gave the item to the responsible person (Agenten 7.3)
     agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person' }) });
     await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
     expect(await screen.findByText('Kira kommt nicht weiter und braucht eine Person')).toBeTruthy();
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Wieder Kira zuweisen' }));
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-51 ist wieder bei Kira'));
+  });
+
+  it('says that a person stopped the agent and the item stays with it, and starts the run again (Agenten 7.3)', async () => {
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person' }) });
+    runs = [makeRun({ status: 'canceled', canceled_by: 'u_mara' })];
+    renderItem();
+    expect(await screen.findByText('Kira wurde angehalten und wartet auf eine Person')).toBeTruthy();
+    expect(within(notice()!).queryByRole('button', { name: 'Wieder Kira zuweisen' })).toBeNull();
+    await userEvent.click(within(notice()!).getByRole('button', { name: 'Erneut starten' }));
+    await waitFor(() => expect(sent('POST', '/api/v1/runs/run_1/retry')).toHaveLength(1));
   });
 
   it('names the child an epic on its own branch works on now (WEBU-71)', async () => {
@@ -898,6 +902,12 @@ describe('the rules of the runs', () => {
     expect(canRetry(failed, [failed], atBot, { status: 'open' })).toBe(true);
     expect(canRetry(failed, [failed], atBot, null)).toBe(true);
     expect(canRetry(failed, [failed], atBot, { status: 'paused' })).toBe(false);
+    // a strand held for a person: the item at the bot or with its responsible person starts again, with someone else not
+    expect(canRetry(failed, [failed], atBot, { status: 'paused', pause_reason: 'needs_person' })).toBe(true);
+    expect(canRetry(failed, [failed], { assignee_id: 'u_mara' }, { status: 'paused', pause_reason: 'needs_person' }, 'u_mara')).toBe(true);
+    expect(canRetry(failed, [failed], { assignee_id: 'u_ida' }, { status: 'paused', pause_reason: 'needs_person' }, 'u_mara')).toBe(false);
+    expect(canRetry(failed, [failed], { assignee_id: 'u_mara' }, { status: 'paused', pause_reason: 'needs_person' })).toBe(false);
+    expect(canRetry(failed, [failed], atBot, { status: 'paused', pause_reason: 'github' })).toBe(false);
     expect(canRetry(failed, [failed, makeRun({ id: 'run_2', status: 'queued' })], atBot, null)).toBe(false);
     expect(canRetry(makeRun({ status: 'succeeded' }), [makeRun({ status: 'succeeded' })], atBot, null)).toBe(false);
     expect(needsGiveBack(failed, [failed], { assignee_id: 'u_mara' }, null)).toBe(true);

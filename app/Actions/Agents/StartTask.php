@@ -89,7 +89,7 @@ final class StartTask
             }
 
             if ($thread !== null) {
-                PauseThread::run($actor, $thread, 'reassigned');
+                PauseThread::run($actor, $thread, 'left');
             }
 
             if ($onEpicBranch) {

@@ -37,7 +37,7 @@ it('keeps the runner waiting at the run while the flow holds a strand, and lets 
     ]);
 
     // the flow pauses the strand and holds its locks ...
-    RaceConnections::hold(fn () => PauseThread::run($bot(), $thread, 'reassigned'));
+    RaceConnections::hold(fn () => PauseThread::run($bot(), $thread, 'left'));
 
     // ... the runner waits at the run, not at the strand
     RaceConnections::expectLockWait(RaceConnections::second($runner), 'agent_runs');

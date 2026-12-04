@@ -303,7 +303,7 @@ it('merges nothing while the guard holds the project and keeps a strand assigned
     expect(MergeThread::run($this->system, $thread->id, $a))->toBe('guarded')->and($thread->fresh()->merge_sha)->toBeNull();
 
     // a strand at its brake assigned again stays paused for the guard; its correction waits and runs after the confirmation
-    $thread->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => 'brake', 'corrections' => 3])->save();
+    $thread->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person', 'corrections' => 3])->save();
     $assign($this, $item->fresh(), $this->mara);
     $assign($this, $item->fresh(), $this->kira);
     expect($thread->fresh()->only(['status', 'pause_reason', 'corrections']))->toBe(['status' => 'paused', 'pause_reason' => 'guard', 'corrections' => 1])
@@ -365,10 +365,13 @@ it('gives up on a merge or a ready PR its job could not finish, and lets the nex
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
         'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'merge_sha' => $sha, 'ready_requested_at' => now()]);
 
+    // GitHub refused the merge for good: the strand holds for the responsible person as after a failed run (spec Agenten 7.3)
     (new MergeAgentPullRequest($thread->id, $sha))->failed();
-    expect($thread->fresh()->merge_sha)->toBeNull()->and($item->fresh()->state_id)->toBe($this->states['Todo'])
+    expect($thread->fresh()->only(['merge_sha', 'status', 'pause_reason']))->toBe(['merge_sha' => null, 'status' => 'paused', 'pause_reason' => 'needs_person'])
+        ->and($item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(Comment::query()->where('work_item_id', $item->id)->sole()->body_text)->toContain('#12');
 
+    $thread->fresh()->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save(); // a person gave it back
     (new MarkPullRequestReady($thread->id))->failed();
     expect($thread->fresh()->ready_requested_at)->toBeNull()->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe(2)
         ->and(GiveUpOnThread::run($this->system, $thread->id, 'ready'))->toBe('stale')
@@ -411,13 +414,13 @@ it('pauses the strand of an item a person cancels and leaves the item canceled w
     $finish($this, $task, ['commit' => $a]);
 
     UpdateWorkItem::run(actor($this->mara), $item->fresh(), ['state_id' => $this->states['Cancelled']]);
-    expect(AgentThread::query()->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'canceled']);
+    expect(AgentThread::query()->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person']);
 
     $pr($this, 'closed', $a, ['state' => 'closed', 'merged' => true, 'merged_at' => '2026-11-24T10:00:00Z']);
     expect(AgentThread::query()->sole()->status)->toBe(AgentThread::MERGED)->and($item->fresh()->state_id)->toBe($this->states['Cancelled']);
 });
 
-it('sets an item back to „Korrektur“ when the review of an agent PR fails, and moves nothing a person took meanwhile', function () use ($claim, $finish, $assign, $pr, $ci) {
+it('holds the strand for a person when the review of an agent PR fails, and a run that ends after it moves nothing', function () use ($claim, $finish, $assign, $pr, $ci) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);
@@ -427,13 +430,14 @@ it('sets an item back to „Korrektur“ when the review of an agent PR fails, a
     $ci($this, $a, 'success');
     $review = $claim($this);
     $this->postJson("/api/runner/runs/{$review['id']}/result", ['attempt' => 1, 'status' => 'failed', 'error' => 'claude: overloaded'], AgentWorld::headers($this->token))->assertOk();
-    expect($item->fresh()->state_id)->toBe($this->states['Todo']);
+    expect($item->fresh()->state_id)->toBe($this->states['Pending'])
+        ->and(AgentThread::query()->sole()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person']);
 
-    // a correction that ends after Mara took the item moves it nowhere
+    // a correction that ends after that moves it nowhere: the strand holds
     $correction = AgentRun::factory()->step('correction')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
         'thread_id' => AgentThread::query()->sole()->id, 'status' => RunStatus::Succeeded, 'finished_at' => now()]);
     $item->fresh()->forceFill(['assignee_id' => $this->mara->id])->save();
-    expect(HandleRunResult::run($this->system, $correction))->toBe('taken')->and($item->fresh()->state_id)->toBe($this->states['Todo']);
+    expect(HandleRunResult::run($this->system, $correction))->toBe('nothing')->and($item->fresh()->state_id)->toBe($this->states['Pending']);
 });
 
 it('starts the next child only once and answers only who may edit items', function () {
@@ -615,13 +619,13 @@ it('leaves a strand that a person paused meanwhile to her when a run of it ends 
     $sha = str_repeat('a', 40);
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED,
-        'pause_reason' => 'reassigned', 'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x',
+        'pause_reason' => 'needs_person', 'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x',
         'pending_findings' => ['source' => 'ci', 'head' => $sha, 'text' => 'red']]);
     $run = AgentRun::factory()->step('correction')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
         'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'context' => ['start_head' => $sha], 'result' => []]);
 
     expect(HandleRunResult::run($this->system, $run))->toBe('nothing')
-        ->and($thread->fresh()->only(['status', 'pause_reason', 'pending_findings']))->toBe(['status' => 'paused', 'pause_reason' => 'reassigned', 'pending_findings' => null])
+        ->and($thread->fresh()->only(['status', 'pause_reason', 'pending_findings']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person', 'pending_findings' => null])
         ->and(AgentRun::query()->count())->toBe(1);
 });
 
@@ -822,10 +826,10 @@ it('marks an epic ready again when the correction after giving up on it has noth
     $finish($this, $task, ['commit' => $a]);
     expect($this->github->ready)->toBe(['PR_fake12']);
 
-    // GitHub refused: werkbuch gave up, the epic went to „Korrektur“
+    // GitHub refused: werkbuch gave up, the strand holds for a person
     $this->github->ready = [];
     expect(GiveUpOnThread::run($this->system, AgentThread::query()->sole()->id, 'ready'))->toBe('gave_up')
-        ->and($epic->fresh()->state_id)->toBe($this->states['Todo']);
+        ->and(AgentThread::query()->sole()->pause_reason)->toBe('needs_person');
 
     // the epic given back to the bot: the correction pushes nothing, werkbuch marks the PR ready instead of pausing
     $assign($this, $epic->fresh(), $this->mara);

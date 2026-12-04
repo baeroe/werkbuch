@@ -129,7 +129,7 @@ async function removeA11yRunners(page: Page): Promise<void> {
 /**
  * Three items of a project of the state with what agents do at them (WEBU-28), written into the database: one with a
  * running run (its log open), a review with findings and a pull request with red CI; one the brake took from the agent
- * (a failed run, given back from its line) with a merged pull request; one assigned to a bot that is no agent here, with
+ * (a failed run, started again from its line) with a merged pull request; one assigned to a bot that is no agent here, with
  * a run that waits for its offline runner; one whose run waits for its retry after a transient error (WEBU-96). The runner
  * is `E2E … a11y agents`; `removeA11yRunners` takes everything away.
  */
@@ -141,12 +141,11 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
   const ci = await createItem(page, { project_id: project.id, title: 'E2E a11y CI' });
   const retry = await createItem(page, { project_id: project.id, title: 'E2E a11y retry' });
   const runner = createE2eRunnerRow('a11y agents');
-  const ids = JSON.stringify({ running: running.id, braked: braked.id, refused: refused.id, ci: ci.id, retry: retry.id, runner: runner.id, email: PEOPLE.e2e.email });
+  const ids = JSON.stringify({ running: running.id, braked: braked.id, refused: refused.id, ci: ci.id, retry: retry.id, runner: runner.id });
   artisanEval(
     [
       `$p = json_decode('${ids}', true);`,
       "$kira = App\\Models\\User::query()->where('handle', 'kira')->firstOrFail();",
-      "$erik = App\\Models\\User::query()->where('email', $p['email'])->value('id');",
       "$item = fn ($id) => App\\Models\\WorkItem::query()->findOrFail($id);",
       "$thread = fn ($item, $more = []) => App\\Models\\AgentThread::query()->create(['bot_id' => $kira->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'runner_id' => $p['runner'], 'branch' => 'agent/a11y', 'base_branch' => 'main', 'status' => 'open', 'corrections' => 0, 'conflicts' => 0, ...$more]);",
       "$run = fn ($item, $thread, $more) => App\\Models\\AgentRun::query()->create(['type' => 'work', 'causes' => [['kind' => 'assigned']], 'status' => 'succeeded', 'bot_id' => $kira->id, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'bot', 'runner_id' => $p['runner'], 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'thread_id' => $thread?->id, 'context' => [], 'attempt' => 1, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(5), ...$more]);",
@@ -158,8 +157,8 @@ async function a11yAgentItems(page: Page): Promise<{ running: string; braked: st
       "foreach (['Worktree ready', 'Read resources/js/banner.ts', '12 passed'] as $n => $text) App\\Models\\AgentRunEvent::query()->create(['run_id' => $live->id, 'attempt' => 1, 'kind' => ['system', 'tool', 'result'][$n], 'text' => $text, 'bytes' => strlen($text), 'at' => now()->subMinutes(3 - $n)]);",
       "$red = $link($a, ['review' => 'changes']);",
       "DB::table('work_item_link_checks')->insert(['id' => strtolower((string) Str::ulid()), 'work_item_link_id' => $red->id, 'kind' => 'check', 'check_run_id' => 1, 'name' => 'tests', 'app' => 'github-actions', 'status' => 'completed', 'conclusion' => 'failure', 'url' => null, 'head_sha' => str_repeat('a', 40), 'created_at' => now(), 'updated_at' => now()]);",
-      // the brake: with Erik now, a failed run, a merged PR
-      "$b = $item($p['braked']); App\\Models\\WorkItem::query()->whereKey($b->id)->update(['assignee_id' => $erik]); $tb = $thread($b, ['status' => 'paused', 'pause_reason' => 'brake', 'corrections' => 3, 'pr_number' => 8]);",
+      // the brake: with the responsible person of Kira now, a failed run, a merged PR
+      "$b = $item($p['braked']); App\\Models\\WorkItem::query()->whereKey($b->id)->update(['assignee_id' => $kira->owner_id]); $tb = $thread($b, ['status' => 'paused', 'pause_reason' => 'needs_person', 'corrections' => 3, 'pr_number' => 8]);",
       "$run($b, $tb, ['status' => 'failed', 'error' => 'The setup command failed.']);",
       "$link($b, ['number' => 8, 'state' => 'merged', 'review' => 'approve', 'merged_at' => now()]);",
       // a bot that is no agent here, a run waiting for its offline runner
@@ -366,7 +365,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     name: 'item with agent notices',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
-    // the brake with a failed run given back from its line and a merged pull request; a bot that is no agent here with a
+    // the brake with a failed run started again from its line and a merged pull request; a bot that is no agent here with a
     // run that waits for its offline runner (WEBU-28); the CI of the PR of a strand at work (WEBU-78)
     state: async (page) => {
       const { braked, refused, ci } = await a11yAgentItems(page);

@@ -35,7 +35,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   `review` with a PR, another state the agent may set, a forgotten `review`, else `unfinished` once, then a person).
  *   The final text becomes a comment of the bot only when the session wrote none at the item and it was asked or the
  *   item now waits or is closed. Work without a strand only answers; a child of an epic by rule A goes on as before.
- * - `failed`, `timed_out`, `lost`: a comment with the reason, the item to „Korrektur“, no new attempt (spec 7.2).
+ * - `failed`, `timed_out`, `lost`: a comment with the reason; at a strand it holds for a person (spec Agenten 7.3).
  * - `canceled`: nothing.
  */
 final class HandleRunResult
@@ -49,13 +49,18 @@ final class HandleRunResult
         return match (true) {
             $run->status === RunStatus::Canceled => self::canceled($actor, $run),
             ! $run->status->finished() => 'nothing',
-            $run->status !== RunStatus::Succeeded => self::failed($run),
+            $run->status !== RunStatus::Succeeded => self::failed($actor, $run),
             $run->type === RunType::Review => self::review($actor, $run),
             default => self::code($actor, $run),
         };
     }
 
-    private static function failed(AgentRun $run): string
+    /**
+     * A run failed for good, ran out of time or was lost (spec Agenten 7.3): a comment with the reason; at its strand
+     * (a review of the PR of an agent too, A598) the strand holds for a person, the item goes to „Pending“ and to the
+     * responsible person of the bot. A run without a strand only says so.
+     */
+    private static function failed(Actor $actor, AgentRun $run): string
     {
         $item = $run->workItem;
         if ($item === null) {
@@ -69,9 +74,10 @@ final class HandleRunResult
 
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
-        // a review of the PR of an agent that failed holds the strand as a failed correction would (A598)
-        if (! $run->light || ($run->type === RunType::Review && $run->thread !== null)) {
-            AgentFlow::move($run->bot, $item, AgentStep::Correction);
+        if ($run->thread?->work_item_id === $item->id) {
+            PauseThread::run($actor, $run->thread, 'person');
+        } elseif ($run->thread !== null) {
+            AgentFlow::move($run->bot, $item, AgentStep::Blocked); // a child of an epic by rule A (until Agenten 8)
         }
 
         return 'failed';
@@ -327,7 +333,7 @@ final class HandleRunResult
     {
         $last = AgentRun::query()->where('thread_id', $thread->id)->whereNotNull('finished_at')->orderByDesc('finished_at')->orderByDesc('id')->first();
         if ($last?->wokeBy('unfinished')) {
-            PauseThread::run($actor, $thread, 'needs_person', rtrim(__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id);
+            PauseThread::run($actor, $thread, 'person', rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id);
 
             return 'needs_person';
         }

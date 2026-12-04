@@ -44,7 +44,7 @@ final class StartConflict
 
             $settings = AgentProjectSettings::of($locked->project_id);
             if (! Brakes::allows('conflict', $locked->corrections, $locked->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
-                PauseThread::run($actor, $locked, 'brake', (string) __('agents.findings.conflict', [], AgentFlow::locale()));
+                PauseThread::run($actor, $locked, 'person', __('agents.comment.brake', [], AgentFlow::locale())."\n\n".__('agents.findings.conflict', [], AgentFlow::locale()));
 
                 return null;
             }

@@ -92,7 +92,7 @@ final class StartCorrection
 
             $settings = AgentProjectSettings::of($locked->project_id);
             if (! Brakes::allows($source, $locked->corrections, $locked->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
-                PauseThread::run($actor, $locked, 'brake', $findings);
+                PauseThread::run($actor, $locked, 'person', __('agents.comment.brake', [], AgentFlow::locale())."\n\n".$findings);
 
                 return null;
             }

@@ -140,13 +140,14 @@ it('works the children of an epic without a repo one by one and then the epic', 
     expect(StartTask::run($this->system, $alone, $this->kira)->work_item_id)->toBe($alone->id);
 });
 
-it('says why a run failed and sets the item back, a light run only comments', function () use ($strand, $ended) {
+it('says why a run failed and holds its strand, in a workflow without the step blocked the state stays (spec Agenten 7.3)', function () use ($strand, $ended) {
     $thread = $strand();
     $item = WorkItem::query()->find($thread->work_item_id);
     $item->forceFill(['state_id' => $this->states['In Progress']])->save();
 
     expect(HandleRunResult::run($this->system, $ended($thread, 'task', RunStatus::TimedOut)))->toBe('failed')
-        ->and($item->fresh()->state_id)->toBe($this->states['Todo'])
+        ->and($item->fresh()->state_id)->toBe($this->states['In Progress'])
+        ->and($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain('timed_out');
 
     $item->forceFill(['state_id' => $this->states['Pending']])->save();
@@ -154,7 +155,9 @@ it('says why a run failed and sets the item back, a light run only comments', fu
         ->and($item->fresh()->state_id)->toBe($this->states['Pending'])
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain('claude: not logged in');
 
-    // without an item nothing to say; a comment without text answers that it has none; a canceled run is nothing
+    // without an item nothing to say; a comment without text answers that it has none (at a strand a person let go on
+    // again: a question never runs at a strand that holds, StartComment); a canceled run is nothing
+    $thread->fresh()->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
     expect(HandleRunResult::run($this->system, $ended($thread, 'review', RunStatus::Failed, ['work_item_id' => null])))->toBe('nothing')
         ->and(HandleRunResult::run($this->system, $ended($thread, 'comment', RunStatus::Succeeded)))->toBe('answered')
         ->and(Comment::query()->latest('id')->first()->body_text)->toBe(__('agents.comment.no_answer'))
@@ -238,7 +241,7 @@ it('leaves a strand that ended, pauses or already has a correction of the commit
     expect(StartCorrection::run($this->system, $thread, 'ci', 'again', 'sha1'))->toBeNull()
         ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::MERGED]), 'ci', 'x'))->toBeNull()
         ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'guard']), 'ci', 'x', null, true))->toBeNull()
-        ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'brake']), 'ci', 'x'))->toBeNull();
+        ->and(StartCorrection::run($this->system, $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person']), 'ci', 'x'))->toBeNull();
 
     AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
     expect(StartCorrection::run($this->system, $strand(), 'ci', 'x'))->toBeNull();
@@ -257,7 +260,7 @@ it('pauses a strand at the brake of conflicts and runs one conflict of a commit'
     $conflict->forceFill(['status' => RunStatus::Succeeded])->save();
     expect(StartConflict::run($this->system, $thread, 'sha1'))->toBeNull()
         ->and(StartConflict::run($this->system, $thread, 'sha2'))->toBeNull()
-        ->and($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'brake'])
+        ->and($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and(Comment::query()->latest('id')->first()->body_text)->toContain(__('agents.findings.conflict'));
 
     AgentConfig::query()->where('bot_id', $this->kira->id)->update(['enabled' => false]);
@@ -270,7 +273,7 @@ it('pauses the strand of another bot and starts afresh, and lets a child join th
     $old = $strand(['bot_id' => $otto->id], $item);
 
     $run = StartTask::run($this->system, $item, $this->kira);
-    expect($old->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'reassigned'])
+    expect($old->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and($run->thread_id)->not->toBe($old->id)
         ->and([$run->causes, $run->light])->toBe([[['kind' => 'assigned']], false]);
 
@@ -412,19 +415,19 @@ it('reads only the comments of people since the last run as findings', function 
 
 it('pauses a strand only once and leaves one that ended', function () use ($strand) {
     $thread = $strand(['status' => AgentThread::CLOSED]);
-    expect(PauseThread::run($this->system, $thread, 'reassigned')->status)->toBe(AgentThread::CLOSED)
+    expect(PauseThread::run($this->system, $thread, 'left')->status)->toBe(AgentThread::CLOSED)
         ->and(CompleteThread::run($this->system, $thread, 'merged')->status)->toBe(AgentThread::CLOSED);
 
 });
 
-it('ends the strand of a PR closed without a merge with „Korrektur“', function () use ($strand) {
+it('ends the strand of a PR closed without a merge with a comment, the state stays without the step blocked', function () use ($strand) {
     FakeGitHub::connected();
     FakeGitHub::link($this->project);
     $thread = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 12, 'branch' => 'agent/x']);
 
     expect(HandleAgentPullRequest::run($this->system, FakeGitHub::pullRequest('closed', 12, ['state' => 'closed', 'head' => ['ref' => 'agent/x', 'sha' => str_repeat('a', 40)]])))->toBe('closed')
         ->and($thread->fresh()->status)->toBe(AgentThread::CLOSED)
-        ->and(WorkItem::query()->find($thread->work_item_id)->state_id)->toBe($this->states['Todo'])
+        ->and(WorkItem::query()->find($thread->work_item_id)->state_id)->toBe($this->states['Pending'])
         ->and(Comment::query()->sole()->body_text)->toContain('#12');
 
     // a PR without a strand, of a repo of no project, or without a head: nothing

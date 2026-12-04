@@ -184,7 +184,7 @@ final class FollowEvent
             return 'ignored';
         }
 
-        PauseThread::run($actor, $thread, 'reassigned');
+        PauseThread::run($actor, $thread, 'left');
 
         return 'paused';
     }
@@ -227,7 +227,7 @@ final class FollowEvent
             $ended = $own !== null && EndClosedThread::run($actor, $own);
             $paused = false;
             if (! $ended && $own !== null && $own->status === AgentThread::OPEN && $to->category === StateCategory::Canceled) {
-                PauseThread::run($actor, $own, 'canceled');
+                PauseThread::run($actor, $own, 'left');
                 $paused = true;
             }
 

@@ -90,7 +90,7 @@ In einem Projekt ohne Repo arbeitet ein Auftrag **Arbeit** in einem eigenen Ordn
 
 ## Bremsen
 
-Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Korrekturen** und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Korrektur** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. Dasselbe passiert, wenn ein Auftrag ganz ohne Änderung endet.
+Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Projekteinstellungen → Agenten**, 1 bis 10): höchstens **3 Korrekturen** und **2 Konflikte**. Hinter einer Bremse pausiert der Strang: Pull Request, Branch, Worktree und Session bleiben, das Item geht auf **Pending** und an die verantwortliche Person des Bots, mit einem Kommentar mit dem letzten Befund. In einem Workflow ohne den Schritt Pending behält das Item seinen Status; der Rest gilt.
 
 **Neue Sitzung für Korrekturen** (standardmäßig aus): Arbeit wegen roter CI oder Befunden im Review startet dann ohne die Session des Strangs und liest zuerst den Diff ihres Branches gegen die Basis. Andere Arbeit (Konflikte, Kommentare von Personen, Antworten) setzt die Session weiter fort, ab dann die, die jene Arbeit begonnen hat. Das kann Tokens sparen, wenn eine Session lang geworden ist.
 
@@ -98,16 +98,18 @@ Damit kein Strang endlos Tokens verbrennt, hat jeder Strang zwei Bremsen (**Proj
 
 Ein Auftrag, der an einem **vorübergehenden Fehler** scheitert (Nutzungslimit des Abos, Rate-Limit, überlastete oder gestörte API, keine Verbindung), wartet und läuft von selbst im selben Strang mit seiner Session noch einmal: nach 1, 5 und 15 Minuten, oder zu der Zeit, die das CLI für das Ende seines Nutzungslimits nennt (höchstens 6 Stunden später). Am Item steht **Wartet auf erneuten Versuch um 14:05 (1 von 3)**; **Jetzt erneut starten** startet ihn sofort, **Abbrechen** hält ihn an. Jeder Versuch ist eine Zeile im Protokoll des Auftrags, kein Kommentar; das Zeitlimit beginnt neu, die Bremsen zählen ihn nicht.
 
-Ein Auftrag, der anders scheitert (unbekanntes Modell, CLI nicht angemeldet, Tests, die nicht durchgehen), nach dem dritten Versuch, sein Zeitlimit reißt oder zweimal verloren geht, hinterlässt einen Kommentar mit dem Grund, und nichts startet von selbst neu. Nach einem Auftrag, der Code ändert, oder einem Review des Pull Requests eines Agenten geht das Item auf **Korrektur**; eine gescheiterte Antwort lässt das Item, wo es ist. **Erneut starten** am Auftrag startet denselben Typ im selben Strang; die Bremsen zählen weiter.
+Ein Auftrag, der anders scheitert (unbekanntes Modell, CLI nicht angemeldet, Tests, die nicht durchgehen), nach dem dritten Versuch, sein Zeitlimit reißt oder zweimal verloren geht, hinterlässt einen Kommentar mit dem Grund, und nichts startet von selbst neu. Ein Auftrag an einem Strang (auch ein Review des Pull Requests eines Agenten) pausiert den Strang wie eine Bremse: das Item geht auf **Pending** und an die verantwortliche Person des Bots. Ein gescheiterter Auftrag ohne Strang (eine Antwort) lässt das Item, wo es ist. Dasselbe gilt, wenn GitHub den Merge von werkbuch endgültig ablehnt.
+
+**Erneut starten** am Auftrag stellt her, was das Scheitern geändert hat: das Item geht zurück an den Bot des Strangs, bei einem Review auf **In Review**, bei Arbeit auf **In Arbeit**, der Strang geht weiter, und derselbe Typ startet im selben Strang; die Bremsen zählen weiter.
 
 ## Personen greifen ein
 
 - **Das Item einer Person zuweisen:** Ein laufender Auftrag wird abgebrochen, der Strang pausiert; der Pull Request bleibt.
 - **Es wieder dem Bot zuweisen:** Mit offenem oder pausiertem Strang eine Korrektur mit den Kommentaren seit dem letzten Auftrag als Befund, und die Bremsen beginnen von vorn; ohne Strang ein neuer Auftrag Umsetzen. Ein Strang, den ein [eigenmächtiger Merge](/de/github#eigenmachtiger-merge) pausiert hat, geht nur mit **Bestätigen und fortsetzen** weiter, einer, den **GitHub trennen** pausiert hat, nur mit **Weitermachen**; Wiederzuweisen weckt ihn nicht.
 - **Auf Backlog oder Unstarted zurückstellen**, solange der Pull Request des Bots offen ist: ebenfalls eine Korrektur.
-- **Den Pull Request selbst auf GitHub mergen:** werkbuch behandelt das wie den eigenen Merge; das Item geht auf **Gemergt**. Schließt du ihn ohne Merge, endet der Strang, und das Item geht mit einem Kommentar auf **Korrektur**.
+- **Den Pull Request selbst auf GitHub mergen:** werkbuch behandelt das wie den eigenen Merge; das Item geht auf **Gemergt**. Schließt du ihn ohne Merge, endet der Strang, und das Item geht mit einem Kommentar auf **Pending**; es bleibt beim Bot.
 - **Das Item auf Done oder Canceled setzen oder archivieren**, solange der Strang keinen offenen Pull Request hat: Der Strang endet, seine Aufträge werden abgebrochen; das Item bleibt, wie du es gesetzt hast. Eine spätere Zuweisung an den Bot beginnt einen neuen Strang. Mit offenem Pull Request pausiert ein storniertes Item den Strang stattdessen (ein späterer Merge lässt das Item storniert).
-- **Abbrechen** eines Auftrags am Item; das darf, wer das Item bearbeiten darf.
+- **Abbrechen** eines Auftrags am Item; das darf, wer das Item bearbeiten darf. Ein Auftrag an einem Strang pausiert den Strang: das Item geht auf **Pending** und bleibt beim Bot bis **Erneut starten**.
 - **Steuern:** einen Kommentar schreiben, während der Bot umsetzt, korrigiert oder einen Konflikt löst; er erreicht den laufenden Agenten (siehe [Den laufenden Auftrag steuern](#den-laufenden-auftrag-steuern)).
 - **Fragen:** den Bot in einem Kommentar erwähnen (siehe [Erwähnungen](#erwahnungen)). Eine Frage ändert nie Code; wer eine Änderung will, stellt das Item zurück oder weist es wieder zu.
 
