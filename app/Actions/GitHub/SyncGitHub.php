@@ -85,6 +85,7 @@ final class SyncGitHub
                 'account_login' => is_string($account['login'] ?? null) ? $account['login'] : '',
                 'account_type' => is_string($account['type'] ?? null) ? $account['type'] : '',
                 'repository_selection' => is_string($installation['repository_selection'] ?? null) ? $installation['repository_selection'] : 'selected',
+                'permissions' => array_filter(is_array($installation['permissions'] ?? null) ? $installation['permissions'] : [], 'is_string'),
                 'suspended_at' => $suspended,
             ];
 

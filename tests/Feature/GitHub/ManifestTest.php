@@ -36,7 +36,7 @@ it('starts the manifest flow of an own account with the permissions and events o
             'setup_url' => config('app.url').'/github/setup',
             'setup_on_update' => true,
             'public' => false,
-            'default_permissions' => ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'statuses' => 'read', 'metadata' => 'read'],
+            'default_permissions' => ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'statuses' => 'read', 'metadata' => 'read', 'workflows' => 'write'],
             'default_events' => ['pull_request', 'push', 'check_suite', 'check_run'],
         ]);
 });

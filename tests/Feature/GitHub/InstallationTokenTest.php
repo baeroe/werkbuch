@@ -83,6 +83,22 @@ it('scopes the installation token to the one repo and the permissions of the run
     }
 });
 
+it('asks workflows: write for code runs only when the installation has it (WEBU-142)', function () use ($claim) {
+    [, $token] = AgentWorld::runner();
+    GitHubInstallation::query()->where('installation_id', 55_000_001)->update(['permissions' => json_encode(['contents' => 'write', 'workflows' => 'write'])]);
+
+    AgentWorld::run($this->agent, $this->project, RunType::Task);
+    $claim($token)->assertOk()->assertJsonPath('run.type', 'task');
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens')
+        && $request['permissions'] === ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'metadata' => 'read', 'workflows' => 'write']);
+
+    // a review still only reads
+    AgentWorld::run($this->agent, $this->project, RunType::Review);
+    $claim($token)->assertOk()->assertJsonPath('run.type', 'review');
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/access_tokens')
+        && $request['permissions'] === ['contents' => 'read', 'pull_requests' => 'read', 'metadata' => 'read']);
+});
+
 it('hands a project without a repo no git', function () use ($claim) {
     [, $token] = AgentWorld::runner();
     $other = Project::factory()->identifier('OPS')->create();

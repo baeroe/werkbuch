@@ -168,7 +168,7 @@ Commits carry the name of the bot and `<handle>@users.noreply.<host of the insta
 |---|---|---|
 | Files | everything the user may | read the worktree and the private folder of the run only |
 | Commands | everything (Claude Code with `--permission-mode bypassPermissions`, Codex without sandbox) | none (Claude Code only `Read`, `Grep`, `Glob`, without the settings of the repo; Codex `--sandbox read-only`) |
-| Git | clone, commit, push with a token of the repo (`contents: write`, `pull_requests: write`); `gh` with the same token | no token, no `gh`; the runner prepares the diff and the failed checks as files |
+| Git | clone, commit, push with a token of the repo (`contents: write`, `pull_requests: write`, `workflows: write` if the installation has it); `gh` with the same token | no token, no `gh`; the runner prepares the diff and the failed checks as files |
 | werkbuch | token of the bot with `read`, `write`, `mcp` | token of the bot with `read`, `mcp` |
 
 The token for werkbuch is a token of the bot for this one run: it expires with the time limit and is revoked at the end. werkbuch refuses with it what the flow keeps to itself (`403 agent_forbidden`): moving or retyping an item, assigning, archiving, deleting, and anything on projects, catalogs, people, tokens, webhooks, automations and templates. It may read, write the description and values of an item (the proof), comment, attach, add relations and write wiki pages. The agent never merges and never sets an item to done; werkbuch does, see [the flow](/en/concepts/agents#the-flow).
