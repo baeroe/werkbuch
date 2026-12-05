@@ -775,6 +775,20 @@ export interface McpServer {
   updated_at: string;
 }
 
+/** An MCP server as the admins of a project see it (spec MCP-Server 5): host or command, never an address or a value. */
+export interface ProjectMcpServer {
+  id: string;
+  name: string;
+  slug: string;
+  kind: McpServerKind;
+  host: string | null;
+  command: string | null;
+  /** Active in the organisation; an inactive one is listed only while the project still has it switched on. */
+  active: boolean;
+  /** Switched on in this project. */
+  enabled: boolean;
+}
+
 /** How an attempt came about: the schedule, "send again" or the test ping. */
 export type WebhookAttemptKind = 'scheduled' | 'manual' | 'ping';
 

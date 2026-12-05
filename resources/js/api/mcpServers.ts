@@ -3,10 +3,10 @@
  * server as a whole; a header or variable sent without a value keeps the one stored under its name.
  */
 
-import type { McpServer, McpServerKind } from '@/types';
+import type { McpServer, McpServerKind, ProjectMcpServer } from '@/types';
 import type { Page } from './client';
 import { allPages } from './client';
-import { del, getPage, post, put } from './http';
+import { del, get, getPage, post, put } from './http';
 
 /** A header or variable: `value` `null` keeps the stored value of that name. */
 export interface McpServerValue {
@@ -42,4 +42,16 @@ export async function saveMcpServer({ id, ...input }: McpServerInput): Promise<M
 
 export function deleteMcpServer(id: string): Promise<void> {
   return del<void>(path(id));
+}
+
+const projectPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/mcp-servers`;
+
+/** The MCP servers of a project (spec MCP-Server 5, its admins): every active one and every one switched on there. */
+export async function listProjectMcpServers(projectId: string): Promise<ProjectMcpServer[]> {
+  return (await get<{ data: ProjectMcpServer[] }>(projectPath(projectId))).data;
+}
+
+/** Sets which servers the project switches on, as a whole (org admins, in the session). */
+export async function setProjectMcpServers({ projectId, ids }: { projectId: string; ids: string[] }): Promise<ProjectMcpServer[]> {
+  return (await put<{ data: ProjectMcpServer[] }>(projectPath(projectId), { mcp_server_ids: ids })).data;
 }
