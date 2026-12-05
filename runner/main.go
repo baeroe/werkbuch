@@ -31,6 +31,7 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/keyring"
 	"github.com/baeroe/werkbuch/runner/internal/load"
+	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/paths"
 	"github.com/baeroe/werkbuch/runner/internal/procs"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
@@ -102,6 +103,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = requestUpdate(ctx, stdout)
 	case "service":
 		err = serviceCommand(ctx, args[1:], stdout)
+	case "mcp-start":
+		// not in the usage: the CLI of a run starts a local MCP server of the organization through it (spec MCP-Server 6)
+		err = mcpconfig.Launch(args[1:])
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
 		return 2

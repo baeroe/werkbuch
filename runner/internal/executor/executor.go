@@ -39,6 +39,10 @@ import (
 // RunTokenEnv carries the run token to Codex, which reads its MCP token from the environment.
 const RunTokenEnv = "WERKBUCH_RUN_TOKEN"
 
+// MCPStartTimeout is how long Claude Code waits for a local MCP server to start, in milliseconds (`MCP_TIMEOUT`, by
+// default 30 s, measured with 2.1.332): room for the first download of `npx`; the machine may set its own.
+const MCPStartTimeout = "60000"
+
 // Drain is how long the runner reads the output of a CLI that ended while a descendant still holds it.
 const Drain = 2 * time.Second
 
@@ -408,11 +412,25 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		}
 	}
 
-	private, err := mcpconfig.Write(run)
+	// local MCP servers start in the worktree of a code run, else in an empty folder: the worktree of a light run holds
+	// a pull request, whose `.npmrc` or `node_modules` must not choose the code that runs with the key (spec MCP-Server 6)
+	start := ws.Dir
+	if run.Light {
+		empty, err := mcpconfig.Folder()
+		if err != nil {
+			return failed("mcp folder: " + err.Error()), ""
+		}
+		defer empty.Remove()
+		start = empty.Dir
+	}
+	private, err := mcpconfig.Write(run, start)
 	if err != nil {
 		return failed("mcp config: " + err.Error()), ""
 	}
 	defer private.Remove()
+	for _, line := range private.Missing {
+		s.add(protocol.Event{Kind: protocol.KindError, Text: line, At: time.Now().UTC()})
+	}
 	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path, MCPServers: private.Servers}
 	// a light run may read its private folder (`--add-dir`): the MCP config with the keys stays in one of its own, the
 	// system prompt and the prepared context go to another (spec MCP-Server 6)
@@ -463,6 +481,10 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		}
 		defer empty.Remove()
 		cmd.Env = append(withoutGitAuth(os.Environ()), git.ClosedEnv(empty.Dir)...)
+	}
+	// the first `npx` of a local server downloads its package: Claude Code waits 30 s for a server by default
+	if private.Local > 0 && os.Getenv("MCP_TIMEOUT") == "" {
+		cmd.Env = append(cmd.Env, "MCP_TIMEOUT="+MCPStartTimeout)
 	}
 	cmd.Env = append(cmd.Env,
 		"WERKBUCH_RUN_ID="+run.ID,
