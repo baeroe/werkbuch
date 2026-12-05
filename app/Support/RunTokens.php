@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Domain\Agents\Protocol;
+use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\PersonalAccessToken;
 
@@ -20,8 +21,9 @@ final class RunTokens
 
         $token = $run->bot->createToken(
             "run {$run->id}",
-            $run->type->abilities(),
-            now()->addMinutes($run->type->timeoutMinutes() + Protocol::TOKEN_GRACE_MINUTES),
+            // a review only reads; work writes in werkbuch, a light one too (spec Agenten 5.2, 6.3)
+            $run->type === RunType::Review ? ['read', 'mcp'] : ['read', 'write', 'mcp'],
+            now()->addMinutes($run->type->timeoutMinutes($run->light) + Protocol::TOKEN_GRACE_MINUTES),
         );
         $token->accessToken->forceFill(['agent_run_id' => $run->id])->save();
 

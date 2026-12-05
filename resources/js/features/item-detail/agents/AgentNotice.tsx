@@ -10,7 +10,9 @@
  *   repo again), or somebody else has the item; the way back is to give it to the bot again;
  * - the last run failed, ran out of time, was canceled or lost its runner: why, and "Erneut starten";
  * - the assignee is a bot that does not work as an agent here: why, and where to change it;
- * - an epic on its own branch: the child whose strand is at work now.
+ * - an epic on its own branch: the child whose strand is at work now;
+ * - the agent put its item on `blocked`: what it waits for and what wakes it (its blockers done, a comment).
+ * The chip names the run with its causes ("Arbeit · Review-Befunde zu #143", spec Agenten 10).
  */
 
 import { Bot, CircleDot, CircleX, ExternalLink, Hourglass, OctagonPause, Play, RotateCw, TriangleAlert, UserRound } from 'lucide-react';
@@ -32,7 +34,7 @@ import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
 import type { AgentRefusal, AgentRun, ItemAgentState, WorkItem, WorkItemLink } from '@/types';
 import { checksUrl, ciProgress } from './PullRequests';
-import { canRetry, isActive, waitingText } from './runParts';
+import { canRetry, isActive, runLabel, waitingText } from './runParts';
 import { focusNewRun, runIds, showRun } from './runFocus';
 import { useGiveBack, useRetry } from './RunLine';
 
@@ -87,10 +89,10 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
   if (active && active.status !== 'waiting') {
     const words =
       active.status === 'running'
-        ? t('items.agents.chip.running', { bot: botName, run: runName(active.type) })
+        ? t('items.agents.chip.running', { bot: botName, run: runLabel(active) })
         : active.status === 'canceling'
-          ? t('items.agents.chip.canceling', { bot: botName, run: runName(active.type) })
-          : t('items.agents.chip.queued', { run: runName(active.type) });
+          ? t('items.agents.chip.canceling', { bot: botName, run: runLabel(active) })
+          : t('items.agents.chip.queued', { run: runLabel(active) });
     parts.push(
       <button
         key="chip"
@@ -186,10 +188,12 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     const owner = users.get(bot.owner_id ?? '');
     const reason = thread.pause_reason;
     const guard = reason === 'guard' ? (agent?.guard ?? null) : null;
-    // which brake stopped the strand: corrections and conflicts are counted apart (spec 7.2)
+    // which brake stopped the strand: corrections and conflicts are counted apart (spec 7.2); a strand held for a person
+    // (`needs_person`) went to the responsible person at a brake, a failure or a session without an end (Agenten 7.3)
     const brakes = agent?.brakes;
+    const toOwner = !withBot && item.assignee_id === bot.owner_id;
     const brake =
-      reason !== 'brake' || !brakes
+      !toOwner || !brakes
         ? null
         : thread.corrections >= brakes.max_corrections
           ? tn('items.agents.paused.after_corrections', thread.corrections)
@@ -239,22 +243,22 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
         </Button>
       );
     } else {
-      title =
-        brake
+      // a person stopped a run (the item stays with the bot), werkbuch stopped the strand for the responsible person, or
+      // somebody else has the item now
+      title = withBot
+        ? t('items.agents.paused.held_title', { bot: bot.name })
+        : brake
           ? t('items.agents.paused.brake_title', { bot: bot.name, after: brake })
-          : reason === 'no_change'
-            ? t('items.agents.paused.no_change_title', { bot: bot.name })
-            : reason === 'needs_person'
-              ? t('items.agents.paused.needs_person_title', { bot: bot.name })
-              : t('items.agents.paused.stopped_title', { bot: bot.name });
-      text =
-        reason === 'brake'
+          : toOwner
+            ? t('items.agents.paused.needs_person_title', { bot: bot.name })
+            : t('items.agents.paused.stopped_title', { bot: bot.name });
+      text = withBot
+        ? t('items.agents.paused.held', { bot: bot.name })
+        : brake
           ? t('items.agents.paused.brake', { pr, owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
-          : reason === 'no_change'
-            ? t('items.agents.paused.no_change', { owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
-            : reason === 'needs_person'
-              ? t('items.agents.paused.needs_person', { owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
-              : t('items.agents.paused.stopped', { assignee: users.get(item.assignee_id ?? '')?.name ?? t('items.agents.paused.someone'), pr, bot: bot.name });
+          : toOwner
+            ? t('items.agents.paused.needs_person', { owner: owner?.name ?? t('items.agents.paused.owner'), bot: bot.name })
+            : t('items.agents.paused.stopped', { assignee: users.get(item.assignee_id ?? '')?.name ?? t('items.agents.paused.someone'), pr, bot: bot.name });
       if (!withBot) {
         action = (
           <Button variant="secondary" size="sm" icon={Bot} pending={givingBack} disabledReason={editReason} onClick={giveBack} data-give-back="">
@@ -270,7 +274,7 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     );
   }
 
-  if (last && canRetry(last, runs, item, thread)) {
+  if (last && canRetry(last, runs, item, thread, bot?.owner_id)) {
     const failed = last.status !== 'canceled';
     const canceledBy = users.get(last.canceled_by ?? '')?.name ?? t('items.agents.run.somebody');
     parts.push(
@@ -309,6 +313,18 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
     parts.push(
       <Banner key="ready" tone="neutral" icon={Hourglass} title={t('items.agents.ready.title', { bot: assignee.name, state: agent.ready_state })}>
         <span className="block max-w-[65ch]">{t('items.agents.ready.text', { bot: assignee.name, state: agent.ready_state })}</span>
+      </Banner>,
+    );
+  }
+
+  // the agent put its item on `blocked`: what wakes it (spec Agenten 7.2, 10). Only with an open strand; `blocked_by`
+  // below only before one, so the two hints never stand together
+  const waitsFor = agent?.waits_for;
+  if (waitsFor && !active && bot) {
+    const keys = waitsFor.join(', ');
+    parts.push(
+      <Banner key="waits" data-agent-waits="" tone="neutral" icon={Hourglass} title={keys ? t('items.agents.waits.blockers_title', { bot: bot.name, keys }) : t('items.agents.waits.answer_title', { bot: bot.name })}>
+        <span className="block max-w-[65ch]">{keys ? t('items.agents.waits.blockers', { bot: bot.name, keys }) : t('items.agents.waits.answer', { bot: bot.name })}</span>
       </Banner>,
     );
   }

@@ -13,7 +13,7 @@ import (
 
 func job(kind string, session *string) adapters.Job {
 	var r protocol.Run
-	r.Type, r.Model, r.Prompt, r.SystemPrompt = kind, "haiku", "do it", "contract"
+	r.Type, r.Light, r.Model, r.Prompt, r.SystemPrompt = kind, kind == "review" || kind == "comment", "haiku", "do it", "contract"
 	r.Thread = &protocol.Thread{ID: "t", SessionID: session}
 	return adapters.Job{Run: r, Binary: "/bin/claude", Dir: "/w", MCPConfig: "/tmp/x/mcp.json"}
 }

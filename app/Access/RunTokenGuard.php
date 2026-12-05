@@ -2,23 +2,33 @@
 
 namespace App\Access;
 
+use App\Actions\Agents\PauseThread;
+use App\Domain\Workflow\AgentStates;
+use App\Domain\Workflow\AgentStep;
+use App\Domain\Workflow\StateCategory;
 use App\Exceptions\Problem;
+use App\Models\AgentThread;
 use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Template;
 use App\Models\View;
+use App\Models\Workflow;
+use App\Models\WorkflowState;
 use App\Models\WorkItem;
+use App\Models\WorkItemLink;
 use App\Support\Actor;
 
 /**
- * The hard lock of run tokens (spec 11.2, A477): an agent working through the token of its run may read, write the
- * description and values of an item (its proof), comment, react, upload, add relations and write wiki pages; everything
- * werkbuch keeps to itself (status, type, assignee, archive, restore, delete, watching, removing relations, projects,
- * catalogs, people, tokens, webhooks, automations, templates, views) is a 403 `agent_forbidden`. `Authorize` asks first
- * for every policy (an allow-list of abilities per subject); the actions whose ability allows more than a run token may
- * do call `refuse` themselves.
+ * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
+ * create items (with a start state and an assignee), write the description and values of an item, move it within the
+ * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, add and remove
+ * relations, watch (bots watch nothing: the policy refuses) and write wiki pages; everything else (type, archive,
+ * restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks, automations, templates, views, deleting
+ * pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
+ * allow-list of abilities per subject); the actions whose ability allows more than a run token may do call `refuse`
+ * themselves.
  */
 final class RunTokenGuard
 {
@@ -28,7 +38,8 @@ final class RunTokenGuard
         'viewAny' => [View::class, Template::class, Project::class, Page::class],
         'viewMembers' => [Project::class],
         'update' => [WorkItem::class, Page::class, Comment::class],
-        'create' => [Comment::class, Page::class],
+        'create' => [Comment::class, Page::class, WorkItem::class],
+        'watch' => [WorkItem::class],
         'react' => [Comment::class],
         'uploadInline' => [Attachment::class],
     ];
@@ -65,5 +76,67 @@ final class RunTokenGuard
         $class = is_object($subject) ? $subject::class : $subject;
 
         return $allowed === '*' || in_array($class, $allowed, true);
+    }
+
+    /**
+     * The rules of a move an agent makes through the token of its run (spec 5.3); people and every other token pass.
+     * Only states its workflow allows agents (409 `agent_state_not_allowed`, AgentStates), nothing closed while a PR of
+     * an agent is open at the item, a draft too (409 `agent_open_pull_request`: done comes from the merge), and an epic
+     * goes to the step `review` or to a completed state only without open children (409 `agent_open_children`). An item
+     * whose strand holds for a person goes to `ready`, `working` or `review` only by a person (checkHeld).
+     *
+     * @param  Workflow  $workflow  the workflow of the item, with its states
+     *
+     * @throws Problem
+     */
+    public static function checkMove(Actor $actor, WorkItem $item, Workflow $workflow, WorkflowState $to): void
+    {
+        if (! self::isRunToken($actor)) {
+            return;
+        }
+
+        $steps = $workflow->agentStates();
+        if (in_array($to->id, [$steps['ready'], $steps['working'], $steps['review']], true)) {
+            self::checkHeld($actor, $item);
+        }
+
+        $allowed = AgentStates::allowed($steps, $workflow->initial_state_id, $workflow->agentExtraStates());
+        if (! in_array($to->id, $allowed, true)) {
+            throw Problem::conflict('agent_state_not_allowed', [], __('problem.detail.agent_state_not_allowed', [
+                'state' => $to->name, 'workflow' => $workflow->name,
+                'allowed' => $workflow->states->whereIn('id', $allowed)->map(fn (WorkflowState $state) => "“{$state->name}”")->implode(', '),
+            ]));
+        }
+
+        if ($to->category->isClosed()) {
+            $open = WorkItemLink::query()->where('work_item_id', $item->id)->where('kind', WorkItemLink::PULL_REQUEST)
+                ->where('state', WorkItemLink::OPEN)->whereNotNull('thread_id')->orderBy('number')->first();
+            if ($open !== null) {
+                throw Problem::conflict('agent_open_pull_request', [], __('problem.detail.agent_open_pull_request', ['key' => $item->key, 'number' => $open->number]));
+            }
+        }
+
+        if ($item->type->is_epic && ($to->category === StateCategory::Completed || $to->id === $workflow->agentState(AgentStep::Review))) {
+            $children = $item->children()->whereNull('closed_at')->whereNull('archived_at')->with('project')->get();
+            if ($children->isNotEmpty()) {
+                throw Problem::conflict('agent_open_children', [], __('problem.detail.agent_open_children', [
+                    'key' => $item->key, 'state' => $to->name, 'keys' => $children->map(fn (WorkItem $child) => $child->key)->implode(', '),
+                ]));
+            }
+        }
+    }
+
+    /**
+     * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) a run token neither
+     * gives to an agent nor moves to `ready`, `working` or `review` (409 `agent_needs_person`); only a person goes on.
+     *
+     * @throws Problem
+     */
+    public static function checkHeld(Actor $actor, WorkItem $item): void
+    {
+        $thread = self::isRunToken($actor) ? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first() : null;
+        if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON) {
+            throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
+        }
     }
 }

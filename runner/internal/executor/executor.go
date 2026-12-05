@@ -206,7 +206,7 @@ func (x *Executor) spec(run protocol.Run) git.Spec {
 	spec := git.Spec{Repo: x.repo(run), Name: "run-" + run.ID}
 	// the teardown is written to the meta of a worktree at every run and read when it goes: a light run in a strand's
 	// worktree must keep it; only the throwaway folder of a light run (no setup ran there) has none
-	if run.TeardownCommand != nil && !(protocol.Light(run.Type) && spec.Name == "run-"+run.ID) {
+	if run.TeardownCommand != nil && !(run.Light && spec.Name == "run-"+run.ID) {
 		spec.Teardown = *run.TeardownCommand
 	}
 	if run.HeadSHA != nil {
@@ -377,7 +377,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	s.add(protocol.Event{Kind: protocol.KindSystem, Text: "working in " + ws.Dir, At: time.Now().UTC()})
 	// after every code run (also a failed, canceled or timed-out one) the app of the worktree stops, so idle strands cost
 	// nothing; the folder is ours alone until `release` (one run per folder), the next setup starts the app again (WEBU-61)
-	if !protocol.Light(run.Type) && run.StopCommand != nil && *run.StopCommand != "" {
+	if !run.Light && run.StopCommand != nil && *run.StopCommand != "" {
 		defer func() {
 			// not canceled with the run (a canceled run must still stop its app), but short: the result waits for it
 			stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), StopTimeout)
@@ -391,7 +391,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		}()
 	}
 	// every code run sets up its folder again (also an existing worktree): the command has to be repeatable
-	if !protocol.Light(run.Type) && run.SetupCommand != nil && *run.SetupCommand != "" {
+	if !run.Light && run.SetupCommand != nil && *run.SetupCommand != "" {
 		out, err := hooks.Run(ctx, ws.Dir, *run.SetupCommand, ws.Env)
 		if out != "" {
 			s.add(protocol.Event{Kind: protocol.KindSystem, Text: adapters.Cut("setup: "+out, protocol.EventTextMax), At: time.Now().UTC()})
@@ -418,7 +418,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	if run.CLI == "codex" {
 		job.TokenEnv = RunTokenEnv
 	}
-	if protocol.Light(run.Type) {
+	if run.Light {
 		job.Private = private.Dir
 		if head, err := x.prepareContext(ctx, private, ws, run.Type, spec.Base); err != nil {
 			return failed("context: " + err.Error()), ""
@@ -428,7 +428,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	// a code run of a CLI that takes messages while it runs is steered by comments (WEBU-95)
 	steerer, steered := adapter.(adapters.Steering)
-	steered = steered && !protocol.Light(run.Type)
+	steered = steered && !run.Light
 	cmd := adapter.Command(job)
 	stream := adapter.Stream()
 	var counted adapters.CountingStream
@@ -440,7 +440,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	// a light run pushes nothing: the token is the runner's for clone and fetch; its CLI gets neither file nor gh of the
 	// run, and git and gh fail closed instead of using the logins of the machine (A531)
 	cmd.Env = append(os.Environ(), ws.Env...)
-	if protocol.Light(run.Type) {
+	if run.Light {
 		empty, err := mcpconfig.Folder()
 		if err != nil {
 			return failed("gh: " + err.Error()), ""
@@ -675,29 +675,6 @@ func Verdict(answer string) string {
 	return "changes"
 }
 
-var outcomeLine = regexp.MustCompile("(?im)^[\\s>*_#`-]*outcome\\b[\\s*_`]*[:=-]?[\\s*_`]*(done|blocked|no[_ -]?code)\\b")
-
-// Outcome reads `Outcome: blocked` (the agent could not do what the item asks, WEBU-50) or `Outcome: no_code` (the item
-// is done and needs no change of the code, WEBU-94) from the first line of the answer of a task or correction;
-// anything else, also a missing line, is done.
-func Outcome(answer string) string {
-	for _, line := range strings.Split(answer, "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		if m := outcomeLine.FindStringSubmatch(line); m != nil {
-			switch v := strings.ToLower(m[1]); {
-			case v == "blocked":
-				return "blocked"
-			case strings.HasPrefix(v, "no"):
-				return "no_code"
-			}
-		}
-		break
-	}
-	return "done"
-}
-
 func (x *Executor) complete(ctx context.Context, res *protocol.Result, run protocol.Run, ws *git.Workspace, o adapters.Outcome) {
 	answer := redact.String(o.Answer)
 	switch {
@@ -709,16 +686,14 @@ func (x *Executor) complete(ctx context.Context, res *protocol.Result, run proto
 		}
 		text := adapters.Cut(answer, protocol.TextMax)
 		res.Verdict, res.Text = &v, &text
-	case run.Type == protocol.Comment:
+	case run.Light:
+		// light work answers in a comment (spec Agenten 6.3)
 		text := adapters.Cut(answer, protocol.TextMax)
 		res.Text = &text
-	case protocol.Codes(run.Type):
-		if run.Type != protocol.Conflict {
-			out := Outcome(answer)
-			res.Outcome = &out
-		}
+	default:
+		// werkbuch reads the state of the item, not the answer (spec Agenten 7.2)
 		if answer != "" {
-			// the full answer becomes the comment at the item (blocked, no change, no repo), the summary is for lists (WEBU-89)
+			// the full answer may become the comment at the item (a question, waiting, closed), the summary is for lists (WEBU-89)
 			summary, text := adapters.Cut(answer, protocol.SummaryMax), adapters.Cut(answer, protocol.TextMax)
 			res.Summary, res.Text = &summary, &text
 		}

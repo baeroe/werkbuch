@@ -6,7 +6,7 @@
  * is a plain confirmation with an empty mapping. When items moved into another state meanwhile, the server's 422 at
  * `mapping.<id>` adds their rows to the open question. The question also says what the
  * switch means for the agents (spec 7.4): the steps belong to the workflow, so the project takes those of the new one,
- * and without all four of them agents are off there afterwards (`AgentsNote`).
+ * and without all three of them agents are off there afterwards (`AgentsNote`).
  */
 
 import { Link } from '@inertiajs/react';
@@ -76,7 +76,7 @@ function WorkflowSummary({ workflow, headingRef }: { workflow: WorkflowRecord; h
 
 /**
  * What the switch means for the agents (spec 7.4): the new workflow's statuses per step, or, when the old one had all
- * four and the new one has not, that agents are off in the project afterwards. Nothing when neither had them.
+ * three and the new one has not, that agents are off in the project afterwards. Nothing when neither had them.
  */
 export function AgentsNote({ from, to, project }: { from: WorkflowRecord; to: WorkflowRecord; project: Pick<Project, 'identifier'> }) {
   if (stepsComplete(to.states, to.agent_states)) {

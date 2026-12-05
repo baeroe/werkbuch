@@ -4,7 +4,6 @@ namespace App\Actions\Agents;
 
 use App\Actions\GitHub\ConfirmMergeGuard;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Support\Actor;
@@ -30,11 +29,11 @@ final class ResumeAfterGuard
     {
         $count = 0;
         foreach (AgentThread::query()->whereKey($threadIds)->where('status', AgentThread::OPEN)->orderBy('id')->get() as $thread) {
-            $last = AgentRun::query()->where('thread_id', $thread->id)->whereIn('type', [RunType::Task->value, RunType::Correction->value, RunType::Conflict->value])
+            $last = AgentRun::query()->where('thread_id', $thread->id)->coding()
                 ->orderByDesc('id')->first();
 
             if ($last !== null && $last->status === RunStatus::Canceled
-                && StartCorrection::run($actor, $thread, 'guard', (string) __('agents.findings.guard', [], AgentFlow::locale()), null) !== null) {
+                && WakeAgent::pullRequest($actor, $thread, 'guard', (string) __('agents.findings.guard', [], AgentFlow::locale())) !== null) {
                 $count++;
             }
         }

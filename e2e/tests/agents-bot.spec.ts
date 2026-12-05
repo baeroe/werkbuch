@@ -93,7 +93,7 @@ test('sets up a bot as an agent with the keyboard: on, one runner as its pool, C
   }
 });
 
-test('sets the steps of the agents in a workflow with the keyboard: takes the proposal and saves it', async ({ page }) => {
+test('sets the steps of the agents in a workflow with the keyboard: takes the proposal, ticks a status the agents may set and saves it', async ({ page }) => {
   await page.goto('/my-items');
   const name = `${prefix()} Agents`;
   let id: string | null = null;
@@ -109,6 +109,7 @@ test('sets the steps of the agents in a workflow with the keyboard: takes the pr
         { id: 'b', name: 'Doing', icon: 'half', category: 'started', position: 1 },
         { id: 'c', name: 'In review', icon: 'three-quarter', category: 'started', position: 2 },
         { id: 'd', name: 'Done', icon: 'check', category: 'completed', position: 3 },
+        { id: 'e', name: 'Cancelled', icon: 'cross', category: 'canceled', position: 4 },
       ],
       transitions: [],
     });
@@ -130,10 +131,20 @@ test('sets the steps of the agents in a workflow with the keyboard: takes the pr
     await expect(working).toContainText('Doing');
     await expect(agents.getByText(label('settings.workflows.agents.missing_all'))).toHaveCount(0);
 
+    // a status beyond the steps and the start (spec 5.3): ticked with Space; the always allowed ones stay ticked
+    const allowed = agents.getByRole('group', { name: label('settings.workflows.agents.allowed.title') });
+    await expect(allowed.getByRole('checkbox', { name: 'Done' })).toBeChecked();
+    const cancelled = allowed.getByRole('checkbox', { name: 'Cancelled' });
+    await tabTo(page, cancelled, { max: 40 });
+    await page.keyboard.press('Space');
+    await expect(cancelled).toBeChecked();
+
     await pressMod(page, 'Enter');
     await expect(page.getByText(label('settings.workflows.editor.saved', { name }))).toBeVisible();
-    const stored = (await (await api(page, 'GET', `/api/v1/workflows/${workflow.id}`)).json()) as { data: { agent_states: Record<string, string | null> } };
-    expect(stored.data.agent_states).toEqual({ working: idOf('Doing'), review: idOf('In review'), correction: idOf('Open'), merged: idOf('Done'), ready: null, blocked: idOf('In review') });
+    const stored = (await (await api(page, 'GET', `/api/v1/workflows/${workflow.id}`)).json()) as { data: { agent_states: Record<string, string | null>; agent_extra_states: string[] } };
+    // waiting for a person is no request to merge: without a status of its own, blocked stays empty
+    expect(stored.data.agent_states).toEqual({ working: idOf('Doing'), review: idOf('In review'), merged: idOf('Done'), ready: null, blocked: null });
+    expect(stored.data.agent_extra_states).toEqual([idOf('Cancelled')]);
   } finally {
     if (id) {
       const removed = await api(page, 'DELETE', `/api/v1/workflows/${id}`);

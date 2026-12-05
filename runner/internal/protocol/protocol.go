@@ -5,15 +5,12 @@ package protocol
 import "time"
 
 // Version is the protocol the runner speaks (`X-Werkbuch-Protocol`, App\Domain\Agents\Protocol::VERSION).
-const Version = 1
+const Version = 3
 
-// Kinds of run (spec 7.1).
+// Kinds of run (spec Agenten 6.1): work (with a place to write or light) and review.
 const (
-	Task       = "task"
-	Correction = "correction"
-	Conflict   = "conflict"
-	Review     = "review"
-	Comment    = "comment"
+	Work   = "work"
+	Review = "review"
 )
 
 // Statuses a runner may end a run with (RunStatus::REPORTED).
@@ -41,12 +38,6 @@ const (
 	SummaryMax     = 2000
 	ErrorMax       = 500
 )
-
-// Light runs only read and use a pot of places of their own (spec 9).
-func Light(kind string) bool { return kind == Review || kind == Comment }
-
-// Codes says whether a run changes code (it gets a branch and reports a commit).
-func Codes(kind string) bool { return kind == Task || kind == Correction || kind == Conflict }
 
 // Load is the utilization of the machine (spec 8.6): CPU and GPU in percent (GPU nil without a reading), RAM and disk
 // in GB.
@@ -180,9 +171,12 @@ type Git struct {
 
 // Run is what a claim hands the runner (ClaimRun::payload).
 type Run struct {
-	ID              string     `json:"id"`
-	Attempt         int        `json:"attempt"`
-	Type            string     `json:"type"`
+	ID      string `json:"id"`
+	Attempt int    `json:"attempt"`
+	Type    string `json:"type"`
+	// Light runs have no place to write: no setup or stop command, a throwaway checkout, reading tools and git token,
+	// a pot of places of their own. werkbuch decides it when it queues the run (spec Agenten 6.3), never the kind.
+	Light           bool       `json:"light"`
 	CLI             string     `json:"cli"`
 	Model           string     `json:"model"`
 	ModelSource     string     `json:"model_source"`
@@ -278,7 +272,6 @@ type Result struct {
 	Status    string  `json:"status"`
 	SessionID *string `json:"session_id,omitempty"`
 	Verdict   *string `json:"verdict,omitempty"`
-	Outcome   *string `json:"outcome,omitempty"`
 	Text      *string `json:"text,omitempty"`
 	Commit    *string `json:"commit,omitempty"`
 	Summary   *string `json:"summary,omitempty"`

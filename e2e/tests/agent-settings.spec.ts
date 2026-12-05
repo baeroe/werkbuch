@@ -50,20 +50,20 @@ test('sets the working rules of a kind of run and restores the standard of anoth
     await expect(page.getByRole('region', { name: label('settings.agent_rules.order.title') })).toBeVisible();
 
     // the contract of the kind is there to read, folded
-    const contract = page.getByText(label('settings.agent_rules.contract.title', { type: label('settings.runners.run.type.task') }));
+    const contract = page.getByText(label('settings.agent_rules.contract.title', { type: label('settings.runners.run.type.work') }));
     await tabTo(page, contract, { max: 80 });
     await page.keyboard.press('Enter');
     await expect(page.locator('pre[lang="en"]').first()).toBeVisible();
 
-    // an own text for "Implement"
-    const task = page.getByRole('textbox', { name: label('settings.agent_rules.label', { type: label('settings.runners.run.type.task') }) });
+    // an own text for "Work"
+    const task = page.getByRole('textbox', { name: label('settings.agent_rules.label', { type: label('settings.runners.run.type.work') }) });
     await tabTo(page, task);
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(`\n${prefix()}: tests first.`);
 
     // "Review": a tab further, the own text goes back to the standard and comes back with undo
     const tabs = page.getByRole('tablist', { name: label('settings.agent_rules.tabs') });
-    await tabTo(page, tabs.getByRole('tab', { name: label('settings.runners.run.type.task') }), { backwards: true });
+    await tabTo(page, tabs.getByRole('tab', { name: label('settings.runners.run.type.work') }), { backwards: true });
     const review = tabs.getByRole('tab', { name: label('settings.runners.run.type.review') });
     await arrowTo(page, review, 'ArrowRight', 5);
     await page.keyboard.press('Enter');
@@ -79,11 +79,11 @@ test('sets the working rules of a kind of run and restores the standard of anoth
     await pressMod(page, 'Enter');
     await expect(page.getByText(label('settings.agent_rules.saved'))).toBeVisible();
     const rules = (await (await api(page, 'GET', '/api/v1/agent-rules')).json()) as { data: { type: string; body: string; standard: boolean }[] };
-    expect(rules.data.find((rule) => rule.type === 'task')).toMatchObject({ standard: false });
-    expect(rules.data.find((rule) => rule.type === 'task')!.body).toContain(`${prefix()}: tests first.`);
+    expect(rules.data.find((rule) => rule.type === 'work')).toMatchObject({ standard: false });
+    expect(rules.data.find((rule) => rule.type === 'work')!.body).toContain(`${prefix()}: tests first.`);
     expect(rules.data.find((rule) => rule.type === 'review')).toMatchObject({ standard: true });
   } finally {
-    for (const type of ['task', 'review']) {
+    for (const type of ['work', 'review']) {
       const reset = await api(page, 'PUT', `/api/v1/agent-rules/${type}`, { body: null });
       expect(reset.status(), await reset.text()).toBe(200);
     }

@@ -42,10 +42,10 @@ werkbuch gibt den Private Key nie heraus. Jeder Auftrag bekommt ein Installation
 
 | Auftrag | Contents | Pull requests | Checks, Actions | Workflows |
 |---|---|---|---|---|
-| Umsetzen, Korrektur, Konflikt | write | write | read | write, wenn die Installation es hat |
-| Review, Antwort | read | read | – | – |
+| Arbeit mit Schreibplatz | write | write | read | write, wenn die Installation es hat |
+| Review, leichte Arbeit | read | read | – | – |
 
-Reviews und Antworten bekommen im Auftrag gar kein Token: Der Runner klont damit und gibt dem Agenten Diff und gescheiterte Checks als Dateien. Merges, Reviews, Kommentare an Pull Requests und das Lesen der Checks macht werkbuch selbst, mit eigenen Tokens.
+Reviews und leichte Arbeit (eine Frage an einem Item ohne Strang, die Planung am Epic) bekommen im Auftrag gar kein Token: Der Runner klont damit und gibt dem Agenten Diff und gescheiterte Checks als Dateien. Merges, Reviews, Kommentare an Pull Requests und das Lesen der Checks macht werkbuch selbst, mit eigenen Tokens.
 
 **Workflows** fragt werkbuch nur an, wenn die Installation das Recht hat: Die Rechte jeder Installation liest werkbuch bei GitHub, sobald GitHub eine Änderung meldet (und bei **Neu einlesen**). Eine App ohne das Recht arbeitet wie bisher; nur einen Push oder Merge, der `.github/workflows/` ändert, lehnt GitHub ab.
 
@@ -130,11 +130,11 @@ werkbuch kennt seine eigenen Merges. Pusht die App des Repos auf den Basis-Branc
 - kommentiert an den Items, deren Aufträge gepusht haben, soweit es das erkennt,
 - benachrichtigt die Org-Admins und zeigt ein Banner unter **Projekteinstellungen → Agenten**.
 
-Ein Projekt-Admin prüft den Commit bei GitHub, nimmt ihn bei Bedarf zurück und wählt **Bestätigen und fortsetzen**; die Stränge gehen mit einer Korrektur weiter. Ein Ruleset (Pull Request nötig, ohne Bypass) hält solche Pushes vorher fern.
+Ein Projekt-Admin prüft den Commit bei GitHub, nimmt ihn bei Bedarf zurück und wählt **Bestätigen und fortsetzen**; die Stränge werden wieder geweckt. Ein Ruleset (Pull Request nötig, ohne Bypass) hält solche Pushes vorher fern.
 
 ## Trennen
 
-**Trennen** an einer App lässt werkbuch diese App vergessen: Die Projekte mit einem ihrer Repos verlieren es, ihre offenen Stränge pausieren, ihre laufenden und wartenden Aufträge werden abgebrochen; die anderen Apps und ihre Projekte bleiben, wie sie sind. Pull Requests und Branches bleiben bei GitHub, die App ebenso, bis du sie dort löschst (**Settings → Developer settings → GitHub Apps** des Kontos oder der Organisation). Um das Konto wieder zu verbinden, legst du eine neue App an. Hat ein Projekt sein Repo wieder, setzt **Weitermachen** an einem Item seinen Strang mit einer Korrektur fort.
+**Trennen** an einer App lässt werkbuch diese App vergessen: Die Projekte mit einem ihrer Repos verlieren es, ihre offenen Stränge pausieren, ihre laufenden und wartenden Aufträge werden abgebrochen; die anderen Apps und ihre Projekte bleiben, wie sie sind. Pull Requests und Branches bleiben bei GitHub, die App ebenso, bis du sie dort löschst (**Settings → Developer settings → GitHub Apps** des Kontos oder der Organisation). Um das Konto wieder zu verbinden, legst du eine neue App an. Hat ein Projekt sein Repo wieder, weckt **Weitermachen** an einem Item den Agenten seines Strangs wieder.
 
 ## Der Webhook hinter dem Proxy
 

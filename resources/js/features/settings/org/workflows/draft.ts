@@ -29,6 +29,8 @@ export interface Draft {
   transitions: Transition[];
   /** The status per step of the agents (spec 7.4): ids of `states`, or of a status removed in this draft. */
   agent_states: AgentSteps;
+  /** The statuses an agent may set beyond the always allowed ones (spec 5.3): ids of `states`, in their order. */
+  agent_extra_states: string[];
 }
 
 /** The statuses a new workflow starts with (as the clickdummy). */
@@ -50,6 +52,7 @@ export function draftOf(workflow: Workflow): Draft {
     states: statesInOrder(workflow).map(({ id, name, icon, category }) => ({ id, name, icon, category })),
     transitions: workflow.transitions.map(([from, to]): Transition => [from, to]),
     agent_states: { ...NO_STEPS, ...workflow.agent_states },
+    agent_extra_states: [...workflow.agent_extra_states],
   };
 }
 
@@ -66,13 +69,19 @@ export function copyDraftOf(workflow: Workflow): Draft {
     states: draft.states.map((state) => ({ ...state, id: next(state.id) })),
     transitions: draft.transitions.map(([from, to]): Transition => [next(from), next(to)]),
     agent_states: Object.fromEntries(ALL_STEPS.map((step) => [step, draft.agent_states[step] === null ? null : next(draft.agent_states[step])])) as AgentSteps,
+    agent_extra_states: draft.agent_extra_states.map(next),
   };
 }
 
 /** A new workflow: five statuses from Backlog to Cancelled, free, Backlog as the start. */
 export function blankDraft(): Draft {
   const states = NEW_WORKFLOW_STATES.map((state) => ({ ...state, id: localId('st') }));
-  return { name: '', description: '', is_default: false, is_free: true, initial_state_id: states[0]!.id, states, transitions: [], agent_states: { ...NO_STEPS } };
+  return { name: '', description: '', is_default: false, is_free: true, initial_state_id: states[0]!.id, states, transitions: [], agent_states: { ...NO_STEPS }, agent_extra_states: [] };
+}
+
+/** The ticked statuses with one more (`on`) or one less, in the order of the statuses: a tick back on is no change. */
+export function tickExtra(draft: Draft, id: string, on: boolean): string[] {
+  return draft.states.map((state) => state.id).filter((state) => (state === id ? on : draft.agent_extra_states.includes(state)));
 }
 
 /** The draft in a form that does not care for the order of transitions or for spaces around names: equal means unchanged. */
@@ -109,7 +118,7 @@ export function agentStatesToSend(draft: Draft, saved: Workflow | null, stateMap
 
 /**
  * The body of the save: texts trimmed, every status with its position, the steps of the agents only when they changed
- * against `saved` (`agentStatesToSend`; `state_mapping` goes beside it, `saveWorkflow`).
+ * against `saved` (`agentStatesToSend`; `state_mapping` goes beside it, `saveWorkflow`), the ticked statuses that stay.
  */
 export function toInput(draft: Draft, saved: Workflow | null = null, stateMapping?: Record<string, string>): WorkflowInput {
   const agentStates = agentStatesToSend(draft, saved, stateMapping);
@@ -123,6 +132,7 @@ export function toInput(draft: Draft, saved: Workflow | null = null, stateMappin
     states: draft.states.map((state, position) => ({ id: state.id, name: state.name.trim(), icon: state.icon, category: state.category, position })),
     transitions: draft.transitions.map(([from, to]): Transition => [from, to]),
     ...(agentStates ? { agent_states: agentStates } : {}),
+    agent_extra_states: draft.agent_extra_states.filter((id) => draft.states.some((state) => state.id === id)),
   };
 }
 

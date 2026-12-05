@@ -2,7 +2,6 @@
 
 use App\Actions\Agents\PauseThread;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Project;
@@ -28,7 +27,7 @@ it('keeps the runner waiting at the run while the flow holds a strand, and lets 
     $agent = AgentWorld::agent([$project]);
     $item = WorkItem::factory()->create(['project_id' => $project->id, 'assignee_id' => $agent->id]);
     $thread = AgentThread::factory()->create(['bot_id' => $agent->id, 'project_id' => $project->id, 'work_item_id' => $item->id]);
-    $run = AgentRun::factory()->type(RunType::Task)->create(['bot_id' => $agent->id, 'project_id' => $project->id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'status' => RunStatus::Queued]);
+    $run = AgentRun::factory()->step('task')->create(['bot_id' => $agent->id, 'project_id' => $project->id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'status' => RunStatus::Queued]);
     $bot = fn () => Actor::system(User::defaultBot(), 'test');
 
     // as the claim and FinishRun take them: the run, then the strand
@@ -38,7 +37,7 @@ it('keeps the runner waiting at the run while the flow holds a strand, and lets 
     ]);
 
     // the flow pauses the strand and holds its locks ...
-    RaceConnections::hold(fn () => PauseThread::run($bot(), $thread, 'reassigned'));
+    RaceConnections::hold(fn () => PauseThread::run($bot(), $thread, 'left'));
 
     // ... the runner waits at the run, not at the strand
     RaceConnections::expectLockWait(RaceConnections::second($runner), 'agent_runs');

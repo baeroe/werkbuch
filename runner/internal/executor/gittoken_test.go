@@ -60,7 +60,7 @@ func newGitWorld(t *testing.T) *gitWorld {
 func (w *gitWorld) claim(id, prompt string, life time.Duration) protocol.Run {
 	expires := time.Now().Add(life)
 	w.remote.Accept(firstToken, expires)
-	return w.run(id, protocol.Task, prompt, func(r *protocol.Run) {
+	return w.run(id, protocol.Work, prompt, func(r *protocol.Run) {
 		r.Git = &protocol.Git{RepoURL: w.url, Token: firstToken, ExpiresAt: &expires}
 	})
 }
@@ -341,7 +341,7 @@ func TestATokenRunningOutIsRenewedBeforeTheClone(t *testing.T) {
 	expires := time.Now().Add(50 * time.Millisecond)
 	w.remote.Accept(firstToken, expires)
 	started := time.Now()
-	run := w.run("01late", protocol.Task, "commit", func(r *protocol.Run) {
+	run := w.run("01late", protocol.Work, "commit", func(r *protocol.Run) {
 		r.Git = &protocol.Git{RepoURL: w.url, Token: firstToken, ExpiresAt: &expires}
 	})
 	_, status := w.execute(run)

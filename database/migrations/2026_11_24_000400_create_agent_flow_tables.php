@@ -110,8 +110,10 @@ return new class extends Migration
             $table->dropColumn(['repository_github_id', 'pr_number']);
         });
 
-        Schema::table('agent_threads', function (Blueprint $table) {
-            $table->dropColumn(['head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_findings', 'pushed_sha', 'pushed_at']);
+        // `pending_findings` became `pending_causes` (2026_12_04_000800): the way back drops the one that is there
+        $pending = array_values(array_filter(['pending_findings', 'pending_causes'], fn (string $column) => Schema::hasColumn('agent_threads', $column)));
+        Schema::table('agent_threads', function (Blueprint $table) use ($pending) {
+            $table->dropColumn(['head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', ...$pending, 'pushed_sha', 'pushed_at']);
         });
 
         Schema::table('labels', function (Blueprint $table) {

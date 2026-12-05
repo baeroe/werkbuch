@@ -47,9 +47,10 @@ final class AgentFlow
      * a bot with a responsible person (not the default bot), active, that may edit items of the project, and a workflow
      * that names every step of the agents; the project neither archived nor being deleted. The default bot, a deactivated
      * bot and one without a responsible person each have their own code (A647). An answer to a mention (`$steps` false)
-     * moves no item and needs no step of the workflow (A710).
+     * moves no item and needs no step of the workflow (A710). With `$off` false a bot switched off counts as on (its runs
+     * wait with `agent_off`, spec Agenten 4.2); it still needs its agent configuration.
      */
-    public static function refusal(User $bot, Project $project, bool $steps = true): ?string
+    public static function refusal(User $bot, Project $project, bool $steps = true, bool $off = true): ?string
     {
         $config = AgentConfig::query()->where('bot_id', $bot->id)->first();
         $workflow = $steps ? Workflow::query()->find($project->workflow_id) : null;
@@ -59,7 +60,7 @@ final class AgentFlow
             ! $bot->isBot() => 'agent_off',
             $bot->is_default_bot => 'default_bot',
             $bot->isDisabled() => 'disabled',
-            $config === null || ! $config->enabled => 'agent_off',
+            $config === null || ($off && ! $config->enabled) => 'agent_off',
             $bot->owner_id === null => 'no_owner',
             $project->archived_at !== null || $project->deleting_at !== null => 'archived',
             $steps && ($workflow === null || ! $workflow->agentStepsComplete()) => 'no_steps',
@@ -70,8 +71,7 @@ final class AgentFlow
 
     /**
      * Whether an agent may begin an item now (WEBU-44, A772): without the step `ready` always; with it only an item in
-     * that state or in the state of the correction (an item of the bot set back without a strand begins like one in
-     * Todo, A772). In the backlog it waits.
+     * that state (spec Agenten 7.1). Elsewhere it waits.
      */
     public static function readyToBegin(WorkItem $item): bool
     {
@@ -80,7 +80,7 @@ final class AgentFlow
             return true;
         }
 
-        return in_array($item->state_id, [$steps['ready'], $steps['correction']], true);
+        return $item->state_id === $steps['ready'];
     }
 
     /**
@@ -124,16 +124,13 @@ final class AgentFlow
         return [$runs, AgentThread::query()->lockForUpdate()->findOrFail($thread->id)];
     }
 
-    /** The kinds of runs that change code: while one of them waits or runs, CI and review of the strand decide nothing. */
-    public const CODE = [RunType::Task, RunType::Correction, RunType::Conflict];
-
     /**
      * Whether a run of a strand that changes code has not ended (A593): a push of it in between is no state to judge,
      * the end of the run looks at the head again (HandleRunResult).
      */
     public static function coding(AgentThread $thread): bool
     {
-        return AgentRun::query()->where('thread_id', $thread->id)->whereIn('type', array_map(fn (RunType $type) => $type->value, self::CODE))
+        return AgentRun::query()->where('thread_id', $thread->id)->coding()
             ->whereIn('status', [RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value, RunStatus::Canceling->value])->exists();
     }
 
@@ -145,6 +142,17 @@ final class AgentFlow
     {
         return $thread->ready_requested_at === null && WorkItem::query()->whereKey($thread->work_item_id)->whereHas('type', fn ($query) => $query->where('is_epic', true))->exists()
             && WorkItem::query()->where('parent_id', $thread->work_item_id)->exists();
+    }
+
+    /**
+     * Whether CI, review and merge may judge the PR of a strand (Agenten 7.1): the strand is open (it does not hold), its
+     * item stands on the step `review` and is with the bot of the strand. A person who moves the item away or takes it
+     * holds the merge; a move back to `review` looks again (HandleCheckResult::recheck). Callers pass the locked item.
+     */
+    public static function onReview(AgentThread $thread, WorkItem $item): bool
+    {
+        return $thread->status === AgentThread::OPEN && $item->assignee_id === $thread->bot_id
+            && $item->state_id === Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Review);
     }
 
     /** Whether the guard against an unauthorized merge holds the project (spec 11.3): nothing merges then. */
@@ -161,9 +169,10 @@ final class AgentFlow
 
     /**
      * Moves an item to the state of a step as the agent, with the check of the transition (spec 7.2): an item already
-     * there, archived or closed stays; a move the workflow refuses leaves the state and says so in a comment.
+     * there, archived or closed stays (a completed one goes back only with `$reopen`, Agenten 7.2); a move the workflow
+     * refuses leaves the state and says so in a comment.
      */
-    public static function move(User $bot, WorkItem $item, AgentStep $step): void
+    public static function move(User $bot, WorkItem $item, AgentStep $step, bool $reopen = false): void
     {
         $locked = ItemLock::take($item);
         $workflow = Workflow::query()->with('states')->find($locked->project->workflow_id);
@@ -172,7 +181,7 @@ final class AgentFlow
         // a canceled item stays canceled, also when its PR is merged after all (a person decided, A595)
         $category = $locked->state->category;
         if ($state === null || $locked->archived_at !== null || $locked->state_id === $state || $category === StateCategory::Canceled
-            || ($step !== AgentStep::Merged && $category->isClosed())
+            || ($step !== AgentStep::Merged && ! $reopen && $category->isClosed())
             // the open release ticket closes with its release, not with a PR at it (A816)
             || ($step === AgentStep::Merged && ProjectRepository::isOpenRelease($locked->id))) {
             return;

@@ -31,7 +31,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * mentions watches it with an opt-out lifted (Mentions), and a mentioned bot gets `bot.mentioned` with the comment.
  * `comment.created` hangs on the item (A227) with `meta.comment_id` and `meta.mentioned` (only when it names somebody).
  * A comment changes nothing of the item: its `updated_at` stays (P1). A comment of a bot that answers a run of an agent
- * names it (`$runId`, never from the input: `comments.run_id` and `meta.run_id`, A643).
+ * names it (`$runId`, never from the input: `comments.run_id` and `meta.run_id`, A643), as does one written through the
+ * token of a run (A822).
  */
 final class AddComment
 {
@@ -42,13 +43,14 @@ final class AddComment
 
     /**
      * @param  array<array-key, mixed>  $input  `body` (Markdown) or `body_json` (Tiptap JSON)
-     * @param  string|null  $runId  the run of an agent the comment answers (AgentFlow::comment)
+     * @param  string|null  $runId  the run of an agent the comment answers (AgentFlow::comment); else the run of the token
      *
      * @throws ValidationException
      * @throws Problem
      */
     public function handle(Actor $actor, WorkItem $item, array $input, ?string $runId = null): Comment
     {
+        $runId ??= $actor->token?->agent_run_id;
         Authorize::check($actor, 'create', Comment::class, $item);
 
         // reading Markdown is the expensive step: never under a lock

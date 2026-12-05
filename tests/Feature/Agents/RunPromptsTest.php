@@ -4,21 +4,24 @@ use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunType;
 use App\Enums\Locale;
 use App\Models\AgentRun;
-use App\Models\Attachment;
+use App\Models\AgentThread;
 use App\Models\Comment;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Models\WorkItemLink;
+use App\Models\WorkItemLinkCheck;
 use App\Support\AgentRules;
 use App\Support\RunPrompts;
-use Illuminate\Support\Facades\Storage;
 use Tests\Support\AgentWorld;
 use Tests\Support\Mcp\McpClient;
 
 /*
- * The job of a run names the calls of `werkbuch-run` that read its item, the comments and the pictures, their
- * arguments word for word (A770): an agent that called `work-items` with `key` instead of `item` got a 422 and worked
- * from the title alone. The text of the item stays out of the prompt; the contract says to read it before any work.
+ * The job of a run is cause and situation (spec Agenten 9.4): a line why it woke, the hard facts of the ticket, the
+ * states it may set and the one call that reads the ticket word for word (A770: an agent that called `work-items` with
+ * `key` instead of `item` got a 422 and worked from the title alone). The text of the item stays out of the prompt;
+ * the contract says to read it first. The contract comes in the variant that fits the run (A827).
  */
 
 beforeEach(function () {
@@ -26,91 +29,166 @@ beforeEach(function () {
     $this->kira = AgentWorld::agent([$this->project]);
 });
 
-/** The prompt of a run of Kira of this kind at the item. */
-$prompt = fn (?WorkItem $item, RunType $type = RunType::Task, array $more = []) => RunPrompts::for(AgentRun::factory()->type($type)->create([
+/** The prompts of a run of Kira of this kind at the item. */
+$prompts = fn (?WorkItem $item, string $type = 'task', array $more = []) => RunPrompts::for(AgentRun::factory()->step($type)->create([
     'bot_id' => test()->kira->id, 'project_id' => test()->project->id, 'work_item_id' => $item?->id, ...$more,
-]))['prompt'];
+]));
 
-it('names the calls that read the item, its comments and its pictures to every kind of run at an item', function (RunType $type, array $more) use ($prompt) {
+$review = ['pr_number' => 3, 'head_sha' => 'abcdef1234567890abcdef1234567890abcdef12'];
+
+it('names the one call that reads the ticket, word for word, to every kind of run at an item, and no other', function (string $type, array $more) use ($prompts) {
     $item = WorkItem::factory()->for($this->project)->create(['description' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Secret plan']]]]]]);
-    $key = $item->key;
 
-    expect($prompt($item, $type, $more))
-        ->toContain("Before any work, read the item through `werkbuch-run` with exactly these arguments:\n\n"
-            ."- tool `work-items`: `{\"action\": \"get\", \"item\": \"{$key}\", \"include\": [\"attachments\", \"relations\"]}` (the item with its description, values, files and relations; the related items come without their texts, read one whole with `get`)\n"
-            ."- tool `comments`: `{\"action\": \"list\", \"item\": \"{$key}\", \"per_page\": 100}` (its comments, oldest first), and while `meta.next_cursor` is set: `{\"action\": \"list\", \"item\": \"{$key}\", \"per_page\": 100, \"cursor\": \"<meta.next_cursor>\"}`\n"
-            .'- tool `attachments`: `{"action": "content", "attachment": "<id>"}` for every `attachment:<id>` in the item (description, values) or the comments and every file in its `attachments`')
-        ->not->toContain('the epic it belongs to')
-        ->toContain('ToolSearch with `select:mcp__werkbuch-run__work-items,mcp__werkbuch-run__comments,mcp__werkbuch-run__attachments`')
+    $prompt = $prompts($item, $type, $more)['prompt'];
+    expect($prompt)->toContain("Read: `werkbuch-run` → `work-items` `{\"action\": \"get\", \"item\": \"{$item->key}\", \"include\": [\"relations\", \"attachments\", \"links\"]}`")
+        ->and(substr_count($prompt, '{"action"'))->toBe(1)
         // the text of the item stays out: the agent reads it
-        ->not->toContain('Secret plan');
+        ->and($prompt)->not->toContain('Secret plan')->toContain("Ticket: {$item->key} · {$item->state->name}")->toEndWith(RunPrompts::DATA);
 })->with([
-    'task' => [RunType::Task, []],
-    'correction' => [RunType::Correction, ['context' => ['findings' => 'No test.']]],
-    'conflict' => [RunType::Conflict, []],
-    'review' => [RunType::Review, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]],
-    'comment' => [RunType::Comment, ['context' => ['author' => 'Mara', 'question' => 'Why?']]],
+    'task' => ['task', []],
+    'correction' => ['correction', ['context' => ['findings' => 'No test.']]],
+    'conflict' => ['conflict', []],
+    'review' => ['review', $review],
+    'comment' => ['comment', ['context' => ['author' => 'Mara', 'question' => 'Why?']]],
 ]);
 
-it('names the epic of a child to read as well', function () use ($prompt) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create();
-    $child = WorkItem::factory()->for($this->project)->childOf($epic)->create();
-
-    expect($prompt($child))->toContain("- tool `work-items`: `{\"action\": \"get\", \"item\": \"{$epic->key}\"}` (the epic it belongs to)\n- tool `comments`");
+it('names no call for a run without an item', function () use ($prompts, $review) {
+    expect($prompts(null, 'review', $review)['prompt'])->not->toContain('Read:')->toContain('Ticket: none, the pull request names no ticket of the project');
 });
 
-it('names no calls for a run without an item', function () use ($prompt) {
-    expect($prompt(null, RunType::Review, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->not->toContain('Before any work');
+it('names a call the tool of werkbuch-run answers with the token of the run', function () {
+    $item = WorkItem::factory()->for($this->project)->create();
+    $run = AgentRun::factory()->step('task')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id]);
+    preg_match('/`(\{"action"[^`]+\})`/', RunPrompts::for($run)['prompt'], $call);
+
+    $answer = McpClient::for($this, AgentWorld::token($run))->call('work-items', json_decode($call[1], true, flags: JSON_THROW_ON_ERROR));
+    expect($answer['isError'])->toBeFalse(json_encode($answer))->and($answer['structuredContent']['data']['key'])->toBe($item->key);
 });
 
-it('tells every kind to read the item first and to stop when reading fails twice', function (RunType $type) {
-    expect(Contract::for($type))
-        ->toContain('read the item and its comments through `werkbuch-run` and look at its pictures before any other work')
-        ->toContain('If reading fails a second time, change nothing: answer only with what failed, the call and the answer you got. Never guess the item from its title and the code.');
-})->with(RunType::cases());
+it('tells the cause of the run in one line', function (string $type, array $causes, string $line) use ($prompts) {
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'base_branch' => 'main', 'pr_number' => 7]);
 
-it('names calls the tools of werkbuch-run answer with the token of the run', function () {
-    Storage::fake('local');
-    $epic = WorkItem::factory()->for($this->project)->epic()->create();
-    $item = WorkItem::factory()->for($this->project)->childOf($epic)->create();
-    Comment::factory()->count(2)->for($item, 'workItem')->create();
-    $picture = Attachment::factory()->forItem($item)->stored('notes', 'text/plain', 'notes.txt')->create();
-    $run = AgentRun::factory()->type(RunType::Task)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id]);
-    preg_match_all('/`(\{"action"[^`]+\})`/', RunPrompts::for($run)['prompt'], $calls);
-    $tools = ['work-items', 'work-items', 'comments', 'comments', 'attachments'];
-    $mcp = McpClient::for($this, AgentWorld::token($run));
+    expect($prompts(WorkItem::query()->findOrFail($thread->work_item_id), $type, ['thread_id' => $thread->id, 'causes' => $causes])['prompt'])->toStartWith("Cause: {$line}\n");
+})->with([
+    'assigned' => ['task', [['kind' => 'assigned']], 'The ticket is yours and ready to start.'],
+    'comment' => ['comment', [['kind' => 'comment', 'comment_ids' => []]], 'A person wrote you a comment.'],
+    'retry' => ['task', [['kind' => 'assigned'], ['kind' => 'retry', 'run_id' => 'x']], 'The ticket is yours and ready to start. A person started the last run again.'],
+    'ci' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => '26380d9aaaa']], 'CI is red at the pull request #7 (commit 26380d9).'],
+    'review' => ['correction', [['kind' => 'pull_request', 'reason' => 'review', 'pr_number' => 7, 'head_sha' => null]], 'Review findings on the pull request #7.'],
+    'conflict' => ['conflict', [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 has conflicts with its base branch `main`: merge the base into your branch (no rebase), resolve them and push.'],
+    'comments' => ['correction', [['kind' => 'pull_request', 'reason' => 'comments', 'pr_number' => null, 'head_sha' => null]], 'Comments of people at the ticket of the pull request #7.'],
+    'other reason' => ['correction', [['kind' => 'pull_request', 'reason' => 'guard', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 needs you (`guard`).'],
+    'other kind' => ['task', [['kind' => 'unfinished', 'reason' => 'later']], 'werkbuch woke you (`unfinished`).'],
+    'epic' => ['task', [['kind' => 'epic', 'keys' => ['WEBU-3']]], 'Children of your epic changed (WEBU-3).'],
+    'epic of before' => ['task', [['kind' => 'epic', 'keys' => []]], 'You lead this epic now: read it and its children and plan the next step.'],
+    'unfinished epic' => ['task', [['kind' => 'unfinished', 'reason' => 'epic']], 'Your last session at the epic ended without it being clear how it goes on: a child can begin and none is at work, or every child is closed and the epic is neither on `review` nor closed. Start the next child, set the epic to `review`, or say why it waits.'],
+    'unblocked' => ['task', [['kind' => 'unblocked', 'keys' => ['WEBU-3', 'WEBU-4']]], 'What your ticket waited for is done (WEBU-3, WEBU-4): go on.'],
+    'unfinished without a PR' => ['task', [['kind' => 'unfinished', 'reason' => 'no_pr']], 'Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.'],
+    'unfinished' => ['task', [['kind' => 'unfinished', 'reason' => 'open']], 'Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).'],
+    'the same twice' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null], ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null]], 'CI is red at the pull request #7.'],
+]);
 
-    expect($calls[1])->toHaveCount(5);
-    $cursor = null;
-    foreach ($calls[1] as $n => $arguments) {
-        // a page of one comment, so the call with the cursor of the next page runs too
-        $arguments = str_replace(['<id>', '"per_page": 100', '<meta.next_cursor>'], [$picture->id, '"per_page": 1', (string) $cursor], $arguments);
-        $answer = $mcp->call($tools[$n], json_decode($arguments, true, flags: JSON_THROW_ON_ERROR));
-        expect($answer['isError'])->toBeFalse("{$tools[$n]}: ".json_encode($answer));
-        $cursor ??= $answer['structuredContent']['meta']['next_cursor'] ?? null;
-    }
-    expect($cursor)->toBeString();
+it('names the pull request, a draft and the comments of people since the last session of the strand', function () use ($prompts) {
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'pr_number' => 9, 'pr_draft' => true]);
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    $run = fn () => $prompts($item, 'task', ['thread_id' => $thread->id])['prompt'];
+    expect($run())->toContain("Ticket: {$item->key} · {$item->state->name} · pull request #9 (draft)\n")->not->toContain('new comment');
+
+    AgentRun::factory()->step('task')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'thread_id' => $thread->id, 'finished_at' => now()->subHour()]);
+    Comment::factory()->for($item, 'workItem')->create(['created_at' => now()->subHours(2)]);
+    Comment::factory()->for($item, 'workItem')->create(['author_id' => $this->kira->id]);
+    Comment::factory()->for($item, 'workItem')->create();
+    expect($run())->toContain('pull request #9 (draft) · 1 new comment since your last session');
+
+    Comment::factory()->for($item, 'workItem')->create();
+    expect($run())->toContain('· 2 new comments since your last session');
+    Organization::current()->update(['locale' => 'de']);
+    expect($run())->toContain('Pull Request #9 (Entwurf) · 2 neue Kommentare seit deiner letzten Session');
+    Comment::query()->where('author_id', '!=', $this->kira->id)->latest('id')->first()?->delete();
+    expect($run())->toContain('· 1 neuer Kommentar seit deiner letzten Session');
 });
 
-it('leaves reading the item to the job in every standard of the rules', function (RunType $type, Locale $locale) use ($prompt) {
-    $rules = AgentRules::standard($type, $locale);
+it('names the states an agent may set: those of the steps with their step, then the start state and the ticked ones', function () use ($prompts) {
+    $workflow = Workflow::default();
+    $states = $workflow->states->pluck('id', 'name');
+    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done']],
+        'agent_extra_states' => [$states['Cancelled']]])->save();
 
-    // one way to read the item: the calls of the job, never calls of their own (A770; `get` has no `lean`)
-    expect($rules)->toMatch($locale === Locale::De ? '/„Vor jeder Arbeit“/u' : '/“Before any work”/u')
-        ->and($rules)->not->toContain('lean')->not->toContain('werkbuch-run')->not->toContain('action `get`');
-    expect($prompt(WorkItem::factory()->for($this->project)->create(), $type, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]))->toContain('Before any work, read the item');
+    expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])
+        ->toContain("\nStates: `working` In Progress · `review` Pending · `merged` Done · Backlog · Cancelled\n")
+        ->and($prompts(WorkItem::factory()->for($this->project)->create(), 'review', ['pr_number' => 3, 'head_sha' => 'abc'])['prompt'])->not->toContain('States:');
+});
+
+it('picks the contract that fits the run: repo, step blocked, light, review', function () use ($prompts) {
+    $workflow = Workflow::default();
+    $states = $workflow->states->pluck('id', 'name');
+    $item = WorkItem::factory()->for($this->project)->create();
+    $repo = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'repository_github_id' => 700_000_001, 'branch' => 'agent/x']);
+    $system = fn (string $type, array $more = []) => $prompts($item, $type, $more)['system_prompt'];
+
+    expect($system('task'))->toContain(Contract::for(RunType::Work, name: 'Kira', repo: false, blocked: false))
+        ->and($system('task', ['thread_id' => $repo->id]))->toContain(Contract::for(RunType::Work, name: 'Kira', blocked: false))
+        ->and($prompts($item, 'task', ['thread_id' => $repo->id])['prompt'])->toContain('Work on the branch `agent/x` (from the base branch `main`).')
+        ->and($system('comment', ['thread_id' => $repo->id]))->toContain(Contract::for(RunType::Work, name: 'Kira', blocked: false, light: true))
+        ->and($prompts($item, 'comment', ['thread_id' => $repo->id])['prompt'])->not->toContain('Work on the branch')
+        ->and($system('review', ['pr_number' => 3, 'head_sha' => 'abc']))->toContain(Contract::for(RunType::Review, name: 'Kira'));
+
+    $workflow->forceFill(['agent_states' => [...$workflow->agentStates(), 'blocked' => $states['Pending']]])->save();
+    expect($system('task'))->toContain(Contract::for(RunType::Work, name: 'Kira', repo: false));
+});
+
+it('leaves reading the ticket to the contract and the job in every standard of the rules', function (RunType $type, Locale $locale) {
+    // one way to read the ticket: the call of the job, never calls of their own (A770)
+    expect(AgentRules::standard($type, $locale))->not->toContain('werkbuch-run')->not->toContain('"action"')->not->toContain('lean');
 })->with(RunType::cases())->with(Locale::cases());
 
-it('words contract, rules and job in the language of the organization with the calls unchanged', function (RunType $type) use ($prompt) {
+it('words contract, rules and job in the language of the organization with the call unchanged', function (string $type) use ($prompts, $review) {
     $item = WorkItem::factory()->for($this->project)->create();
-    $en = $prompt($item, $type, ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)]);
-    $full = fn () => RunPrompts::for(AgentRun::factory()->type($type)->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id, 'pr_number' => 3, 'head_sha' => str_repeat('a', 40)]));
+    $en = $prompts($item, $type, $review)['prompt'];
     Organization::current()->update(['locale' => 'de']);
-    $de = $full();
+    $de = $prompts($item, $type, $review);
 
-    expect($de['system_prompt'])->toContain(Contract::for($type, 'de'))->and($de['prompt'])->toContain('Lies vor jeder Arbeit')->toContain(RunPrompts::data('de'))
-        ->and($de['prompt'])->not->toContain('Before any work');
+    expect($de['system_prompt'])->toContain(Contract::for(RunType::from($type === 'review' ? 'review' : 'work'), 'de', 'Kira', repo: false, blocked: false, light: in_array($type, ['review', 'comment'], true)))
+        ->and($de['prompt'])->toContain('Anlass: ')->toContain('Lesen: ')->toContain(RunPrompts::data('de'))->not->toContain('Cause: ');
     preg_match_all('/`(\{"action"[^`]+\})`/', $en, $a);
     preg_match_all('/`(\{"action"[^`]+\})`/', $de['prompt'], $b);
-    expect($b[1])->toBe($a[1]);
-})->with(RunType::cases());
+    expect($b[1])->toBe($a[1])->toHaveCount(1);
+})->with(['task', 'correction', 'conflict', 'review', 'comment']);
+
+it('names the state of the CI of the pull request in the facts', function () use ($prompts) {
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'repository_github_id' => 700_000_001, 'pr_number' => 9]);
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    $link = WorkItemLink::factory()->create(['work_item_id' => $item->id, 'number' => 9]);
+    $facts = fn () => $prompts($item, 'task', ['thread_id' => $thread->id])['prompt'];
+    $check = fn (string $status, ?string $conclusion, int $id) => WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => $id, 'name' => "t{$id}", 'status' => $status, 'conclusion' => $conclusion, 'head_sha' => $link->head_sha]);
+
+    expect($facts())->toContain('pull request #9 · no CI yet');
+    $check('in_progress', null, 1);
+    expect($facts())->toContain('pull request #9 · CI running');
+    $check('completed', 'failure', 2);
+    expect($facts())->toContain('pull request #9 · CI red');
+    WorkItemLinkCheck::query()->delete();
+    $check('completed', 'success', 3);
+    expect($facts())->toContain('pull request #9 · CI green');
+    Organization::current()->update(['locale' => 'de']);
+    expect($facts())->toContain('Pull Request #9 · CI grün');
+});
+
+it('names two steps on one state together', function () use ($prompts) {
+    $workflow = Workflow::default();
+    $states = $workflow->states->pluck('id', 'name');
+    $workflow->forceFill(['agent_states' => ['working' => $states['In Progress'], 'review' => $states['Pending'], 'blocked' => $states['Pending'], 'merged' => $states['Done']]])->save();
+
+    expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])->toContain("\nStates: `working` In Progress · `review`/`blocked` Pending · `merged` Done · Backlog\n");
+});
+
+it('lists the children of an epic with state and assignee to work at it, titles as data (spec Agenten 9.4)', function () use ($prompts) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create();
+    expect($prompts($epic, 'task', ['light' => true])['prompt'])->toContain("The children of the epic (key · state · assignee · title):\n\n```text\nnone yet\n```");
+
+    $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => "Form\nwith a break", 'assignee_id' => $this->kira->id]);
+    WorkItem::factory()->for($this->project)->childOf($epic)->create(['archived_at' => now()]);
+    Organization::current()->update(['locale' => 'de']);
+    expect($prompts($epic, 'task', ['light' => true])['prompt'])->toContain("Die Kinder des Epics (Key · Status · Assignee · Titel):\n\n```text\n- {$child->key} · {$child->state->name} · Kira · Form with a break\n```")
+        ->and($prompts($child)['prompt'])->not->toContain('Kinder des Epics');
+});

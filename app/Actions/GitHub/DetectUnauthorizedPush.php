@@ -5,7 +5,6 @@ namespace App\Actions\GitHub;
 use App\Actions\AgentRuns\CancelRun;
 use App\Actions\Comments\AddComment;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Enums\Locale;
 use App\Events\EventRecorder;
 use App\Events\EventType;
@@ -125,7 +124,7 @@ final class DetectUnauthorizedPush
         if ($guard !== null) {
             foreach ($guard['runs']->unique('work_item_id') as $run) {
                 if ($run->work_item_id !== null) {
-                    self::comment($actor, $run->work_item_id, $guard['project'], $branch, $sha, $run->type, $deleted);
+                    self::comment($actor, $run->work_item_id, $guard['project'], $branch, $sha, $deleted);
                 }
             }
         }
@@ -158,8 +157,7 @@ final class DetectUnauthorizedPush
      */
     private static function suspects(Project $project, array $commits): Collection
     {
-        $code = [RunType::Task->value, RunType::Correction->value, RunType::Conflict->value];
-        $reported = AgentRun::query()->where('project_id', $project->id)->whereIn('type', $code)->whereNotNull('result')
+        $reported = AgentRun::query()->where('project_id', $project->id)->coding()->whereNotNull('result')
             ->where('finished_at', '>=', now()->subHours(self::COMMIT_HOURS))->orderBy('id')->get()
             ->filter(function (AgentRun $run) use ($commits): bool {
                 $commit = $run->result['commit'] ?? null;
@@ -171,7 +169,7 @@ final class DetectUnauthorizedPush
             return $reported;
         }
 
-        return AgentRun::query()->where('project_id', $project->id)->whereIn('type', $code)->whereNotNull('started_at')
+        return AgentRun::query()->where('project_id', $project->id)->coding()->whereNotNull('started_at')
             ->where(fn ($query) => $query->whereIn('status', [RunStatus::Running->value, RunStatus::Canceling->value])
                 ->orWhere('finished_at', '>=', now()->subMinutes(self::TOKEN_MINUTES)))
             ->orderBy('id')->get();
@@ -182,12 +180,12 @@ final class DetectUnauthorizedPush
      * cannot be written (item archived or gone meanwhile) is reported; the guard holds anyway and the org admins hear of
      * it through their notification.
      */
-    private static function comment(Actor $actor, string $itemId, Project $project, string $branch, string $sha, RunType $type, bool $deleted): void
+    private static function comment(Actor $actor, string $itemId, Project $project, string $branch, string $sha, bool $deleted): void
     {
         $locale = Locale::default()->value;
         $body = __($deleted ? 'github.guard.comment_deleted' : 'github.guard.comment', [
             'branch' => $branch, 'sha' => substr($sha, 0, 7), 'project' => $project->identifier,
-            'run' => __('github.guard.run.'.$type->value, [], $locale),
+            'run' => __('github.guard.run.work', [], $locale),
         ], $locale);
 
         try {

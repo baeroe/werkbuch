@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { validateWorkflow } from '@/domain/workflow';
 import { agency, standard } from '@/test/fixtures';
 import type { Transition, Workflow } from '@/types';
-import { agentStatesToSend, allPairs, blankDraft, comparable, copyDraftOf, draftOf, toInput, toWorkflow } from './draft';
+import { agentStatesToSend, allPairs, blankDraft, comparable, copyDraftOf, draftOf, tickExtra, toInput, toWorkflow } from './draft';
 
 // the agency workflow with its states out of order: the draft goes by position
 const shuffled: Workflow = { ...agency, states: [...agency.states].reverse() };
@@ -111,7 +111,20 @@ describe('toInput', () => {
     // the steps of the agents did not change: the server keeps them
     expect(input).not.toHaveProperty('agent_states');
     expect(toInput(blankDraft()).id).toBeUndefined();
-    expect(toInput(blankDraft()).agent_states).toEqual({ working: null, review: null, correction: null, merged: null, ready: null, blocked: null });
+    expect(toInput(blankDraft()).agent_states).toEqual({ working: null, review: null, merged: null, ready: null, blocked: null });
+  });
+});
+
+describe('the ticked statuses of the agents', () => {
+  it('ticks in the order of the statuses, follows a copy and sends only statuses that stay', () => {
+    const draft = draftOf({ ...agency, agent_extra_states: ['app_cancelled'] });
+    const ticked = { ...draft, agent_extra_states: tickExtra(draft, 'app_approval', true) };
+
+    expect(ticked.agent_extra_states).toEqual(['app_approval', 'app_cancelled']);
+    expect(tickExtra(ticked, 'app_cancelled', false)).toEqual(['app_approval']);
+    expect(copyDraftOf({ ...agency, agent_extra_states: ['app_cancelled'] }).agent_extra_states).not.toEqual(['app_cancelled']);
+    expect(toInput({ ...ticked, states: ticked.states.filter((state) => state.id !== 'app_cancelled') }).agent_extra_states).toEqual(['app_approval']);
+    expect(toInput(blankDraft()).agent_extra_states).toEqual([]);
   });
 });
 
@@ -130,7 +143,7 @@ describe('agentStatesToSend', () => {
     // In Review is removed, and the merged step changes
     const removed = { ...draft, states: draft.states.filter((state) => state.id !== 'app_review'), agent_states: { ...draft.agent_states, merged: null } };
 
-    expect(agentStatesToSend(removed, agency, { app_review: 'app_approval' })).toEqual({ working: 'app_progress', review: 'app_approval', correction: 'app_todo', merged: null, ready: null, blocked: null });
+    expect(agentStatesToSend(removed, agency, { app_review: 'app_approval' })).toEqual({ working: 'app_progress', review: 'app_approval', merged: null, ready: null, blocked: null });
     // a target of another category, or none: the step goes empty
     expect(agentStatesToSend(removed, agency, { app_review: 'app_done' })?.review).toBeNull();
     expect(agentStatesToSend(removed, agency)?.review).toBeNull();

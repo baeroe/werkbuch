@@ -68,7 +68,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 }
 
 func run(id, prompt string) protocol.Run {
-	r := protocol.Run{ID: id, Type: protocol.Comment, CLI: "claude", Model: "haiku", TimeoutMinutes: 10, Prompt: prompt}
+	r := protocol.Run{ID: id, Type: protocol.Work, Light: true, CLI: "claude", Model: "haiku", TimeoutMinutes: 10, Prompt: prompt}
 	r.Project.Identifier = "WEB"
 	r.Werkbuch.Token = "tok-" + id + "-longenough"
 	return r
@@ -266,7 +266,7 @@ func TestARunWaitsForTheSweepOfItsFolder(t *testing.T) {
 	eventually(t, "the teardown started", func() bool { _, err := os.Stat(started); return err == nil })
 
 	r := run("01corr", "answer")
-	r.Type = protocol.Correction
+	r.Type = protocol.Work
 	r.Thread = &protocol.Thread{ID: "thread-old", Branch: strp("agent/old")}
 	fake.Queue(r)
 	a, _ := d.Client.Claim(context.Background(), protocol.Report{})

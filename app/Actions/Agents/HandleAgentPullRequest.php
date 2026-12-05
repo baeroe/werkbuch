@@ -27,7 +27,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * commit before (an approve frees only its own commit) and has GitHub asked whether the PR still merges. An open PR that
  * is no draft puts the item to „In Review“ (an epic only once werkbuch made its PR ready). Merged (by werkbuch or a
  * person) the strand is merged (a merge werkbuch asked for is settled as its own, A600); a draft that became ready has
- * the CI of its head looked at (GitHub runs none for that); closed without a merge it ends and the item goes to „Korrektur“. Deliveries out of order
+ * the CI of its head looked at (GitHub runs none for that); closed without a merge it ends and the item goes to „Pending“. Deliveries out of order
  * change nothing a later one decided: a strand that ended stays, and a delivery older than the newest the links know
  * (`pr_updated_at`) sets neither head nor draft back.
  */
@@ -84,6 +84,7 @@ final class HandleAgentPullRequest
             }
 
             $moved = $locked->head_sha !== $head['sha'];
+            $awaited = $locked->awaiting_pr_since !== null;
             $readied = $locked->pr_draft && ! $draft;
             $locked->forceFill([
                 'pr_number' => $number, 'repository_github_id' => $repositoryId, 'head_sha' => $head['sha'], 'pr_draft' => $draft,
@@ -95,8 +96,10 @@ final class HandleAgentPullRequest
                 CancelRun::stop($actor, $stale);
             }
 
-            // the end of a run that changes code moves the item itself (A593): a push of it in between moves nothing
-            if (! $draft && $locked->status === AgentThread::OPEN && ! $item->type->is_epic && ! AgentFlow::coding($locked)) {
+            // the PR a session that ended with commits left awaited: the agent only forgot `review` when the item is still
+            // on `working` or `ready` (spec Agenten 7.2); a push while a run is at work moves nothing (A593)
+            if ($awaited && ! $draft && $locked->status === AgentThread::OPEN && ! $item->type->is_epic && ! AgentFlow::coding($locked)
+                && in_array($item->state_id, [$item->project->workflow?->agentState(AgentStep::Working), $item->project->workflow?->agentState(AgentStep::Ready)], true)) {
                 AgentFlow::move(User::query()->findOrFail($locked->bot_id), $item, AgentStep::Review);
             }
 

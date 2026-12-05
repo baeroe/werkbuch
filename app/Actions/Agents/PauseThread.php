@@ -3,7 +3,9 @@
 namespace App\Actions\Agents;
 
 use App\Actions\AgentRuns\CancelRun;
+use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\AgentStep;
+use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\User;
 use App\Models\WorkItem;
@@ -14,27 +16,29 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Pauses a strand (spec 7.2): its PR, branch, worktree and session stay, what of it waits or runs is canceled. At the
- * brake (`brake`) the item goes to „Korrektur“ and to the responsible person of the bot, with the last finding in a
- * comment of the agent (that assignment ends nothing: its actor is the agent); so too when a run that should change
- * code pushed nothing (`no_change`, A606), and when the run could not do what the item asks (`needs_person`, WEBU-50: the
- * item goes to „Pending“ with a comment of what is needed). A person who gives the item to someone
- * else pauses it too (`reassigned`), and one who cancels the item (`canceled`, A595).
+ * Holds a strand until a person goes on (spec Agenten 4.4, 7.3, 7.4: `needs_person`): its PR, branch, worktree and
+ * session stay, what of it waits or runs is canceled. How the item goes with it (`$how`):
+ * - `person` (a brake, a failed run, twice `unfinished`, a merge GitHub refused): „Pending“, to the responsible person
+ *   of the bot, with the comment `$said`;
+ * - `stopped` (a person canceled a run): „Pending“, it stays with the agent;
+ * - `left` (a person gave the item to someone else or canceled it): the item stays as the person set it.
+ * A workflow without the step `blocked` keeps the state, the rest holds. Nothing at a strand that is not open.
  */
 final class PauseThread
 {
     use AsAction;
 
-    public const REASONS = ['brake', 'no_change', 'needs_person', 'reassigned', 'canceled'];
+    /** The one reason werkbuch holds a strand for a person; the others are the guard and GitHub disconnected. */
+    public const REASON = 'needs_person';
 
-    /** @param  string|null  $runId  the run that ended without a change (`no_change`): its comment names it (A643) */
-    public function handle(Actor $actor, AgentThread $thread, string $reason, ?string $finding = null, ?string $runId = null): AgentThread
+    /** @param  string|null  $runId  the run the comment answers (A643) */
+    public function handle(Actor $actor, AgentThread $thread, string $how, ?string $said = null, ?string $runId = null): AgentThread
     {
-        return DB::transaction(function () use ($actor, $thread, $reason, $finding, $runId): AgentThread {
+        return DB::transaction(function () use ($actor, $thread, $how, $said, $runId): AgentThread {
             // the item before the runs and the strand, as every action of the flow locks them
             ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
 
-            foreach (AgentFlow::openRuns($thread) as $run) {
+            foreach (AgentFlow::openRuns($thread)->reject(fn (AgentRun $run) => $run->status === RunStatus::Canceling) as $run) {
                 CancelRun::stop($actor, $run);
             }
 
@@ -43,17 +47,19 @@ final class PauseThread
                 return $locked;
             }
 
-            $locked->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => $reason])->save();
+            $locked->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => self::REASON])->save();
+            if ($how === 'left') {
+                return $locked;
+            }
 
-            if (in_array($reason, ['brake', 'no_change', 'needs_person'], true)) {
-                $bot = User::query()->findOrFail($locked->bot_id);
-                $item = WorkItem::query()->findOrFail($locked->work_item_id);
-                AgentFlow::move($bot, $item, $reason === 'needs_person' ? AgentStep::Blocked : AgentStep::Correction);
-                if ($bot->owner_id !== null) {
-                    AgentFlow::assign($bot, $item, $bot->owner_id);
-                }
-                $said = __('agents.comment.'.$reason, [], AgentFlow::locale());
-                AgentFlow::comment($bot, $item, rtrim($said."\n\n".($finding ?? '')), $runId);
+            $bot = User::query()->findOrFail($locked->bot_id);
+            $item = WorkItem::query()->findOrFail($locked->work_item_id);
+            AgentFlow::move($bot, $item, AgentStep::Blocked);
+            if ($how === 'person' && $bot->owner_id !== null) {
+                AgentFlow::assign($bot, $item, $bot->owner_id);
+            }
+            if ($said !== null) {
+                AgentFlow::comment($bot, $item, $said, $runId);
             }
 
             return $locked;

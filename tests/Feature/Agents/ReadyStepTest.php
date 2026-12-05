@@ -1,7 +1,5 @@
 <?php
 
-use App\Actions\Agents\HandleRunResult;
-use App\Actions\Agents\StartTask;
 use App\Actions\Templates\RunTemplate;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
@@ -32,7 +30,7 @@ beforeEach(function () {
     WorkflowState::query()->create(['workflow_id' => $workflow->id, 'name' => 'Reopened', 'icon' => StateIcon::Circle, 'category' => StateCategory::Unstarted, 'position' => 9]);
     $this->states = $workflow->fresh()->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'correction' => $this->states['Reopened'], 'merged' => $this->states['Done'],
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
         'ready' => $this->states['Todo'],
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
@@ -78,25 +76,6 @@ it('starts the task when a person moves the item to Todo, and when it is assigne
         ->and(ItemAgentState::of($item->fresh())['ready_state'])->toBeNull();
 });
 
-it('works only the children of an epic that stand in Todo and takes up one that gets there later', function () use ($move) {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
-    $todo = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $later = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Backlog']]);
-
-    $thread = AgentWorld::ruleAEpic($this->kira, $epic);
-
-    expect(AgentRun::query()->sole()->work_item_id)->toBe($todo->id)
-        ->and(StartTask::nextChild($thread, $epic, $this->kira)?->id)->toBeNull()
-        ->and(StartTask::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeTrue();
-
-    // the first task ends: the epic is not ready while a child waits in the backlog
-    AgentRun::query()->update(['status' => 'succeeded']);
-    expect(HandleRunResult::continueEpic(actor($this->mara), $thread))->toBe('waiting_ready');
-    $move($this, $later, 'Todo');
-
-    expect(AgentRun::query()->where('work_item_id', $later->id)->count())->toBe(1);
-});
-
 it('begins like before without the step ready', function () {
     Workflow::default()->forceFill(['agent_states' => [...Workflow::default()->agentStates(), 'ready' => null]])->save();
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Backlog']]);
@@ -106,18 +85,18 @@ it('begins like before without the step ready', function () {
     expect(AgentRun::query()->count())->toBe(1)->and(ItemAgentState::of($item->fresh())['ready_state'])->toBeNull();
 });
 
-it('begins an item of the bot that stands in Reopened without a strand like one from Todo', function () use ($move) {
+it('leaves an item of the bot in Reopened waiting: no step makes it ready any more (WEBU-126)', function () use ($move) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Reopened']]);
     UpdateWorkItem::run(actor($this->mara), $item, ['assignee_id' => $this->kira->id]);
 
     $moved = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Backlog'], 'assignee_id' => $this->kira->id]);
     $move($this, $moved, 'Reopened');
 
-    expect(AgentRun::query()->where('work_item_id', $item->id)->count())->toBe(1)
-        ->and(AgentRun::query()->where('work_item_id', $moved->id)->count())->toBe(1);
+    expect(AgentRun::query()->where('work_item_id', $item->id)->count())->toBe(0)
+        ->and(AgentRun::query()->where('work_item_id', $moved->id)->count())->toBe(0);
 });
 
-it('corrects the strand with a PR when a person moves the item to Reopened, and starts no second task', function () use ($move) {
+it('wakes the strand with a PR when a person moves the item back to Todo, and nothing on Reopened (spec Agenten 4.1, 1)', function () use ($move) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     UpdateWorkItem::run(actor($this->mara), $item, ['assignee_id' => $this->kira->id]);
     $thread = AgentThread::query()->sole();
@@ -125,9 +104,12 @@ it('corrects the strand with a PR when a person moves the item to Reopened, and 
     AgentRun::query()->update(['status' => 'succeeded']);
 
     $move($this, $item, 'Reopened');
+    expect(AgentRun::query()->count())->toBe(1);
 
-    expect(AgentRun::query()->where('type', 'task')->count())->toBe(1)
-        ->and(AgentRun::query()->where('type', 'correction')->count())->toBe(1);
+    $move($this, $item->fresh(), 'Todo');
+    expect(AgentRun::query()->wokeBy('assigned')->count())->toBe(2)
+        ->and(AgentRun::query()->latest('id')->first()->thread_id)->toBe($thread->id)
+        ->and(AgentThread::query()->count())->toBe(1);
 });
 
 it('leaves an item with a running task and no PR alone when it is moved back to Todo', function () use ($move) {
@@ -139,42 +121,16 @@ it('leaves an item with a running task and no PR alone when it is moved back to 
     expect(AgentRun::query()->count())->toBe(1);
 });
 
-it('takes up a child of an epic in Reopened and does not wait for a child that is started or somebody else\'s', function () {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
-    $reopened = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Reopened']]);
-    WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Backlog'], 'assignee_id' => $this->mara->id]);
-    $started = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['In Progress']]);
-
-    $thread = AgentWorld::ruleAEpic($this->kira, $epic);
-
-    expect(AgentRun::query()->sole()->work_item_id)->toBe($reopened->id)
-        ->and(StartTask::waitsForReady($thread, $epic->fresh(), $this->kira))->toBeFalse();
-    expect($started->fresh()->state_id)->toBe($this->states['In Progress']);
-});
-
-it('begins a child of an epic on its own branch in a strand of its own, one child at a time (WEBU-77)', function () use ($move) {
+it('starts no child of an epic itself: a child without assignee that comes to Todo wakes the epic (spec Agenten 8)', function () use ($move) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
     $first = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Backlog']]);
-    $second = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Backlog']]);
     UpdateWorkItem::run(actor($this->mara), $epic, ['assignee_id' => $this->kira->id]);
     $epicStrand = AgentThread::query()->where('work_item_id', $epic->id)->sole();
-    expect($epicStrand->per_child)->toBeTrue()->and(AgentRun::query()->count())->toBe(0);
+    expect($epicStrand->per_child)->toBeTrue()->and(AgentRun::query()->sole()->only(['thread_id', 'light']))->toBe(['thread_id' => $epicStrand->id, 'light' => true]);
 
-    // a child without assignee goes to Todo: its own strand from the branch of the epic, no run in the epic strand
     $move($this, $first, 'Todo');
-    $strand = AgentThread::query()->where('work_item_id', $first->id)->sole();
-    expect($strand->parent_thread_id)->toBe($epicStrand->id)->and($strand->base_branch)->toBe($epicStrand->branch)
-        ->and(AgentRun::query()->sole()->thread_id)->toBe($strand->id);
-
-    // the second waits while the first is open
-    $move($this, $second, 'Todo');
-    expect(AgentRun::query()->where('work_item_id', $second->id)->exists())->toBeFalse();
-
-    // a person cancels the first: its strand without a PR ends (A804), the epic goes on with the second in a strand of its own
-    $move($this, $first, 'Cancelled');
-    $next = AgentThread::query()->where('work_item_id', $second->id)->sole();
-    expect($strand->fresh()->status)->toBe(AgentThread::CLOSED)->and($next->parent_thread_id)->toBe($epicStrand->id)
-        ->and(AgentRun::query()->where('thread_id', $epicStrand->id)->exists())->toBeFalse();
+    expect(AgentRun::query()->where('work_item_id', $first->id)->exists())->toBeFalse()
+        ->and(AgentRun::query()->sole()->causes)->toBe([['kind' => 'assigned'], ['kind' => 'epic', 'keys' => [$first->key]]]);
 });
 
 it('says it waits for Todo only before the start, never at an item done or at work without a strand (WEBU-91)', function () {

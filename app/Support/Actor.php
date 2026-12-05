@@ -166,9 +166,10 @@ final readonly class Actor
     /**
      * What an event notes about the actor besides the account. The socket is for the live consumer alone: neither the
      * history nor any resource shows it (and webhooks never send it, phase 11). `on_behalf_of` only when an automation
-     * acts for a person, `quiet` only for work nobody is told of (A357).
+     * acts for a person, `quiet` only for work nobody is told of (A357). `run_id` names the run of an agent whose token
+     * acts (A822): the token goes with the run, the run stays.
      *
-     * @return array{via: string, reason: string|null, token_id?: string, socket?: string, on_behalf_of?: string, quiet?: true}
+     * @return array{via: string, reason: string|null, token_id?: string, run_id?: string, socket?: string, on_behalf_of?: string, quiet?: true}
      */
     public function meta(): array
     {
@@ -176,6 +177,10 @@ final readonly class Actor
 
         if ($this->token !== null) {
             $meta['token_id'] = $this->token->id;
+        }
+
+        if ($this->token?->agent_run_id !== null) {
+            $meta['run_id'] = $this->token->agent_run_id;
         }
 
         if ($this->socket !== null) {

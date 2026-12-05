@@ -7,6 +7,7 @@ use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
 use App\Models\AgentThread;
 use App\Models\ProjectRepository;
+use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -29,8 +30,10 @@ final class CheckThreadMergeability
     {
         $thread = AgentThread::query()->find($threadId);
         $link = $thread === null ? null : ProjectRepository::query()->with('repository.installation.app')->where('project_id', $thread->project_id)->first();
-        // an epic on its own branch meets a new base only at its end (WEBU-71); an epic of rule A keeps its conflict runs
-        if ($thread === null || $link === null || $thread->status !== AgentThread::OPEN || $thread->pr_number === null || ($thread->per_child && AgentFlow::epicPending($thread))) {
+        // only an item on `review` with the bot of an open strand (Agenten 7.1; a move back looks again); an epic on its
+        // own branch meets a new base only at its end (WEBU-71); an epic of rule A keeps its conflict runs
+        if ($thread === null || $link === null || $thread->pr_number === null || ($thread->per_child && AgentFlow::epicPending($thread))
+            || ! AgentFlow::onReview($thread, WorkItem::query()->findOrFail($thread->work_item_id))) {
             return 'stale';
         }
 
@@ -40,7 +43,7 @@ final class CheckThreadMergeability
         return match (true) {
             ($pr['state'] ?? null) !== 'open' || ! is_string($head) => 'closed',
             ($pr['mergeable'] ?? null) === null => 'pending',
-            ($pr['mergeable_state'] ?? null) === 'dirty' => StartConflict::run($actor, $thread, $head) === null ? 'held' : 'conflict',
+            ($pr['mergeable_state'] ?? null) === 'dirty' => WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $head) === null ? 'held' : 'conflict',
             default => 'clean',
         };
     }

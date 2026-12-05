@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * handles and the keys of the items the reader sees, Comment::$rich_names; a reference to any other is
  * `[hidden](item:<ulid>)`) and as stored Tiptap JSON (`body_json`, references only by ID), and the reactions grouped
  * by emoji in the order of each emoji's first reaction, the people in the order they reacted (P9). `run_id` names the run
- * of an agent a comment of its bot answers (A643), else null; `steered_run_id` the running run a comment of a person
+ * of an agent a comment of its bot answers (A643) or was written in through its token (A822), else null; `steered_run_id` the running run a comment of a person
  * steered (A808), once the runner took it. It asks the database
  * nothing: only after Comment::loadForResource() (K5).
  *

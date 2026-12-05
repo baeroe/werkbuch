@@ -26,7 +26,7 @@ func (Adapter) Name() string { return "claude" }
 // Args are the arguments of a run.
 func Args(job adapters.Job) []string {
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
-	if protocol.Light(job.Run.Type) {
+	if job.Run.Light {
 		// only the settings of the runner's user: `.claude/settings.json` of the checked-out pull request could allow
 		// tools and add hooks that run whatever the mode (A493)
 		args = append(args, "--setting-sources", "user", "--permission-mode", "dontAsk",

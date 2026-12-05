@@ -33,10 +33,10 @@ use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\HandleAgentPullRequest;
 use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\HandleRunResult;
-use App\Actions\Agents\HandleRunStarted;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\Agents\MarkThreadReady;
 use App\Actions\Agents\MergeThread;
+use App\Actions\Agents\NoteMentionRefusal;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\PostReviewVerdict;
 use App\Actions\Agents\ReadyEpic;
@@ -45,13 +45,10 @@ use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SaveAgentConfig;
 use App\Actions\Agents\SaveAgentRule;
 use App\Actions\Agents\SaveProjectAgents;
-use App\Actions\Agents\StartComment;
-use App\Actions\Agents\StartConflict;
-use App\Actions\Agents\StartCorrection;
 use App\Actions\Agents\StartReview;
-use App\Actions\Agents\StartTask;
 use App\Actions\Agents\SteerRun;
 use App\Actions\Agents\SweepAgentThreads;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Attachments\DeleteAttachment;
 use App\Actions\Attachments\GetAttachment;
 use App\Actions\Attachments\IssueUploadUrl;
@@ -232,8 +229,8 @@ use App\Actions\WorkItemTypes\DeleteWorkItemType;
 use App\Actions\WorkItemTypes\GetWorkItemType;
 use App\Actions\WorkItemTypes\ListWorkItemTypes;
 use App\Actions\WorkItemTypes\SaveWorkItemType;
+use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Domain\Automations\AutomationKey;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
@@ -307,9 +304,10 @@ $catalogAdmins = ['org_admin', 'default_bot'];
 // project do not see it
 $itemWriters = ['org_admin', 'project_admin', 'project_member', 'default_bot'];
 
-// the token of a run (spec 11.2, A477): the agent bot is a member of WEB and reads what members read; it writes only its
-// proof (description and values), comments, reactions, uploads, relations it adds and wiki pages: everything else is a
-// 403 agent_forbidden before any policy
+// the token of a run (spec Agenten 5.2, A477, A823): the agent bot is a member of WEB and reads what members read; it
+// creates and moves items (In Progress is ticked for agents in the MatrixWorld), writes description and values, assigns,
+// sets the parent, comments, reacts, uploads, adds and removes relations and writes wiki pages; everything else (also
+// other keys of an update, such as the title) is a 403 agent_forbidden before any policy
 $agentWriters = [...$itemWriters, 'run_token'];
 $notThroughRuns = fn (array $columns): array => array_values(array_diff($columns, ['run_token']));
 
@@ -548,12 +546,13 @@ return [
     'CreateWorkItem' => [
         'action' => CreateWorkItem::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => CreateWorkItem::run($a, ['project_id' => $w->project($column)->id, 'title' => 'Matrix']),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
         'event' => EventType::WorkItemCreated,
     ],
     'UpdateWorkItem' => [
         'action' => UpdateWorkItem::class,
+        // the title stays a person's: an agent changes description, values, state, assignee and parent (RunTokenGuardTest)
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => UpdateWorkItem::run($a, $w->item($column), ['title' => 'Matrix']),
         'allowed' => $itemWriters,
         'hidden' => ['outsider_private'],
@@ -564,7 +563,7 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => TransitionWorkItem::run($a, $w->item($column), [
             'to_state_id' => $w->project($column)->workflow->states()->where('name', 'In Progress')->value('id'),
         ]),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
         'event' => EventType::WorkItemStateChanged,
     ],
@@ -730,7 +729,7 @@ return [
             'source_id' => $w->item($column)->id,
             'target_id' => $w->item($column)->id,
         ])),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
         'event' => EventType::WorkItemRelationRemoved,
         // one at each end
@@ -1151,8 +1150,9 @@ return [
     // the draft serves creating an item: who sees the template and may create items in its project
     'DraftFromTemplate' => [
         'action' => DraftFromTemplate::class,
+        // only reads: whoever may create an item, an agent too (running a template stays refused)
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => DraftFromTemplate::run($a, $w->template($column)),
-        'allowed' => $itemWriters,
+        'allowed' => $agentWriters,
         'hidden' => ['outsider_private'],
     ],
     // running a template by hand manages it; the item is the default bot's (Actor::template), so the account records
@@ -1575,7 +1575,7 @@ return [
     // the work of the runner protocol and of jobs (WEBU-20): the runner is no account, the actor is the system
     'EnqueueRun' => [
         'action' => EnqueueRun::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => EnqueueRun::run($a, $w->account('run_token'), $w->web, $w->item('project_admin'), 'task', null),
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => EnqueueRun::run($a, $w->account('run_token'), $w->web, $w->item('project_admin'), 'work', null),
         'system' => true,
         'event' => EventType::AgentRunQueued,
     ],
@@ -1584,7 +1584,7 @@ return [
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
             $w->run('project_admin');
 
-            return ClaimRun::run($a, $w->runner(), ['protocol' => '1']);
+            return ClaimRun::run($a, $w->runner(), ['protocol' => (string) Protocol::VERSION]);
         },
         'system' => true,
         'event' => EventType::AgentRunStarted,
@@ -1737,19 +1737,9 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => FollowEvent::run($a, Event::query()->where('type', EventType::BotCreated)->firstOrFail()),
         'system' => true,
     ],
-    'StartTask' => [
-        'action' => StartTask::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartTask::run($a, $w->item('project_admin'), $w->account('run_token')),
-        'system' => true,
-    ],
-    'StartCorrection' => [
-        'action' => StartCorrection::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartCorrection::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::MERGED]), 'ci', 'red'),
-        'system' => true,
-    ],
-    'StartConflict' => [
-        'action' => StartConflict::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => StartConflict::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), str_repeat('a', 40)),
+    'WakeAgent' => [
+        'action' => WakeAgent::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => WakeAgent::run($a, $w->item('project_admin'), $w->account('run_token'), ['kind' => 'assigned']),
         'system' => true,
     ],
     'StartReview' => [
@@ -1768,23 +1758,18 @@ return [
         },
         'system' => true,
     ],
-    'StartComment' => [
-        'action' => StartComment::class,
+    'NoteMentionRefusal' => [
+        'action' => NoteMentionRefusal::class,
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
             $item = $w->item('project_admin');
 
-            return StartComment::run($a, $item, $w->account('run_token'), Comment::factory()->for($item, 'workItem')->create());
+            return NoteMentionRefusal::run($a, $item, Comment::factory()->for($item, 'workItem')->create(), $w->account('run_token'));
         },
         'system' => true,
     ],
     'PauseThread' => [
         'action' => PauseThread::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), 'reassigned'),
-        'system' => true,
-    ],
-    'HandleRunStarted' => [
-        'action' => HandleRunStarted::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => HandleRunStarted::run($a, $w->run('project_admin', ['type' => RunType::Review])),
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), 'left'),
         'system' => true,
     ],
     'HandleRunResult' => [

@@ -394,8 +394,8 @@ final class WorkItemSchemas
             'thread' => ['anyOf' => [self::object('The open or paused strand of an agent at the item.', [
                 'id' => ['type' => 'string'], 'bot_id' => ['type' => 'string'],
                 'status' => ['type' => 'string', 'enum' => [AgentThread::OPEN, AgentThread::PAUSED]],
-                'pause_reason' => ['type' => ['string', 'null'], 'enum' => [...PauseThread::REASONS, DetectUnauthorizedPush::REASON, DisconnectGitHub::REASON, null],
-                    'description' => '`brake`: too many corrections or conflicts; `no_change`: a run pushed nothing; `reassigned`, `canceled`: by a person; `guard`: an unauthorized merge; `github`: GitHub was disconnected (resume with `POST /work-items/{item}/agent/resume`).'],
+                'pause_reason' => ['type' => ['string', 'null'], 'enum' => [PauseThread::REASON, DetectUnauthorizedPush::REASON, DisconnectGitHub::REASON, null],
+                    'description' => '`needs_person`: held until a person goes on (a brake, a failed or canceled run, a session without an end, the item given to someone else or canceled); `guard`: an unauthorized merge; `github`: GitHub was disconnected (resume with `POST /work-items/{item}/agent/resume`).'],
                 'corrections' => ['type' => 'integer'], 'conflicts' => ['type' => 'integer'],
                 'pr_number' => ['type' => ['integer', 'null']], 'branch' => $nullable, 'runner_id' => $nullable,
                 'child' => ['anyOf' => [self::object('Of an epic on its own branch: the child whose strand is at work now.', [
@@ -406,6 +406,7 @@ final class WorkItemSchemas
             'refusal' => ['type' => ['string', 'null'], 'enum' => [...AgentFlow::REFUSALS, null],
                 'description' => 'Why the bot the item is assigned to does not work on it as an agent; `null` for a person or an agent that does.'],
             'blocked_by' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The keys of the open items that block this one; the agent it is assigned to begins when they are done.'],
+            'waits_for' => ['type' => ['array', 'null'], 'items' => ['type' => 'string'], 'description' => 'The agent of the open strand put the item on its step `blocked` and waits: the keys of the open blockers (it goes on when they are done or a person comments), empty when it waits for an answer; `null` when it does not wait so.'],
             'ready_state' => ['type' => ['string', 'null'], 'description' => 'The name of the state (Todo) the item has to reach before the agent it is assigned to begins it; `null` when it waits for nothing.'],
             'brakes' => self::object('The brakes of the project: at most so many corrections and conflicts per strand.', [
                 'max_corrections' => ['type' => 'integer'], 'max_conflicts' => ['type' => 'integer'],
@@ -415,7 +416,7 @@ final class WorkItemSchemas
                 'branch' => $nullable, 'sha' => $nullable,
                 'here' => ['type' => 'boolean', 'description' => 'A run of this item came before it.'],
             ], ['branch', 'sha', 'here'], false), ['type' => 'null']]],
-        ], ['thread', 'runs', 'refusal', 'ready_state', 'blocked_by', 'brakes', 'repository', 'guard'], false);
+        ], ['thread', 'runs', 'refusal', 'ready_state', 'blocked_by', 'waits_for', 'brakes', 'repository', 'guard'], false);
     }
 
     /**

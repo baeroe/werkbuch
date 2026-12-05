@@ -15,7 +15,6 @@ use App\Models\Runner;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
-use App\Support\AgentFlow;
 use App\Support\RunModels;
 use App\Support\RunQueue;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +26,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * at a strand when the flow names one. The model is chosen now (spec 7.7, RunModels: a model label of the item or its
  * epic, the project for the kind, the agent for the kind, its default) and keeps where it came from. A run that no runner of the pool can
  * take with its CLI waits (`waiting`, `no_cli`) and starts once one reports it. The callers decide that a run is due
- * (the flow, starting a run again); this action checks no rights.
+ * (the flow, starting a run again) and say why (`causes`) and whether it runs without a place to write (`light`, spec
+ * Agenten 6.2, 6.3); this action checks no rights.
  */
 final class EnqueueRun
 {
@@ -38,10 +38,11 @@ final class EnqueueRun
 
     /**
      * @param  array<string, mixed>  $context  `head_sha`, `repository_github_id`, `pr_number` (a review), `trigger_event_id`, and what the flow keeps for the prompt
+     * @param  list<array<string, mixed>>  $causes  why it wakes, entries `{kind, …facts}` (AgentRun::CAUSES)
      *
-     * @throws Problem 409 `agent_off` for a bot that is no agent (any more)
+     * @throws Problem 409 `agent_off` for a bot without an agent configuration
      */
-    public function handle(Actor $actor, User $bot, Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = []): AgentRun
+    public function handle(Actor $actor, User $bot, Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = [], array $causes = [], bool $light = false): AgentRun
     {
         $kind = RunType::tryFrom($type) ?? throw new InvalidArgumentException("Unknown kind of run [{$type}].");
 
@@ -49,9 +50,10 @@ final class EnqueueRun
             throw new InvalidArgumentException('The item of a run belongs to its project.');
         }
 
-        return DB::transaction(function () use ($actor, $bot, $project, $item, $kind, $thread, $context): AgentRun {
+        return DB::transaction(function () use ($actor, $bot, $project, $item, $kind, $thread, $context, $causes, $light): AgentRun {
             $config = AgentConfig::query()->where('bot_id', $bot->id)->first();
-            if ($config === null || ! $config->enabled) {
+            // a bot switched off still gets the run, it waits with `agent_off` (spec Agenten 4.2): no cause is lost
+            if ($config === null) {
                 throw Problem::conflict('agent_off');
             }
 
@@ -62,12 +64,14 @@ final class EnqueueRun
             $model = RunModels::for($config, $kind, $project->id, $item);
             $effort = RunModels::effort($config, $kind, $project->id, $item);
             // the head of the PR when a run that changes code was queued: its end tells a push from none (A606)
-            if ($thread !== null && in_array($kind, AgentFlow::CODE, true)) {
+            if ($thread !== null && $kind === RunType::Work && ! $light) {
                 $context['start_head'] = $thread->head_sha;
             }
 
             $run = AgentRun::query()->create([
                 'type' => $kind,
+                'causes' => $causes,
+                'light' => $light,
                 'status' => RunStatus::Queued,
                 'bot_id' => $bot->id,
                 'cli' => $config->cli,

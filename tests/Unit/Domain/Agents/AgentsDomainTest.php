@@ -6,13 +6,9 @@ use App\Domain\Agents\Places;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 
-it('knows the kinds of run with their fixed limits, pots, order and abilities', function () {
-    expect(array_map(fn (RunType $type) => $type->value, RunType::cases()))->toBe(RunType::VALUES)
-        ->and(array_map(fn (RunType $type) => $type->timeoutMinutes(), RunType::cases()))->toBe([120, 120, 30, 20, 10])
-        ->and(array_map(fn (RunType $type) => $type->light(), RunType::cases()))->toBe([false, false, false, true, true])
-        ->and(array_map(fn (RunType $type) => $type->urgent(), RunType::cases()))->toBe([false, true, true, true, false])
-        ->and(RunType::Task->abilities())->toBe(['read', 'write', 'mcp'])
-        ->and(RunType::Review->abilities())->toBe(['read', 'mcp']);
+it('knows the kinds of run with their fixed limits', function () {
+    expect(array_map(fn (RunType $type) => $type->value, RunType::cases()))->toBe(RunType::VALUES)->toBe(['work', 'review'])
+        ->and([RunType::Work->timeoutMinutes(false), RunType::Work->timeoutMinutes(true), RunType::Review->timeoutMinutes(true)])->toBe([120, 30, 20]);
 });
 
 it('knows the life of a run', function () {
@@ -33,28 +29,28 @@ it('knows the models of each CLI from a fixed list', function () {
 
 it('fits code runs in all and per repo, and light runs only in their own pot', function () {
     $places = new Places(total: 2, perRepo: 1, light: 2);
-    $task = fn (string $repo) => ['type' => RunType::Task, 'repo' => $repo];
-    $review = fn (string $repo) => ['type' => RunType::Review, 'repo' => $repo];
+    $task = fn (string $repo) => ['light' => false, 'repo' => $repo];
+    $review = fn (string $repo) => ['light' => true, 'repo' => $repo];
 
-    expect($places->fits(RunType::Task, 'a', []))->toBeTrue()
-        ->and($places->fits(RunType::Task, 'a', [$task('a')]))->toBeFalse()
-        ->and($places->fits(RunType::Conflict, 'b', [$task('a')]))->toBeTrue()
-        ->and($places->fits(RunType::Task, 'c', [$task('a'), $task('b')]))->toBeFalse()
+    expect($places->fits(false, 'a', []))->toBeTrue()
+        ->and($places->fits(false, 'a', [$task('a')]))->toBeFalse()
+        ->and($places->fits(false, 'b', [$task('a')]))->toBeTrue()
+        ->and($places->fits(false, 'c', [$task('a'), $task('b')]))->toBeFalse()
         // light runs never count against code places, and code runs never against the light pot
-        ->and($places->fits(RunType::Task, 'b', [$task('a'), $review('b'), $review('b')]))->toBeTrue()
-        ->and($places->fits(RunType::Comment, 'a', [$task('a'), $task('b'), $review('a')]))->toBeTrue()
-        ->and($places->fits(RunType::Review, 'a', [$review('a'), $review('b')]))->toBeFalse()
+        ->and($places->fits(false, 'b', [$task('a'), $review('b'), $review('b')]))->toBeTrue()
+        ->and($places->fits(true, 'a', [$task('a'), $task('b'), $review('a')]))->toBeTrue()
+        ->and($places->fits(true, 'a', [$review('a'), $review('b')]))->toBeFalse()
         ->and(Places::used([$task('a'), $task('a'), $task('b'), $review('b')]))->toBe(['total' => 3, 'per_repo' => 2, 'light' => 1])
         ->and(Places::used([]))->toBe(['total' => 0, 'per_repo' => 0, 'light' => 0]);
 });
 
-it('takes the line werkbuch reads off the first line of an answer, never further down (WEBU-99)', function () {
-    expect(Contract::forPeople("Outcome: blocked\n\nIch brauche den Zugang.\n\n## What I need\n\n- Zugang"))->toBe("Ich brauche den Zugang.\n\n## What I need\n\n- Zugang")
-        ->and(Contract::forPeople("\n**Outcome:** `no_code`\nGeprüft, alles gut."))->toBe('Geprüft, alles gut.')
-        ->and(Contract::forPeople("Outcome: done\n"))->toBe('')
-        ->and(Contract::forPeople("Verdict: changes\n\n## Important\n\nfoo"))->toBe("## Important\n\nfoo")
+it('takes the line `Verdict:` werkbuch reads off the first line of an answer, never further down and no `Outcome:` (WEBU-99, spec Agenten 7.2)', function () {
+    expect(Contract::forPeople("Verdict: changes\n\n## Important\n\nfoo"))->toBe("## Important\n\nfoo")
+        ->and(Contract::forPeople("\n**Verdict:** `approve`\nGeprüft, alles gut."))->toBe('Geprüft, alles gut.')
+        ->and(Contract::forPeople("Verdict: approve\n"))->toBe('')
         ->and(Contract::forPeople('Verdict: changes. Proof is thin.'))->toBe('Proof is thin.')
-        ->and(Contract::forPeople("Outcome: done\n\n    code"))->toBe('    code')
-        ->and(Contract::forPeople("Fertig.\n\nOutcome: blocked"))->toBe("Fertig.\n\nOutcome: blocked")
-        ->and(Contract::forPeople('Outcome of the check: fine'))->toBe('Outcome of the check: fine');
+        ->and(Contract::forPeople("Verdict: approve\n\n    code"))->toBe('    code')
+        ->and(Contract::forPeople("Fertig.\n\nVerdict: changes"))->toBe("Fertig.\n\nVerdict: changes")
+        ->and(Contract::forPeople("Outcome: blocked\n\nIch brauche den Zugang."))->toBe("Outcome: blocked\n\nIch brauche den Zugang.")
+        ->and(Contract::forPeople('Verdict of the check: fine'))->toBe('Verdict of the check: fine');
 });

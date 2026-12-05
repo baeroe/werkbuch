@@ -119,12 +119,14 @@ export interface Workflow {
   initial_state_id: string;
   states: State[];
   transitions: Transition[];
-  /** The status werkbuch sets in each step of an agent (spec 7.4, WEBU-25); always all four keys, `null` for none. */
+  /** The status werkbuch sets in each step of an agent (spec 7.4, WEBU-25); always all keys, `null` for none. */
   agent_states: Record<Exclude<AgentStep, 'ready' | 'blocked'>, string | null> & { ready?: string | null; blocked?: string | null };
+  /** The statuses an agent may set beyond those of its steps and the start status (spec 5.3), in the order of the statuses. */
+  agent_extra_states: string[];
 }
 
 /** The steps of an agent's work that set a status (spec 7.4). */
-export type AgentStep = 'working' | 'review' | 'correction' | 'merged' | 'ready' | 'blocked';
+export type AgentStep = 'working' | 'review' | 'merged' | 'ready' | 'blocked';
 
 /* ------------------------------------------------------------- types and properties */
 
@@ -947,7 +949,7 @@ export interface WebhookSaved {
 export type AgentCli = 'claude' | 'codex';
 
 /** The kinds of run (spec 6.4). */
-export type RunType = 'task' | 'correction' | 'conflict' | 'review' | 'comment';
+export type RunType = 'work' | 'review';
 
 export type RunStatus = 'queued' | 'waiting' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled' | 'timed_out' | 'lost';
 
@@ -1018,6 +1020,8 @@ export interface AgentConfig {
   /** The effort of Claude Code (WEBU-66): the default and per kind; null: the CLI's own. */
   effort?: string | null;
   efforts?: Partial<Record<RunType, string>>;
+  /** The description of the bot in Markdown (spec Agenten 9.3), the second layer of its prompts; null: none. */
+  instructions?: string | null;
   updated_at: string | null;
 }
 
@@ -1083,9 +1087,25 @@ export type RunWaitingReason = 'agent_off' | 'merge_guard' | 'github_unavailable
 export type ModelSource = 'label' | 'project' | 'bot' | 'default';
 
 /** A run of an agent (spec 7.5, 10.6). */
+/** Why a run was woken (spec Agenten 4.1, 6.2): the kind and its facts. */
+export interface RunCause {
+  kind: 'assigned' | 'pull_request' | 'unblocked' | 'comment' | 'epic' | 'unfinished' | 'retry';
+  /** `pull_request`: `ci`, `review`, `conflict`, `comments`, `guard`; `unfinished`: `open`, `no_pr`, `epic`. */
+  reason?: string;
+  pr_number?: number | null;
+  /** `unblocked`, `epic`: the items that changed. */
+  keys?: string[];
+  comment_ids?: string[];
+  [key: string]: unknown;
+}
+
 export interface AgentRun {
   id: string;
   type: RunType;
+  /** Why it was woken, in the order the causes came; empty for a review. */
+  causes?: RunCause[];
+  /** Runs without a place to write (spec Agenten 6.3). */
+  light?: boolean;
   status: RunStatus;
   waiting_reason: RunWaitingReason | null;
   bot_id: string;
@@ -1173,7 +1193,7 @@ export interface WorkItemLink {
 export type AgentRefusal = 'agent_off' | 'default_bot' | 'disabled' | 'no_owner' | 'archived' | 'no_steps' | 'not_member';
 
 /** Why a strand pauses (spec 7.2, 11.3). */
-export type PauseReason = 'brake' | 'no_change' | 'needs_person' | 'reassigned' | 'canceled' | 'guard' | 'github';
+export type PauseReason = 'needs_person' | 'guard' | 'github';
 
 /** What an agent does at an item (`include=agent`): its strand, why the assigned bot is no agent here, brakes, repo, guard. */
 export interface ItemAgentState {
@@ -1195,6 +1215,8 @@ export interface ItemAgentState {
   ready_state?: string | null;
   /** Keys of the open items that block this one; the agent begins when they are done. */
   blocked_by?: string[];
+  /** The agent put the item on its step `blocked`: the open blockers it waits for, empty for an answer; else null. */
+  waits_for?: string[] | null;
   brakes: { max_corrections: number; max_conflicts: number };
   repository: boolean;
   guard: { branch: string | null; sha: string | null; here: boolean } | null;

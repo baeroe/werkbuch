@@ -3,12 +3,15 @@
 namespace App\Actions\AgentRuns;
 
 use App\Access\Authorize;
+use App\Actions\Agents\PauseThread;
 use App\Domain\Agents\RunStatus;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Models\AgentRun;
+use App\Models\WorkItem;
 use App\Support\Actor;
+use App\Support\ItemLock;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -16,7 +19,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Cancels a run (spec 6.4, item page or runner page): a run that still waits ends as `canceled` at once; one on a runner
  * becomes `canceling`, its next heartbeat tells the runner, which stops the CLI and reports `canceled` (the reaper ends
  * it when the runner went quiet). A run being canceled stays so (nothing recorded); one that ended is 409 `run_finished`.
- * `agent_run.canceled` names who canceled it.
+ * `agent_run.canceled` names who canceled it. A run at the item of its strand holds the strand (spec Agenten 7.3: the item
+ * goes to „Pending“ and stays with the agent; a comment or „Erneut starten“ goes on). Locks the item, the run, the strand.
  */
 final class CancelRun
 {
@@ -30,6 +34,11 @@ final class CancelRun
         Authorize::check($actor, 'steer', $run);
 
         return DB::transaction(function () use ($actor, $run): AgentRun {
+            // the item before the run and the strand, as every action of the flow (A592)
+            $item = $run->work_item_id === null ? null : WorkItem::query()->find($run->work_item_id);
+            if ($item !== null) {
+                ItemLock::take($item);
+            }
             $locked = AgentRun::query()->lockForUpdate()->find($run->id) ?? throw Problem::notFound();
 
             if ($locked->status->finished()) {
@@ -41,6 +50,10 @@ final class CancelRun
             }
 
             self::stop($actor, $locked);
+            $thread = $locked->thread;
+            if ($thread !== null && $thread->work_item_id === $item?->id) {
+                PauseThread::run($actor, $thread, 'stopped');
+            }
 
             return $locked;
         }, 3);

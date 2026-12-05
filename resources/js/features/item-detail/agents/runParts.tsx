@@ -7,10 +7,10 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { Ban, CircleCheck, CircleDot, CircleStop, CircleX, Clock, Hourglass, TimerOff, Unplug } from 'lucide-react';
-import { clockTime, statusLabel } from '@/features/settings/org/runners/runnerParts';
+import { clockTime, runName, statusLabel } from '@/features/settings/org/runners/runnerParts';
 import { Badge } from '@/features/settings/frame/parts';
-import { t } from '@/lib/i18n';
-import type { AgentCli, AgentRun, ItemAgentState, Label, ListedItem, RunStatus } from '@/types';
+import { t, tn } from '@/lib/i18n';
+import type { AgentCli, AgentRun, ItemAgentState, Label, ListedItem, RunCause, RunStatus } from '@/types';
 
 type Look = { icon: LucideIcon; tone: 'neutral' | 'quiet' | 'accent' | 'danger' };
 
@@ -35,6 +35,38 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
     </Badge>
   );
 }
+
+/** "Review-Befunde zu #143": a cause of a run in a few words (spec Agenten 10). */
+export function causeText(cause: RunCause): string {
+  const number = cause.pr_number ?? '?';
+  const keys = (cause.keys ?? []).join(', ');
+  switch (cause.kind) {
+    case 'pull_request':
+      if (cause.reason === 'ci') return t('items.agents.cause.ci', { number });
+      if (cause.reason === 'review') return t('items.agents.cause.review', { number });
+      if (cause.reason === 'conflict') return t('items.agents.cause.conflict', { number });
+      if (cause.reason === 'comments') return t('items.agents.cause.comments', { number });
+      return t('items.agents.cause.pull_request', { number });
+    case 'unblocked':
+      return keys === '' ? t('items.agents.cause.unblocked_plain') : t('items.agents.cause.unblocked', { keys });
+    case 'comment':
+      return tn('items.agents.cause.comment', Math.max(1, cause.comment_ids?.length ?? 1));
+    case 'epic':
+      return keys === '' ? t('items.agents.cause.epic_plain') : t('items.agents.cause.epic', { keys });
+    case 'unfinished':
+      return t('items.agents.cause.unfinished');
+    case 'retry':
+      return t('items.agents.cause.retry');
+    default:
+      return t('items.agents.cause.assigned');
+  }
+}
+
+/** "Review-Befunde zu #143, erneut gestartet": why a run was woken, each cause once; empty for a review. */
+export const causesText = (run: Pick<AgentRun, 'causes'>): string => [...new Set((run.causes ?? []).map(causeText))].join(', ');
+
+/** "Arbeit · Review-Befunde zu #143": the kind of a run and why it was woken. */
+export const runLabel = (run: Pick<AgentRun, 'type' | 'causes'>): string => [runName(run.type), causesText(run)].filter((part) => part !== '').join(' · ');
 
 /** A run that still has to happen or happens now. */
 export const isActive = (run: Pick<AgentRun, 'status'>) => run.status === 'queued' || run.status === 'waiting' || run.status === 'running' || run.status === 'canceling';
@@ -117,17 +149,25 @@ export function waitingText(run: Pick<AgentRun, 'waiting_reason' | 'cli' | 'runn
 /** The ends of a run "Erneut starten" or a new assignment answers: failed, out of time, canceled, lost. */
 const BAD_ENDS: readonly RunStatus[] = ['failed', 'timed_out', 'canceled', 'lost'];
 
-type Thread = Pick<NonNullable<ItemAgentState['thread']>, 'status'> | null | undefined;
+type Thread = (Pick<NonNullable<ItemAgentState['thread']>, 'status'> & Partial<Pick<NonNullable<ItemAgentState['thread']>, 'pause_reason'>>) | null | undefined;
 
 /** The newest run of the item ended badly and nothing else waits or runs there (runs oldest first). */
 const endedBadly = (run: AgentRun, runs: readonly AgentRun[]) => BAD_ENDS.includes(run.status) && !runs.some(isActive) && runs.at(-1)?.id === run.id;
 
-/** Whether the item is still with the run's bot on an open strand: only then may the run start again. */
-const stillWithBot = (run: AgentRun, item: Pick<ListedItem, 'assignee_id'>, thread: Thread) => item.assignee_id === run.bot_id && thread?.status !== 'paused';
+/**
+ * Whether the run may start again: the item is with the run's bot on an open strand, or the strand holds for a person
+ * after a failure or a cancel with the item at the bot or its responsible person (`owner`); starting again gives it back
+ * (Agenten 7.3). An item a person gave to someone else goes back by a new assignment.
+ */
+const stillWithBot = (run: AgentRun, item: Pick<ListedItem, 'assignee_id'>, thread: Thread, owner?: string | null) =>
+  thread?.status === 'paused'
+    ? thread.pause_reason === 'needs_person' && (item.assignee_id === run.bot_id || (!!owner && item.assignee_id === owner))
+    : item.assignee_id === run.bot_id;
 
-/** "Erneut starten" belongs to a run: it ended badly, nothing else runs, and the item is with the bot. */
-export const canRetry = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread) => endedBadly(run, runs) && stillWithBot(run, item, thread);
+/** "Erneut starten" belongs to a run: it ended badly, nothing else runs, and the item is with the bot (or held for its person). */
+export const canRetry = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread, owner?: string | null) =>
+  endedBadly(run, runs) && stillWithBot(run, item, thread, owner);
 
 /** The way back is a new assignment: the run ended badly, but somebody else has the item (or its strand pauses). */
-export const needsGiveBack = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread) =>
-  endedBadly(run, runs) && !stillWithBot(run, item, thread);
+export const needsGiveBack = (run: AgentRun, runs: readonly AgentRun[], item: Pick<ListedItem, 'assignee_id'>, thread: Thread, owner?: string | null) =>
+  endedBadly(run, runs) && !stillWithBot(run, item, thread, owner);

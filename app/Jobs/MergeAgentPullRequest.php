@@ -36,7 +36,7 @@ final class MergeAgentPullRequest implements ShouldQueue
         return [(new WithoutOverlapping("agent-merge:{$this->threadId}"))->releaseAfter(30)->expireAfter(600)];
     }
 
-    /** Every attempt failed: the decision goes, the agent says so and the item goes to „Korrektur“ (A601). */
+    /** Every attempt failed: the decision goes and the strand holds for a person with a comment (A601, spec Agenten 7.3). */
     public function failed(): void
     {
         GiveUpOnThread::run(Actor::system(User::defaultBot(), 'agents'), $this->threadId, 'merge', $this->sha);

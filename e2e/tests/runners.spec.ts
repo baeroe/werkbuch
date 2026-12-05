@@ -85,7 +85,7 @@ test('cancels a run on a runner with the keyboard; the focus goes to its card', 
   const project = await createE2eProject(page, `E2E ${variant()} ${runId()} runs`);
   const item = await createItem(page, { project_id: project.id, title: 'E2E Kontaktformular prüfen' });
   const runner = createE2eRunnerRow('runs', { runs: [{ itemId: item.id, status: 'running' }] });
-  const task = label('settings.runners.run.type.task');
+  const task = label('settings.runners.run.type.work');
   try {
     await page.goto('/settings/runners');
     const card = page.getByRole('article', { name: runner.name, exact: true });

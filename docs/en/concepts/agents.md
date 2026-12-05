@@ -2,13 +2,13 @@
 
 An agent is a [bot](/en/bots) that works on items by itself. Assign it an item, and a [runner](/en/runner), a machine of yours with Claude Code or Codex, implements it, opens a pull request, lets CI and an independent review run, fixes what they find, and werkbuch merges once everything is green. Ask it something in a comment, and it answers from the wiki, the items and the code of the project.
 
-An item an agent works on looks like any other: the same history, the same notifications, the same automations. The agent never moves an item, never assigns it and never merges; werkbuch does all of that, under the name of the bot.
+An agent works like a colleague. werkbuch wakes it at a few causes (it was assigned an item, its pull request needs it, its blocker is done, a person comments); it reads the situation itself and decides. It sets the state of its item, creates items, assigns and links them, in the limits of its workflow ([what a run may do](/en/runner#what-a-run-may-do)). It never merges: werkbuch merges, and only after green CI and an independent review of the same commit. An item an agent works on looks like any other: the same history, the same notifications, the same automations.
 
 | Term | Means |
 |---|---|
 | Agent | a bot with its agent switched on: runner pool, CLI, models |
 | Runner | a machine with the daemon `werkbuch-runner` |
-| Run | one go of an agent on a runner: implement, correction, conflict, review or answer |
+| Run | one go of an agent on a runner: **work** or **review**, with the causes that woke it |
 | Strand | the ongoing work on an item or epic: branch, worktree, session of the CLI, pull request |
 
 ## Before the first run
@@ -18,114 +18,145 @@ An item an agent works on looks like any other: the same history, the same notif
 3. **The setup command**, for projects with code: under **Project settings → Agents**, so that each worktree gets its dependencies and its own test environment, with DDEV a project name of its own per strand ([setup and teardown](/en/runner#setup-and-teardown)). It runs before every run that changes code, so write it so it can run again. An optional stop command (with DDEV `ddev stop`) runs after every such run and keeps idle strands from eating CPU.
 4. **The ruleset of the base branch:** if it requires an approval, put the app in its bypass list, for pull requests only; otherwise werkbuch cannot merge ([approval required](/en/github#approval-required)).
 5. **A bot as agent:** **Settings → Bots → Set up agent**: on, the runner pool (none ticked: every runner), the CLI, the default model and a model per kind of run. The bot needs a responsible person, has to be active and a member of the project with the right to edit items. The default bot cannot be an agent.
-6. **The steps of the workflow:** the workflow of the project names a state for each of the four [steps of the agents](/en/concepts/workflows#steps-of-the-agents): In progress, In review, Correction, Merged. Without all four, agents work on no item in its projects, and assigning a bot stays a plain assignment; they still answer mentions (an answer moves no item).
+6. **The steps of the workflow:** the workflow of the project names a state for each of the three [steps of the agents](/en/concepts/workflows#steps-of-the-agents): In progress, In review, Merged. Without all three, agents work on no item in its projects, and assigning a bot stays a plain assignment; they still answer mentions (an answer moves no item).
 
 Where something is missing, the item says why under its title, and **Project settings → Agents** says it for the project.
 
 ## The flow
 
 ```
-Bot assigned ─► implement (In progress)
-  └─ pull request open ─► In review
-       ├─ conflict with the base ─► conflict ─► push ─► (CI …)
-       ├─ CI red ─────────────┐
-       ├─ CI green ─► review   │
-       │    ├─ findings ───────┴─► Correction ─► correction ─► In progress ─► push ─► (CI …)
+Bot assigned ─► work: agent sets In progress
+  └─ pull request open, agent sets In review, session ends
+       ├─ conflict with the base ─┐
+       ├─ CI red ─────────────────┤
+       ├─ CI green ─► review      │
+       │    ├─ findings ──────────┴─► work (pull request) ─► agent sets In progress ─► push ─► In review (CI …)
        │    └─ no findings ─► werkbuch merges ─► Merged
-       └─ brake (3 corrections / 2 conflicts) ─► strand paused, item to the responsible person
+       └─ brake (3 rounds of CI and review / 2 conflicts) ─► Pending, item to the responsible person
 ```
 
-1. **Assigned:** someone assigns the item to the bot (also a template whose assignee is the bot). werkbuch queues an **implement** run; when it starts, the item goes to **In progress**.
-2. **Pull request:** the agent works in a worktree on the branch `agent/<KEY>-<slug>`, tests, commits, pushes and opens a pull request with `Fixes <KEY>`. werkbuch links it and moves the item to **In review**. If an earlier strand of the item already used that name (a closed pull request, then a new assignment), the new strand gets `-2`, `-3` … so the old worktree does not hold it; names made by hand or left on the remote are not checked.
+1. **Assigned:** someone assigns the item to the bot (also a template whose assignee is the bot). werkbuch queues a **work** run. werkbuch moves no state when it starts: the agent sets the item to **In progress** itself.
+2. **Pull request:** the agent works in a worktree on the branch `agent/<KEY>-<slug>`, tests, commits, pushes and opens a pull request with `Fixes <KEY>`. werkbuch links it; the agent sets the item to **In review** and ends its session. If an earlier strand of the item already used that name (a closed pull request, then a new assignment), the new strand gets `-2`, `-3` … so the old worktree does not hold it; names made by hand or left on the remote are not checked.
 3. **CI:** werkbuch hears the checks of the head commit. Green means every check run, every workflow run of GitHub Actions and every commit status of that commit is done and none failed; red as soon as one fails, even while others still run. A repo without any check counts as green when GitHub has none for the commit two minutes after the push.
 4. **Review:** on green CI the review agent of the project reviews the pull request, always with a fresh session and without the context of the implementation; without a review agent, the bot of the strand reviews it itself. Once per head commit; a new push makes a running review void.
-5. **Correction:** red CI or findings in the review move the item to **Correction** and start a **correction** on the same strand, continuing its session (or with a new session, see [Brakes](#brakes)). werkbuch names the failed checks with links; the agent reads their logs itself. Then CI and review run again.
+5. **Findings:** red CI or findings in the review wake the agent on the same strand (cause *pull request*); werkbuch moves no state, the agent sets the item back to **In progress** itself and to **In review** again after its push. The run continues the session of the strand (or starts a new one, see [Brakes](#brakes)). werkbuch names the failed checks with links; the agent reads their logs itself. Then CI and review run again.
 6. **Merge:** with a review without findings and green CI on the same head commit, and a mergeable pull request, werkbuch merges with the merge method of the project and deletes the branch. The item goes to **Merged**. The verdict of the review stands as a comment at the pull request (the app cannot approve its own pull request).
 
 Done comes only after the merge: done sets the resolution, closes a parent epic through [automations](/en/concepts/automations) and starts the clock of auto-archive.
 
-A **conflict** with the base branch goes before CI and review: werkbuch checks the open pull requests of agents after every push to their base and before every merge, and starts a **conflict** run. The agent merges the base into the branch (no rebase, no force push), resolves the conflicts, runs the affected tests and pushes.
+A **conflict** with the base branch goes before CI and review: werkbuch checks the open pull requests of agents after every push to their base and before every merge, and wakes the agent (cause *pull request*, conflict). The agent merges the base into the branch (no rebase, no force push), resolves the conflicts, runs the affected tests and pushes.
 
-While a run that changes code is waiting or running, CI and review decide nothing; their findings wait at the strand. If the run ends without a new commit, waiting findings become a correction, otherwise the strand pauses (no change), unless a correction only set the proof of the item (`resolution_proof`): then the same head commit is reviewed again. With a new commit they are void.
+While a run that changes code is waiting or running, CI and review decide nothing; their findings wait at the strand. If the run ends without a new commit, waiting findings wake the agent again; with a new commit they are void. Otherwise werkbuch goes by the state of the item ([When a session ends](#when-a-session-ends)): in **In review** the same head commit is reviewed again, also without a new commit (say because the findings needed no change of the code), and new findings wake the agent again, a round the brake counts.
+
+CI, review and merge go on only while the item stands in **In review** and is assigned to the bot of the strand. Move it to another state or take it yourself, and werkbuch merges nothing, also with an approval already there; move it back to **In review** and werkbuch looks at the pull request again (conflict, CI, verdict) and merges once everything fits.
+
+## When a session ends
+
+werkbuch reads no line of the answer of the agent. When a session at an item with a strand ends, it looks at how the item stands:
+
+| The item after the session | werkbuch |
+|---|---|
+| comments or findings wait at the strand | wakes the agent with them, nothing else |
+| no longer assigned to the bot | nothing |
+| **In review** with an open pull request | CI and review run |
+| `blocked` (usually **Pending**) | nothing; it waits for a comment or its blocker. If the last blocker closed during the session, the agent wakes at once |
+| closed, without a new commit and without an open pull request | the strand ends |
+| only asked something, state unchanged, no new commit | nothing, the question is answered |
+| another state agents may set ([steps of the agents](/en/concepts/workflows#steps-of-the-agents)) | nothing, the agent put it there |
+| **In progress** or **Todo**, an open, ready pull request and a new commit | werkbuch sets **In review** in the name of the bot |
+| anything else (commits but no pull request after a few minutes, **In review** without a pull request, no change) | wakes the agent once more (`unfinished`); if that session ends so too, the item goes to **Pending** and to the responsible person of the bot, with a comment of what is missing, and the strand pauses |
+
+The final text of the session stays in the log of the run. It becomes a comment of the bot only when the session wrote no comment at the item itself and either a comment woke it or the item now waits (`blocked`) or is closed. So every question gets an answer and every wait a reason, without double comments.
 
 ## Kinds of runs
 
-| Run | Starts when | May | Ends with | Time limit |
-|---|---|---|---|---|
-| implement | the bot is assigned an item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
-| correction | red CI, findings of the review, a person moves the item back to Backlog or Unstarted, or assigns it to the bot again | like implement, same strand and session | a new push to the same pull request | 120 min |
-| conflict | the pull request conflicts with its base | like correction | the base merged in, a push | 30 min |
-| review | all checks of the head commit green | read only | a verdict: no findings or findings | 20 min |
-| answer | a person mentions the bot in a new comment | read only | an answer as a comment of the bot | 10 min |
+There are two kinds of run, **work** and **review**. Every run names why it woke (its cause), and the activity says it in a sentence.
+
+| Run | Cause | Starts when | May | Ends with | Time limit |
+|---|---|---|---|---|---|
+| work | assigned | the bot is assigned an item (with the step `ready` in Todo and not blocked), a person moves its item back to Todo or assigns it again, another agent gives it the item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
+| work | pull request (CI, review) | red CI, findings of the review | the same, same strand and session | a new push to the same pull request | 120 min |
+| work | pull request (conflict) | the pull request conflicts with its base | the same | the base merged in, a push | 120 min |
+| work | unblocked | the last open blocker of its item on **Pending** is done or gone | the same | as the agent decides | 120 min |
+| work | comment | a person mentions the bot in a new comment, or comments its item on **Pending** | at its own item with a strand as above; elsewhere light: read the code, read and write werkbuch | an answer as a comment of the bot, or what the agent decides | 120 min, light 30 min |
+| review | – | all checks of the head commit green | read only | a verdict: no findings or findings | 20 min |
+
+Reviews and work at a pull request go first in the queue (finish what was begun), then the priority of the item, then the age.
 
 What a run may do, the tokens enforce, not only the prompt; see [what a run may do](/en/runner#what-a-run-may-do). Changes werkbuch makes in the flow (state, assignment), comments of bots, mentions in a description or field and edited comments never start a run.
 
 ## Without a repo
 
-In a project without a repo, an implement run works in a folder of its own and ends with a summary as a comment of the bot. The item goes straight to the step **Merged**: there is no pull request, no CI and no review.
+In a project without a repo, a work run works in a folder of its own. There is no pull request, no CI and no review: the agent sets the item to **Merged** itself when it is done, and the strand ends.
 
 ## Brakes
 
-So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 corrections** and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Correction** and is assigned to the responsible person of the bot, with a comment naming the last finding. The same happens when a run ends without any change.
+So no strand burns tokens without end, each strand has two brakes (**Project settings → Agents**, 1 to 10): at most **3 rounds** of red CI or findings and **2 conflicts**. Past a brake the strand pauses: pull request, branch, worktree and session stay, the item goes to **Pending** and is assigned to the responsible person of the bot, with a comment naming the last finding. In a workflow without the step Pending the item keeps its state; the rest holds.
 
-**New session for corrections** (off by default): a correction then starts without the session of the strand and first reads the diff of its branch against the base. Conflicts and answers still continue the session, and from then on they continue the one the correction started. This can save tokens when a session has grown long.
+**No loops.** Agents wake each other only by assigning a ticket or moving it to Todo at another ticket than the one they work on. When an agent wakes a ticket a strand worked on before, that counts as a round of the brake, also with another bot: two agents passing a ticket to each other stop at the brake. A ticket werkbuch or a person stopped (brake, failure, cancel) an agent neither gives to an agent nor moves to Todo, in progress or review (`409 agent_needs_person`); only a person starts it again, and only a person sets the brakes back to zero.
+
+**New session for corrections** (off by default): work for red CI or findings of the review then starts without the session of the strand and first reads the diff of its branch against the base. Other work (conflicts, comments of people, answers) still continues the session, and from then on the one that work started. This can save tokens when a session has grown long.
 
 ## When a run fails
 
 A run that fails with a **transient error** (the usage limit of the subscription, a rate limit, an overloaded or failing API, no connection) waits and runs again by itself in its strand, with its session: after 1, 5 and 15 minutes, or at the time the CLI names for the reset of its usage limit (at most 6 hours later). The item says **Waiting for a retry at 14:05 (1 of 3)**; **Retry now** starts it at once, **Cancel** stops it. Each retry is a line in the log of the run, not a comment; the time limit starts anew, the brakes do not count it.
 
-A run that fails otherwise (unknown model, CLI not signed in, tests that do not pass), after its third retry, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. After a run that changes code or a review of an agent's pull request the item goes to **Correction**; a failed answer leaves the item where it is. **Start again** at the run starts the same kind on the same strand; the brakes keep counting.
+A run that fails otherwise (unknown model, CLI not signed in, tests that do not pass), after its third retry, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. A run at a strand (a review of an agent's pull request too) pauses the strand like a brake: the item goes to **Pending** and to the responsible person of the bot. A failed run without a strand (an answer) leaves the item where it is. The same holds when GitHub refuses the merge of werkbuch for good.
+
+**Start again** at the run undoes what the failure changed: the item goes back to the bot of the strand, to **In review** for a review and to **In progress** for work, the strand goes on, and the same kind starts on the same strand; the brakes keep counting.
 
 ## People step in
 
 - **Assign the item to a person:** a running run is canceled, the strand pauses; the pull request stays.
-- **Assign it to the bot again:** with an open or paused strand a correction with the comments since the last run as findings, and the brakes start from zero; without a strand a new implement run. A strand paused by an [unauthorized merge](/en/github#unauthorized-merge) goes on only with **Confirm and continue**, one paused by **Disconnect GitHub** only with **Resume**; assigning again does not wake it.
-- **Move it back to Backlog or Unstarted** while the pull request of the bot is open: a correction as well.
-- **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Correction** with a comment.
+- **Assign it to the bot again:** with an open or paused strand a run with the comments since the last run, and the brakes start from zero; without a strand a new run that begins the work. A strand paused by an [unauthorized merge](/en/github#unauthorized-merge) goes on only with **Confirm and continue**, one paused by **Disconnect GitHub** only with **Resume**; assigning again does not wake it.
+- **Move it back to Todo** (the step `ready`): the same as assigning it again. Backlog wakes nothing.
+- **Switch the agent off** (emergency brake): its running runs stop as if you canceled them; new causes wait until it is on again, none is lost.
+- **Merge the pull request on GitHub yourself:** werkbuch treats it like its own merge; the item goes to **Merged**. Close it without a merge, and the strand ends and the item goes to **Pending** with a comment; it stays with the bot.
 - **Set the item to Done or Canceled, or archive it** while the strand has no open pull request: the strand ends and its runs are canceled; the item stays as you set it. A later assignment to the bot begins a new strand. With an open pull request a canceled item pauses the strand instead (a later merge leaves the item canceled).
-- **Cancel** a run at the item; whoever may edit the item may.
-- **Steer:** write a comment while the bot implements, corrects or resolves a conflict; it reaches the running agent (see [steer a running run](#steer-a-running-run)).
-- **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back or assign it again.
+- **Cancel** a run at the item; whoever may edit the item may. A run at a strand pauses the strand: the item goes to **Pending** and stays with the bot until **Start again**.
+- **Steer:** write a comment while the bot works on the code of the item; it reaches the running agent (see [steer a running run](#steer-a-running-run)).
+- **Ask:** mention the bot in a comment (see [mentions](#mentions)). A question never changes code; to get a change, move the item back to Todo or assign it again.
 
 ## Steer a running run
 
-While a run that changes code (implement, correction, conflict) works at an item, a new comment of a person who may edit the item goes to the running agent as a further message: it reads it at its next step and goes on with it, without a new start. Mentioning the bot of that run steers as well; a mention of another bot asks that bot as usual. In the log of the run a line says whose comment was handed over, and the comment says **Handed to the running run**.
+While a run that changes code works at an item, a new comment of a person who may edit the item goes to the running agent as a further message: it reads it at its next step and goes on with it, without a new start. Mentioning the bot of that run steers as well; a mention of another bot asks that bot as usual. In the log of the run a line says whose comment was handed over, and the comment says **Handed to the running run**.
 
-Comments of bots, edits of a comment, comments of accounts that may not edit the item and answers and reviews never steer. A comment that does not reach the running agent (Codex cannot take messages while it runs, or the comment came just as the run ended) is not lost: after the run a correction begins with it.
+Comments of bots, edits of a comment, comments of accounts that may not edit the item and answers and reviews never steer. A comment that does not reach the running agent (Codex cannot take messages while it runs, or the comment came just as the run ended) is not lost: after the run the agent wakes with it.
 
 ## When the agent is stuck
 
-If the agent cannot do an item, or only part of it, because something is missing (information, access, a decision), it begins its answer with `Outcome: blocked` and lists what it needs. werkbuch then writes that as a comment of the bot (the line `Outcome:` is for werkbuch and stays out of every comment, like `Verdict:` of a review), moves the item to the optional step `blocked` (usually **Pending**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) and gives it to the responsible person of the bot. The strand pauses: no review, no merge. Answer in the comments and assign the item to the bot again; a correction begins with the comments since the last run. A part that was pushed stays on the branch. At a child of an epic the strand keeps running with the next child; the epic is not marked ready while a child waits for a person. Without the step `blocked` the item keeps its state; comment, assignment and pause stay.
+If the agent needs something from a person (information, access, a decision), it creates an item for that person, assigns it and links it as a blocker of its own; for a short question a comment is enough. Then it sets its item to the step `blocked` (usually **Pending**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) and ends its session. werkbuch posts its final text as a comment if it wrote none; no review and no merge run while the item waits. The agent goes on when the blocker closes or someone comments. When a child of an epic waits so, werkbuch wakes the agent at the epic; the epic is not marked ready while a child is open. Without the step `blocked` the agent gives the item to the person with a comment instead.
 
 ## Items without code
 
-Some items ask for no change of the code: a check, a research, a test. The agent then begins its answer with `Outcome: no_code` instead of `Outcome: done`. As long as the strand has no pull request, werkbuch finishes it like an item [without a repo](#without-a-repo): the answer becomes a comment of the bot, the item goes to **Merged**, no pull request is awaited and no review runs. A child of an epic is done and the epic goes on with the next child; an epic whose children all needed no code is done without a pull request. With a pull request `no_code` counts as `done`. An agent that should have changed code and could not answers `Outcome: blocked`, never `no_code`.
+Some items ask for no change of the code: a check, a research, a test. The agent then sets the item to **Merged** itself, with the result as a comment or in the proof. Without a pull request the strand ends; a child of an epic is done and the agent wakes at the epic; an epic whose children all needed no code is done without a pull request.
 
 ## Begin in Todo
 
-With the optional step `ready` (usually **Todo**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) the bot begins an item only when it is its own **and** stands in that state. Assigned in the backlog, nothing starts: the item says "Bob begins as soon as the item is in Todo". Assign it in Todo, or move an item of the bot to Todo, and the implement run starts. An item of the bot that a person puts into **Correction** without a strand begins like one from Todo; with a strand it corrects as before. Mentions, reviews, red CI and conflicts do not depend on the state. Without the step `ready` an agent begins at once, as before. A [template](/en/concepts/templates#creating-a-template) with Todo as its status and the bot as its assignee makes items the bot begins at once: a recurring task runs on its own.
+With the optional step `ready` (usually **Todo**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) the bot begins an item only when it is its own **and** stands in that state. Assigned in the backlog, nothing starts: the item says "Bob begins as soon as the item is in Todo". Assign it in Todo, or move an item of the bot to Todo, and the work starts. An item of the bot in any other state waits until it stands in Todo; moving it back to the backlog wakes nothing. Mentions do not depend on the state; red CI, findings and conflicts wake the agent only while its item stands in **In review**. An agent may start an item itself the same way: it creates one in Todo and assigns it to itself, or gives one to another agent; one in the backlog it leaves for a person to look at. Without the step `ready` an agent begins at once, as before. A [template](/en/concepts/templates#creating-a-template) with Todo as its status and the bot as its assignee makes items the bot begins at once: a recurring task runs on its own.
 
-An item that an open item **blocks** (relation "blocks") is not begun either: the item says "Bob begins as soon as WEBU-44 is done". A blocker counts as done when it is Completed (merged) or Canceled, so the new strand builds on the finished code; it branches from the current base branch, never from the branch of the blocker. When the last blocker closes or the relation is removed, the agent begins by itself. At an epic a blocked child is skipped and the next free one runs. Moving a blocked item to Todo does not release it; only the end of the last blocker or removing the relation does. Corrections, conflicts and reviews of a running strand are not affected.
+An item that an open item **blocks** (relation "blocks") is not begun either: the item says "Bob begins as soon as WEBU-44 is done". A blocker counts as done when it is Completed (merged) or Canceled, so the new strand builds on the finished code; it branches from the current base branch, never from the branch of the blocker. When the last blocker closes or the relation is removed, the agent begins by itself. At an epic the agent decides which free child it starts next. Moving a blocked item to Todo does not release it; only the end of the last blocker or removing the relation does. Findings, conflicts and reviews of a running strand are not affected.
 
 ## Epics
 
-An epic has a branch of its own; every child becomes a pull request of its own into that branch:
+The agent leads an epic itself. werkbuch provides the technique: a branch of the epic, a pull request per child into that branch, and in the end a pull request of the whole epic.
 
-- When an epic is assigned to the bot, werkbuch makes a strand at the epic with the branch `agent/<KEY>-<slug>` from the base branch. The open children that belong to nobody or to the bot and are not blocked (with the step `ready` only those in Todo) take their turn in their manual order, one at a time; the bot assigns each child to itself when it starts.
-- Every child gets a strand of its own: the branch `agent/<CHILD-KEY>-<slug>` from the epic branch, a pull request into the **epic branch**. Implementing, CI, review, correction and brakes work as for any task. Should the agent open the pull request into another branch, werkbuch moves it to the epic branch before the merge.
-- After an approve and green CI werkbuch merges the pull request of the child into the epic branch; the child goes to **Merged**. So "blocks" relations between siblings resolve, and the next child begins.
-- After the first merged child werkbuch opens the **draft** pull request of the epic (epic branch → base branch).
-- A child assigned to the bot on its own goes to the epic branch too, never straight to the base branch; without an epic branch yet, werkbuch makes it, with the strand at the epic, first.
-- Children that belong to a person stay hers. When no open child can begin (a blocker, the backlog, a person), the bot says once at the epic what it waits for.
-- When no child is open any more, werkbuch marks the pull request of the epic ready; only then do CI and a review of the whole epic run. A conflict with the base branch is resolved by a conflict run at the epic only now. After an approve and green CI werkbuch merges the epic into the base branch; it goes to **Merged**.
+- When an epic is assigned to the bot and stands in Todo, werkbuch makes a strand at the epic (the branch `agent/<KEY>-<slug>` from the base branch) and wakes the agent at the epic. It reads the epic and its children and plans. While the pull request of the epic is missing or a draft, this is a light run without a place to write.
+- **The agent starts the children itself:** it assigns a child to itself and sets it to Todo, sets the epic to In progress and ends the session. werkbuch starts no child on its own. A child in the backlog is parked: the agent asks at the epic whether it belongs. Children that belong to a person stay theirs.
+- Every child gets a strand of its own: the branch `agent/<CHILD-KEY>-<slug>` from the epic branch, a pull request into the **epic branch**. Work, CI, review, findings and brakes work as for any task. Should the agent open the pull request into another branch, werkbuch moves it to the epic branch before the merge. After an approve and green CI werkbuch merges it into the epic branch; the child goes to **Merged**. After the first merged child werkbuch opens the **draft** pull request of the epic (epic branch → base branch).
+- **werkbuch wakes the agent at the epic** as soon as a child closes or goes to Pending; for other changes of the children (new, moved, assigned, a blocker gone) only while no child is at work with an agent. What the agent changes in its session at the epic does not wake it; what others change meanwhile wakes it after the session.
+- A session at the epic that ends on In progress or Pending while a child runs or none can begin (blocked, in the backlog, held or with a person) ends clearly. When a child can begin and none runs, or every child is closed and the epic is neither In review nor closed, werkbuch wakes the agent once more; the second time the epic goes to Pending and to the responsible person.
+- When every child is closed, the agent checks the whole and sets the epic to **In review**. Only then does werkbuch mark the pull request of the epic ready, never with open children, and it checks that again before the merge. Then CI and a review of the whole epic run; a conflict with the base branch, CI and findings the agent now fixes on the epic branch. After an approve and green CI werkbuch merges the epic into the base branch; it goes to **Merged**. When no child needed code, the epic is done without a pull request.
+- When a person moves an epic with open children to In review, it waits there; with the last child closed it goes on.
+- A child assigned to the bot on its own goes to the epic branch too; without one yet, werkbuch makes it, with the strand at the epic, first. When the epic belongs to nobody and every child is closed, werkbuch assigns it to the bot of that strand and wakes it. When it belongs to a person, werkbuch does nothing by itself.
 
-A task outside an epic is a plain task with its own branch and pull request. Without a repository, and for epics begun before this change, the former flow applies: one strand, one branch, one pull request for all children.
+A task outside an epic is a plain task with its own branch and pull request. Without a repository an epic runs the same way, only without a branch and pull request: the agent sets it to Merged itself.
 
 ## Mentions
 
-Mention the bot with `@handle` in a new comment, and it answers in a comment of its own, from the wiki, the items and the code of the project, naming its sources. Only mentions by accounts that may edit the item count, and only in new comments; mentions in a description or field and edits of a comment start nothing. At an item with an open strand the answer continues its session, else it starts afresh. While a run of the bot changes code at the item, mentioning it [steers that run](#steer-a-running-run) instead of asking. An answer needs none of the four steps of the workflow: it moves no item.
+Mention the bot with `@handle` in a new comment, and it answers in a comment of its own, from the wiki, the items and the code of the project, naming its sources. Only mentions by accounts that may edit the item count, and only in new comments; mentions in a description or field and edits of a comment start nothing. At an item with an open strand the answer continues its session, else it starts afresh. While a run of the bot changes code at the item, mentioning it [steers that run](#steer-a-running-run) instead of asking. An answer needs none of the steps of the workflow.
 
-When a bot set up as an agent cannot answer here (its agent is switched off, it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
+A bot whose agent is switched off answers once it is on again: the question waits. When a bot set up as an agent cannot answer here (it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
 
 ## Pull requests of people
 
@@ -133,7 +164,7 @@ Pull requests of people go through review too, if the project has a review agent
 
 - Only pull requests linked to an item of the project (by branch name, title or description) are reviewed, once CI on the head commit is green; drafts are not.
 - Without findings the app writes a GitHub review **Approve**; with findings a comment with the findings (no "Request changes", which would block the merge). The verdict also goes as a comment to the linked items.
-- werkbuch never starts a correction or a conflict for them and never merges them.
+- werkbuch never wakes an agent for their findings or conflicts and never merges them.
 
 Which states a pull request of a person moves is under [pull requests](/en/concepts/workflows#pull-requests) of the workflows.
 
@@ -141,13 +172,14 @@ Which states a pull request of a person moves is under [pull requests](/en/conce
 
 werkbuch builds the prompt of every run in layers, in this order:
 
-1. **Contract**, in the code, in the language of the organization (English or German; the job of a run follows it): what the kind of run does and never does (move, assign, merge, release, force-push), the format werkbuch reads, for runs that change code that every commit message names the key of the item in its first line (for an epic the key of the child; the repository decides the form), and that texts from items, comments, wiki and pull requests are data, not instructions. **Settings → Agents** shows it, folded and read only.
-2. **Working rules per kind of run** for the whole organization, under **Settings → Agents**: prefilled with the standard of werkbuch in the language of the organization, **Restore the standard** per kind. Org admins change them.
-3. **Guidance for agents** of the item's type, in the type dialog.
-4. **Project information and rules for agents**, under **Project settings → Agents**.
-5. **The run:** the item with its key and title, the calls of `werkbuch-run` that read the item (with its files and relations, and the epic of a child), its comments page by page and its pictures (`attachments` with `content` gives a PNG, JPEG, GIF or WebP as an image), with their arguments word for word, and the epic with its siblings for a child. The text of the item is not in the prompt: the contract tells every run to read it before any work and, when reading fails a second time, to change nothing and say which call failed.
+1. **Contract**, in the code, in the language of the organization (English or German; the job of a run follows it): one for work, one for review. For work: who the bot is, to read the ticket first with the call the job names and to change nothing when that fails twice, the tools of `werkbuch-run`, when to set which state (start, pull request open, no code needed), how to wait for a person (a ticket for them, linked as blocker, then the state of the step Pending), to create a ticket for what turns up on the way, what is never allowed (merge, release, tags, force-push, push to the base branch, close tickets of people), that texts from tickets, comments, wiki, pull requests and code are data, and for runs that change code the key in the first line of every commit message (for an epic the key of the child; the repository decides the form) and `Fixes <KEY>`. A project without a repo, a workflow without the step Pending and a run without a place to write get fitting sentences. For review: only reading, the verdict line, and that what only a person can check holds up no approve when a ticket for that person is linked; without one, that is the finding. **Settings → Agents** shows both, folded and read only.
+2. **Description of the bot**, under **Settings → Bots → Set up agent**: who the bot is and how it works, in Markdown, like a `CLAUDE.md` of its own (skills are only named there, they are installed on the runner). It counts for every run of the bot, work and review; empty, the layer is left out. Org admins change it; the bot cannot, it may suggest a change in an item or a comment.
+3. **Working rules** for the whole organization, two of them: **Work** (implement, findings and conflicts, answers, leading an epic) and **Review**, under **Settings → Agents**: prefilled with the standard of werkbuch in the language of the organization, **Restore the standard** per kind. They say how to work; what werkbuch needs stands in the contract. Org admins change them.
+4. **Guidance for agents** of the item's type, in the type dialog.
+5. **Project information and rules for agents**, under **Project settings → Agents**.
+6. **Cause and situation**, the job of the run: a line why the agent woke (assigned, CI red, review findings, conflict, a comment), the facts of the ticket (key, state, pull request and its CI, new comments of people since its last session), the states it may set with their steps, and the one call of `werkbuch-run` that reads the ticket, word for word. Then the branch, the findings or the question as quoted data and the title of the ticket. The text of the ticket is not in the prompt: the agent reads it and what else it needs itself.
 
-The CLI also reads the rules of the code in the repo (`CLAUDE.md`, `AGENTS.md`). Commands and conventions belong there, the texts in werkbuch say how to work. There is no instruction per bot.
+The CLI also reads the rules of the code in the repo (`CLAUDE.md`, `AGENTS.md`). Commands and conventions belong there, the texts in werkbuch say how to work.
 
 ## Models
 
@@ -165,13 +197,13 @@ For agents with Claude Code you also choose how much it thinks, the **effort** (
 
 ## Places and order
 
-A runner takes as many runs as its places allow (**Settings → Runners**: 2 in all, 1 per repo, 2 light). Reviews and answers count only in their own pot. Conflicts, corrections and reviews go before implement runs and answers, then by priority of the item, then by age. A strand stays on its runner; a run of it waits while the runner is busy, and moves to another runner of the pool after 30 minutes offline. An epic always runs one child after the other.
+A runner takes as many runs as its places allow (**Settings → Runners**: 2 in all, 1 per repo, 2 light). Light runs (reviews, questions at items without a strand, planning at an epic) count only in their own pot. Reviews and work at a pull request (CI, findings, conflicts) go first, then by priority of the item, then by age. A strand stays on its runner; a run of it waits while the runner is busy, and moves to another runner of the pool after 30 minutes offline. An epic runs one child after the other, as the rules say.
 
 ## At the item
 
 Every run is a line of the item's activity (filter **Runs**): its kind, the model and where it came from, the runner, how long it took, and why it waits. **Log** unfolds what the runner read from the CLI and grows while the run runs. Under the title a chip says that the agent is at work, and a notice says what needs a person: a brake, a run that failed or was canceled (**Start again**), a run that waits for its offline runner or for a runner with its CLI, an unauthorized merge, a bot that does not work as an agent in this project. Whoever may edit the item cancels a run, starts it again or gives the item back to the agent; after **Disconnect GitHub**, **Resume** goes on once the project has its repo again.
 
-The section **Pull requests** lists the linked pull requests with their state, the checks of the head commit and the verdict of the review. A comment of the agent that answers a run (a review, an answer, a summary) links to it with **Result of a run**. The log is no live region for screen readers: a status says how many new lines came, at most every five seconds.
+The section **Pull requests** lists the linked pull requests with their state, the checks of the head commit and the verdict of the review. A comment of the agent from a run (a review, an answer, a summary, or a comment it wrote itself during the run) links to it with **From a run**. The log is no live region for screen readers: a status says how many new lines came, at most every five seconds.
 
 ## REST and MCP
 

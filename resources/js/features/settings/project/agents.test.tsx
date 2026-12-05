@@ -223,8 +223,7 @@ describe('Agents: repository', () => {
     const steps = screen.getByRole('heading', { name: 'Status je Schritt' }).closest('section')!;
     expect(within(steps).getByText('In Arbeit')).toBeTruthy();
     expect(within(steps).getByText('Sobald ein Auftrag startet. Kategorie Started.')).toBeTruthy();
-    expect(within(steps).getByText('Bei CI rot, Befunden im Review, einem gescheiterten Auftrag oder der Bremse. Kategorie Unstarted oder Backlog.')).toBeTruthy();
-    expect(within(steps).getAllByRole('definition').map((entry) => entry.textContent)).toEqual(['In Progress', 'Review', 'Todo', 'Done', 'Kein Status', 'Kein Status']);
+    expect(within(steps).getAllByRole('definition').map((entry) => entry.textContent)).toEqual(['In Progress', 'Review', 'Done', 'Kein Status', 'Kein Status']);
     expect(within(steps).getByRole('link', { name: 'Im Workflow „Agentur-Freigabe“ bearbeiten' }).getAttribute('href')).toBe('/settings/workflows?workflow=wf_agency');
     expect(document.title).toBe('Agenten – Einstellungen WEB – werkbuch');
   });
@@ -380,7 +379,7 @@ describe('Agents: readers', () => {
     expect(screen.getByRole('button', { name: /Repo: feldwerk\/website/ })).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Basis-Branch/ }).readOnly).toBe(true);
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
-    expect(screen.getAllByText('Kein Status')).toHaveLength(6);
+    expect(screen.getAllByText('Kein Status')).toHaveLength(5);
   });
 
   it('reads a project without a repo', async () => {
@@ -549,10 +548,10 @@ describe('Agents: settings (WEBU-32)', () => {
     expect(screen.getByRole('combobox', { name: /^Review(?!-)/ }).textContent).toContain('Wie beim Bot (Kira: opus, Vera: gpt-5-codex)');
     await choose(user, /^Review(?!-)/, 'haiku');
     expect(screen.getByText('Gilt nur für Agenten mit Claude Code.')).toBeTruthy();
-    await choose(user, /^Antwort/, 'gpt-5-codex-mini');
-    await choose(user, /^Antwort/, /Wie beim Bot/);
+    await choose(user, /^Arbeit/, 'gpt-5-codex-mini');
+    await choose(user, /^Arbeit/, /Wie beim Bot/);
     // the effort of Claude Code per kind (WEBU-66)
-    await choose(user, /^Effort für Umsetzen/, 'xhigh');
+    await choose(user, /^Effort für Arbeit/, 'xhigh');
     await user.type(screen.getByRole('textbox', { name: /Projektinformationen und Regeln$/ }), 'Pest in DDEV.');
 
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -562,7 +561,7 @@ describe('Agents: settings (WEBU-32)', () => {
       review_bot_id: 'u_kira',
       instructions: 'Pest in DDEV.',
       models: { review: 'claude:haiku' },
-      efforts: { task: 'xhigh' },
+      efforts: { work: 'xhigh' },
       max_corrections: 5,
       max_conflicts: 2,
       fresh_correction_session: true,
@@ -581,7 +580,7 @@ describe('Agents: settings (WEBU-32)', () => {
     renderAgents({ agents: { ...defaults, bots: [...defaults.bots, { bot_id: 'u_gone', enabled: true, member: false, reviews: true, cli: 'claude', model: 'haiku', models: {} }] } });
 
     await waitFor(() => expect(screen.getByRole('combobox', { name: /^Review(?!-)/ }).textContent).toContain('Wie beim Bot (Kira: opus, Vera: gpt-5-codex, Gabi: haiku)'));
-    expect(screen.getByRole('combobox', { name: /^Umsetzen/ }).textContent).toContain('Wie beim Bot (Kira: sonnet, Vera: gpt-5-codex)');
+    expect(screen.getByRole('combobox', { name: /^Arbeit/ }).textContent).toContain('Wie beim Bot (Kira: sonnet, Vera: gpt-5-codex)');
   });
 
   it('names a deactivated saved review agent as such, and locks the review of PRs of persons without a review agent', async () => {
@@ -640,12 +639,12 @@ describe('Agents: settings (WEBU-32)', () => {
     await user.clear(conflicts);
     await user.type(conflicts, '4');
     expect(screen.queryByText('Eine ganze Zahl von 1 bis 10.')).toBeNull();
-    await choose(user, /^Umsetzen/, 'opus');
+    await choose(user, /^Arbeit/, 'opus');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Kein Modell der Liste.')).toBeTruthy();
 
     answer = 'notice';
-    await choose(user, /^Umsetzen/, 'sonnet');
+    await choose(user, /^Arbeit/, 'sonnet');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText('Ja oder nein.')).toBeTruthy();
@@ -688,22 +687,22 @@ describe('Agents: settings (WEBU-32)', () => {
 
     expect(await screen.findByText(/Noch kein Label mit einem Modell für Agenten/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Labels bearbeiten' })).toBeNull();
-    expect(screen.getByRole('combobox', { name: /^Korrektur/ }).textContent).toContain('Wie beim Bot');
+    expect(screen.getByRole('combobox', { name: /^Arbeit/ }).textContent).toContain('Wie beim Bot');
     expect(screen.getByRole('link', { name: 'Arbeitsregeln ansehen' }).getAttribute('href')).toBe('/settings/agents');
   });
 
   it('reads every setting without a form, and the review agent of a bot that left', async () => {
     renderAgents({
       role: 'viewer',
-      agents: { ...defaults, review_bot_id: 'u_gone', models: { task: 'codex:gpt-5-codex', review: 'claude:opus' }, merge_method: 'merge', setup_command: 'ddev start', instructions: 'Markdown.' },
+      agents: { ...defaults, review_bot_id: 'u_gone', models: { work: 'codex:gpt-5-codex' }, merge_method: 'merge', setup_command: 'ddev start', instructions: 'Markdown.' },
     });
 
     expect(await screen.findByRole('heading', { name: 'Bremsen' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Merge-Methode: Merge-Commit' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Review-Agent: Jemand' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Umsetzen: gpt-5-codex (Codex)' })).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'Korrektur: Wie beim Bot (Kira: sonnet, Vera: gpt-5-codex)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Arbeit: gpt-5-codex (Codex)' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Review: Wie beim Bot/ })).toBeTruthy();
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Setup-Befehl/ }).readOnly).toBe(true);
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Korrekturen je Strang/ }).readOnly).toBe(true);
     expect(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }).getAttribute('aria-disabled') ?? (screen.getByRole('switch', { name: 'PRs von Personen reviewen' }) as HTMLButtonElement).disabled).toBeTruthy();

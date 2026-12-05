@@ -892,7 +892,7 @@ export async function redeemRunnerCode(page: Page, code: string, name: string): 
 async function pairRunner(page: Page, code: string, name: string): Promise<{ runner: { id: string; name: string }; token: string }> {
   const response = await page.request.post(new URL('/api/runner/pair', test.info().project.use.baseURL!).toString(), {
     data: { code, name: `E2E ${variant()} ${runId()} ${name}`.slice(0, 60), os: 'linux', arch: 'arm64', version: '0.4.0' },
-    headers: { Accept: 'application/json', 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': '1' },
+    headers: { Accept: 'application/json', 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': '3' },
   });
   expect(response.status(), await response.text()).toBe(201);
   return (await response.json()) as { runner: { id: string; name: string }; token: string };
@@ -914,7 +914,7 @@ export async function createE2eFakeRunner(page: Page, name: string) {
   const { data } = (await pairing.json()) as { data: { code: string } };
   const { runner, token } = await pairRunner(page, data.code, name);
   const base = test.info().project.use.baseURL!;
-  const headers = { Accept: 'application/json', Authorization: `Bearer ${token}`, 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': '1' };
+  const headers = { Accept: 'application/json', Authorization: `Bearer ${token}`, 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': '3' };
   const call = async (path: string, body: unknown) => {
     const response = await page.request.post(new URL(`/api/runner/${path}`, base).toString(), { data: body, headers });
     expect(response.status(), await response.text()).toBe(200);
@@ -982,7 +982,7 @@ export function createE2eRunnerRow(name: string, { online = true, runs = [] }: {
       "$kira = App\\Models\\User::query()->where('handle', 'kira')->value('id');",
       '$runner = App\\Models\\Runner::query()->create([',
       "  'name' => $p['name'], 'token_hash' => App\\Models\\Runner::hashToken(App\\Models\\Runner::newToken()),",
-      "  'os' => 'darwin', 'arch' => 'arm64', 'version' => '0.4.0', 'protocol' => 1, 'slots_total' => 2, 'slots_per_repo' => 1, 'slots_light' => 2,",
+      "  'os' => 'darwin', 'arch' => 'arm64', 'version' => '0.4.0', 'protocol' => 3, 'slots_total' => 2, 'slots_per_repo' => 1, 'slots_light' => 2,",
       "  'load' => ['cpu' => 42, 'gpu' => 95, 'ram_used' => 12.5, 'ram_total' => 16, 'disk_free' => 200, 'disk_total' => 500],",
       "  'clis' => [['cli' => 'claude', 'installed' => true, 'version' => '2.4.1', 'logged_in' => true, 'path' => '/usr/local/bin/claude'], ['cli' => 'codex', 'installed' => true, 'version' => null, 'logged_in' => false, 'path' => '/usr/local/bin/codex']],",
       "  'equipment' => ['mcp_servers' => ['context7'], 'skills' => ['tdd', 'review'], 'plugins' => ['superpowers'], 'werkbuch_access' => ['werkbuch-prod']],",
@@ -992,7 +992,7 @@ export function createE2eRunnerRow(name: string, { online = true, runs = [] }: {
       "  $item = App\\Models\\WorkItem::query()->findOrFail($run['itemId']);",
       "  $running = $run['status'] === 'running';",
       '  App\\Models\\AgentRun::query()->create([',
-      "    'type' => 'task', 'status' => $run['status'], 'waiting_reason' => $running ? null : 'runner_offline', 'bot_id' => $kira, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'default',",
+      "    'type' => 'work', 'causes' => [['kind' => 'assigned']], 'status' => $run['status'], 'waiting_reason' => $running ? null : 'runner_offline', 'bot_id' => $kira, 'cli' => 'claude', 'model' => 'sonnet', 'model_source' => 'default',",
       "    'runner_id' => $runner->id, 'project_id' => $item->project_id, 'work_item_id' => $item->id, 'context' => [], 'attempt' => 1,",
       "    'started_at' => $running ? now() : null, 'lease_expires_at' => $running ? now()->addHour() : null,",
       '  ]);',

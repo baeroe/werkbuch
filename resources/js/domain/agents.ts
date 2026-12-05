@@ -8,7 +8,7 @@
 import type { AgentCli, AgentStep, Label, Project, ProjectAgentBot, ProjectRole, RunType, State, StateCategory, User, Workflow } from '@/types';
 
 /** The steps agents need; `ready` (Todo) is optional: without it an agent begins an item at once (A772). */
-export const AGENT_STEPS: readonly Exclude<AgentStep, 'ready' | 'blocked'>[] = ['working', 'review', 'correction', 'merged'];
+export const AGENT_STEPS: readonly Exclude<AgentStep, 'ready' | 'blocked'>[] = ['working', 'review', 'merged'];
 
 /** Every step an editor shows: the required ones, then the optional `ready` and `blocked`. */
 export const ALL_STEPS: readonly AgentStep[] = [...AGENT_STEPS, 'ready', 'blocked'];
@@ -17,7 +17,6 @@ export const ALL_STEPS: readonly AgentStep[] = [...AGENT_STEPS, 'ready', 'blocke
 export const STEP_CATEGORIES: Record<AgentStep, readonly StateCategory[]> = {
   working: ['started'],
   review: ['started'],
-  correction: ['unstarted', 'backlog'],
   merged: ['completed'],
   ready: ['unstarted'],
   blocked: ['started'],
@@ -26,11 +25,19 @@ export const STEP_CATEGORIES: Record<AgentStep, readonly StateCategory[]> = {
 export type AgentSteps = Record<AgentStep, string | null>;
 
 /** The steps agents need (everything but the optional `ready`). */
-export type RequiredSteps = Pick<AgentSteps, 'working' | 'review' | 'correction' | 'merged'>;
+export type RequiredSteps = Pick<AgentSteps, 'working' | 'review' | 'merged'>;
 
-export const NO_STEPS: AgentSteps = { working: null, review: null, correction: null, merged: null, ready: null, blocked: null };
+export const NO_STEPS: AgentSteps = { working: null, review: null, merged: null, ready: null, blocked: null };
 
 type StateLike = Pick<State, 'id' | 'name' | 'category'>;
+
+/** The steps whose statuses an agent may always set (`AgentStates::ALWAYS`, spec 5.3). */
+export const ALWAYS_ALLOWED_STEPS: readonly AgentStep[] = ['ready', 'working', 'review', 'blocked', 'merged'];
+
+/** The statuses an agent may always set, whatever is ticked: those of these steps and the start status (spec 5.3). */
+export function alwaysAllowed(steps: AgentSteps, initial: string): Set<string> {
+  return new Set([initial, ...ALWAYS_ALLOWED_STEPS.flatMap((step) => steps[step] ?? [])]);
+}
 
 /** Whether a status may hold a step. */
 export const fitsStep = (step: AgentStep, category: StateCategory) => STEP_CATEGORIES[step].includes(category);
@@ -40,7 +47,7 @@ export function missingSteps(steps: RequiredSteps): AgentStep[] {
   return AGENT_STEPS.filter((step) => steps[step] === null);
 }
 
-/** All four steps name a status of the workflow that fits: only then do agents work in its projects. */
+/** All three steps name a status of the workflow that fits: only then do agents work in its projects. */
 export function stepsComplete(states: readonly StateLike[], steps: RequiredSteps): boolean {
   return AGENT_STEPS.every((step) => {
     const state = states.find((entry) => entry.id === steps[step]);
@@ -63,21 +70,20 @@ export function boundStates(states: readonly StateLike[], steps: AgentSteps): Re
 
 /**
  * A first guess per step for statuses in their order: the first of a fitting category, for "In Review" one named
- * review, else the second started one; for "Korrektur" an unstarted one before a backlog one.
+ * review, else the second started one.
  */
 export function suggestSteps(states: readonly StateLike[]): AgentSteps {
   const fitting = (step: AgentStep) => states.filter((state) => fitsStep(step, state.category));
   const started = fitting('working');
   const review = started.find((state) => /review/i.test(state.name)) ?? started[1] ?? started[0];
-  const correction = fitting('correction').find((state) => state.category === 'unstarted') ?? fitting('correction')[0];
-  const blocked = started.find((state) => /pending|block|wait/i.test(state.name)) ?? review;
+  // a status of its own only: waiting for a person is neither working nor a request to merge (spec 5.3)
+  const blocked = started.find((state) => /pending|block|wait/i.test(state.name) && state !== started[0] && state !== review);
   return {
     working: started[0]?.id ?? null,
     review: review?.id ?? null,
-    correction: correction?.id ?? null,
     merged: fitting('merged')[0]?.id ?? null,
     ready: null, // Todo is a decision of the team, never guessed
-    blocked: blocked !== undefined && blocked.id !== started[0]?.id ? blocked.id : null,
+    blocked: blocked?.id ?? null,
   };
 }
 
@@ -118,7 +124,7 @@ export function whyNotAgent(bot: Pick<User, 'is_default_bot' | 'owner_id' | 'dis
 }
 
 /** The kinds of run in the order of the spec (`RunType::VALUES`). */
-export const RUN_TYPES: readonly RunType[] = ['task', 'correction', 'conflict', 'review', 'comment'];
+export const RUN_TYPES: readonly RunType[] = ['work', 'review'];
 
 /** A model as a label or a project names it: the CLI and one of its models (`AgentModel`, stored as `cli:model`). */
 export interface ModelRef {

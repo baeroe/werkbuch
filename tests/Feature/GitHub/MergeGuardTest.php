@@ -11,7 +11,6 @@ use App\Actions\GitHub\LinkRepository;
 use App\Actions\Notifications\NotifyRecipients;
 use App\Actions\Notifications\SendNotificationMail;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Domain\Notifications\NotificationKind;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -61,8 +60,8 @@ it('pauses the threads of a project when the app pushes to its base branch outsi
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id]);
     $other = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id]);
     [$runner] = AgentWorld::runner();
-    $running = AgentWorld::run($this->agent, $item, RunType::Task, ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'thread_id' => $thread->id, 'started_at' => now(), 'lease_expires_at' => now()->addMinute()]);
-    $queued = AgentWorld::run($this->agent, $this->project, RunType::Review);
+    $running = AgentWorld::run($this->agent, $item, 'task', ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'thread_id' => $thread->id, 'started_at' => now(), 'lease_expires_at' => now()->addMinute()]);
+    $queued = AgentWorld::run($this->agent, $this->project, 'review');
     $elsewhere = AgentWorld::run($this->agent, Project::factory()->create());
     $sha = str_repeat('a', 40);
 
@@ -140,9 +139,9 @@ it('takes the run that reported the commit, even when it finished before the pus
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
     $other = WorkItem::factory()->create(['project_id' => $this->project->id]);
     // the run pushed, reported its commit (short) and finished; the webhook comes later
-    $culprit = AgentWorld::run($this->agent, $item, RunType::Task, ['status' => RunStatus::Succeeded, 'started_at' => now()->subHours(3), 'finished_at' => now()->subHours(2), 'result' => ['summary' => 'Done', 'commit' => 'aaaaaaa']]);
+    $culprit = AgentWorld::run($this->agent, $item, 'task', ['status' => RunStatus::Succeeded, 'started_at' => now()->subHours(3), 'finished_at' => now()->subHours(2), 'result' => ['summary' => 'Done', 'commit' => 'aaaaaaa']]);
     // a code run that ran meanwhile is not taken: a commit names the culprit
-    AgentWorld::run($this->agent, $other, RunType::Task, ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(10), 'result' => ['commit' => 'bbbbbbb']]);
+    AgentWorld::run($this->agent, $other, 'task', ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(10), 'result' => ['commit' => 'bbbbbbb']]);
 
     $this->travel(30)->minutes();
     expect(DetectUnauthorizedPush::run(Actor::system(User::defaultBot(), 'test'), FakeGitHub::push($sha)))->toBe('foreign')
@@ -153,7 +152,7 @@ it('takes the run that reported the commit, even when it finished before the pus
 
 it('takes a run by a commit the push brought besides the one it ended at', function () {
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
-    $culprit = AgentWorld::run($this->agent, $item, RunType::Correction, ['status' => RunStatus::Succeeded, 'started_at' => now()->subHours(2), 'finished_at' => now()->subHours(2), 'result' => ['commit' => 'cccccccccccc']]);
+    $culprit = AgentWorld::run($this->agent, $item, 'correction', ['status' => RunStatus::Succeeded, 'started_at' => now()->subHours(2), 'finished_at' => now()->subHours(2), 'result' => ['commit' => 'cccccccccccc']]);
     $push = FakeGitHub::push(str_repeat('d', 40));
     $push['commits'][] = ['id' => str_repeat('c', 40), 'message' => 'Fix'];
 
@@ -163,15 +162,15 @@ it('takes a run by a commit the push brought besides the one it ended at', funct
 
 it('takes every code run of the token time when no commit names one, and says it at each item', function () {
     [$runner] = AgentWorld::runner();
-    $first = AgentWorld::run($this->agent, $this->project, RunType::Task, ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()->subMinutes(5)]);
-    $second = AgentWorld::run($this->agent, $this->project, RunType::Conflict, ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(40), 'finished_at' => now()->subMinutes(30), 'result' => ['summary' => 'No commit']]);
+    $first = AgentWorld::run($this->agent, $this->project, 'task', ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()->subMinutes(5)]);
+    $second = AgentWorld::run($this->agent, $this->project, 'conflict', ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(40), 'finished_at' => now()->subMinutes(30), 'result' => ['summary' => 'No commit']]);
     // a run of the same item: one comment there
-    $again = AgentWorld::run($this->agent, $second->workItem, RunType::Task, ['status' => RunStatus::Failed, 'started_at' => now()->subMinutes(50), 'finished_at' => now()->subMinutes(45)]);
+    $again = AgentWorld::run($this->agent, $second->workItem, 'task', ['status' => RunStatus::Failed, 'started_at' => now()->subMinutes(50), 'finished_at' => now()->subMinutes(45)]);
     // outside the token time, never started, not a code run, another project: not taken
-    AgentWorld::run($this->agent, $this->project, RunType::Task, ['status' => RunStatus::Succeeded, 'started_at' => now()->subHours(3), 'finished_at' => now()->subMinutes(DetectUnauthorizedPush::TOKEN_MINUTES + 1)]);
-    AgentWorld::run($this->agent, $this->project, RunType::Task, ['status' => RunStatus::Canceled, 'finished_at' => now()->subMinutes(5)]);
-    AgentWorld::run($this->agent, $this->project, RunType::Review, ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(5), 'finished_at' => now()->subMinutes(2)]);
-    AgentWorld::run($this->agent, Project::factory()->create(), RunType::Task, ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()]);
+    AgentWorld::run($this->agent, $this->project, 'task', ['status' => RunStatus::Succeeded, 'started_at' => now()->subHours(3), 'finished_at' => now()->subMinutes(DetectUnauthorizedPush::TOKEN_MINUTES + 1)]);
+    AgentWorld::run($this->agent, $this->project, 'task', ['status' => RunStatus::Canceled, 'finished_at' => now()->subMinutes(5)]);
+    AgentWorld::run($this->agent, $this->project, 'review', ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(5), 'finished_at' => now()->subMinutes(2)]);
+    AgentWorld::run($this->agent, Project::factory()->create(), 'task', ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()]);
 
     expect(DetectUnauthorizedPush::run(Actor::system(User::defaultBot(), 'test'), FakeGitHub::push(str_repeat('f', 40))))->toBe('foreign')
         ->and(array_column($this->link->fresh()->guard_runs, 'run_id'))->toBe([$first->id, $second->id, $again->id])
@@ -252,7 +251,7 @@ it('tells nobody of a guard whose project is being deleted when it is consumed',
 
 it('counts the app deleting the base branch', function () {
     $item = WorkItem::factory()->create(['project_id' => $this->project->id]);
-    $culprit = AgentWorld::run($this->agent, $item, RunType::Task, ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(10), 'finished_at' => now()->subMinutes(5)]);
+    $culprit = AgentWorld::run($this->agent, $item, 'task', ['status' => RunStatus::Succeeded, 'started_at' => now()->subMinutes(10), 'finished_at' => now()->subMinutes(5)]);
     $sha = str_repeat('9', 40);
     $push = [...FakeGitHub::push(str_repeat('0', 40)), 'before' => $sha, 'deleted' => true, 'commits' => [], 'head_commit' => null];
     // werkbuch never deletes a base branch: not even a merge of its own explains it
@@ -261,7 +260,7 @@ it('counts the app deleting the base branch', function () {
     expect(DetectUnauthorizedPush::run(Actor::system(User::defaultBot(), 'test'), $push))->toBe('foreign')
         ->and([$this->link->fresh()->guard_sha, array_column($this->link->fresh()->guard_runs, 'run_id')])->toBe([$sha, [$culprit->id]])
         ->and(eventsOf(EventType::ProjectMergeGuardDetected)->sole()->meta['deleted'])->toBeTrue()
-        ->and(Comment::query()->where('work_item_id', $item->id)->sole()->body_text)->toContain(__('github.guard.comment_deleted', ['branch' => 'main', 'sha' => '9999999', 'project' => 'WEB', 'run' => __('github.guard.run.task')]));
+        ->and(Comment::query()->where('work_item_id', $item->id)->sole()->body_text)->toContain(__('github.guard.comment_deleted', ['branch' => 'main', 'sha' => '9999999', 'project' => 'WEB', 'run' => __('github.guard.run.work')]));
 });
 
 it('compares the base branch again under the lock', function () {
@@ -283,7 +282,7 @@ it('compares the base branch again under the lock', function () {
 it('keeps the guard when the comment cannot be written', function () {
     $item = WorkItem::factory()->archived()->create(['project_id' => $this->project->id]);
     [$runner] = AgentWorld::runner();
-    AgentWorld::run($this->agent, $item, RunType::Task, ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()]);
+    AgentWorld::run($this->agent, $item, 'task', ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()]);
     $reported = 0;
     $this->app->make(ExceptionHandler::class)->reportable(function (RuntimeException $e) use (&$reported) {
         $reported++;
@@ -319,10 +318,10 @@ it('passes over a run whose project the guard holds by the time the claim locks 
 
 it('lets an admin of the project confirm, opens the paused strands and frees the waiting runs', function () {
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'guard']);
-    $braked = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'brake']);
+    $braked = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person']);
     $this->link->forceFill(['guard_detected_at' => now(), 'guard_sha' => str_repeat('a', 40), 'guard_branch' => 'main'])->save();
     AgentWorld::runner();
-    $waiting = AgentWorld::run($this->agent, $this->project, RunType::Task, ['status' => RunStatus::Waiting, 'waiting_reason' => 'merge_guard']);
+    $waiting = AgentWorld::run($this->agent, $this->project, 'task', ['status' => RunStatus::Waiting, 'waiting_reason' => 'merge_guard']);
 
     $member = memberOf($this->project, ProjectRole::Member);
     $this->actingAs($member, 'web');
@@ -355,7 +354,7 @@ it('disconnects one app: the projects with its repos lose them, their strands pa
     $kept = FakeGitHub::link($folder, 'feldwerk-labs/app');
     $elsewhere = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $folder->id]);
     [$runner] = AgentWorld::runner();
-    $running = AgentWorld::run($this->agent, $this->project, RunType::Task, ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()]);
+    $running = AgentWorld::run($this->agent, $this->project, 'task', ['status' => RunStatus::Running, 'runner_id' => $runner->id, 'started_at' => now()]);
     $queued = AgentWorld::run($this->agent, $this->project);
     $other = AgentWorld::run($this->agent, $folder);
     $first = GitHubApp::query()->where('owner_login', 'feldwerk')->sole();

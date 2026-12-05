@@ -90,6 +90,9 @@ final class MatrixWorld
         // token of a run of its own
         $agent = AgentConfig::factory()->create(['bot_id' => User::factory()->bot($projectAdmin)->create(['name' => 'Matrix Agent'])])->bot;
         $roles->setProjectRole($agent, $web, ProjectRole::Member);
+        // an agent may set In Progress there (spec Agenten 5.3), so the column moves items as members do
+        $workflow = Workflow::query()->findOrFail($web->workflow_id);
+        $workflow->forceFill(['agent_extra_states' => [$workflow->states()->where('name', 'In Progress')->value('id')]])->save();
 
         return new self(
             [
@@ -181,7 +184,7 @@ final class MatrixWorld
         $workflow = Workflow::query()->findOrFail($this->project($column)->workflow_id);
         $states = $workflow->states->pluck('id', 'name');
         $workflow->forceFill(['agent_states' => [
-            'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'],
+            'working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done'],
         ]])->save();
         $item->forceFill(['assignee_id' => $this->account('run_token')->id])->save();
         AgentThread::factory()->create([

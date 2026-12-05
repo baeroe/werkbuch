@@ -45,8 +45,8 @@ final class UpdateWorkItem
 {
     use AsAction;
 
-    /** What the token of a run may change of an item (spec 11.2): its description and the values of its properties. */
-    public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values'];
+    /** What the token of a run may change of an item (spec Agenten 5.2): description, values, state (RunTokenGuard::checkMove), assignee and parent. */
+    public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values', 'state_id', 'resolution_id', 'assignee_id', 'parent_id'];
 
     /** The keys of the body (the OpenAPI document names them, K15); others are passed over. */
     public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id'];
@@ -59,7 +59,7 @@ final class UpdateWorkItem
      */
     public function handle(Actor $actor, WorkItem $item, array $input): WorkItem
     {
-        // an agent writes only its proof: the description and values (spec 11.2); status, assignee and the rest are werkbuch's
+        // an agent writes the description and values, moves, assigns and sets the parent (spec Agenten 5.2); the rest stays a person's
         if (array_diff(array_keys($input), self::AGENT_KEYS) !== []) {
             RunTokenGuard::refuse($actor);
         }
@@ -134,7 +134,7 @@ final class UpdateWorkItem
         $state = is_string($state) ? $state : '';
         $resolution = TransitionWorkItem::resolutionOf($input['resolution_id'] ?? null);
         if ($moving) {
-            TransitionWorkItem::check($locked, $state, $resolution);
+            TransitionWorkItem::check($locked, $state, $resolution, actor: $actor);
         }
         AttachmentLinks::link($locked, $locked->project, $actor->user, $texts);
         $mentionedBefore = $texts === [] ? [] : Mentions::ofItem($locked);
@@ -205,6 +205,9 @@ final class UpdateWorkItem
 
         $assignee = array_key_exists('assignee_id', $fields) && $fields['assignee_id'] !== $locked->assignee_id;
         $previous = $locked->assignee_id;
+        if ($assignee && $fields['assignee_id'] !== null && app(BotIds::class)->isBot($fields['assignee_id'])) {
+            RunTokenGuard::checkHeld($actor, $locked);
+        }
         if ($assignee) {
             $locked->assignee_id = $fields['assignee_id'];
         }
@@ -253,14 +256,15 @@ final class UpdateWorkItem
 
     /**
      * `bot.assigned` when the assignee of the item is a bot and not the actor itself (A371, K9; a bot that takes an item
-     * on its own needs no call to hear of it): subject the item, `meta.bot_id` the bot. After `work_item.assigned` of
+     * on its own needs no call to hear of it, but an agent through the token of a run does, spec Agenten 4.3): subject the item, `meta.bot_id` the bot. After `work_item.assigned` of
      * a change (apply) and after `work_item.created` of an item made for a bot (CreateWorkItem::insert: a request, a
      * template, a schedule). Whether the assignee is a bot answers BotIds (a bulk change preloads its assignees).
      */
     public static function announceAssignedBot(Actor $actor, WorkItem $item): void
     {
         $assignee = $item->assignee_id;
-        if ($assignee === null || $assignee === $actor->user->id) {
+        // an agent in a run that takes another ticket wakes for it (spec Agenten 4.3, 5.4): its run names it
+        if ($assignee === null || ($assignee === $actor->user->id && ! RunTokenGuard::isRunToken($actor))) {
             return;
         }
         if (app(BotIds::class)->isBot($assignee)) {

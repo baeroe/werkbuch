@@ -3,8 +3,8 @@
 namespace App\Domain\Agents;
 
 /**
- * The places of a runner (spec 9): code runs count in all and per repo, light runs (`review`, `comment`) only in a pot
- * of their own. `fits` says whether one more run of a kind fits next to what runs.
+ * The places of a runner (spec 9): code runs count in all and per repo, light runs (`agent_runs.light`) only in a pot of
+ * their own. `fits` says whether one more run fits next to what runs.
  */
 final readonly class Places
 {
@@ -15,15 +15,15 @@ final readonly class Places
     ) {}
 
     /**
-     * @param  list<array{type: RunType, repo: string}>  $running  what runs on the runner now
+     * @param  list<array{light: bool, repo: string}>  $running  what runs on the runner now
      */
-    public function fits(RunType $type, string $repo, array $running): bool
+    public function fits(bool $light, string $repo, array $running): bool
     {
-        if ($type->light()) {
-            return count(array_filter($running, fn (array $run) => $run['type']->light())) < $this->light;
+        if ($light) {
+            return count(array_filter($running, fn (array $run) => $run['light'])) < $this->light;
         }
 
-        $code = array_values(array_filter($running, fn (array $run) => ! $run['type']->light()));
+        $code = array_values(array_filter($running, fn (array $run) => ! $run['light']));
         $inRepo = array_filter($code, fn (array $run) => $run['repo'] === $repo);
 
         return count($code) < $this->total && count($inRepo) < $this->perRepo;
@@ -32,7 +32,7 @@ final readonly class Places
     /**
      * What runs in each pot: code runs in all, code runs of the busiest repo, light runs.
      *
-     * @param  list<array{type: RunType, repo: string}>  $running
+     * @param  list<array{light: bool, repo: string}>  $running
      * @return array{total: int, per_repo: int, light: int}
      */
     public static function used(array $running): array
@@ -40,7 +40,7 @@ final readonly class Places
         $perRepo = [];
         $light = 0;
         foreach ($running as $run) {
-            if ($run['type']->light()) {
+            if ($run['light']) {
                 $light++;
             } else {
                 $perRepo[$run['repo']] = ($perRepo[$run['repo']] ?? 0) + 1;

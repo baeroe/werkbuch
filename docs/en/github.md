@@ -42,10 +42,10 @@ werkbuch never hands out the private key. Each run gets an installation token fo
 
 | Run | Contents | Pull requests | Checks, Actions | Workflows |
 |---|---|---|---|---|
-| implement, correction, conflict | write | write | read | write, if the installation has it |
-| review, answer | read | read | – | – |
+| work with a place to write | write | write | read | write, if the installation has it |
+| review, light work | read | read | – | – |
 
-Reviews and answers get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
+Reviews and light work (a question at an item without a strand, planning at an epic) get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
 
 werkbuch asks for **Workflows** only when the installation has it: werkbuch reads the permissions of each installation from GitHub whenever GitHub tells of a change (and on **Read again**). An app without it works as before; only a push or merge that changes `.github/workflows/` is refused by GitHub.
 
@@ -130,11 +130,11 @@ werkbuch knows its own merges. When the app of the repo pushes to the base branc
 - comments at the items whose runs pushed, where it can tell,
 - notifies the org admins, and shows a banner under **Project settings → Agents**.
 
-A project admin checks the commit at GitHub, reverts it if needed and chooses **Confirm and continue**; the strands go on with a correction. A ruleset (pull request required, no bypass) keeps such pushes away before they happen.
+A project admin checks the commit at GitHub, reverts it if needed and chooses **Confirm and continue**; the strands are woken again. A ruleset (pull request required, no bypass) keeps such pushes away before they happen.
 
 ## Disconnect
 
-**Disconnect** at an app makes werkbuch forget that app: the projects with one of its repos lose it, their open strands pause, their running and waiting runs are canceled; the other apps and their projects stay as they are. Pull requests and branches stay on GitHub, and so does the app until you delete it there (**Settings → Developer settings → GitHub Apps** of the account or organization). To connect the account again you create a new app. Once a project has its repo again, **Resume** at an item continues its strand with a correction.
+**Disconnect** at an app makes werkbuch forget that app: the projects with one of its repos lose it, their open strands pause, their running and waiting runs are canceled; the other apps and their projects stay as they are. Pull requests and branches stay on GitHub, and so does the app until you delete it there (**Settings → Developer settings → GitHub Apps** of the account or organization). To connect the account again you create a new app. Once a project has its repo again, **Resume** at an item wakes the agent of its strand again.
 
 ## The webhook behind the proxy
 

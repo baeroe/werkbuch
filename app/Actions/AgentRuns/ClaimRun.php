@@ -33,7 +33,7 @@ use Throwable;
 /**
  * A runner asks for work (spec 6.3, 9): its report becomes its last state, then werkbuch hands it the next run it may
  * take, or none. One claim per runner at a time (its row `for update`); the places are counted from what runs on it and
- * the places set in werkbuch, a light run only in its own pot. The candidates come without a lock in the order of the
+ * the places set in werkbuch, a light run (its field `light`, not its kind) only in its own pot. The candidates come without a lock in the order of the
  * queue (conflicts, corrections and reviews first, then the priority of the item, then the age), the first one the
  * runner may take is read again `for update` and taken only if it still waits and its strand allows it (under the lock
  * of the strand): two runners asking at once never get the same run, a strand never runs twice. A runner speaking an older protocol gets none. The answer has everything the runner needs, the token of the
@@ -168,7 +168,7 @@ final class ClaimRun
             $strand = $candidate->type === RunType::Review ? null : $candidate->thread_id;
             if (($strand !== null && isset($left[$strand]))
                 || ! RunQueue::eligible($candidate, $configs->get($candidate->bot_id), $runner)
-                || ! $runner->places()->fits($candidate->type, $candidate->project_id, $running)) {
+                || ! $runner->places()->fits($candidate->light, $candidate->project_id, $running)) {
                 continue;
             }
 
@@ -240,7 +240,8 @@ final class ClaimRun
                     ->where('strand_runs.type', '!=', $review)
                     ->whereIn('strand_runs.status', [RunStatus::Running->value, RunStatus::Canceling->value])))
             ->leftJoin('work_items', 'work_items.id', '=', 'agent_runs.work_item_id')
-            ->orderByRaw("case when agent_runs.type in ('conflict', 'correction', 'review') then 0 else 1 end")
+            // reviews and work at a pull request first: finish what was begun (spec Agenten 6.4)
+            ->orderByRaw("case when agent_runs.type = ? or json_contains(agent_runs.causes, '{\"kind\": \"pull_request\"}') then 0 else 1 end", [$review])
             ->orderByRaw("field(coalesce(work_items.priority, 'none'), 'urgent', 'high', 'medium', 'low', 'none')")
             ->orderBy('agent_runs.id')
             ->limit(self::CANDIDATES);
@@ -317,11 +318,12 @@ final class ClaimRun
             'id' => $run->id,
             'attempt' => $run->attempt,
             'type' => $run->type->value,
+            'light' => $run->light,
             'cli' => $run->cli->value,
             'model' => $run->model,
             'model_source' => $run->model_source,
             'effort' => $run->effort,
-            'timeout_minutes' => $run->type->timeoutMinutes(),
+            'timeout_minutes' => $run->type->timeoutMinutes($run->light),
             'deadline_at' => $run->deadline()?->toJSON(),
             'lease_expires_at' => $run->lease_expires_at?->toJSON(),
             'project' => ['id' => $run->project->id, 'identifier' => $run->project->identifier],
@@ -329,8 +331,8 @@ final class ClaimRun
             'thread' => $thread === null ? null : [
                 'id' => $thread->id, 'branch' => $thread->branch, 'base_branch' => $thread->base_branch,
                 'worktree' => $thread->worktree,
-                // a correction may start a new session (WEBU-109): the runner then runs without `--resume`
-                'session_id' => $run->type === RunType::Correction && $settings->fresh_correction_session ? null : $thread->session_id,
+                // work for CI or a review of its PR may start a new session (WEBU-109, spec Agenten 6.5): the runner then runs without `--resume`
+                'session_id' => $run->wokeBy('pull_request', 'ci', 'review') && $settings->fresh_correction_session ? null : $thread->session_id,
             ],
             'head_sha' => $run->head_sha,
             'setup_command' => $settings->setup_command,

@@ -2,7 +2,6 @@
 
 use App\Access\ProjectRole;
 use App\Actions\Attachments\ReadAttachmentContent;
-use App\Domain\Agents\RunType;
 use App\Models\AgentRun;
 use App\Models\Attachment;
 use App\Models\Project;
@@ -135,7 +134,7 @@ it('answers whoever may not read it, and a file that is gone, as an unknown one'
 it('lets the token of a run look at the pictures of its item', function () use ($picture, $content) {
     $kira = AgentWorld::agent([$this->web]);
     $png = Attachment::factory()->forItem($this->item)->stored($picture('png'), 'image/png', 'shot.png')->create();
-    $run = AgentRun::factory()->type(RunType::Review)->create(['bot_id' => $kira->id, 'project_id' => $this->web->id, 'work_item_id' => $this->item->id]);
+    $run = AgentRun::factory()->step('review')->create(['bot_id' => $kira->id, 'project_id' => $this->web->id, 'work_item_id' => $this->item->id]);
 
     expect($content($this, AgentWorld::token($run), $png->id)['content'][1]['type'])->toBe('image');
 });

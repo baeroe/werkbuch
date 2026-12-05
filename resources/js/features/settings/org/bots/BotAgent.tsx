@@ -1,6 +1,7 @@
 /*
  * Bot → Agent (spec 10.4, `/settings/bots?agent=<bot>`): whether a bot works as an agent, on which runners, with which
- * CLI, default model and model per kind of run ("Wie Standard" takes the default), and in which projects. A view of the
+ * CLI, default model and model per kind of run ("Wie Standard" takes the default), and in which projects; its
+ * description (Markdown, spec Agenten 9.3), the second layer of its prompts. A view of the
  * section "Bots", like the delivery log of a webhook; a port of the click dummy
  * (`prototypes/clickdummy/src/features/settings/org/BotAgent.tsx`). The projects are those the bot is a member of, each
  * with why it does not work there (it only reads, the project is archived, its workflow lacks a step of the agents);
@@ -24,6 +25,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { labelClass } from '@/components/ui/styles';
 import { Switch } from '@/components/ui/Switch';
+import { Textarea } from '@/components/ui/Textarea';
 import { toast } from '@/components/ui/toast';
 import { CLI_MODELS, CLI_NAMES, modelsFor, RUN_TYPES, whyNotAgent, type NotAgentReason } from '@/domain/agents';
 import { useAgentConfig, useSaveAgentConfig } from '@/hooks/agents';
@@ -54,6 +56,8 @@ interface Form {
   /** The effort of Claude Code (WEBU-66): the default and per kind; only for `claude`. */
   effort: string | null;
   efforts: AgentConfig['models'];
+  /** The description of the bot; empty is none. */
+  instructions: string;
 }
 
 const formOf = (config: AgentConfig): Form => ({
@@ -64,6 +68,7 @@ const formOf = (config: AgentConfig): Form => ({
   models: modelsWith(config.models),
   effort: config.effort ?? null,
   efforts: modelsWith(config.efforts ?? {}),
+  instructions: config.instructions ?? '',
 });
 
 const CLIS: { value: AgentCli; label: string }[] = [
@@ -78,7 +83,7 @@ const REASONS: Record<NotAgentReason, TranslationKey> = {
 };
 
 /** The fields a 422 is shown at; everything else is a toast. */
-const PLACED = ['enabled', 'runner_ids', 'cli', 'model', 'effort'] as const;
+const PLACED = ['enabled', 'runner_ids', 'cli', 'model', 'effort', 'instructions'] as const;
 
 /**
  * The models per kind in the order of the kinds, one of them changed; `''` ("Wie Standard") leaves the kind out. The
@@ -174,7 +179,7 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
     if (save.isPending) return;
     if (!draft.dirty) return draft.tellNothingToSave();
     try {
-      await save.mutateAsync({ botId: bot.id, input: { enabled: value.enabled, runner_ids: value.runner_ids, cli: value.cli, model: value.model, models: value.models, effort: value.effort, efforts: value.efforts } });
+      await save.mutateAsync({ botId: bot.id, input: { enabled: value.enabled, runner_ids: value.runner_ids, cli: value.cli, model: value.model, models: value.models, effort: value.effort, efforts: value.efforts, instructions: value.instructions.trim() === '' ? null : value.instructions } });
       draft.reset();
       problems.clearAll();
       setCliNote(null);
@@ -242,6 +247,19 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
             onCheckedChange={(enabled) => edit({ enabled }, 'enabled')}
           />
         </div>
+      </SettingsCard>
+
+      <SettingsCard title={t('settings.bot_agent.instructions.title')} description={t('settings.bot_agent.instructions.description')}>
+        <Textarea
+          label={t('settings.bot_agent.instructions.label')}
+          rows={8}
+          spellCheck
+          placeholder={t('settings.bot_agent.instructions.placeholder')}
+          hint={t('settings.bot_agent.instructions.hint')}
+          value={value.instructions}
+          error={problems.errors.instructions}
+          onChange={(event) => edit({ instructions: event.target.value }, 'instructions')}
+        />
       </SettingsCard>
 
       <AgentProjects bot={bot} />

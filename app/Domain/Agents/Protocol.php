@@ -15,7 +15,7 @@ final class Protocol
     public const MCP_SERVER = 'werkbuch-run';
 
     /** The version a runner has to speak; a runner with an older one gets no runs (spec 6.1). */
-    public const VERSION = 1;
+    public const VERSION = 3;
 
     /** A heartbeat extends the lease by this much; the runner sends one about every 15 seconds. */
     public const LEASE_SECONDS = 60;

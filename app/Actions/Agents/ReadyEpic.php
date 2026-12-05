@@ -2,13 +2,9 @@
 
 namespace App\Actions\Agents;
 
-use App\Domain\Agents\RunType;
-use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\MarkPullRequestReady;
-use App\Models\AgentRun;
 use App\Models\AgentThread;
-use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -18,11 +14,13 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * An epic the agent works through (on its own branch, WEBU-71, or by rule A) is ready (spec 7.6) when no child is open or waits for a person (WEBU-50) any more: the children the agent did stand
- * in „In Review“, every other child is Completed or Canceled. Then werkbuch notes it (`ready_requested_at`: CI and review
- * count from there, A594), marks a draft PR ready and the epic goes to „In Review“; a PR the agent opened as no draft
- * has its CI looked at at once. Without a repo, or on its own branch with only children that needed no code (WEBU-94),
- * the epic is done („Gemergt“). Without a PR the agent never opened one: a comment and „Korrektur“. Answers what it did.
+ * An epic is ready (spec Agenten 8, 6) once it stands on `review` with the bot of its strand and no child and no child
+ * strand is open (`done`): werkbuch notes it (`ready_requested_at`: CI and review count from there, A594) and marks a
+ * draft PR ready; a PR the agent opened as no draft has its CI looked at at once. Never with open children: the move
+ * waits on `review`, the last child that closes goes on (FollowEvent). Without a repo, or with only children that
+ * needed no code (WEBU-94), the epic is done („Gemergt“). A PR that a merged child awaits comes first (AdvanceEpic);
+ * without a PR and without one awaited the strand holds for a person with a comment (spec Agenten 7.3). Not while a
+ * run at the epic is open: the end of its session looks again (HandleRunResult). Answers what it did.
  */
 final class ReadyEpic
 {
@@ -31,13 +29,11 @@ final class ReadyEpic
     public function handle(Actor $actor, AgentThread $thread): string
     {
         $outcome = DB::transaction(function () use ($actor, $thread): string {
-            $epic = WorkItem::query()->findOrFail($thread->work_item_id);
-            ItemLock::take($epic);
+            $epic = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
             // the epic, the runs of the strand, then the strand (A592)
             [$runs, $locked] = AgentFlow::lockStrand($thread);
-            $bot = User::query()->findOrFail($locked->bot_id);
 
-            if ($locked->status !== AgentThread::OPEN || ! self::done($locked, $epic) || $runs->isNotEmpty()) {
+            if ($locked->ready_requested_at !== null || ! AgentFlow::onReview($locked, $epic) || ! self::done($locked, $epic) || $runs->isNotEmpty()) {
                 return 'waiting';
             }
 
@@ -50,20 +46,18 @@ final class ReadyEpic
             }
 
             if ($locked->pr_number === null) {
-                AgentFlow::comment($bot, $epic, __('agents.comment.no_pr', [], AgentFlow::locale()));
-                AgentFlow::move($bot, $epic, AgentStep::Correction);
+                if (self::merged($locked)->whereNotNull('pr_number')->exists()) {
+                    return 'waiting'; // AdvanceEpic opens it, then asks again
+                }
+                PauseThread::run($actor, $locked, 'person', __('agents.comment.no_pr', [], AgentFlow::locale()));
 
                 return 'no_pr';
             }
 
-            // ready for CI and review from here on (A594), also when the agent opened its PR as no draft
-            if ($locked->ready_requested_at === null) {
-                $locked->forceFill(['ready_requested_at' => now()])->save();
-                if ($locked->pr_draft) {
-                    MarkPullRequestReady::dispatch($locked->id)->afterCommit();
-                }
+            $locked->forceFill(['ready_requested_at' => now()])->save();
+            if ($locked->pr_draft) {
+                MarkPullRequestReady::dispatch($locked->id)->afterCommit();
             }
-            AgentFlow::move($bot, $epic, AgentStep::Review);
 
             return 'ready';
         }, 3);
@@ -77,12 +71,16 @@ final class ReadyEpic
         return $outcome;
     }
 
-    /** Whether the children of an epic on its own branch merged and none of them with a PR (all `Outcome: no_code`). */
+    /** Whether the children of an epic merged and none of them with a PR (all needed no code). */
     public static function withoutCode(AgentThread $thread): bool
     {
-        $merged = AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::MERGED);
+        return self::merged($thread)->exists() && ! self::merged($thread)->whereNotNull('pr_number')->exists();
+    }
 
-        return $thread->per_child && $merged->clone()->exists() && ! $merged->clone()->whereNotNull('pr_number')->exists();
+    /** @return Builder<AgentThread> */
+    private static function merged(AgentThread $thread): Builder
+    {
+        return AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::MERGED);
     }
 
     /**
@@ -96,33 +94,15 @@ final class ReadyEpic
             ->whereHas('state', fn ($query) => $query->whereNotIn('category', [StateCategory::Completed->value, StateCategory::Canceled->value]));
     }
 
-    /**
-     * Whether no child of the epic is open: on its own branch (WEBU-71) every child is closed (merged into the branch of
-     * the epic or closed by a person) and no child strand is open; by rule A the agent did its children in this strand,
-     * the others are closed.
-     */
+    /** Whether no child of the epic is open, nor a strand of one (a child closed while its PR is open still merges). */
     public static function done(AgentThread $thread, WorkItem $epic): bool
     {
-        if ($thread->per_child) {
-            return ! self::openChildren($epic)->exists()
-                && ! AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::OPEN)->exists();
-        }
+        return ! self::openChildren($epic)->exists() && ! self::atWork($thread);
+    }
 
-        $did = AgentRun::query()->where('thread_id', $thread->id)->where('type', RunType::Task->value)->where('status', 'succeeded')->pluck('work_item_id')->all();
-
-        // a child whose last run said `Outcome: blocked` waits for a person (WEBU-50) and keeps the epic from being ready,
-        // with or without the step blocked at the workflow; closed by a person, it no longer waits
-        $last = [];
-        foreach (AgentRun::query()->where('thread_id', $thread->id)->whereIn('type', [RunType::Task->value, RunType::Correction->value])->where('status', 'succeeded')->orderBy('id')->get(['work_item_id', 'result']) as $run) {
-            $last[$run->work_item_id] = ($run->result['outcome'] ?? null) === 'blocked';
-        }
-        $waiting = array_keys(array_filter($last));
-        if ($waiting !== [] && WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at')->whereIn('id', $waiting)
-            ->whereHas('state', fn ($query) => $query->whereNotIn('category', [StateCategory::Completed->value, StateCategory::Canceled->value]))->exists()) {
-            return false;
-        }
-
-        return ! WorkItem::query()->where('parent_id', $epic->id)->whereNull('archived_at')->whereNotIn('id', $did)
-            ->whereHas('state', fn ($query) => $query->whereNotIn('category', [StateCategory::Completed->value, StateCategory::Canceled->value]))->exists();
+    /** Whether a child of the epic is with an agent: its strand is open (queued, at work, in review). */
+    public static function atWork(AgentThread $thread): bool
+    {
+        return AgentThread::query()->where('parent_thread_id', $thread->id)->where('status', AgentThread::OPEN)->exists();
     }
 }

@@ -29,7 +29,7 @@ const POTS: { key: keyof RunnerSlots; label: () => string; hint: () => string }[
   { key: 'light', label: () => t('settings.runners.pot.light'), hint: () => t('settings.runners.slots.light_hint') },
 ];
 
-/** "2 gesamt, 1 je Repo, 2 für Reviews und Antworten." */
+/** "2 gesamt, 1 je Repo, 2 für Reviews und leichte Arbeit." */
 export const placesSummary = (slots: RunnerSlots) => t('settings.runners.slots.summary', { total: slots.total, per_repo: slots.per_repo, light: slots.light });
 
 /** A number as typed: digits only, otherwise `null` (the server names it at the field). */

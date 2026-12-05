@@ -25,6 +25,8 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property RunType $type
+ * @property list<array<string, mixed>> $causes
+ * @property bool $light
  * @property RunStatus $status
  * @property string|null $waiting_reason
  * @property string $bot_id
@@ -65,7 +67,7 @@ use Illuminate\Support\Carbon;
  * @property-read AgentThread|null $thread
  */
 #[Fillable([
-    'type', 'status', 'waiting_reason', 'bot_id', 'cli', 'model', 'model_source', 'model_label_id', 'effort', 'effort_source', 'runner_id', 'project_id',
+    'type', 'causes', 'light', 'status', 'waiting_reason', 'bot_id', 'cli', 'model', 'model_source', 'model_label_id', 'effort', 'effort_source', 'runner_id', 'project_id',
     'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'attempt', 'retries', 'lease_expires_at', 'retry_at', 'started_at',
     'finished_at', 'result', 'session_id', 'usage', 'error', 'canceled_by', 'events_dropped',
 ])]
@@ -81,6 +83,12 @@ final class AgentRun extends Model
 
     public const STATUSES = RunStatus::VALUES;
 
+    /**
+     * Why a run was woken (spec Agenten 4.1, 6.2), the `kind` of each entry of `causes`; its other keys are the facts
+     * (`pull_request`: `reason`, `pr_number`, `head_sha`; `comment`: `comment_ids`; `retry`: `run_id`).
+     */
+    public const CAUSES = ['assigned', 'pull_request', 'unblocked', 'comment', 'epic', 'unfinished', 'retry'];
+
     /** Where the model of a run came from (spec 7.7): a model label, the project, the bot per kind, the bot's default. */
     public const MODEL_SOURCES = ['label', 'project', 'bot', 'default'];
 
@@ -91,12 +99,14 @@ final class AgentRun extends Model
     public const LOST = 'lost';
 
     /** @var array<string, mixed> the columns' defaults, also on a new instance before it is read again */
-    protected $attributes = ['paused_seconds' => 0, 'retries' => 0];
+    protected $attributes = ['paused_seconds' => 0, 'retries' => 0, 'causes' => '[]', 'light' => false];
 
     protected function casts(): array
     {
         return [
             'type' => RunType::class,
+            'causes' => 'array',
+            'light' => 'boolean',
             'status' => RunStatus::class,
             'cli' => AgentCli::class,
             'context' => 'array',
@@ -128,7 +138,52 @@ final class AgentRun extends Model
     /** When the run has to end at the latest: its start, the fixed limit of its kind (spec 6.4) and the time werkbuch was down meanwhile (WEBU-97). */
     public function deadline(): ?CarbonImmutable
     {
-        return $this->started_at?->addMinutes($this->type->timeoutMinutes())->addSeconds($this->paused_seconds);
+        return $this->started_at?->addMinutes($this->type->timeoutMinutes($this->light))->addSeconds($this->paused_seconds);
+    }
+
+    /** Whether it changes code: work with a place to write (spec Agenten 6.3); while one waits or runs, CI and review of its strand decide nothing. */
+    public function codes(): bool
+    {
+        return $this->type === RunType::Work && ! $this->light;
+    }
+
+    /**
+     * Whether one of its causes is of the kind and, with reasons, of one of them (a `pull_request` from `ci`, `review` or
+     * `conflict`).
+     */
+    public function wokeBy(string $kind, string ...$reasons): bool
+    {
+        foreach ($this->causes as $cause) {
+            if ($cause['kind'] === $kind && ($reasons === [] || in_array($cause['reason'] ?? null, $reasons, true))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The runs that change code (`codes()`).
+     *
+     * @param  Builder<AgentRun>  $query
+     */
+    public function scopeCoding(Builder $query): void
+    {
+        $query->where('agent_runs.type', RunType::Work->value)->where('agent_runs.light', false);
+    }
+
+    /**
+     * The runs `wokeBy()` the kind (and one of the reasons).
+     *
+     * @param  Builder<AgentRun>  $query
+     */
+    public function scopeWokeBy(Builder $query, string $kind, string ...$reasons): void
+    {
+        $query->where(function (Builder $query) use ($kind, $reasons): void {
+            foreach ($reasons === [] ? [null] : $reasons as $reason) {
+                $query->orWhereJsonContains('agent_runs.causes', $reason === null ? ['kind' => $kind] : ['kind' => $kind, 'reason' => $reason]);
+            }
+        });
     }
 
     /** Whether werkbuch gives up on it: past its limit and one more lease without a result. */

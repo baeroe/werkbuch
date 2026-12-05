@@ -55,7 +55,7 @@ final class WorkflowInput
             }
         }
 
-        foreach (['initial_state_id', 'transitions', 'state_mapping', 'agent_states'] as $field) {
+        foreach (['initial_state_id', 'transitions', 'state_mapping', 'agent_states', 'agent_extra_states'] as $field) {
             if (array_key_exists($field, $input)) {
                 $input[$field] = Ids::normalize($input[$field]);
             }
@@ -71,13 +71,13 @@ final class WorkflowInput
      * be saved (start state, Completed, reachability) is the graph's question, not this one's.
      *
      * @param  array<array-key, mixed>  $input
-     * @return array{name: string, description: string, is_default: bool, is_free: bool, initial_state_id: string, states: list<array{index: array-key, key: string, existing: ?string, name: string, icon: StateIcon, category: StateCategory}>, transitions: list<array{0: string, 1: string}>, state_mapping: array<array-key, mixed>, agent_states: ?array<array-key, mixed>}
+     * @return array{name: string, description: string, is_default: bool, is_free: bool, initial_state_id: string, states: list<array{index: array-key, key: string, existing: ?string, name: string, icon: StateIcon, category: StateCategory}>, transitions: list<array{0: string, 1: string}>, state_mapping: array<array-key, mixed>, agent_states: ?array<array-key, mixed>, agent_extra_states: ?list<string>}
      *
      * @throws ValidationException
      */
     public static function validate(array $input, ?Workflow $existing): array
     {
-        /** @var array{name: string, description?: ?string, is_default: bool|int|string, is_free: bool|int|string, initial_state_id: string, states: array<array-key, array{id?: ?string, name: string, icon: string, category: string}>, transitions: array<array-key, array{0: string, 1: string}>, state_mapping?: ?array<array-key, mixed>, agent_states?: ?array<array-key, mixed>} $valid */
+        /** @var array{name: string, description?: ?string, is_default: bool|int|string, is_free: bool|int|string, initial_state_id: string, states: array<array-key, array{id?: ?string, name: string, icon: string, category: string}>, transitions: array<array-key, array{0: string, 1: string}>, state_mapping?: ?array<array-key, mixed>, agent_states?: ?array<array-key, mixed>, agent_extra_states?: ?list<string>} $valid */
         $valid = Validator::make($input, [
             'name' => CatalogInput::name('workflows', $existing),
             'description' => CatalogInput::description(),
@@ -101,6 +101,8 @@ final class WorkflowInput
             ],
             'state_mapping' => ['sometimes', 'nullable', 'array'],
             'agent_states' => ['sometimes', 'nullable', 'array'],
+            'agent_extra_states' => ['sometimes', 'nullable', 'list'],
+            'agent_extra_states.*' => ['string'],
         ], self::messages())->validate();
 
         $own = $existing?->states->modelKeys() ?? [];
@@ -148,6 +150,7 @@ final class WorkflowInput
             'transitions' => array_values($transitions),
             'state_mapping' => $valid['state_mapping'] ?? [],
             'agent_states' => $valid['agent_states'] ?? null,
+            'agent_extra_states' => $valid['agent_extra_states'] ?? null,
         ];
     }
 
@@ -159,7 +162,7 @@ final class WorkflowInput
      * when it was kept. In progress and in review (both Started) need two states.
      *
      * @param  array{states: list<array{index: array-key, key: string, existing: ?string, category: StateCategory}>, state_mapping: array<array-key, mixed>, agent_states: ?array<array-key, mixed>}  $valid
-     * @return array{working: ?string, review: ?string, correction: ?string, merged: ?string, ready: ?string, blocked: ?string}
+     * @return array{working: ?string, review: ?string, merged: ?string, ready: ?string, blocked: ?string}
      *
      * @throws Problem 422 with the errors at their steps or states
      */
@@ -214,12 +217,13 @@ final class WorkflowInput
             $errors['agent_states.review'] = [__('field.agent_states.same')];
         }
 
-        if ($errors === [] && $steps['ready'] !== null && $steps['ready'] === $steps['correction']) {
-            $errors['agent_states.ready'] = [__('field.agent_states.same_ready')];
-        }
-
         if ($errors === [] && $steps['blocked'] !== null && $steps['blocked'] === $steps['working']) {
             $errors['agent_states.blocked'] = [__('field.agent_states.same_blocked')];
+        }
+
+        // waiting for a person is no request to merge (spec 5.3, changes A791)
+        if ($errors === [] && $steps['blocked'] !== null && $steps['blocked'] === $steps['review']) {
+            $errors['agent_states.blocked'] = [__('field.agent_states.same_blocked_review')];
         }
 
         if ($errors !== []) {
@@ -227,6 +231,44 @@ final class WorkflowInput
         }
 
         return $steps;
+    }
+
+    /**
+     * The states an agent may set beyond those of its steps and the start state (spec 5.3, `agent_extra_states`), as
+     * keys of the input in the order of the states, each once. Sent, they are taken as sent (a key that names no state
+     * of the input is 422 at its index); without them (or `null`) the stored ones stay as long as their state stays: a
+     * state that goes takes its tick along, the state that takes over its items does not get it.
+     *
+     * @param  array{states: list<array{key: string, existing: ?string}>, agent_extra_states: ?list<string>}  $valid
+     * @return list<string>
+     *
+     * @throws Problem 422 at the unknown entries
+     */
+    public static function agentExtraStates(array $valid, ?Workflow $current): array
+    {
+        $sent = $valid['agent_extra_states'];
+        $keys = array_column($valid['states'], 'key');
+
+        if ($sent === null) {
+            $stored = $current?->agentExtraStates() ?? [];
+            $ticked = array_column(array_filter($valid['states'], fn (array $state) => in_array($state['existing'], $stored, true)), 'key');
+        } else {
+            $errors = [];
+
+            foreach ($sent as $index => $key) {
+                if (! in_array($key, $keys, true)) {
+                    $errors["agent_extra_states.{$index}"] = [__('field.agent_states.unknown')];
+                }
+            }
+
+            if ($errors !== []) {
+                throw Problem::invalid($errors);
+            }
+
+            $ticked = $sent;
+        }
+
+        return array_values(array_filter($keys, fn (string $key) => in_array($key, $ticked, true)));
     }
 
     /**
@@ -355,6 +397,8 @@ final class WorkflowInput
             'transitions.*.required' => __('field.transitions.invalid'),
             'state_mapping.array' => __('field.state_mapping.invalid'),
             'agent_states.array' => __('field.agent_states.invalid'),
+            'agent_extra_states.list' => __('field.agent_extra_states.invalid'),
+            'agent_extra_states.*.string' => __('field.agent_extra_states.invalid'),
         ];
     }
 }

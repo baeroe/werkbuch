@@ -20,7 +20,7 @@ import { ItemPage } from '../ItemPage';
 import { focusNewRun, showRun } from './runFocus';
 import { clearLiveGone, markLiveGone } from '@/lib/liveGone';
 import { ANNOUNCE_MS, RunLog } from './RunLog';
-import { canRetry, effortOrigin, formatDuration, modelOrigin, needsGiveBack, offsetText, waitingText } from './runParts';
+import { canRetry, causeText, effortOrigin, formatDuration, modelOrigin, needsGiveBack, offsetText, runLabel, waitingText } from './runParts';
 
 let signedIn: User = mara;
 let address = '/items/WEB-51';
@@ -42,7 +42,7 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).
 
 const makeRun = (overrides: Partial<AgentRun> = {}): AgentRun => ({
   id: 'run_1',
-  type: 'task',
+  type: 'work',
   status: 'succeeded',
   waiting_reason: null,
   bot_id: 'u_kira',
@@ -215,14 +215,14 @@ describe('a run in the activity', () => {
     events = { run_1: [line('l_1', 'system', 'Worktree angelegt', minutesAgo(4)), line('l_2', 'tool', 'Bash pnpm test', minutesAgo(3)), line('l_3', 'error', 'Boom', minutesAgo(3))] };
     renderItem();
 
-    const card = await runCard('Auftrag „Umsetzen“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     expect(within(card).getByText('Läuft')).toBeTruthy();
     expect(within(card).getByText(`vom Label ${labels[0].name}`)).toBeTruthy();
     expect(within(card).getByText('xhigh')).toBeTruthy();
     expect(within(card).getByText('aus dem Projekt')).toBeTruthy();
     expect(within(card).getByText('mac-studio')).toBeTruthy();
     expect(within(card).getByText('Versuch')).toBeTruthy();
-    const log = await within(card).findByRole('log', { name: 'Protokoll: Umsetzen' });
+    const log = await within(card).findByRole('log', { name: 'Protokoll: Arbeit' });
     // the log is no live region: a status says how many lines came
     expect((log).getAttribute('aria-live')).toBe('off');
     expect(within(log).getByText('Fehler:', { exact: false })).toBeTruthy();
@@ -230,7 +230,7 @@ describe('a run in the activity', () => {
     expect(within(log).getAllByText(/^\+\d+:\d\d$/)).toHaveLength(3);
 
     // the chip under the title shows the run
-    const chip = await screen.findByRole('button', { name: /Kira arbeitet: Umsetzen/ });
+    const chip = await screen.findByRole('button', { name: /Kira arbeitet: Arbeit/ });
     await userEvent.click(chip);
     await waitFor(() => expect(document.activeElement).toBe(card));
 
@@ -254,12 +254,13 @@ describe('a run in the activity', () => {
       makeRun({ id: 'run_1', result: { commit: 'a41c9e2d0b7f', summary: 'PR #214 geöffnet.' }, usage: { input: 412300, output: 18900 }, model_source: 'project', events_dropped: 3 }),
       makeRun({ id: 'run_2', type: 'review', result: { verdict: 'approve' }, usage: { input: 2000, output: 10, cache_read: 1950 }, model_source: 'default', created_at: minutesAgo(15) }),
       makeRun({ id: 'run_3', type: 'review', result: { verdict: 'changes' }, model_source: 'label', model_label_id: 'lb_gone', created_at: minutesAgo(14), runner_online: false, runner_last_seen_at: null }),
-      makeRun({ id: 'run_4', type: 'comment', status: 'queued', runner_id: null, runner_name: null, started_at: null, finished_at: null, created_at: minutesAgo(1) }),
+      makeRun({ id: 'run_4', type: 'work', status: 'queued', runner_id: null, runner_name: null, started_at: null, finished_at: null, created_at: minutesAgo(1) }),
     ];
     events = { run_1: [line('l_1', 'text', 'Fertig.')], run_2: [], run_4: [] };
     renderItem({ 'GET /api/v1/runs/run_3/events': () => ({ status: 500, body: { reason: 'server_error' } }) });
 
-    const task = await runCard('Auftrag „Umsetzen“ von Kira');
+    // the queued run (run_4, the newest) and the finished one are both work
+    const [comment, task] = await screen.findAllByRole('article', { name: 'Auftrag „Arbeit“ von Kira' });
     expect(within(task).getByText('a41c9e2')).toBeTruthy();
     expect(within(task).getByText('412.300 ein, 18.900 aus')).toBeTruthy();
     expect(within(task).getByText('PR #214 geöffnet.')).toBeTruthy();
@@ -286,11 +287,10 @@ describe('a run in the activity', () => {
     await userEvent.click(within(changes).getByRole('button', { name: 'Erneut versuchen' }));
     await waitFor(() => expect(sent('GET', '/api/v1/runs/run_3/events').length).toBe(asked + 1));
 
-    const comment = await runCard('Auftrag „Antwort“ von Kira');
     expect(within(comment).getByText('Wartet auf einen freien Platz auf einem Runner des Pools.')).toBeTruthy();
     await userEvent.click(within(comment).getByRole('button', { name: 'Protokoll' }));
     expect(await within(comment).findByText('Das Protokoll beginnt, sobald ein Runner den Auftrag abholt.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Antwort wartet auf einen Runner/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Arbeit wartet auf einen Runner/ })).toBeTruthy();
   });
 
   it('cancels an active run after a question, and says so when it fails', async () => {
@@ -303,9 +303,9 @@ describe('a run in the activity', () => {
         return { body: { data: runs[0] } };
       },
     });
-    const card = await runCard('Auftrag „Umsetzen“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     await userEvent.click(within(card).getByRole('button', { name: 'Abbrechen' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Auftrag „Umsetzen“ abbrechen?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Auftrag „Arbeit“ abbrechen?' });
     expect(within(dialog).getByText(/Der Runner beendet das CLI/)).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Auftrag abbrechen' }));
     await waitFor(() => expect(lastToast()?.title).toBe('Auftrag nicht abgebrochen'));
@@ -315,7 +315,7 @@ describe('a run in the activity', () => {
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-51: Auftrag wird abgebrochen'));
     await waitFor(() => expect(within(card).getByText('Wird abgebrochen')).toBeTruthy());
     expect((within(card).getByRole('button', { name: 'Abbrechen' })).getAttribute('aria-disabled')).toBe('true');
-    expect(await screen.findByRole('button', { name: /Kira hört auf: Umsetzen wird abgebrochen/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Kira hört auf: Arbeit wird abgebrochen/ })).toBeTruthy();
   });
 
   it('asks a different question for a run that still waits, and shows who canceled one', async () => {
@@ -326,7 +326,7 @@ describe('a run in the activity', () => {
     ];
     renderItem();
     // newest first: the waiting run on top, then the two canceled ones
-    const [waiting, second, first] = await screen.findAllByRole('article', { name: 'Auftrag „Umsetzen“ von Kira' });
+    const [waiting, second, first] = await screen.findAllByRole('article', { name: 'Auftrag „Arbeit“ von Kira' });
     expect(within(first).getByText(/Abgebrochen von Mara Lindqvist um \d\d:\d\d\./)).toBeTruthy();
     expect(within(second).getByText('Abgebrochen von Ida Brenner.')).toBeTruthy();
     await userEvent.click(within(waiting).getByRole('button', { name: 'Abbrechen' }));
@@ -349,31 +349,31 @@ describe('the ways back', () => {
         return { status: 201, body: { data: next } };
       },
     });
-    const banner = await screen.findByText('Auftrag gescheitert: Umsetzen');
+    const banner = await screen.findByText('Auftrag gescheitert: Arbeit');
     const box = banner.closest('div')!.parentElement!;
     expect(within(notice()!).getByText(/Der Setup-Befehl ist gescheitert\. „Erneut starten“ macht im selben Strang weiter/)).toBeTruthy();
     expect(box).toBeTruthy();
 
-    const card = await runCard('Auftrag „Umsetzen“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     await userEvent.click(within(card).getByRole('button', { name: 'Erneut starten' }));
     await waitFor(() => expect(lastToast()?.title).toBe('Auftrag nicht neu gestartet'));
 
     fail = false;
     act(() => runToastAction(lastToast()!.id));
-    await waitFor(() => expect(lastToast()?.title).toBe('WEB-51: Umsetzen neu eingereiht'));
-    await waitFor(() => expect(screen.getAllByRole('article', { name: 'Auftrag „Umsetzen“ von Kira' })).toHaveLength(2));
-    expect(screen.queryByText('Auftrag gescheitert: Umsetzen')).toBeNull();
+    await waitFor(() => expect(lastToast()?.title).toBe('WEB-51: Arbeit neu eingereiht'));
+    await waitFor(() => expect(screen.getAllByRole('article', { name: 'Auftrag „Arbeit“ von Kira' })).toHaveLength(2));
+    expect(screen.queryByText('Auftrag gescheitert: Arbeit')).toBeNull();
   });
 
   it('says who canceled the last run and offers to start it again', async () => {
     runs = [makeRun({ status: 'canceled', canceled_by: 'u_ida', error: null })];
     renderItem({ 'POST /api/v1/runs/run_1/retry': () => ({ status: 201, body: { data: makeRun({ id: 'run_2', status: 'queued' }) } }) });
-    expect(await screen.findByText('Auftrag abgebrochen: Umsetzen')).toBeTruthy();
+    expect(await screen.findByText('Auftrag abgebrochen: Arbeit')).toBeTruthy();
     expect(within(notice()!).getByText('Abgebrochen von Ida Brenner.', { exact: false })).toBeTruthy();
 
     runs = [makeRun({ status: 'timed_out', error: null })];
     await act(() => client.invalidateQueries({ queryKey: qk.runs.all }));
-    expect(await screen.findByText('Auftrag gescheitert: Umsetzen')).toBeTruthy();
+    expect(await screen.findByText('Auftrag gescheitert: Arbeit')).toBeTruthy();
     expect(within(notice()!).getByText(/Der Runner hat einen Fehler gemeldet\./)).toBeTruthy();
     // the notice starts it again too
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Erneut starten' }));
@@ -381,44 +381,48 @@ describe('the ways back', () => {
   });
 
   it('gives an item that somebody else has back to the bot', async () => {
-    item = { ...item, assignee_id: 'u_mara' };
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'reassigned', pr_number: 214 }) });
+    item = { ...item, assignee_id: 'u_ida' };
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person', pr_number: 214 }) });
     runs = [makeRun({ status: 'failed' })];
     renderItem();
 
     const banner = await screen.findByText('Kira arbeitet nicht mehr daran');
-    expect(within(notice()!).getByText(/Das Item wurde Mara Lindqvist zugewiesen; der Strang ist pausiert #214\./)).toBeTruthy();
+    expect(within(notice()!).getByText(/Das Item wurde Ida Brenner zugewiesen; der Strang ist pausiert #214\./)).toBeTruthy();
     expect(banner).toBeTruthy();
-    const card = await runCard('Auftrag „Umsetzen“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     expect(within(card).getByText(/WEB-51 ist nicht mehr bei Kira/)).toBeTruthy();
     await userEvent.click(within(card).getByRole('button', { name: 'Wieder Kira zuweisen' }));
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-51 ist wieder bei Kira'));
     expect(sent('PATCH', '/api/v1/work-items/wi_web_51').map((call) => call.body)).toEqual([{ assignee_id: 'u_kira' }]);
   });
 
-  it('names the brake, a run that changed nothing, and gives the item back from the notice', async () => {
+  it('names the brake, a strand werkbuch stopped for a person, one a person stopped, and gives the item back from the notice', async () => {
     item = { ...item, assignee_id: 'u_mara' };
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'brake', corrections: 3, pr_number: 208 }) });
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person', corrections: 3, pr_number: 208 }) });
     renderItem();
     expect(await screen.findByText('Bremse gezogen: Kira hat nach 3 Korrekturen aufgehört')).toBeTruthy();
     expect(within(notice()!).getByText(/Das Item ging an Mara Lindqvist/)).toBeTruthy();
 
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'brake', conflicts: 1, corrections: 0 }), brakes: { max_corrections: 3, max_conflicts: 1 } });
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person', conflicts: 1, corrections: 0 }), brakes: { max_corrections: 3, max_conflicts: 1 } });
     await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
     expect(await screen.findByText('Bremse gezogen: Kira hat nach 1 Konflikt mit der Basis aufgehört')).toBeTruthy();
 
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'brake' }) });
-    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
-    expect(await screen.findByText('Kira arbeitet nicht mehr daran')).toBeTruthy();
-
-    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'no_change' }) });
-    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
-    expect(await screen.findByText('Kira hat aufgehört: der letzte Auftrag hat nichts geändert')).toBeTruthy();
+    // a failure or a session without an end: werkbuch gave the item to the responsible person (Agenten 7.3)
     agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person' }) });
     await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
     expect(await screen.findByText('Kira kommt nicht weiter und braucht eine Person')).toBeTruthy();
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Wieder Kira zuweisen' }));
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-51 ist wieder bei Kira'));
+  });
+
+  it('says that a person stopped the agent and the item stays with it, and starts the run again (Agenten 7.3)', async () => {
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'needs_person' }) });
+    runs = [makeRun({ status: 'canceled', canceled_by: 'u_mara' })];
+    renderItem();
+    expect(await screen.findByText('Kira wurde angehalten und wartet auf eine Person')).toBeTruthy();
+    expect(within(notice()!).queryByRole('button', { name: 'Wieder Kira zuweisen' })).toBeNull();
+    await userEvent.click(within(notice()!).getByRole('button', { name: 'Erneut starten' }));
+    await waitFor(() => expect(sent('POST', '/api/v1/runs/run_1/retry')).toHaveLength(1));
   });
 
   it('names the child an epic on its own branch works on now (WEBU-71)', async () => {
@@ -443,7 +447,7 @@ describe('the ways back', () => {
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Weitermachen' }));
     await waitFor(() => expect(lastToast()?.title).toBe('Nicht weitergemacht'));
 
-    answer = { body: { data: { run: makeRun({ id: 'run_9', type: 'correction', status: 'queued' }), braked: false } } };
+    answer = { body: { data: { run: makeRun({ id: 'run_9', type: 'work', status: 'queued' }), braked: false } } };
     act(() => runToastAction(lastToast()!.id));
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-51: Kira macht weiter'));
 
@@ -472,13 +476,13 @@ describe('the ways back', () => {
 
 describe('a run that waits', () => {
   it('waits for the offline runner of its strand, and says when another may take over', async () => {
-    runs = [makeRun({ type: 'correction', status: 'waiting', waiting_reason: 'runner_offline', runner_name: 'mac-mini-alt', runner_online: false, runner_last_seen_at: minutesAgo(12), started_at: null, finished_at: null })];
+    runs = [makeRun({ type: 'work', status: 'waiting', waiting_reason: 'runner_offline', runner_name: 'mac-mini-alt', runner_online: false, runner_last_seen_at: minutesAgo(12), started_at: null, finished_at: null })];
     renderItem();
-    expect(await screen.findByText('Korrektur wartet auf mac-mini-alt')).toBeTruthy();
+    expect(await screen.findByText('Arbeit wartet auf mac-mini-alt')).toBeTruthy();
     expect(within(notice()!).getByText(/mac-mini-alt ist seit \d\d:\d\d offline\. .* Ab \d\d:\d\d übernimmt/)).toBeTruthy();
-    const card = await runCard('Auftrag „Korrektur“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     expect(within(card).getByText(/offline seit \d\d:\d\d/)).toBeTruthy();
-    expect(within(card).getByText(/Wartet auf mac-mini-alt: Korrekturen laufen auf dem Runner ihres Strangs/)).toBeTruthy();
+    expect(within(card).getByText(/Wartet auf mac-mini-alt: Arbeit an einem Strang/)).toBeTruthy();
 
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Auftrag zeigen' }));
     await waitFor(() => expect(document.activeElement).toBe(card));
@@ -495,7 +499,7 @@ describe('a run that waits', () => {
   it('waits for a runner with its CLI', async () => {
     runs = [makeRun({ status: 'waiting', waiting_reason: 'no_cli', cli: 'codex', runner_id: null, runner_name: null, started_at: null, finished_at: null })];
     renderItem();
-    expect(await screen.findByText('Umsetzen wartet')).toBeTruthy();
+    expect(await screen.findByText('Arbeit wartet')).toBeTruthy();
     expect(within(notice()!).getByText(/Wartet: kein Runner im Pool hat Codex installiert und angemeldet\. Der Auftrag startet, sobald/)).toBeTruthy();
   });
 
@@ -503,10 +507,10 @@ describe('a run that waits', () => {
     const at = new Date(Date.now() + 5 * 60_000).toISOString();
     runs = [makeRun({ status: 'waiting', waiting_reason: 'retry', retries: 2, retry_at: at, error: 'claude: API Error: 529 Overloaded', runner_id: null, runner_name: null, started_at: null, finished_at: null })];
     renderItem({ 'POST /api/v1/runs/run_1/retry': () => ({ status: 201, body: { data: { ...runs[0], status: 'queued', waiting_reason: null, retry_at: null } } }) });
-    expect(await screen.findByText('Umsetzen wartet')).toBeTruthy();
+    expect(await screen.findByText('Arbeit wartet')).toBeTruthy();
     expect(within(notice()!).getByText(/Wartet auf erneuten Versuch um \d\d:\d\d \(2 von 3\): der letzte endete mit einem vorübergehenden Fehler\. claude: API Error: 529 Overloaded/)).toBeTruthy();
     // no "Erneut starten" of a failed run while it waits
-    expect(screen.queryByText('Auftrag gescheitert: Umsetzen')).toBeNull();
+    expect(screen.queryByText('Auftrag gescheitert: Arbeit')).toBeNull();
     await userEvent.click(within(notice()!).getByRole('button', { name: 'Jetzt erneut starten' }));
     await waitFor(() => expect(sent('POST', '/api/v1/runs/run_1/retry')).toHaveLength(1));
   });
@@ -530,6 +534,67 @@ describe('an item in the backlog of a bot that begins in Todo', () => {
     agent = state({ thread: null, ready_state: 'Todo' });
     renderItem();
     expect(await screen.findByText('Kira beginnt, sobald das Item auf „Todo“ steht')).toBeTruthy();
+  });
+});
+
+describe('an item its agent put on blocked', () => {
+  it('says which blockers it waits for and that a comment wakes it too', async () => {
+    agent = state({ waits_for: ['WEB-12'] });
+    renderItem();
+    expect(await screen.findByText('Kira wartet auf WEB-12')).toBeTruthy();
+    expect(screen.getByText('Kira macht weiter, sobald WEB-12 erledigt ist oder du hier kommentierst.')).toBeTruthy();
+  });
+
+  it('says it waits for an answer without blockers, and nothing while a run is at work', async () => {
+    agent = state({ waits_for: [] });
+    renderItem();
+    expect(await screen.findByText('Kira wartet auf eine Antwort')).toBeTruthy();
+    expect(screen.getByText(/sobald du hier kommentierst/)).toBeTruthy();
+  });
+
+  it('says nothing of waiting while a run is at work', async () => {
+    agent = state({ waits_for: [] });
+    runs = [makeRun({ status: 'running', finished_at: null, causes: [{ kind: 'comment', comment_ids: ['c_1'] }] })];
+    renderItem();
+    expect(await screen.findByRole('button', { name: /Kira arbeitet: Arbeit · Kommentar/ })).toBeTruthy();
+    // the line in the activity names the cause after the kind; its name stays the kind
+    expect(within(await runCard('Auftrag „Arbeit“ von Kira')).getByText('· Kommentar')).toBeTruthy();
+    expect(screen.queryByText('Kira wartet auf eine Antwort')).toBeNull();
+  });
+});
+
+describe('the causes of a run', () => {
+  it('says each cause in a few words, after the kind of the run', () => {
+    expect(runLabel({ type: 'review', causes: [] })).toBe('Review');
+    expect(runLabel({ type: 'work' })).toBe('Arbeit');
+    expect(runLabel({ type: 'work', causes: [{ kind: 'pull_request', reason: 'review', pr_number: 143 }, { kind: 'pull_request', reason: 'review', pr_number: 143 }, { kind: 'retry' }] })).toBe('Arbeit · Review-Befunde zu #143, erneut gestartet');
+    expect([
+      { kind: 'assigned' },
+      { kind: 'pull_request', reason: 'ci', pr_number: 7 },
+      { kind: 'pull_request', reason: 'conflict', pr_number: 7 },
+      { kind: 'pull_request', reason: 'comments', pr_number: 7 },
+      { kind: 'pull_request', reason: 'guard' },
+      { kind: 'unblocked', keys: ['WEB-12'] },
+      { kind: 'unblocked', keys: [] },
+      { kind: 'comment', comment_ids: ['c_1', 'c_2'] },
+      { kind: 'comment' },
+      { kind: 'epic', keys: ['WEB-3', 'WEB-4'] },
+      { kind: 'epic', keys: [] },
+      { kind: 'unfinished', reason: 'no_pr' },
+    ].map((cause) => causeText(cause as Parameters<typeof causeText>[0]))).toEqual([
+      'zugewiesen',
+      'CI rot an #7',
+      'Konflikt an #7',
+      'Kommentare zu #7',
+      'Pull Request #?',
+      'WEB-12 erledigt',
+      'Blocker erledigt',
+      '2 Kommentare',
+      'Kommentar',
+      'Kinder geändert: WEB-3, WEB-4',
+      'Epic übernommen',
+      'Session ohne klares Ende',
+    ]);
   });
 });
 
@@ -719,7 +784,7 @@ describe('the filter of the activity', () => {
     renderItem();
     const filter = await screen.findByRole('group', { name: 'Aktivität filtern' });
     await waitFor(() => expect(within(filter).getByRole('button', { name: 'Aufträge' }).getAttribute('aria-pressed')).toBe('true'));
-    expect(await runCard('Auftrag „Umsetzen“ von Kira')).toBeTruthy();
+    expect(await runCard('Auftrag „Arbeit“ von Kira')).toBeTruthy();
   });
 
   it('brings a filter that hides runs back to "Alles" when the chip asks for a run', async () => {
@@ -727,7 +792,7 @@ describe('the filter of the activity', () => {
     runs = [makeRun({ status: 'running', finished_at: null })];
     events = { run_1: [] };
     renderItem();
-    const chip = await screen.findByRole('button', { name: /Kira arbeitet: Umsetzen/ });
+    const chip = await screen.findByRole('button', { name: /Kira arbeitet: Arbeit/ });
     expect(screen.queryByRole('article', { name: /Auftrag/ })).toBeNull();
     await userEvent.click(chip);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/items/WEB-51' })));
@@ -739,7 +804,7 @@ describe('review round of PR #77', () => {
     runs = [makeRun({ status: 'queued', started_at: null, finished_at: null })];
     events = { run_1: [line('l_1', 'system', 'Worktree angelegt')] };
     renderItem();
-    const card = await runCard('Auftrag „Umsetzen“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     expect(within(card).queryByRole('log')).toBeNull();
 
     runs = [{ ...runs[0], status: 'running', started_at: minutesAgo(1) }];
@@ -757,7 +822,7 @@ describe('review round of PR #77', () => {
     agent = state();
     runs = [makeRun()];
     renderItem();
-    const card = await runCard('Auftrag „Umsetzen“ von Kira');
+    const card = await runCard('Auftrag „Arbeit“ von Kira');
     // the item was deleted meanwhile: its runs stay on the screen, its log is not asked for (it would answer 404)
     act(() => markLiveGone(item.id));
     await userEvent.click(within(card).getByRole('button', { name: 'Protokoll' }));
@@ -793,9 +858,9 @@ describe('review round of PR #77', () => {
     const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Ohne Befunde.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ohne Befunde.' }] }] }, created_at: minutesAgo(10), edited_at: null, reactions: [], run_id: 'run_1' };
     const elsewhere = { ...comment, id: 'c_2', body: 'Anderswo.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Anderswo.' }] }] }, run_id: 'run_other' };
     renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment, elsewhere]) }) });
-    const link = await screen.findByRole('button', { name: 'Ergebnis eines Auftrags' });
+    const link = await screen.findByRole('button', { name: 'Aus einem Auftrag' });
     // only a run of the item's own runs has a line to jump to
-    expect(screen.getAllByRole('button', { name: 'Ergebnis eines Auftrags' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Aus einem Auftrag' })).toHaveLength(1);
     await userEvent.click(link);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('article', { name: 'Auftrag „Review“ von Kira' })));
   });
@@ -806,7 +871,7 @@ describe('review round of PR #77', () => {
     const comment = { id: 'c_1', work_item_id: item.id, author_id: 'u_kira', body: 'Bitte auch die Doku.', body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bitte auch die Doku.' }] }] }, created_at: minutesAgo(1), edited_at: null, reactions: [], run_id: null, steered_run_id: 'run_1' };
     renderItem({ [`GET /api/v1/work-items/${item.id}/comments`]: () => ({ body: list([comment]) }) });
     expect(await screen.findByRole('button', { name: 'An den laufenden Auftrag übergeben' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Ergebnis eines Auftrags' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aus einem Auftrag' })).toBeNull();
   });
 
   it('says a comment steered a run also when that run is not on the page (A808)', async () => {
@@ -898,6 +963,12 @@ describe('the rules of the runs', () => {
     expect(canRetry(failed, [failed], atBot, { status: 'open' })).toBe(true);
     expect(canRetry(failed, [failed], atBot, null)).toBe(true);
     expect(canRetry(failed, [failed], atBot, { status: 'paused' })).toBe(false);
+    // a strand held for a person: the item at the bot or with its responsible person starts again, with someone else not
+    expect(canRetry(failed, [failed], atBot, { status: 'paused', pause_reason: 'needs_person' })).toBe(true);
+    expect(canRetry(failed, [failed], { assignee_id: 'u_mara' }, { status: 'paused', pause_reason: 'needs_person' }, 'u_mara')).toBe(true);
+    expect(canRetry(failed, [failed], { assignee_id: 'u_ida' }, { status: 'paused', pause_reason: 'needs_person' }, 'u_mara')).toBe(false);
+    expect(canRetry(failed, [failed], { assignee_id: 'u_mara' }, { status: 'paused', pause_reason: 'needs_person' })).toBe(false);
+    expect(canRetry(failed, [failed], atBot, { status: 'paused', pause_reason: 'github' })).toBe(false);
     expect(canRetry(failed, [failed, makeRun({ id: 'run_2', status: 'queued' })], atBot, null)).toBe(false);
     expect(canRetry(makeRun({ status: 'succeeded' }), [makeRun({ status: 'succeeded' })], atBot, null)).toBe(false);
     expect(needsGiveBack(failed, [failed], { assignee_id: 'u_mara' }, null)).toBe(true);

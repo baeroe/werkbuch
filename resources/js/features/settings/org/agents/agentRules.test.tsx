@@ -27,7 +27,7 @@ vi.mock('@inertiajs/react', () => ({
   router: { reload: vi.fn(), visit: vi.fn(), on: () => () => {} },
 }));
 
-const TYPES: RunType[] = ['task', 'correction', 'conflict', 'review', 'comment'];
+const TYPES: RunType[] = ['work', 'review'];
 const standardOf = (type: RunType) => `## Standard ${type}`;
 const rule = (type: RunType, own?: string): AgentRule => ({ type, body: own ?? standardOf(type), standard: own === undefined, contract: `Contract of ${type}: {key}`, standard_body: standardOf(type) });
 
@@ -77,17 +77,18 @@ describe('AgentRules', () => {
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Einstellungen' });
     expect(within(nav).getByRole('link', { name: 'Agenten' }).getAttribute('aria-current')).toBe('page');
     const order = await screen.findByRole('region', { name: 'So entsteht der Prompt' });
-    expect(within(order).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(order).getAllByRole('listitem').map((item) => item.firstElementChild?.textContent)).toEqual(['Vertrag', 'Beschreibung des Bots', 'Arbeitsregeln je Auftragstyp', 'Vorgehen des Item-Typs', 'Projektinformationen und Regeln', 'Anlass und Lage', 'CLAUDE.md bzw. AGENTS.md im Repo']);
     expect(within(order).getByRole('link', { name: 'Typen' }).getAttribute('href')).toBe('/settings/types');
+    expect(within(order).getByRole('link', { name: 'Bots' }).getAttribute('href')).toBe('/settings/bots');
 
     const tabs = await screen.findByRole('tablist', { name: 'Arbeitsregeln je Auftragstyp' });
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Umsetzen', 'Korrektur', 'Konflikt lösen', 'Review', 'Antwort']);
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Arbeit', 'Review']);
     // the own text of a kind is marked at its tab
     expect(within(within(tabs).getByRole('tab', { name: /Review/ })).getByRole('img', { name: 'eigener Text' })).toBeTruthy();
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Umsetzen“' }).value).toBe('## Standard task');
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Arbeit“' }).value).toBe('## Standard work');
     expect(screen.getByText('Standard von werkbuch')).toBeTruthy();
-    expect(screen.getByText('Contract of task: {key}').closest('pre')!.getAttribute('lang')).toBe('en');
-    expect(screen.getByText('Gibt werkbuch immer vor („Umsetzen“)')).toBeTruthy();
+    expect(screen.getByText('Contract of work: {key}').closest('pre')!.getAttribute('lang')).toBe('en');
+    expect(screen.getByText('Gibt werkbuch immer vor („Arbeit“)')).toBeTruthy();
 
     await user.click(within(tabs).getByRole('tab', { name: /Review/ }));
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Review“' }).value).toBe('Review gently.');
@@ -99,10 +100,10 @@ describe('AgentRules', () => {
     const user = userEvent.setup();
     renderRules();
 
-    const task = await screen.findByRole('textbox', { name: 'Arbeitsregeln für „Umsetzen“' });
+    const task = await screen.findByRole('textbox', { name: 'Arbeitsregeln für „Arbeit“' });
     await user.type(task, '\nTests zuerst.');
-    await user.click(screen.getByRole('tab', { name: /Antwort/ }));
-    const comment = screen.getByRole('textbox', { name: 'Arbeitsregeln für „Antwort“' });
+    await user.click(screen.getByRole('tab', { name: /Review/ }));
+    const comment = screen.getByRole('textbox', { name: 'Arbeitsregeln für „Review“' });
     await user.type(comment, 'x');
     await user.type(comment, '{Backspace}');
     expect(screen.getByText('Nicht gespeicherte Änderungen')).toBeTruthy();
@@ -110,16 +111,16 @@ describe('AgentRules', () => {
 
     await waitFor(() => expect(toastNamed('Arbeitsregeln gespeichert')).toBeTruthy());
     expect(toastNamed('Arbeitsregeln gespeichert')!.description).toBe('Sie gelten für den nächsten Auftrag in jedem Projekt.');
-    expect(puts().map((call) => [call.url, call.body])).toEqual([['/api/v1/agent-rules/task', { body: '## Standard task\nTests zuerst.' }]]);
+    expect(puts().map((call) => [call.url, call.body])).toEqual([['/api/v1/agent-rules/work', { body: '## Standard work\nTests zuerst.' }]]);
 
     await user.click(screen.getByRole('button', { name: /Speichern/ }));
     expect(await screen.findByText('Keine Änderungen zu speichern.')).toBeTruthy();
 
     // "Zurücksetzen" drops what was typed
-    await user.click(screen.getByRole('tab', { name: /Umsetzen/ }));
-    await user.type(screen.getByRole('textbox', { name: 'Arbeitsregeln für „Umsetzen“' }), '?');
+    await user.click(screen.getByRole('tab', { name: /Arbeit/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Arbeitsregeln für „Arbeit“' }), '?');
     await user.click(screen.getByRole('button', { name: 'Zurücksetzen' }));
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Umsetzen“' }).value).not.toContain('?');
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Arbeit“' }).value).not.toContain('?');
   });
 
   it('restores the standard of a kind with undo, the focus on the text, and saves null', async () => {
@@ -146,21 +147,21 @@ describe('AgentRules', () => {
   it('opens the tab of a refused kind with the refusal at its text, and tries again after no answer', async () => {
     const user = userEvent.setup();
     let answer: 'field' | 'down' | 'ok' = 'field';
-    renderRules({ put: (type) => (type === 'conflict' && answer === 'field' ? problem(422, 'validation_failed', { errors: { body: ['Höchstens 20000 Zeichen.'] } }) : answer === 'down' ? problem(503, 'service_unavailable') : undefined) });
+    renderRules({ put: (type) => (type === 'review' && answer === 'field' ? problem(422, 'validation_failed', { errors: { body: ['Höchstens 20000 Zeichen.'] } }) : answer === 'down' ? problem(503, 'service_unavailable') : undefined) });
 
-    await user.type(await screen.findByRole('textbox', { name: 'Arbeitsregeln für „Umsetzen“' }), '!');
-    await user.click(screen.getByRole('tab', { name: /Konflikt/ }));
-    await user.type(screen.getByRole('textbox', { name: 'Arbeitsregeln für „Konflikt lösen“' }), '!');
-    await user.click(screen.getByRole('tab', { name: /Umsetzen/ }));
+    await user.type(await screen.findByRole('textbox', { name: 'Arbeitsregeln für „Arbeit“' }), '!');
+    await user.click(screen.getByRole('tab', { name: /Review/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Arbeitsregeln für „Review“' }), '!');
+    await user.click(screen.getByRole('tab', { name: /Arbeit/ }));
     await user.click(screen.getByRole('button', { name: /Speichern/ }));
 
-    const text = await screen.findByRole('textbox', { name: 'Arbeitsregeln für „Konflikt lösen“' });
+    const text = await screen.findByRole('textbox', { name: 'Arbeitsregeln für „Review“' });
     expect(await screen.findByText('Höchstens 20000 Zeichen.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(text));
     // the first kind is saved, the refused one waits, and both are said
-    expect(puts().map((call) => call.url)).toEqual(['/api/v1/agent-rules/task', '/api/v1/agent-rules/conflict']);
-    expect(toastNamed('Gespeichert: „Umsetzen“')!.description).toBe('Der abgelehnte Typ und die danach sind noch nicht gespeichert.');
-    expect(within(screen.getByRole('tab', { name: /Konflikt/ })).getByRole('img', { name: 'nicht gespeichert' })).toBeTruthy();
+    expect(puts().map((call) => call.url)).toEqual(['/api/v1/agent-rules/work', '/api/v1/agent-rules/review']);
+    expect(toastNamed('Gespeichert: „Arbeit“')!.description).toBe('Der abgelehnte Typ und die danach sind noch nicht gespeichert.');
+    expect(within(screen.getByRole('tab', { name: /Review/ })).getByRole('img', { name: 'nicht gespeichert' })).toBeTruthy();
 
     await user.type(text, '?');
     expect(screen.queryByText('Höchstens 20000 Zeichen.')).toBeNull();
@@ -176,7 +177,7 @@ describe('AgentRules', () => {
     renderRules({ user: ida });
 
     expect(await screen.findByText('Workflows, Typen, Properties, Labels, Relationstypen und Resolutions verwalten nur Org-Admins.')).toBeTruthy();
-    const text = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Umsetzen“' });
+    const text = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Arbeitsregeln für „Arbeit“' });
     expect(text.readOnly).toBe(true);
     expect(screen.queryByRole('button', { name: /Speichern/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Standard wiederherstellen' })).toBeNull();

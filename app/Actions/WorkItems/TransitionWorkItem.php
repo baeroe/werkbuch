@@ -52,8 +52,6 @@ final class TransitionWorkItem
      */
     public function handle(Actor $actor, WorkItem $item, array $input): WorkItem
     {
-        // werkbuch keeps this to itself, an agent never does it (spec 11.2)
-        RunTokenGuard::refuse($actor);
         Authorize::check($actor, 'update', $item);
 
         $item = DB::transaction(function () use ($actor, $item, $input): WorkItem {
@@ -97,7 +95,7 @@ final class TransitionWorkItem
             throw Problem::conflict('archived', [], __('problem.detail.item_archived', ['key' => $locked->key]));
         }
 
-        [$from, $to, $resolution] = self::check($locked, $toStateId, $resolutionId, $checkTransition);
+        [$from, $to, $resolution] = self::check($locked, $toStateId, $resolutionId, $checkTransition, $actor);
         $same = $from->id === $to->id;
         if ($same && $resolution === $locked->resolution_id) {
             return false;
@@ -134,7 +132,8 @@ final class TransitionWorkItem
 
     /**
      * Checks a move of the item without changing anything (UpdateWorkItem asks before its first change): the target
-     * must be a state of the project's workflow (422 `state_id`), the workflow must allow the move (409
+     * must be a state of the project's workflow (422 `state_id`), an agent through the token of its run must be allowed
+     * the move (RunTokenGuard::checkMove, `$actor`; staying in the state always is), the workflow must allow the move (409
      * `transition_not_allowed`, unless `$checkTransition` is off), and a chosen resolution must exist and be in use
      * (422 `resolution_id`). Answers the state of the item, the target and the resolution after the move.
      *
@@ -143,13 +142,17 @@ final class TransitionWorkItem
      * @throws ValidationException
      * @throws Problem
      */
-    public static function check(WorkItem $locked, string $toStateId, ?string $resolutionId, bool $checkTransition = true): array
+    public static function check(WorkItem $locked, string $toStateId, ?string $resolutionId, bool $checkTransition = true, ?Actor $actor = null): array
     {
         $workflow = Workflow::query()->with(['states', 'transitions'])->findOrFail($locked->project->workflow_id);
         $toStateId = Str::isUlid($toStateId) ? strtolower($toStateId) : $toStateId;
         $from = $workflow->states->firstOrFail(fn (WorkflowState $state) => $state->id === $locked->state_id);
         $to = $workflow->states->first(fn (WorkflowState $state) => $state->id === $toStateId)
             ?? throw ValidationException::withMessages(['state_id' => __('field.state_id.unknown')]);
+
+        if ($actor !== null && $from->id !== $to->id) {
+            RunTokenGuard::checkMove($actor, $locked, $workflow, $to);
+        }
 
         if ($checkTransition && ! $workflow->graph()->canTransition($from->id, $to->id)) {
             throw Problem::conflict('transition_not_allowed', [], __('problem.detail.transition_not_allowed', [

@@ -25,15 +25,15 @@ describe('agents', () => {
 
 describe('agent rules and project agents', () => {
   it('reads the rules, saves one kind and restores it with null', async () => {
-    const rule = { type: 'task', body: 'Mine.', standard: false, contract: 'Contract.', standard_body: 'Standard.' };
+    const rule = { type: 'work', body: 'Mine.', standard: false, contract: 'Contract.', standard_body: 'Standard.' };
     api = mockApi({
       'GET /api/v1/agent-rules': () => ({ body: { data: [rule] } }),
-      'PUT /api/v1/agent-rules/task': () => ({ body: { data: rule } }),
+      'PUT /api/v1/agent-rules/work': () => ({ body: { data: rule } }),
     });
 
     expect(await listAgentRules()).toEqual([rule]);
-    expect(await saveAgentRule('task', null)).toEqual(rule);
-    expect(api.calls[1]).toEqual({ method: 'PUT', url: '/api/v1/agent-rules/task', body: { body: null } });
+    expect(await saveAgentRule('work', null)).toEqual(rule);
+    expect(api.calls[1]).toEqual({ method: 'PUT', url: '/api/v1/agent-rules/work', body: { body: null } });
   });
 
   it('reads and saves the agent settings of a project as a whole', async () => {

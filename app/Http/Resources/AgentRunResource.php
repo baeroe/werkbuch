@@ -26,6 +26,8 @@ final class AgentRunResource extends JsonResource
         return [
             'id' => $run->id,
             'type' => $run->type->value,
+            'causes' => $run->causes,
+            'light' => $run->light,
             'status' => $run->status->value,
             'waiting_reason' => $run->waiting_reason,
             'bot_id' => $run->bot_id,

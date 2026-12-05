@@ -27,7 +27,7 @@ beforeEach(function () {
     FakeGitHub::link($this->project);
     $states = Workflow::default()->states->pluck('id', 'name');
     Workflow::default()->forceFill(['agent_states' => [
-        'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'], 'ready' => null,
+        'working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done'], 'ready' => null,
     ]])->save();
     $this->kira = AgentWorld::agent([$this->project]);
     $this->mara = User::factory()->admin()->create(['name' => 'Mara']);
@@ -54,17 +54,6 @@ it('begins when the relation is removed', function () {
     RemoveRelation::run(actor($this->mara), $this->relation);
 
     expect(AgentRun::query()->where('work_item_id', $this->item->id)->count())->toBe(1);
-});
-
-it('skips a blocked child of an epic and takes the next one', function () {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create();
-    $blocked = WorkItem::factory()->for($this->project)->childOf($epic)->create(['rank' => 'a0']);
-    $free = WorkItem::factory()->for($this->project)->childOf($epic)->create(['rank' => 'a1']);
-    WorkItemRelation::factory()->blocks()->create(['source_id' => $this->blocker->id, 'target_id' => $blocked->id]);
-
-    UpdateWorkItem::run(actor($this->mara), $epic, ['assignee_id' => $this->kira->id]);
-
-    expect(AgentRun::query()->sole()->work_item_id)->toBe($free->id);
 });
 
 it('ends the strand without a PR of a blocker a person cancels, and still frees what it blocked', function () {

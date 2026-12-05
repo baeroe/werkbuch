@@ -7,7 +7,6 @@ use App\Actions\Projects\PurgeProject as PurgeProjectAction;
 use App\Actions\Runners\RevokeRunner;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
-use App\Domain\Agents\RunType;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Jobs\PruneRunEventsJob;
@@ -43,7 +42,7 @@ beforeEach(function () {
 $system = fn () => Actor::system(User::defaultBot(), 'test');
 
 /** Queues a run of the kind and lets the runner of the test claim it; the run and its token. */
-$claimed = function (RunType $type = RunType::Task): array {
+$claimed = function (string $type = 'task'): array {
     $run = AgentWorld::run(test()->agent, test()->project, $type);
     $answer = test()->postJson('/api/runner/claim', [], AgentWorld::headers(test()->token))->assertOk()->json('run');
     expect($answer['id'])->toBe($run->id);
@@ -83,7 +82,7 @@ it('extends the lease with every heartbeat and tells the runner of a cancel', fu
 
 it('stores the parts of the cache and takes the earlier runs of a Codex session out of its total', function () use ($finish) {
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id]);
-    $run = fn (string $cli) => AgentWorld::run($this->agent, $this->project, RunType::Correction, [
+    $run = fn (string $cli) => AgentWorld::run($this->agent, $this->project, 'correction', [
         'thread_id' => $thread->id, 'cli' => $cli, 'status' => RunStatus::Running, 'runner_id' => $this->runner->id, 'attempt' => 1,
     ]);
 
@@ -108,7 +107,7 @@ it('stores the parts of the cache and takes the earlier runs of a Codex session 
 
 it('stores the result as the runner reports it and ends the run', function () use ($claimed, $finish) {
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'project_id' => $this->project->id]);
-    $run = AgentWorld::run($this->agent, $this->project, RunType::Correction, ['thread_id' => $thread->id]);
+    $run = AgentWorld::run($this->agent, $this->project, 'correction', ['thread_id' => $thread->id]);
     $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertJsonPath('run.id', $run->id);
 
     $finish($run, [
@@ -123,7 +122,7 @@ it('stores the result as the runner reports it and ends the run', function () us
         ->and(eventsOf(EventType::AgentRunFinished, $run)->sole()->changes)->toBe(['status' => ['old' => null, 'new' => 'succeeded']]);
 
     // a review keeps its verdict and findings
-    [$review] = $claimed(RunType::Review);
+    [$review] = $claimed('review');
     $finish($review, ['status' => 'succeeded', 'verdict' => 'changes', 'text' => "- **Important** `a.php:3`\n"])->assertOk();
     expect($review->fresh()->result)->toBe(['verdict' => 'changes', 'text' => '- **Important** `a.php:3`']);
 
@@ -208,7 +207,7 @@ it('loses no run when werkbuch itself was down and moves its limit by the time w
 })->with(['the reaper first' => true, 'the heartbeat first' => false]);
 
 it('lets a run whose time limit passed while werkbuch was down go on', function () use ($claimed, $beat, $system) {
-    [$run] = $claimed(RunType::Comment);
+    [$run] = $claimed('comment');
     ReapLostRuns::run($system());
 
     // ten minutes is its limit: werkbuch comes back after twelve, the reaper waits for the heartbeat
@@ -262,7 +261,7 @@ it('gives a run whose runner beats no credit, however long the reaper stood', fu
         ->and($run->fresh()->paused_seconds)->toBe(0);
 });
 
-it('times a run out after the fixed limit of its type (60/30/20/10 minutes)', function (RunType $type, int $minutes) use ($claimed, $beat, $system) {
+it('times a run out after the fixed limit of its kind (work 120, light work 30, review 20 minutes)', function (string $type, int $minutes) use ($claimed, $beat, $system) {
     [$run] = $claimed($type);
 
     // heartbeats keep the lease (every half minute, so none comes after it ran out and moves the limit), the limit holds
@@ -280,7 +279,7 @@ it('times a run out after the fixed limit of its type (60/30/20/10 minutes)', fu
     expect(ReapLostRuns::run($system())['timed_out'])->toBe(1)
         ->and([$run->fresh()->status, $run->fresh()->error])->toBe([RunStatus::TimedOut, 'timed_out']);
     $beat($run)->assertConflict();
-})->with([[RunType::Task, 120], [RunType::Correction, 120], [RunType::Conflict, 30], [RunType::Review, 20], [RunType::Comment, 10]]);
+})->with([['task', 120], ['correction', 120], ['conflict', 120], ['review', 20], ['comment', 30]]);
 
 it('ends a run being canceled whose runner went quiet', function () use ($claimed, $reapLost) {
     [$run] = $claimed();
@@ -442,21 +441,12 @@ it('takes the token of a run with the run when a project is purged (A489)', func
         ->and(PersonalAccessToken::query()->where('tokenable_id', test()->agent->id)->exists())->toBeFalse();
 });
 
-it('keeps the outcome of a task or correction, refuses an unknown one and drops it for a review (WEBU-50)', function () use ($claimed, $finish) {
+it('passes over the outcome of an older runner, whatever it says, never a 422 (spec Agenten 11)', function () use ($claimed, $finish) {
     [$run] = $claimed();
-    $finish($run, ['status' => 'succeeded', 'outcome' => 'maybe'])->assertUnprocessable();
-    $finish($run, ['status' => 'succeeded', 'outcome' => 'blocked', 'summary' => 'x'])->assertOk();
-    expect($run->fresh()->result['outcome'])->toBe('blocked');
+    $finish($run, ['status' => 'succeeded', 'outcome' => 'maybe', 'summary' => 'x'])->assertOk();
+    expect($run->fresh()->result)->toBe(['summary' => 'x']);
 
-    [$review] = $claimed(RunType::Review);
+    [$review] = $claimed('review');
     $finish($review, ['status' => 'succeeded', 'verdict' => 'approve', 'outcome' => 'blocked'])->assertOk();
-    expect($review->fresh()->result['outcome'] ?? null)->toBeNull();
-
-    // `no_code` (WEBU-94) likewise: kept for a task, dropped for a review
-    [$task] = $claimed();
-    $finish($task, ['status' => 'succeeded', 'outcome' => 'no_code', 'summary' => 'x'])->assertOk();
-    expect($task->fresh()->result['outcome'])->toBe('no_code');
-    [$other] = $claimed(RunType::Review);
-    $finish($other, ['status' => 'succeeded', 'verdict' => 'approve', 'outcome' => 'no_code'])->assertOk();
-    expect($other->fresh()->result['outcome'] ?? null)->toBeNull();
+    expect($review->fresh()->result)->toBe(['verdict' => 'approve']);
 });

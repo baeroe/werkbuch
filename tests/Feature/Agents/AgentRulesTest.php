@@ -20,17 +20,18 @@ it('reads the standards in the language of the organization with the contract of
     $rules = $this->actingAs(User::factory()->create())->getJson('/api/v1/agent-rules')->assertOk()->json('data');
 
     expect(array_column($rules, 'type'))->toBe(RunType::VALUES)
-        ->and($rules[0])->toMatchArray(['type' => 'task', 'standard' => true, 'contract' => Contract::for(RunType::Task, 'de')])
-        ->and($rules[0]['body'])->toStartWith('## Ein Item umsetzen')
-        ->and($rules[3]['body'])->toBe(AgentRules::standard(RunType::Review, Locale::De))
-        ->and($rules[3]['standard_body'])->toBe(AgentRules::standard(RunType::Review, Locale::De));
+        ->and($rules[0])->toMatchArray(['type' => 'work', 'standard' => true, 'contract' => Contract::for(RunType::Work, 'de')])
+        ->and($rules[0]['body'])->toStartWith('## Ein Ticket umsetzen')->toContain('## Befunde, rote CI, Konflikte')->toContain('## Fragen beantworten')->toContain('## Ein Epic leiten')
+        ->and($rules[1])->toMatchArray(['type' => 'review', 'contract' => Contract::for(RunType::Review, 'de')])
+        ->and($rules[1]['body'])->toBe(AgentRules::standard(RunType::Review, Locale::De))
+        ->and($rules[1]['standard_body'])->toBe(AgentRules::standard(RunType::Review, Locale::De));
 });
 
 it('names the standard beside an own text, so the settings restore it before they save (A620)', function () {
-    $this->actingAs(User::factory()->admin()->create())->putJson('/api/v1/agent-rules/task', ['body' => 'Mine.'])->assertOk()
-        ->assertJsonPath('data.body', 'Mine.')->assertJsonPath('data.standard_body', AgentRules::standard(RunType::Task, Locale::En));
+    $this->actingAs(User::factory()->admin()->create())->putJson('/api/v1/agent-rules/work', ['body' => 'Mine.'])->assertOk()
+        ->assertJsonPath('data.body', 'Mine.')->assertJsonPath('data.standard_body', AgentRules::standard(RunType::Work, Locale::En));
 
-    expect($this->getJson('/api/v1/agent-rules')->json('data.0'))->toMatchArray(['body' => 'Mine.', 'standard' => false, 'standard_body' => AgentRules::standard(RunType::Task, Locale::En)]);
+    expect($this->getJson('/api/v1/agent-rules')->json('data.0'))->toMatchArray(['body' => 'Mine.', 'standard' => false, 'standard_body' => AgentRules::standard(RunType::Work, Locale::En)]);
 });
 
 it('reaches only unchanged texts with a new standard of the rules', function () {
@@ -39,10 +40,10 @@ it('reaches only unchanged texts with a new standard of the rules', function () 
         ->assertJsonPath('data.body', 'Review gently.')->assertJsonPath('data.standard', false);
 
     // a text equal to a standard (in either language) is no change: the standard of a release reaches it
-    $this->putJson('/api/v1/agent-rules/comment', ['body' => AgentRules::standard(RunType::Comment, Locale::De)])->assertOk()->assertJsonPath('data.standard', true);
+    $this->putJson('/api/v1/agent-rules/work', ['body' => AgentRules::standard(RunType::Work, Locale::De)])->assertOk()->assertJsonPath('data.standard', true);
 
     expect(AgentRule::query()->pluck('type')->map->value->all())->toBe(['review'])
-        ->and(AgentRules::text(RunType::Comment))->toBe(AgentRules::standard(RunType::Comment, Locale::En))
+        ->and(AgentRules::text(RunType::Work))->toBe(AgentRules::standard(RunType::Work, Locale::En))
         ->and(AgentRules::text(RunType::Review))->toBe('Review gently.')
         ->and(eventsOf(EventType::AgentRulesUpdated))->toHaveCount(1)
         ->and(eventsOf(EventType::AgentRulesUpdated)->sole()->changes['review'])->toBe(['old' => AgentRules::standard(RunType::Review, Locale::En), 'new' => 'Review gently.']);
@@ -54,9 +55,9 @@ it('reaches only unchanged texts with a new standard of the rules', function () 
 });
 
 it('lets only org admins change the rules and knows only the kinds of run', function () {
-    $this->actingAs(User::factory()->create())->putJson('/api/v1/agent-rules/task', ['body' => 'x'])->assertForbidden()
+    $this->actingAs(User::factory()->create())->putJson('/api/v1/agent-rules/work', ['body' => 'x'])->assertForbidden()
         ->assertJsonPath('detail', __('problem.detail.agent_rules_admins_only'));
     $this->actingAs(User::factory()->admin()->create())->putJson('/api/v1/agent-rules/nope', ['body' => 'x'])->assertNotFound();
-    $this->putJson('/api/v1/agent-rules/task', [])->assertUnprocessable()->assertJsonPath('errors.body.0', __('field.required'));
-    $this->putJson('/api/v1/agent-rules/task', ['body' => str_repeat('x', 20_001)])->assertUnprocessable();
+    $this->putJson('/api/v1/agent-rules/work', [])->assertUnprocessable()->assertJsonPath('errors.body.0', __('field.required'));
+    $this->putJson('/api/v1/agent-rules/work', ['body' => str_repeat('x', 20_001)])->assertUnprocessable();
 });

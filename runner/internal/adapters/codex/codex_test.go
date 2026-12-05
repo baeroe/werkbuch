@@ -12,7 +12,7 @@ import (
 
 func TestArgsAndPrompt(t *testing.T) {
 	var r protocol.Run
-	r.Type, r.Model, r.Prompt, r.SystemPrompt = "comment", "gpt-5-codex", "answer", "contract"
+	r.Type, r.Light, r.Model, r.Prompt, r.SystemPrompt = "comment", true, "gpt-5-codex", "answer", "contract"
 	r.Werkbuch.MCPURL, r.Werkbuch.Token = "https://werkbuch.example.com/mcp", "01abc|wb_secretsecretsecretsecretsecret"
 	sess := "th-1"
 	r.Thread = &protocol.Thread{ID: "t", SessionID: &sess}
@@ -28,11 +28,12 @@ func TestArgsAndPrompt(t *testing.T) {
 	if !strings.Contains(joined, `projects."/w".trust_level="untrusted"`) {
 		t.Fatalf("the working folder stays untrusted: %v", args)
 	}
-	r.Type = "task"
+	// the field decides, not the kind (WEBU-115): the same comment without `light` writes
+	r.Light = false
 	if task := strings.Join(Args(adapters.Job{Run: r, TokenEnv: "T", Dir: "/w"}), " "); !strings.Contains(task, "dangerously-bypass") || strings.Contains(task, "read-only") || strings.Contains(task, "untrusted") {
 		t.Fatalf("task %v", task)
 	}
-	r.Type = "comment"
+	r.Light = true
 	if strings.Contains(joined, "secret") {
 		t.Fatal("token in the arguments")
 	}

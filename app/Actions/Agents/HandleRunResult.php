@@ -6,14 +6,15 @@ use App\Domain\Agents\Contract;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStep;
+use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
-use App\Jobs\AdvanceAgentEpic;
 use App\Jobs\PostReviewVerdict as PostReviewVerdictJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
 use App\Models\Event;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
@@ -23,17 +24,16 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * What werkbuch does with the end of a run (spec 7.1, 7.2): the agent never does it itself.
- * - `comment`: its answer as a comment of the bot at the item.
+ * What werkbuch does with the end of a run (spec Agenten 7.2): it reads how the ticket stands, never a line of the answer.
  * - `review`: the verdict and the findings as a comment at the item and at the PR (for a PR of a person a GitHub
  *   review: approve or a comment, never „request changes“); at the PR of an agent an approve may merge, findings make a
  *   correction. A review of a commit the PR has left behind changes nothing.
- * - `task`, `correction`, `conflict`: with a repo the item goes to „In Review“ once the strand has its PR (a task waits
- *   for it, SweepAgentThreads); a child of an epic hands over to the next child, the last makes the PR ready. Without a
- *   repo, or when the agent says the item needs no code (`Outcome: no_code`, WEBU-94), the summary becomes a comment and the item „Gemergt“ (spec 7.1; the full `text` when the runner sends it, WEBU-89). A run at a PR that pushed nothing merges
- *   nothing: findings that waited meanwhile make a correction, else the strand pauses for a person (A606, A607).
- *   Comments of people handed to the run that never reached its session make a correction first (WEBU-95, A808).
- * - `failed`, `timed_out`, `lost`: a comment with the reason, the item to „Korrektur“, no new attempt (spec 7.2).
+ * - work at the item of a strand: the table of 7.2 (causes that wait, taken, `blocked`, closed, a question answered,
+ *   `review` with a PR, another state the agent may set, a forgotten `review`, else `unfinished` once, then a person).
+ *   The final text becomes a comment of the bot only when the session wrote none at the item and it was asked or the
+ *   item now waits or is closed. An epic in planning ends clearly on `working` or `blocked` only while a child is at
+ *   work or none can begin; on `review` its PR gets ready (spec Agenten 7.2, 8). Work without a strand only answers.
+ * - `failed`, `timed_out`, `lost`: a comment with the reason; at a strand it holds for a person (spec Agenten 7.3).
  * - `canceled`: nothing.
  */
 final class HandleRunResult
@@ -47,14 +47,18 @@ final class HandleRunResult
         return match (true) {
             $run->status === RunStatus::Canceled => self::canceled($actor, $run),
             ! $run->status->finished() => 'nothing',
-            $run->status !== RunStatus::Succeeded => self::failed($run),
-            $run->type === RunType::Comment => self::answer($run),
+            $run->status !== RunStatus::Succeeded => self::failed($actor, $run),
             $run->type === RunType::Review => self::review($actor, $run),
             default => self::code($actor, $run),
         };
     }
 
-    private static function failed(AgentRun $run): string
+    /**
+     * A run failed for good, ran out of time or was lost (spec Agenten 7.3): a comment with the reason; at its strand
+     * (a review of the PR of an agent too, A598) the strand holds for a person, the item goes to „Pending“ and to the
+     * responsible person of the bot. A run without a strand only says so.
+     */
+    private static function failed(Actor $actor, AgentRun $run): string
     {
         $item = $run->workItem;
         if ($item === null) {
@@ -62,79 +66,29 @@ final class HandleRunResult
         }
 
         // findings that waited for a run that changes code die with it: the next run starts from the item (A607)
-        if ($run->thread !== null && in_array($run->type, AgentFlow::CODE, true)) {
-            AgentThread::query()->whereKey($run->thread->id)->update(['pending_findings' => null]);
+        if ($run->thread !== null && $run->codes()) {
+            AgentThread::query()->whereKey($run->thread->id)->update(['pending_causes' => null]);
         }
 
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
-        // a review of the PR of an agent that failed holds the strand as a failed correction would (A598)
-        if (! $run->type->light() || ($run->type === RunType::Review && $run->thread !== null)) {
-            AgentFlow::move($run->bot, $item, AgentStep::Correction);
+        if ($run->thread !== null) {
+            PauseThread::run($actor, $run->thread, 'person');
+        } elseif ($run->type === RunType::Work) {
+            self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)
         }
 
         return 'failed';
     }
 
-    /**
-     * A task of a child of an epic was canceled because the child left the agent (a person took or closed it, A599): the
-     * strand goes on with the next child, or the epic is ready. Any other canceled run: nothing.
-     */
+    /** A light run canceled wakes with what waited for it (spec Agenten 4.2). Any other canceled run: nothing. */
     private static function canceled(Actor $actor, AgentRun $run): string
     {
-        $thread = $run->thread;
-        $child = $run->workItem?->fresh(['state']);
-        if ($run->type !== RunType::Task || $thread === null || $child === null || $thread->work_item_id === $child->id || $thread->status !== AgentThread::OPEN) {
-            return 'nothing';
-        }
-
-        // a child still with the agent: someone stopped the run itself, the strand waits for them
-        if (in_array($child->assignee_id, [$run->bot_id, null], true) && ! $child->state->category->isClosed()) {
-            return 'nothing';
-        }
-
-        return self::continueEpic($actor, $thread) ?? 'nothing';
+        return $run->thread === null && $run->type === RunType::Work && $run->workItem !== null && self::wakeWaiting($actor, $run, $run->workItem) ? 'woke' : 'nothing';
     }
 
     /**
-     * The next step of an epic the agent works through, once none of its runs is open any more: the task of the next
-     * child, else ReadyEpic. Null while a run of the strand is open.
-     */
-    public static function continueEpic(Actor $actor, AgentThread $thread): ?string
-    {
-        if ($thread->fresh()?->status !== AgentThread::OPEN || AgentFlow::openRuns($thread)->isNotEmpty()) {
-            return null;
-        }
-
-        // an epic on its own branch never goes by rule A: its children run in strands of their own (WEBU-71, WEBU-77)
-        if ($thread->per_child) {
-            AdvanceAgentEpic::dispatch($thread->id)->afterCommit();
-
-            return 'advance_epic';
-        }
-
-        $epic = WorkItem::query()->findOrFail($thread->work_item_id);
-        $bot = User::query()->findOrFail($thread->bot_id);
-        $next = StartTask::nextChild($thread, $epic, $bot);
-
-        if ($next === null && StartTask::waitsForReady($thread, $epic, $bot)) {
-            return 'waiting_ready'; // children in the backlog: the epic is not ready yet (A772)
-        }
-
-        return $next !== null && StartTask::enqueue($actor, $bot, $thread, $next, null) !== null ? 'next_child' : ReadyEpic::run($actor, $thread);
-    }
-
-    private static function answer(AgentRun $run): string
-    {
-        if ($run->workItem !== null) {
-            AgentFlow::comment($run->bot, $run->workItem, self::report($run) ?? __('agents.comment.no_answer', [], AgentFlow::locale()), $run->id);
-        }
-
-        return 'answered';
-    }
-
-    /**
-     * The full answer of a run as people read it, without the `Outcome:` line werkbuch read (WEBU-99); a runner before
+     * The full answer of a run as people read it, without a `Verdict:` line werkbuch read (WEBU-99); a runner before
      * WEBU-89 sends only the summary, cut at 2 000 characters. Null without an answer, or when the line was all of it.
      */
     private static function report(AgentRun $run): ?string
@@ -170,7 +124,7 @@ final class HandleRunResult
 
             // a run that changes code is at work (a correction a person asked for, A606): an approve of the commit it
             // starts on is no verdict the strand keeps, and none goes to GitHub; findings wait for its end (A607)
-            $coding = $thread !== null && $runs->contains(fn (AgentRun $open) => in_array($open->type, AgentFlow::CODE, true));
+            $coding = $thread !== null && $runs->contains(fn (AgentRun $open) => $open->codes());
             $held = $coding && $verdict === 'approve';
 
             WorkItemLink::query()->where('repository_github_id', $run->repository_github_id)->where('number', $run->pr_number)
@@ -202,182 +156,281 @@ final class HandleRunResult
                 return 'approved';
             }
 
-            StartCorrection::run($actor, $thread, 'review', $text, $run->head_sha);
+            WakeAgent::pullRequest($actor, $thread, 'review', $text, $run->head_sha);
 
             return 'changes';
         }, 3);
     }
 
+    /**
+     * The end of a session of work (spec Agenten 7.2): werkbuch reads how the ticket stands, never a line of the answer.
+     * A run without a strand only answers.
+     */
     private static function code(Actor $actor, AgentRun $run): string
     {
         $thread = $run->thread;
         $item = $run->workItem;
-        if ($thread === null || $item === null) {
+        if ($item === null) {
             return 'nothing';
         }
 
-        if (($run->result['outcome'] ?? null) === 'blocked') {
-            return self::blocked($actor, $run, $thread, $item);
+        // whether the session wrote at the ticket itself: read before werkbuch writes anything of its own
+        $wrote = Comment::query()->where('work_item_id', $item->id)->where('run_id', $run->id)->exists();
+        if ($thread === null) {
+            $answered = self::closing($run, $item, $wrote);
+            if (self::wakeWaiting($actor, $run, $item)) {
+                return 'woke';
+            }
+
+            return self::handOver($actor, $run, $item) ? 'handed' : ($answered ? 'answered' : 'nothing');
         }
 
-        // the item needed no code (`Outcome: no_code`, WEBU-94): without a PR the strand ends as one without a repo; at a
-        // PR it counts as done
-        $noCode = ($run->result['outcome'] ?? null) === 'no_code';
-        if ($noCode && $thread->work_item_id === $item->id && $thread->pr_number === null) {
-            return self::noCode($actor, $run, $thread, $item);
-        }
+        return self::own($actor, $run, $thread, $item, $wrote);
+    }
 
-        // comments handed to the run that never reached its session (a CLI that cannot be steered, a comment just
-        // before the end) become a correction (WEBU-95, A808)
-        if ($thread->work_item_id === $item->id && ($missed = self::missedComments($run, $thread)) !== null
-            && StartCorrection::run($actor, $thread, 'comments', $missed) !== null) {
-            $thread->forceFill(['pending_findings' => null])->save();
-
-            return 'correction';
-        }
-
-        // the run of the strand's own item at a PR: did it push (A606)? The head the strand knows, or the commit the runner
-        // reports (the webhook of the push may come after the result)
-        $start = $run->context['start_head'] ?? null;
-        $own = $thread->repository_github_id !== null && $thread->work_item_id === $item->id && is_string($start);
+    /** The rows of the table of spec Agenten 7.2 for the item of the strand, in their order. */
+    private static function own(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item, bool $wrote): string
+    {
+        // a new commit in this session: the commit the runner reports, or the head the strand knew at the start moved
+        $fresh = $thread->fresh() ?? $thread;
+        $context = $run->context ?? [];
+        $start = $context['start_head'] ?? null;
         $commit = self::commit($run);
-        $unmoved = $own && $thread->fresh()?->head_sha === $start;
-        $recheck = false;
-        if ($unmoved && $commit === null) {
-            $outcome = self::unchanged($actor, $run, $thread, $item);
-            // an epic whose PR werkbuch gave up making ready (A601) is made ready again, the strand does not pause (WEBU-70)
-            if ($outcome === 'ready_epic') {
-                return ReadyEpic::run($actor, $thread);
-            }
-            if ($outcome !== 'recheck') {
-                return $outcome;
-            }
-            $recheck = true;
-        } elseif ($own) {
-            // a commit the PR does not have yet: the webhook of its push should come; the sweep looks when it does not
-            // (A610)
-            $thread->forceFill(['pending_findings' => null, 'pushed_sha' => $unmoved ? $commit : null, 'pushed_at' => $unmoved ? now() : null])->save();
+        $pushed = $commit !== null || (array_key_exists('start_head', $context) && $fresh->head_sha !== $start);
+        $unarrived = $commit !== null && $fresh->pr_number !== null && $fresh->head_sha === $start;
+        $pending = $fresh->pending_causes ?? [];
+        $fresh->forceFill(['pending_causes' => null] + ($pushed ? ['pushed_sha' => $unarrived ? $commit : null, 'pushed_at' => $unarrived ? now() : null] : []))->save();
+
+        // an epic its session set to `review` with no child open gets ready: what came for the epic meanwhile is moot (spec Agenten 8, 6)
+        if ($fresh->per_child && $fresh->ready_requested_at === null && ($ready = ReadyEpic::run($actor, $fresh)) !== 'waiting') {
+            return $ready;
         }
 
-        $outcome = self::coded($actor, $run, $thread, $item, $noCode);
-
-        // CI and review of the head waited for the run (A593): now they count; a head the strand does not know yet
-        // (the push is on its way) waits for its webhook
-        $fresh = $thread->fresh();
-        if ($fresh !== null && $fresh->status === AgentThread::OPEN && $fresh->repository_github_id !== null && $fresh->head_sha !== null
-            && (! $own || $fresh->head_sha !== $start || $recheck)) {
-            HandleCheckResult::run($actor, $fresh->repository_github_id, $fresh->head_sha);
+        // causes that wait at the strand wake it and nothing else counts (spec Agenten 4.2, 7.2): comments handed to the run
+        // that never reached its session (WEBU-95, A808), and what came while it ran; a `pull_request` of a head a push
+        // left behind judged something else and goes (A607), a commit the PR does not have yet is awaited (A610)
+        $missed = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
+        if ($missed->isNotEmpty()) {
+            $pending[] = ['cause' => ['kind' => 'comment', 'comment_ids' => $missed->modelKeys()], 'by' => 'werkbuch', 'context' => ['source' => 'comments',
+                'findings' => __('agents.findings.steered', [], AgentFlow::locale())."\n\n".$missed->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n")]];
+        }
+        $woke = null;
+        foreach ($pending as $entry) {
+            $head = $entry['cause']['head_sha'] ?? null;
+            if ($entry['cause']['kind'] === 'pull_request' && $head !== null && ($pushed || $head !== $fresh->head_sha)) {
+                continue;
+            }
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'] + ['kept' => true], $entry['by']) ?? $woke;
+        }
+        if ($woke !== null) {
+            return 'woke';
         }
 
-        return $outcome;
+        // a strand a person or werkbuch holds stays held: only a person goes on
+        if ($fresh->status !== AgentThread::OPEN) {
+            return 'nothing';
+        }
+        $item = $item->fresh(['state', 'project']) ?? $item;
+        if ($item->assignee_id !== $run->bot_id) {
+            return self::handOver($actor, $run, $item) ? 'handed' : 'taken';
+        }
+
+        self::closing($run, $item, $wrote);
+        $openPr = EndClosedThread::openPr($fresh);
+        $closed = $item->state->category->isClosed();
+        $planning = $fresh->per_child && $fresh->ready_requested_at === null;
+
+        if (self::on($item, AgentStep::Blocked) && (! $planning || self::settled($fresh, $item))) {
+            return self::unblocked($actor, $run, $fresh, $item) ?? 'blocked';
+        }
+        // closed without code: done ends the strand as merged (a child of an epic has the epic go on), canceled as closed (A804)
+        if ($closed && ! $pushed && ! $openPr) {
+            if ($item->state->category === StateCategory::Completed) {
+                CompleteThread::run($actor, $fresh, 'merged');
+
+                return 'done';
+            }
+            EndClosedThread::run($actor, $fresh);
+
+            return 'closed';
+        }
+        // a question answered: the ticket stays as it was
+        if ($run->causes !== [] && collect($run->causes)->every(fn (array $cause) => $cause['kind'] === 'comment') && ! $pushed
+            && ! Event::query()->where('type', EventType::WorkItemStateChanged->value)->where('subject_id', $item->id)->where('meta->run_id', $run->id)->exists()) {
+            return 'answered';
+        }
+        if ($planning && ! $closed) {
+            return self::planning($actor, $run, $fresh, $item, $wrote);
+        }
+        // CI and review judge the PR; a conflict the run did not resolve stays one (the door makes one per head)
+        if (self::on($item, AgentStep::Review) && $openPr && ($pushed || ! $run->wokeBy('pull_request', 'conflict'))) {
+            HandleCheckResult::recheck($actor, $fresh);
+
+            return 'review';
+        }
+        if (! $closed && self::onPurpose($item)) {
+            return 'nothing'; // the agent put it there on purpose (spec Agenten 5.3)
+        }
+
+        // commits without a PR yet: its webhook may come a little later, the sweep says „no PR“ after that (noPr)
+        if ($fresh->repository_github_id !== null && $fresh->pr_number === null && $pushed && ($closed || self::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review))) {
+            if ($closed) {
+                AgentFlow::move($run->bot, $item, AgentStep::Working, true);
+            }
+            $fresh->forceFill(['awaiting_pr_since' => now()])->save();
+
+            return 'awaiting_pr';
+        }
+        // it only forgot to say it is done
+        if (self::on($item, AgentStep::Working, AgentStep::Ready) && $openPr && ! $fresh->pr_draft && $pushed) {
+            AgentFlow::move($run->bot, $item, AgentStep::Review);
+
+            return 'review';
+        }
+
+        return self::unfinished($actor, $fresh, $item, $fresh->repository_github_id !== null && $fresh->pr_number === null && self::on($item, AgentStep::Review) ? 'no_pr' : 'open', $wrote ? null : self::report($run));
     }
 
     /**
-     * The agent could not do what the item asks (`Outcome: blocked`, WEBU-50): a comment of what it needs, the item to
-     * „Pending“ and to the responsible person, no review, no merge. At its own item the strand pauses (`needs_person`);
-     * a child of an epic leaves the strand running, the next child goes on and the epic is not ready while a child waits.
+     * The causes that came while a light run worked (spec Agenten 4.2): kept at the run, or at the strand of the bot a
+     * person opened meanwhile (an assignment); its end wakes with them through the door, each once, whether it succeeded,
+     * failed or was canceled: nothing waits for a run that is gone. Answers whether it woke.
      */
-    private static function blocked(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
+    private static function wakeWaiting(Actor $actor, AgentRun $run, WorkItem $item): bool
     {
-        $text = self::report($run);
-
-        if ($thread->work_item_id === $item->id) {
-            PauseThread::run($actor, $thread, 'needs_person', $text, $run->id);
-
-            return 'blocked';
+        $pending = $run->context['pending_causes'] ?? [];
+        $strand = AgentThread::query()->where('work_item_id', $item->id)->where('bot_id', $run->bot_id)->where('status', AgentThread::OPEN)->whereNotNull('pending_causes')->first();
+        if ($strand !== null) {
+            $pending = [...$pending, ...($strand->pending_causes ?? [])];
+            $strand->forceFill(['pending_causes' => null])->save();
         }
 
-        AgentFlow::comment($run->bot, $item, rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".($text ?? '')), $run->id);
-        AgentFlow::move($run->bot, $item, AgentStep::Blocked);
-        if ($run->bot->owner_id !== null) {
-            AgentFlow::assign($run->bot, $item, $run->bot->owner_id);
+        $woke = false;
+        foreach ($pending as $entry) {
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], $entry['by']) !== null || $woke;
         }
 
-        return self::continueEpic($actor, $thread) ?? 'blocked';
+        return $woke;
     }
 
     /**
-     * A run that should change the code of a PR pushed nothing (A606, A607): no merge on the verdicts of before. Findings
-     * of CI or a review that came meanwhile become a correction (the brake counts); without any the strand pauses, the
-     * item goes to „Korrektur“ and to the responsible person with a comment that nothing changed. The correction after
-     * the guard on a head no review judged is no such case: it answers `recheck`, the head is looked at (A610); so is any
-     * task or correction on a head without a review whose CI is not red (A814).
+     * After the end of a session (spec Agenten 4.2): when it moved its ticket or assigned it, and it had no strand or the
+     * ticket now belongs to another agent, the door looks at the cause `assigned` for the bot it belongs to now. So a
+     * light run takes the ticket it runs at, and an agent hands its ticket on; own changes never wake mid-session.
      */
-    private static function unchanged(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
+    private static function handOver(Actor $actor, AgentRun $run, WorkItem $item): bool
     {
-        return DB::transaction(function () use ($actor, $run, $thread, $item): string {
-            ItemLock::take($item);
-            [, $locked] = AgentFlow::lockStrand($thread);
-            // findings of the head the run started on and left as it was; of another head they judged something else
-            $pending = $locked->pending_findings;
-            $pending = $pending !== null && $pending['head'] === $locked->head_sha ? $pending : null;
-            $locked->forceFill(['pending_findings' => null])->save();
-            if ($locked->status !== AgentThread::OPEN) {
-                return 'nothing';
-            }
+        $bot = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
+        $touched = Event::query()->where('subject_id', $item->id)->where('meta->run_id', $run->id)
+            ->whereIn('type', [EventType::WorkItemStateChanged->value, EventType::WorkItemAssigned->value])->exists();
 
-            if ($pending !== null) {
-                return StartCorrection::run($actor, $locked, $pending['source'], $pending['text']) === null ? 'nothing' : 'correction';
-            }
-
-            // the correction after the guard had nothing to change (the work of the canceled run stood already): its
-            // head was never judged, CI and review look at it now (A610)
-            if (($run->context['source'] ?? null) === 'guard' && $locked->review_sha !== $locked->head_sha) {
-                return 'recheck';
-            }
-
-            // a correction that only set the proof of the item changed nothing to review in the code: the head is judged
-            // again (the review of it no longer counts, so a new one may start)
-            if ($run->type === RunType::Correction && self::setProof($run, $item)) {
-                AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
-                    ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->get()
-                    ->each(fn (AgentRun $review) => $review->forceFill(['context' => [...($review->context ?? []), 'superseded' => true]])->save());
-                $locked->forceFill(['review_sha' => null, 'review_verdict' => null])->save();
-
-                return 'recheck';
-            }
-
-            // an epic whose PR werkbuch gave up making ready: nothing to push, ReadyEpic tries again (WEBU-70)
-            if ($locked->pr_number !== null && AgentFlow::epicPending($locked) && ReadyEpic::done($locked, $item)) {
-                return 'ready_epic';
-            }
-
-            // a head no review judged (a review StartReview would not start again) and whose CI is not red: CI and review
-            // look at it; red CI pauses, StartCorrection makes one correction per head (WEBU-105, A814). Not after a
-            // conflict: StartConflict makes one per head and the PR stays dirty, a recheck would hang in review
-            $link = AgentFlow::linkOf($locked);
-            $reviewed = AgentRun::query()->where('repository_github_id', $locked->repository_github_id)->where('pr_number', $locked->pr_number)
-                ->where('type', RunType::Review->value)->where('head_sha', $locked->head_sha)->whereNot('status', RunStatus::Canceled->value)->get()
-                ->contains(fn (AgentRun $review) => ! ($review->context['superseded'] ?? false));
-            if ($run->type !== RunType::Conflict && ! $reviewed && ($link === null || $link->head_sha !== $locked->head_sha || AgentFlow::ci($link) !== 'failure')) {
-                return 'recheck';
-            }
-
-            PauseThread::run($actor, $locked, 'no_change', self::report($run), $run->id);
-
-            return 'no_change';
-        }, 3);
+        return $touched && $bot !== null && $bot->isBot() && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], [], 'agent') !== null;
     }
 
     /**
-     * The comments handed to a run that the runner never confirmed (A808), as findings; null without any. Findings of CI
-     * or a review that waited at the strand join them when the run pushed nothing (they judged the head it left as it
-     * was, A607); after a push they judged something else and go.
+     * The session ended without it being clear how the ticket goes on (spec Agenten 7.2): once the cause `unfinished`
+     * wakes the agent; when the session it woke ended so too, the strand pauses for a person (`needs_person`: „Pending“,
+     * the responsible person, a comment of what is missing). Also the sweep for a strand whose PR never came.
      */
-    private static function missedComments(AgentRun $run, AgentThread $thread): ?string
+    public static function unfinished(Actor $actor, AgentThread $thread, WorkItem $item, string $reason, ?string $said = null): string
     {
-        $comments = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
-        if ($comments->isEmpty()) {
+        $last = AgentRun::query()->where('thread_id', $thread->id)->whereNotNull('finished_at')->orderByDesc('finished_at')->orderByDesc('id')->first();
+        if ($last?->wokeBy('unfinished')) {
+            PauseThread::run($actor, $thread, 'person', rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id);
+
+            return 'needs_person';
+        }
+
+        return WakeAgent::atStrand($actor, $thread, ['kind' => 'unfinished', 'reason' => $reason]) === null ? 'nothing' : 'unfinished';
+    }
+
+    /**
+     * The ticket waits on `blocked` (spec Agenten 4.1 to 3): a blocker that closed during the session must not be lost.
+     * With none open any more and one closed since the run started, the agent wakes with `unblocked`. Null otherwise.
+     */
+    private static function unblocked(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): ?string
+    {
+        $closed = WorkItem::query()->whereIn('id', fn ($q) => $q->select('blocks.source_id')->from('work_item_relations as blocks')
+            ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
+            ->where('block_types.built_in', 'blocks')->where('blocks.target_id', $item->id))
+            ->where('closed_at', '>=', $run->started_at ?? $run->created_at)->orderBy('id')->get()->map(fn (WorkItem $blocker) => $blocker->key);
+        if ($closed->isEmpty() || AgentFlow::blockers($item) !== []) {
             return null;
         }
 
-        $missed = __('agents.findings.steered', [], AgentFlow::locale())."\n\n"
-            .$comments->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n");
-        $fresh = $thread->fresh();
-        $pending = $fresh?->pending_findings;
-        $pushed = self::commit($run) !== null || $fresh?->head_sha !== ($run->context['start_head'] ?? null);
+        return WakeAgent::atStrand($actor, $thread, ['kind' => 'unblocked', 'keys' => $closed->all()]) === null ? null : 'unblocked';
+    }
 
-        return $pending !== null && ! $pushed && $pending['head'] === $fresh->head_sha ? $missed."\n\n".$pending['text'] : $missed;
+    /**
+     * The final text of the session as a comment of the bot (spec Agenten 7.2): only when the session wrote none at the
+     * ticket and it was asked something or the ticket now waits (`blocked`) or is closed. Answers whether it wrote.
+     */
+    private static function closing(AgentRun $run, WorkItem $item, bool $wrote): bool
+    {
+        $asked = $run->wokeBy('comment');
+        $item = $item->fresh(['state', 'project']) ?? $item;
+        $text = self::report($run) ?? ($asked ? (string) __('agents.comment.no_answer', [], AgentFlow::locale()) : null);
+        if ($wrote || $text === null || ! ($asked || $item->state->category->isClosed() || self::on($item, AgentStep::Blocked))) {
+            return false;
+        }
+        AgentFlow::comment($run->bot, $item, $text, $run->id);
+
+        return true;
+    }
+
+    /** Whether an item stands on the state of one of the steps of its workflow. */
+    private static function on(WorkItem $item, AgentStep ...$steps): bool
+    {
+        $workflow = Workflow::query()->find($item->project->workflow_id);
+
+        return $workflow !== null && in_array($item->state_id, array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps), true);
+    }
+
+    /** Whether the agent put its item on a state other than its steps that it may set (spec Agenten 5.3). */
+    private static function onPurpose(WorkItem $item): bool
+    {
+        $workflow = Workflow::query()->find($item->project->workflow_id);
+
+        return ! self::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review)
+            && in_array($item->state_id, [...($workflow?->agentExtraStates() ?? []), $workflow?->initial_state_id], true);
+    }
+
+    /**
+     * The end of a session at an epic in planning, open (spec Agenten 7.2, 8): on `review` it waits for its last child
+     * (a person moved it there, ReadyEpic went first); `working` ends clearly while `settled`, as does a state the agent
+     * put it on on purpose; else `unfinished` once.
+     */
+    private static function planning(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $epic, bool $wrote): string
+    {
+        if (self::on($epic, AgentStep::Review)) {
+            return 'waiting';
+        }
+        if ((self::on($epic, AgentStep::Working) && self::settled($thread, $epic)) || self::onPurpose($epic)) {
+            return 'planning';
+        }
+
+        return self::unfinished($actor, $thread, $epic, 'epic', $wrote ? null : self::report($run));
+    }
+
+    /**
+     * Whether an epic in planning waits clearly (spec Agenten 7.2): it has open children, and one is with an agent (in
+     * work, in review, queued) or none can begin: every open child is blocked, parked in the backlog, held for a person
+     * or with a person.
+     */
+    private static function settled(AgentThread $thread, WorkItem $epic): bool
+    {
+        $open = ReadyEpic::openChildren($epic);
+        if (! $open->clone()->exists()) {
+            return false;
+        }
+        if (ReadyEpic::atWork($thread)) {
+            return true;
+        }
+
+        return ! $open->whereHas('state', fn ($state) => $state->whereNot('category', StateCategory::Backlog->value))
+            ->where(fn ($whose) => $whose->whereNull('assignee_id')->orWhereIn('assignee_id', User::query()->select('id')->where('type', 'bot')))
+            ->whereNotExists(fn ($held) => $held->selectRaw('1')->from('agent_threads')->whereColumn('agent_threads.work_item_id', 'work_items.id')->where('agent_threads.status', AgentThread::PAUSED))
+            ->get()->contains(fn (WorkItem $child) => AgentFlow::blockers($child) === []);
     }
 
     /**
@@ -389,85 +442,5 @@ final class HandleRunResult
         $commit = $run->result['commit'] ?? null;
 
         return is_string($commit) && $commit !== '' && $commit !== ($run->context['start_head'] ?? null) ? $commit : null;
-    }
-
-    /** Did the run set `resolution_proof` of the item (its token wrote the event while it ran)? */
-    private static function setProof(AgentRun $run, WorkItem $item): bool
-    {
-        return Event::query()->where('type', EventType::WorkItemUpdated->value)->where('actor_id', $run->bot_id)
-            ->where('subject_type', $item->getMorphClass())->where('subject_id', $item->id)
-            ->where('occurred_at', '>=', $run->started_at)->get()
-            ->contains(fn (Event $event) => isset($event->changes['values.resolution_proof']));
-    }
-
-    /**
-     * The item needed no change of the code (`Outcome: no_code`, WEBU-94, A807), its strand has no PR: the answer as a
-     * comment, the strand ends `merged` and the item goes to „Gemergt“, as without a repo; no PR is awaited, no review
-     * runs. A child of an epic on its own branch has the epic go on (CompleteThread). An item a person took meanwhile
-     * keeps its state and its strand (A599).
-     */
-    private static function noCode(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): string
-    {
-        AgentFlow::comment($run->bot, $item, self::report($run) ?? __('agents.comment.done', [], AgentFlow::locale()), $run->id);
-        if (! in_array($item->fresh()?->assignee_id, [$run->bot_id, null], true)) {
-            return 'taken';
-        }
-        CompleteThread::run($actor, $thread, 'merged');
-
-        return 'no_code';
-    }
-
-    private static function coded(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item, bool $noCode = false): string
-    {
-        // the moves only while the item is still with the agent, or nobody's (a person may have taken it meanwhile, A599)
-        $mine = fn (WorkItem $of): bool => in_array($of->fresh()?->assignee_id, [$run->bot_id, null], true);
-
-        if ($thread->repository_github_id === null) {
-            AgentFlow::comment($run->bot, $item, self::report($run) ?? __('agents.comment.done', [], AgentFlow::locale()), $run->id);
-            if ($thread->work_item_id === $item->id) {
-                CompleteThread::run($actor, $thread, 'merged');
-
-                return 'done';
-            }
-            if ($mine($item)) {
-                AgentFlow::move($run->bot, $item, AgentStep::Merged);
-            }
-
-            return self::continueEpic($actor, $thread) ?? 'waiting';
-        }
-
-        if ($thread->work_item_id !== $item->id) {
-            if ($mine($item)) {
-                // a child by rule A that needed no code is done; the others wait for the PR of the epic
-                AgentFlow::move($run->bot, $item, $noCode ? AgentStep::Merged : AgentStep::Review);
-            }
-
-            return self::continueEpic($actor, $thread) ?? 'waiting';
-        }
-
-        $outcome = DB::transaction(function () use ($run, $thread, $item, $mine): string {
-            ItemLock::take($item);
-            [, $locked] = AgentFlow::lockStrand($thread);
-            if ($locked->pr_number !== null) {
-                // an epic with children before it is ready stays where it is: ReadyEpic moves it once it is (WEBU-72)
-                if ($mine($item) && $locked->status === AgentThread::OPEN && ! AgentFlow::epicPending($locked)) {
-                    AgentFlow::move($run->bot, $item, AgentStep::Review);
-                }
-
-                return 'review';
-            }
-
-            $locked->forceFill(['awaiting_pr_since' => now()])->save();
-
-            return 'awaiting_pr';
-        }, 3);
-
-        if ($outcome !== 'review' || ! AgentFlow::epicPending($thread)) {
-            return $outcome;
-        }
-
-        // a run at an epic by rule A while children are open (a conflict, a correction): the next child or ready
-        // (WEBU-72); a correction at an epic whose PR werkbuch could not make ready (A601) makes it ready again
-        return $thread->per_child ? ReadyEpic::run($actor, $thread) : (self::continueEpic($actor, $thread) ?? 'waiting');
     }
 }

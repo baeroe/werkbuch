@@ -59,7 +59,7 @@ async function agentWorld(page: Page, what: string, { beforeAssign }: { beforeAs
       { id: 'd', name: 'Done', icon: 'check', category: 'completed', position: 3 },
     ],
     transitions: [],
-    agent_states: { working: 'b', review: 'c', correction: 'a', merged: 'd' },
+    agent_states: { working: 'b', review: 'c', merged: 'd' },
   });
   expect(workflow.status(), await workflow.text()).toBe(201);
   const workflowId = ((await workflow.json()) as { data: { id: string } }).data.id;
@@ -85,7 +85,7 @@ async function agentWorld(page: Page, what: string, { beforeAssign }: { beforeAs
   return { bot, runner, item, cleanup };
 }
 
-const implement = () => label('settings.runners.run.type.task');
+const implement = () => label('settings.runners.run.type.work');
 
 test('follows a run of an agent at an item with the keyboard: its log live, cancel it, start it again', async ({ page }) => {
   test.setTimeout(240_000);
@@ -139,8 +139,12 @@ test('follows a run of an agent at an item with the keyboard: its log live, canc
     // the runner takes the new run and finishes it
     const second = await runner.claim(item.id);
     await runner.result(second, 'succeeded', 'The banner uses the consent API v2.');
-    await expect(cards.nth(0)).toContainText(label('settings.runners.run.status.succeeded'), LIVE);
-    await expect(cards.nth(0)).toContainText('The banner uses the consent API v2.', LIVE);
+    // its line by id: the ticket stays as it was, so werkbuch wakes the agent once more (`unfinished`, spec Agenten 7.2)
+    // and that run stands on top
+    const finished = page.locator(`#run-${second.id}`);
+    await expect(finished).toContainText(label('settings.runners.run.status.succeeded'), LIVE);
+    await expect(finished).toContainText('The banner uses the consent API v2.', LIVE);
+    await expect(cards.nth(0)).toContainText(label('items.agents.cause.unfinished'), LIVE);
   } finally {
     await cleanup();
   }
@@ -203,21 +207,29 @@ test('gives an item back to its agent with the keyboard after a run failed and a
   test.setTimeout(240_000);
   const { bot, runner, item, cleanup } = await agentWorld(page, 'give back');
   try {
-    // the run fails, a person takes the item: the strand of the agent pauses
+    // the run fails: werkbuch holds the strand for a person and gives the item to the bot's responsible person (Agenten
+    // 7.3) on its queue; only after that a person takes it, else the late hand-over moves the button under the keys
     const run = await runner.claim(item.id);
     await runner.result(run, 'failed');
+    await expect
+      .poll(async () => {
+        const answer = (await (await api(page, 'GET', `/api/v1/work-items/${item.id}?include=agent`)).json()) as { data: { agent: { thread: { pause_reason: string | null } | null } } };
+        return answer.data.agent.thread?.pause_reason ?? null;
+      }, LIVE)
+      .toBe('needs_person');
     const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
     const taken = await api(page, 'PATCH', `/api/v1/work-items/${item.id}`, { assignee_id: me.data.id });
     expect(taken.status(), await taken.text()).toBe(200);
 
     await page.goto(`/items/${item.key}`);
-    const card = page.getByRole('article', { name: label('items.agents.run.label', { run: implement(), bot: bot.name }) });
-    await expect(card).toContainText(label('items.agents.run.not_with_bot', { key: item.key, bot: bot.name }));
-    await tabTo(page, card.getByRole('button', { name: label('items.agents.give_back.button', { bot: bot.name }) }), { max: 80 });
+    // the notice above the runs says it and gives the way back; the line of the run offers "Start again"
+    await expect(page.getByText(label('items.agents.paused.needs_person_title', { bot: bot.name }))).toBeVisible();
+    await tabTo(page, page.getByRole('button', { name: label('items.agents.give_back.button', { bot: bot.name }) }), { max: 80 });
     await page.keyboard.press('Enter');
     await expect(page.getByText(label('items.agents.give_back.done', { key: item.key, bot: bot.name })).first()).toBeVisible();
     // a correction on the strand is queued; its line takes the focus of the button that went
-    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: label('settings.runners.run.type.correction'), bot: bot.name }) });
+    // work too (WEBU-116), the newest line comes first
+    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: implement(), bot: bot.name }) }).first();
     await expect(correction).toBeFocused({ timeout: 30_000 });
   } finally {
     await cleanup();
@@ -232,8 +244,16 @@ test('goes on with the strand of an agent with the keyboard once GitHub is back'
     // the task ran; then GitHub was disconnected (the strand paused) and is connected again with the repo of the project
     // (werkbuch holds the rows, `ResumeThread` asks GitHub nothing)
     const run = await runner.claim(item.id);
+    // without a repo the agent sets Done itself (spec Agenten 7.2): a ticket closed without code ends its strand
+    artisanEval(
+      [
+        `$item = App\\Models\\WorkItem::query()->findOrFail('${item.id}');`,
+        "$item->forceFill(['state_id' => App\\Models\\Workflow::query()->findOrFail($item->project->workflow_id)->agentState(App\\Domain\\Workflow\\AgentStep::Merged)])->save();",
+        "echo 'ok', PHP_EOL;",
+      ].join('\n'),
+    );
     await runner.result(run, 'succeeded', 'Done.');
-    // the flow handles the result on its queue (a task in a project without a repo ends its strand); only then the
+    // the flow handles the result on its queue (the ticket is done: its strand ends); only then the
     // strand is set to what a disconnect leaves, so nothing of the flow writes over it
     await expect
       .poll(async () => {
@@ -264,7 +284,8 @@ test('goes on with the strand of an agent with the keyboard once GitHub is back'
     await page.keyboard.press('Enter');
     await expect(page.getByText(label('items.agents.resume.done', { key: item.key, bot: bot.name })).first()).toBeVisible();
     // a correction in the same strand is queued; its line takes the focus of the button that went
-    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: label('settings.runners.run.type.correction'), bot: bot.name }) });
+    // work too (WEBU-116), the newest line comes first
+    const correction = page.getByRole('article', { name: label('items.agents.run.label', { run: implement(), bot: bot.name }) }).first();
     await expect(correction).toBeFocused({ timeout: 30_000 });
   } finally {
     await cleanup();

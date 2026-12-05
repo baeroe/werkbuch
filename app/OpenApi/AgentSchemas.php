@@ -114,14 +114,15 @@ final class AgentSchemas
      */
     public static function agentConfig(): array
     {
-        return self::object('The configuration as a whole; the first five keys are required. Org admins and the default bot may write; every error comes in one 422.', [
+        return self::object('The configuration as a whole; every error comes in one 422.', [
             'enabled' => ['type' => 'boolean', 'description' => 'Whether the bot works as an agent; on needs an active bot with a responsible person, not the default bot.'],
-            'runner_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'The runner pool: active runners; empty is every runner of the organization.'],
+            'runner_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'The runner pool: active runners; empty: all.'],
             'cli' => ['type' => 'string', 'enum' => AgentCli::VALUES],
             'model' => [...self::models(), 'description' => 'The default model, one of the CLI.'],
             'models' => ['type' => ['object', 'array'], 'maxItems' => 0, 'propertyNames' => ['enum' => RunType::VALUES], 'additionalProperties' => self::models(), 'description' => 'A model per kind of run; a kind left out takes `model`. An empty map may come as `[]`.'],
             'effort' => ['type' => ['string', 'null'], 'enum' => [...AgentCli::Claude->efforts(), null], 'description' => 'Effort of `claude`; `null`: the CLI\'s. Left out it stays.'],
             'efforts' => ['$ref' => '#/components/schemas/Efforts'],
+            'instructions' => ['type' => ['string', 'null'], 'maxLength' => SaveAgentRule::BODY_MAX, 'description' => 'Markdown; empty: none. Left out it stays.'],
             'bot_id' => ['type' => 'string', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'updated_at' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
         ], ['enabled', 'runner_ids', 'cli', 'model', 'models']);
@@ -261,6 +262,9 @@ final class AgentSchemas
             ],
             'AgentRunResource' => [
                 'type' => ['type' => 'string', 'enum' => RunType::VALUES],
+                'causes' => ['type' => 'array', 'description' => 'Why it was woken, in the order they came: `assigned`, `pull_request` (`reason` `ci`, `review`, `conflict` and others, `pr_number`, `head_sha`), `unblocked`, `comment` (`comment_ids`), `epic`, `unfinished`, `retry` (`run_id` of the run started again). Empty for a review.',
+                    'items' => ['type' => 'object', 'required' => ['kind'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AgentRun::CAUSES]], 'additionalProperties' => true]],
+                'light' => ['type' => 'boolean', 'description' => 'Runs without a place to write: its own pot of places on the runner, no setup or stop command, a throwaway checkout, a reading git token.'],
                 'status' => ['type' => 'string', 'enum' => RunStatus::VALUES],
                 'waiting_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentRun::WAITING_REASONS, null], 'description' => '`agent_off`: the agent is switched off; `no_cli`: no runner of the pool has the CLI; `runner_offline`: the runner of its strand is offline (30 minutes, then another takes over); `usage_limit`: the runner it waits for reached its usage limit of the Claude subscription; `retry`: it failed with a transient error and runs again at `retry_at`.'],
                 'retries' => ['type' => 'integer', 'description' => 'How often it went back into the queue after a transient error (rate limit, overload, 5xx, no connection), at most 3.'],
@@ -307,6 +311,7 @@ final class AgentSchemas
                 'models' => ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'A model per kind of run.'],
                 'effort' => ['type' => ['string', 'null'], 'enum' => [...AgentCli::Claude->efforts(), null], 'description' => 'The default effort; `null`: the CLI\'s own.'],
                 'efforts' => ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'enum' => AgentCli::Claude->efforts()], 'description' => 'An effort per kind of run.'],
+                'instructions' => ['type' => ['string', 'null'], 'description' => 'The description of the bot in Markdown; `null`: none.'],
                 'updated_at' => $nullTime,
             ],
         ];

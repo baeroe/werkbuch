@@ -31,7 +31,7 @@ import type { AgentRun, ItemAgentState, User, WorkItem } from '@/types';
 import { Actor, When } from '../activity/EventLine';
 import { RunLog } from './RunLog';
 import { focusNewRun, QUEUED_WATCH_MS, runIds } from './runFocus';
-import { canRetry, effortOrigin, formatDuration, isActive, isBusy, modelOrigin, needsGiveBack, runDuration, RunStatusBadge, waitingText } from './runParts';
+import { canRetry, causesText, effortOrigin, formatDuration, isActive, isBusy, modelOrigin, needsGiveBack, runDuration, RunStatusBadge, waitingText } from './runParts';
 
 type Thread = ItemAgentState['thread'] | undefined;
 
@@ -102,15 +102,18 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
   const active = isActive(run);
   const at = useNow(isBusy(run));
   const duration = runDuration(run, at);
-  const retryable = canRetry(run, runs, item, thread);
+  // the responsible person of the bot of the strand: a failure gave it the item (Agenten 7.3)
+  const owner = users.get(thread?.bot_id ?? run.bot_id)?.owner_id;
+  const retryable = canRetry(run, runs, item, thread, owner);
   // the way back is a new assignment; a strand paused with the item still at the bot says its own way (AgentNotice)
-  const backWay = needsGiveBack(run, runs, item, thread) && item.assignee_id !== run.bot_id;
+  const backWay = needsGiveBack(run, runs, item, thread, owner) && item.assignee_id !== run.bot_id;
   const numbers = new Intl.NumberFormat(intlLocale());
   const percent = new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 1 });
   // the share of the input from and into the prompt cache; runs of older runners have neither (WEBU-107)
   const cached = run.usage && (typeof run.usage.cache_read === 'number' || typeof run.usage.cache_write === 'number');
   const share = (part: number | undefined) => percent.format(run.usage?.input ? (part ?? 0) / run.usage.input : 0);
   const name = runName(run.type);
+  const causes = causesText(run);
   // the item or its project was deleted: the log would answer 404
   const gone = useLiveGone(item.id, item.project_id);
 
@@ -170,6 +173,7 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
           </span>
           <span className="text-muted">{t('items.agents.run.word')}</span>
           <span className="font-semibold text-ink">{name}</span>
+          {causes && <span className="text-muted" data-run-causes="">· {causes}</span>}
           <RunStatusBadge status={run.status} />
           {run.created_at && (
             <span className="ml-auto">

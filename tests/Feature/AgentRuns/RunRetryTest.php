@@ -55,7 +55,7 @@ it('puts a run with a transient error back into the queue after its backoff and 
     $this->travel(61)->seconds();
     $again = $claim();
     expect([$again['id'], $again['attempt'], $again['thread']['session_id']])->toBe([$run->id, 1, 'sess-7'])
-        ->and($again['deadline_at'])->toBe(now()->addMinutes(RunType::Task->timeoutMinutes())->toJSON());
+        ->and($again['deadline_at'])->toBe(now()->addMinutes(RunType::Work->timeoutMinutes(false))->toJSON());
 
     // the second wait is longer, the third longer still
     $finish($run, [...$transient, 'error' => 'claude: API Error: Request rejected (429).'])->assertOk();

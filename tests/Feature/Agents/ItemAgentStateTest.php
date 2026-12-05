@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Models\WorkItemRelation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AgentWorld;
@@ -43,6 +44,7 @@ it('says nothing of agents at an item of a person', function () use ($agent) {
         'refusal' => null,
         'ready_state' => null,
         'blocked_by' => [],
+        'waits_for' => null,
         'brakes' => ['max_corrections' => 3, 'max_conflicts' => 2],
         'repository' => false,
         'guard' => null,
@@ -61,7 +63,7 @@ it('says why the bot of the item is no agent here, never more', function () use 
     $workflow = Workflow::default();
     $states = $workflow->states->pluck('id', 'name');
     $workflow->forceFill(['agent_states' => [
-        'working' => $states['In Progress'], 'review' => $states['Pending'], 'correction' => $states['Todo'], 'merged' => $states['Done'],
+        'working' => $states['In Progress'], 'review' => $states['Pending'], 'merged' => $states['Done'],
     ]])->save();
 
     expect($agent(WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]))['refusal'])->toBeNull()
@@ -76,14 +78,35 @@ it('names the open or paused strand of the item with its counters', function () 
 
     [$runner] = AgentWorld::runner();
     $thread = AgentThread::factory()->create([
-        'bot_id' => $this->kira->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'brake',
+        'bot_id' => $this->kira->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person',
         'corrections' => 3, 'conflicts' => 1, 'pr_number' => 24, 'branch' => 'agent/WEB-1-form', 'runner_id' => $runner->id,
     ]);
 
     expect($agent($item)['thread'])->toBe([
-        'id' => $thread->id, 'bot_id' => $this->kira->id, 'status' => 'paused', 'pause_reason' => 'brake',
+        'id' => $thread->id, 'bot_id' => $this->kira->id, 'status' => 'paused', 'pause_reason' => 'needs_person',
         'corrections' => 3, 'conflicts' => 1, 'pr_number' => 24, 'branch' => 'agent/WEB-1-form', 'runner_id' => $runner->id, 'child' => null,
     ]);
+});
+
+it('says what the agent waits for when it put its item on blocked: its blockers, else an answer', function () use ($agent) {
+    $states = Workflow::default()->states->pluck('id', 'name');
+    Workflow::default()->forceFill(['agent_states' => [...Workflow::default()->agentStates(), 'blocked' => $states['Pending']]])->save();
+    $item = WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id, 'state_id' => $states['Pending']]);
+    $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'work_item_id' => $item->id]);
+    expect($agent($item)['waits_for'])->toBe([]);
+
+    $blocker = WorkItem::factory()->for($this->project)->create();
+    WorkItemRelation::factory()->blocks()->create(['source_id' => $blocker->id, 'target_id' => $item->id]);
+    expect($agent($item)['waits_for'])->toBe([$blocker->key]);
+
+    // at work, with somebody else, or held for a person it does not wait so
+    $item->forceFill(['state_id' => $states['In Progress']])->save();
+    expect($agent($item)['waits_for'])->toBeNull();
+    $item->forceFill(['state_id' => $states['Pending'], 'assignee_id' => $this->mara->id])->save();
+    expect($agent($item)['waits_for'])->toBeNull();
+    $item->forceFill(['assignee_id' => $this->kira->id])->save();
+    $thread->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person'])->save();
+    expect($agent($item)['waits_for'])->toBeNull();
 });
 
 it('names the brakes, the repo and the guard of the project', function () use ($agent) {

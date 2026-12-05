@@ -11,12 +11,14 @@ import { projectPath } from './projects';
 
 /**
  * A workflow as a client sends it: new workflows and new states come without an id. Without `agent_states` the server
- * keeps the stored steps of the agents, a removed status passing its step on along `state_mapping`.
+ * keeps the stored steps of the agents, a removed status passing its step on along `state_mapping`; without
+ * `agent_extra_states` the ticked statuses stay while their status stays.
  */
-export type WorkflowInput = Omit<Workflow, 'id' | 'states' | 'agent_states'> & {
+export type WorkflowInput = Omit<Workflow, 'id' | 'states' | 'agent_states' | 'agent_extra_states'> & {
   id?: string;
   states: (Omit<State, 'id'> & { id?: string })[];
   agent_states?: Workflow['agent_states'];
+  agent_extra_states?: string[];
 };
 
 export function listWorkflows(args: PageArgs = {}): Promise<Page<Workflow>> {

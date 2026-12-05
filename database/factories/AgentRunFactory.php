@@ -27,7 +27,10 @@ class AgentRunFactory extends Factory
     {
         return [
             'bot_id' => fn () => AgentConfig::factory()->create()->bot_id,
-            'type' => RunType::Task,
+            'type' => RunType::Work,
+            'causes' => [['kind' => 'assigned']],
+            // reviews run light, as StartReview queues them
+            'light' => fn (array $attributes) => in_array($attributes['type'], [RunType::Review, 'review'], true),
             'status' => RunStatus::Queued,
             'cli' => AgentCli::Claude,
             'model' => 'sonnet',
@@ -39,9 +42,21 @@ class AgentRunFactory extends Factory
         ];
     }
 
-    public function type(RunType $type): static
+    /**
+     * A run woken for what the tests call a step (`Tests\Support\AgentWorld::step()`: `task`, `correction`, `conflict`,
+     * `comment`, `review`): its kind, causes and whether it runs light.
+     */
+    public function step(string $step): static
     {
-        return $this->state(['type' => $type]);
+        $pr = fn (string $reason) => [['kind' => 'pull_request', 'reason' => $reason, 'pr_number' => null, 'head_sha' => null]];
+
+        return $this->state(match ($step) {
+            'review' => ['type' => RunType::Review, 'causes' => [], 'light' => true],
+            'comment' => ['type' => RunType::Work, 'causes' => [['kind' => 'comment', 'comment_ids' => []]], 'light' => true],
+            'conflict' => ['type' => RunType::Work, 'causes' => $pr('conflict'), 'light' => false],
+            'correction' => ['type' => RunType::Work, 'causes' => $pr('ci'), 'light' => false],
+            default => ['type' => RunType::Work, 'causes' => [['kind' => 'assigned']], 'light' => false],
+        });
     }
 
     /** Running on the runner since the moment given (now without one), its lease a minute from then. */

@@ -215,8 +215,8 @@ describe('BotAgent', () => {
     expect(await screen.findByRole('switch', { name: 'Als Agent arbeiten' })).toBeTruthy();
     const studioBox = await screen.findByRole('checkbox', { name: 'mac-studio' });
     expect(studioBox.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('Online, 2 Plätze, 2 für Reviews und Antworten')).toBeTruthy();
-    expect(screen.getByText('Offline seit 29.10.2026, 19:00, 1 Platz, 1 für Reviews und Antworten')).toBeTruthy();
+    expect(screen.getByText('Online, 2 Plätze, 2 für Reviews und leichte Arbeit')).toBeTruthy();
+    expect(screen.getByText('Offline seit 29.10.2026, 19:00, 1 Platz, 1 für Reviews und leichte Arbeit')).toBeTruthy();
     expect(screen.getByText(/Keiner gewählt: Der Agent arbeitet auf allen Runnern/)).toBeTruthy();
 
     // the CLI per runner of the pool, which is every runner
@@ -239,7 +239,7 @@ describe('BotAgent', () => {
     await user.click(save());
 
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toEqual({ enabled: true, runner_ids: ['r_box', 'r_studio'], cli: 'claude', model: 'sonnet', models: { review: 'haiku' }, effort: null, efforts: {} });
+    expect(puts()[0]!.body).toEqual({ enabled: true, runner_ids: ['r_box', 'r_studio'], cli: 'claude', model: 'sonnet', models: { review: 'haiku' }, effort: null, efforts: {}, instructions: null });
     await waitFor(() => expect(toastNamed('Kira: Agent gespeichert')).toBeTruthy());
     expect(toastNamed('Kira: Agent gespeichert')!.description).toBeUndefined();
   });
@@ -264,7 +264,7 @@ describe('BotAgent', () => {
 
   it('marks a CLI no runner of the pool has, and keeps the models of the new CLI with a note on what went', async () => {
     const user = userEvent.setup();
-    renderAgent({ configs: { u_kira: config('u_kira', { runner_ids: ['r_studio'], model: 'opus', models: { review: 'haiku', task: 'opus' } }) } });
+    renderAgent({ configs: { u_kira: config('u_kira', { runner_ids: ['r_studio'], model: 'opus', models: { review: 'haiku', work: 'opus' } }) } });
 
     const codex = await screen.findByRole('button', { name: 'Codex' });
     await user.click(codex);
@@ -283,7 +283,7 @@ describe('BotAgent', () => {
     await user.click(screen.getByRole('button', { name: 'Codex' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toEqual({ enabled: false, runner_ids: ['r_studio'], cli: 'codex', model: 'gpt-5-codex', models: {}, effort: null, efforts: {} });
+    expect(puts()[0]!.body).toEqual({ enabled: false, runner_ids: ['r_studio'], cli: 'codex', model: 'gpt-5-codex', models: {}, effort: null, efforts: {}, instructions: null });
     await waitFor(() => expect(screen.queryByText('Modelle angepasst')).toBeNull());
   });
 
@@ -329,7 +329,7 @@ describe('BotAgent', () => {
     renderAgent({ runners: [box, fresh] });
 
     expect(await screen.findByText('Claude Code: auf keinem Runner verfügbar (installiert und angemeldet). Speichern geht; Aufträge warten, bis ein Runner es meldet.')).toBeTruthy();
-    expect(screen.getByText('Offline, 2 Plätze, 2 für Reviews und Antworten')).toBeTruthy();
+    expect(screen.getByText('Offline, 2 Plätze, 2 für Reviews und leichte Arbeit')).toBeTruthy();
 
     await user.click(screen.getByRole('combobox', { name: /Standard-Modell/ }));
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['haiku', 'sonnet', 'opus', 'fable']);
@@ -411,17 +411,17 @@ describe('BotAgent', () => {
 
     const review = await screen.findByRole('combobox', { name: /^Review/ });
     expect(review.textContent).toContain('haiku');
-    expect(screen.getByRole('combobox', { name: /^Umsetzen/ }).textContent).toContain('Wie Standard (sonnet)');
+    expect(screen.getByRole('combobox', { name: /^Arbeit/ }).textContent).toContain('Wie Standard (sonnet)');
     expect(screen.getByText('„Wie Standard“ nimmt das Standard-Modell.')).toBeTruthy();
 
-    await user.click(screen.getByRole('combobox', { name: /^Umsetzen/ }));
+    await user.click(screen.getByRole('combobox', { name: /^Arbeit/ }));
     await user.click(await screen.findByRole('option', { name: 'opus' }));
     await user.click(review);
     await user.click(await screen.findByRole('option', { name: 'Wie Standard (sonnet)' }));
     await user.click(save());
 
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toMatchObject({ models: { task: 'opus' } });
+    expect(puts()[0]!.body).toMatchObject({ models: { work: 'opus' } });
   });
 
   it('chooses the effort of Claude Code, the default and per kind, and leaves none for Codex (WEBU-66)', async () => {
@@ -431,15 +431,15 @@ describe('BotAgent', () => {
     const effort = await screen.findByRole('combobox', { name: /^Standard-Effort/ });
     expect(effort.textContent).toContain('high');
     expect(screen.getByRole('combobox', { name: /^Effort für Review/ }).textContent).toContain('low');
-    expect(screen.getByRole('combobox', { name: /^Effort für Umsetzen/ }).textContent).toContain('Wie Standard (high)');
+    expect(screen.getByRole('combobox', { name: /^Effort für Arbeit/ }).textContent).toContain('Wie Standard (high)');
 
-    await user.click(screen.getByRole('combobox', { name: /^Effort für Umsetzen/ }));
+    await user.click(screen.getByRole('combobox', { name: /^Effort für Arbeit/ }));
     await user.click(await screen.findByRole('option', { name: 'max' }));
     await user.click(effort);
     await user.click(await screen.findByRole('option', { name: 'Standard der CLI' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toMatchObject({ effort: null, efforts: { review: 'low', task: 'max' } });
+    expect(puts()[0]!.body).toMatchObject({ effort: null, efforts: { review: 'low', work: 'max' } });
 
     // Codex takes no effort: the fields go and none is sent
     await user.click(screen.getByRole('button', { name: 'Codex' }));
@@ -449,12 +449,38 @@ describe('BotAgent', () => {
     expect(puts()[1]!.body).toMatchObject({ cli: 'codex', effort: null, efforts: {} });
   });
 
+  it('saves the description of the bot, empty as none, and shows a refusal at it (WEBU-114)', async () => {
+    const user = userEvent.setup();
+    renderAgent({ configs: { u_kira: config('u_kira', { instructions: 'Du bist Kira.' }) } });
+
+    const field = await screen.findByRole('textbox', { name: /^Beschreibung/ });
+    expect((field as HTMLTextAreaElement).value).toBe('Du bist Kira.');
+    expect(field.getAttribute('placeholder')).toContain('Du bist …, Mitarbeiter im Team.');
+    await user.type(field, ' Skills: pest.');
+    await user.click(save());
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body).toMatchObject({ instructions: 'Du bist Kira. Skills: pest.' });
+
+    await user.clear(field);
+    await user.type(field, '   ');
+    await user.click(save());
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]!.body).toMatchObject({ instructions: null });
+
+    api!.restore();
+    api = mockApi({ 'PUT /api/v1/bots/u_kira/agent': () => problem(422, 'validation_failed', { errors: { instructions: ['Der Text hat höchstens 20000 Zeichen.'] } }) });
+    await user.type(field, 'x');
+    await user.click(save());
+    expect(await screen.findByText('Der Text hat höchstens 20000 Zeichen.')).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('keeps the models per kind in their order, so a model chosen and chosen back is no change', async () => {
     const user = userEvent.setup();
     // the server answers them sorted by name
-    renderAgent({ configs: { u_kira: config('u_kira', { models: { review: 'haiku', task: 'opus' } }) } });
+    renderAgent({ configs: { u_kira: config('u_kira', { models: { review: 'haiku', work: 'opus' } }) } });
 
-    const task = await screen.findByRole('combobox', { name: /^Umsetzen/ });
+    const task = await screen.findByRole('combobox', { name: /^Arbeit/ });
     await user.click(task);
     await user.click(await screen.findByRole('option', { name: 'sonnet' }));
     expect(screen.getByText('Nicht gespeicherte Änderungen')).toBeTruthy();
@@ -462,15 +488,15 @@ describe('BotAgent', () => {
     await user.click(await screen.findByRole('option', { name: 'opus' }));
     expect(screen.queryByText('Nicht gespeicherte Änderungen')).toBeNull();
 
-    await user.click(screen.getByRole('combobox', { name: /^Antwort/ }));
-    await user.click(await screen.findByRole('option', { name: 'haiku' }));
+    await user.click(screen.getByRole('combobox', { name: /^Review/ }));
+    await user.click(await screen.findByRole('option', { name: 'sonnet' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(Object.keys((puts()[0]!.body as AgentConfig).models)).toEqual(['task', 'review', 'comment']);
+    expect(Object.keys((puts()[0]!.body as AgentConfig).models)).toEqual(['work', 'review']);
   });
 
   it('says that an org admin bot reviews in every project, and its role as a member does not hold it back', async () => {
-    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done' } };
+    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', merged: 'app_done' } };
     const boss = bot('u_kira', 'Kira', { org_role: 'admin' });
     renderAgent({
       bots: [boss, otto, automation, orphan],
@@ -491,7 +517,7 @@ describe('BotAgent', () => {
   });
 
   it('lists the projects of the agent with whether it works there and why not', async () => {
-    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', correction: 'app_todo', merged: 'app_done' } };
+    const complete = { ...agency, agent_states: { working: 'app_progress', review: 'app_review', merged: 'app_done' } };
     const member = (role: 'member' | 'viewer') => [{ project_id: 'x', user_id: 'u_kira', role }];
     const projects = [
       project('WEB', 'admin', { id: 'p_web', name: 'Website', workflow_id: standard.id, members: member('member') }),
