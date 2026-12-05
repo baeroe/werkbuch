@@ -10,6 +10,7 @@ use App\Actions\Agents\GetProjectAgents;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\GitHub\GetGitHub;
 use App\Actions\GitHub\GetProjectRepository;
+use App\Actions\McpServers\ListMcpServers;
 use App\Actions\Runners\GetRunner;
 use App\Actions\Runners\ListRunners;
 use App\Http\Resources\AgentConfigResource;
@@ -18,6 +19,7 @@ use App\Http\Resources\AgentRuleResource;
 use App\Http\Resources\AgentRunEventResource;
 use App\Http\Resources\AgentRunResource;
 use App\Http\Resources\GitHubResource;
+use App\Http\Resources\McpServerResource;
 use App\Http\Resources\ProjectRepositoryResource;
 use App\Http\Resources\RunnerResource;
 use App\Mcp\Support\McpAction;
@@ -54,6 +56,7 @@ final class AgentsTool extends ReadTool
         $runners = ToolSchema::list(ListRunners::spec());
         $runs = ToolSchema::list(ListRuns::spec());
         $events = ToolSchema::list(ListRunEvents::spec());
+        $mcp = ToolSchema::list(ListMcpServers::spec());
         $runner = ['runner' => ToolSchema::reference('runner')];
         $run = ['run' => ToolSchema::reference('run')];
 
@@ -104,6 +107,13 @@ final class AgentsTool extends ReadTool
                 required: ['bot'],
                 twin: 'GET bots/{user}/agent',
                 path: ['user' => 'bot'],
+            ),
+            new McpAction(
+                name: 'list-mcp-servers',
+                summary: 'A page of the MCP servers, without address, arguments or values.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::list(ListMcpServers::run($actor, $args->query(array_keys($mcp))), McpServerResource::class),
+                parameters: $mcp,
+                twin: 'GET mcp-servers',
             ),
             new McpAction(
                 name: 'get-github',

@@ -137,6 +137,7 @@ Without `sort`, every list keeps its own order (the default in the table). Fixed
 | `GET /pages/{page}/versions` | – | – | newest first | – |
 | `GET /templates/{template}/runs` | – | – | newest first | – |
 | `GET /runners` | – | `name`, `created_at` | `name` | – |
+| `GET /mcp-servers` | – | `name`, `created_at` | `name` | – |
 | `GET /runs` | `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status` (`queued`, `waiting`, `running`, `canceling`, `succeeded`, `failed`, `canceled`, `timed_out`, `lost`), `type` (`work`, `review`) | `created_at` | `-created_at` (newest first) | – |
 | `GET /runs/{run}/events` | `after` (the ULID of a line: only the lines after it) | – | the order they came | – |
 <!-- lists:end -->

@@ -24,7 +24,7 @@ final class ListMcpServers
     /** The rules of the list (A386). */
     public static function spec(): ListSpec
     {
-        return new ListSpec(sorts: ['name' => 'mcp_servers.name', 'slug' => 'mcp_servers.slug', 'created_at' => 'mcp_servers.id'], default: ['name']);
+        return new ListSpec(sorts: ['name' => 'mcp_servers.name', 'created_at' => 'mcp_servers.id'], default: ['name']);
     }
 
     /**

@@ -5,6 +5,7 @@ use App\Models\AgentRunEvent;
 use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\Label;
+use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\Page;
 use App\Models\PageVersion;
@@ -269,6 +270,11 @@ return [
     }],
     'agents:list-runners' => ['arguments' => function (MatrixWorld $w) {
         $w->runner();
+
+        return ['sort' => 'name', 'per_page' => 5];
+    }],
+    'agents:list-mcp-servers' => ['arguments' => function (MatrixWorld $w) {
+        McpServer::factory()->create();
 
         return ['sort' => 'name', 'per_page' => 5];
     }],

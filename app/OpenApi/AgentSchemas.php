@@ -13,7 +13,10 @@ use App\Domain\Agents\RunType;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentRunEvent;
+use App\Models\McpServer;
 use App\Models\Runner;
+use App\Support\CatalogInput;
+use App\Support\McpServerInput;
 
 /**
  * The hand-written bodies and answers of runners, the agent configuration of bots and the runs of agents (WEBU-20), and
@@ -72,6 +75,29 @@ final class AgentSchemas
             ], ['total', 'per_repo', 'light'], false),
             'usage_limit' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 100, 'description' => 'From this percent of the Claude subscription (session or week) no new `claude` runs; `null` none.'],
         ]);
+    }
+
+    /**
+     * `POST /mcp-servers`, `PUT /mcp-servers/{mcpServer}` (WEBU-129, spec MCP-Server 4).
+     *
+     * @return array<string, mixed>
+     */
+    public static function mcpServer(): array
+    {
+        $values = fn (string $what) => ['type' => 'array', 'maxItems' => McpServerInput::MAX_VALUES, 'description' => "The {$what}, names unique. A value left empty (`null`, `''`) keeps the stored one of that name while the target stays; a changed target asks for every value anew (422).",
+            'items' => self::object('', ['name' => ['type' => 'string', 'maxLength' => 100], 'value' => ['type' => ['string', 'null'], 'maxLength' => McpServerInput::VALUE_MAX]], ['name'], false)];
+
+        return self::object('The server as a whole: `name`, `slug`, `kind`, `active` and the keys of its kind (`http`: `url`, `headers`; `local`: `command`, `args`, `env`); a key of the other kind is refused. Every error in one 422.', [
+            'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => CatalogInput::NAME_MAX],
+            'slug' => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,'.McpServerInput::SLUG_MAX.'}$', 'description' => 'Unique; the name of the server for the agent. Not `werkbuch` or `werkbuch-…`.'],
+            'kind' => ['type' => 'string', 'enum' => [McpServer::HTTP, McpServer::LOCAL], 'description' => 'Fixed once created.'],
+            'active' => ['type' => 'boolean'],
+            'url' => ['type' => ['string', 'null'], 'maxLength' => McpServerInput::URL_MAX, 'description' => 'An `http` or `https` address without user or password, not this instance.'],
+            'headers' => [...$values('headers (RFC 9110 names, in any case)'), 'type' => ['array', 'null']],
+            'command' => ['type' => ['string', 'null'], 'maxLength' => McpServerInput::COMMAND_MAX, 'description' => 'A program in the PATH of the runner or a path, no blanks.'],
+            'args' => ['type' => ['array', 'null'], 'maxItems' => McpServerInput::MAX_ARGS, 'items' => ['type' => 'string', 'maxLength' => McpServerInput::ARG_MAX], 'description' => 'Each passed as it is, no shell.'],
+            'env' => [...$values('environment variables (POSIX names)'), 'type' => ['array', 'null']],
+        ], ['name', 'slug', 'kind', 'active']);
     }
 
     /**
@@ -252,6 +278,15 @@ final class AgentSchemas
                 ], ['session', 'week'], false), ['type' => 'null']], 'description' => '`null` before a runner that reads it reported.'],
                 'usage_limit' => ['type' => ['integer', 'null'], 'description' => 'The percent from which it takes no new runs of `claude`; `null` for none.'],
                 'over_usage_limit' => ['type' => 'boolean', 'description' => 'The limit holds back new runs of `claude` now.'],
+                'created_at' => $nullTime, 'updated_at' => $nullTime,
+            ],
+            'McpServerResource' => [
+                'kind' => ['type' => 'string', 'enum' => [McpServer::HTTP, McpServer::LOCAL]],
+                'host' => ['type' => ['string', 'null'], 'description' => 'The host of the address (`http`).'],
+                'url' => ['type' => ['string', 'null'], 'description' => 'The whole address (`http`), only in the session of the interface; `null` for every token.'],
+                'command' => ['type' => ['string', 'null'], 'description' => 'The command (`local`).'],
+                'args' => ['type' => ['array', 'null'], 'items' => ['type' => 'string'], 'description' => 'The arguments (`local`), only in the session of the interface; `null` for every token.'],
+                'value_names' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The names of the headers or variables; their values never leave werkbuch but with a run.'],
                 'created_at' => $nullTime, 'updated_at' => $nullTime,
             ],
             'RunnerPairingResource' => [

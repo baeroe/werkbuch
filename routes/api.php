@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\GitHubController;
 use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\InvitationsController;
 use App\Http\Controllers\Api\LabelsController;
+use App\Http\Controllers\Api\McpServersController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MembersController;
 use App\Http\Controllers\Api\NotificationPreferencesController;
@@ -260,6 +261,10 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::put('agent-rules/{kind}', [AgentRulesController::class, 'update']);
     Route::get('projects/{project}/agents', [ProjectAgentsController::class, 'show']);
     Route::put('projects/{project}/agents', [ProjectAgentsController::class, 'update']);
+    // the MCP servers of the organization (WEBU-129, spec MCP-Server 7, org admins): reading also with a token, without
+    // address and arguments; writing only from the session (below)
+    Route::get('mcp-servers', [McpServersController::class, 'index']);
+    Route::get('mcp-servers/{mcpServer}', [McpServersController::class, 'show']);
     Route::get('runs', [RunsController::class, 'index']);
     Route::get('runs/{run}', [RunsController::class, 'show']);
     Route::get('runs/{run}/events', [RunsController::class, 'events']);
@@ -285,6 +290,10 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
         // an app holds the key to every repo it is installed on (A397)
         Route::post('github/manifest', [GitHubController::class, 'manifest']);
         Route::delete('github/apps/{githubApp}', [GitHubController::class, 'destroy']);
+        // an MCP server holds the keys an agent gets (spec MCP-Server 7)
+        Route::post('mcp-servers', [McpServersController::class, 'store']);
+        Route::put('mcp-servers/{mcpServer}', [McpServersController::class, 'update']);
+        Route::delete('mcp-servers/{mcpServer}', [McpServersController::class, 'destroy']);
     });
     Route::middleware(EnsureSession::class)->prefix('me')->group(function () {
         Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:password-change');
