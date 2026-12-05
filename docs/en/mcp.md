@@ -433,6 +433,7 @@ Reads runners and the agent configuration of bots (org admins), the runs of agen
 | `get-run` | One run. | `run` | `GET /runs/{run}` |
 | `run-events` | The log of a run in the order it came. | `run` | `GET /runs/{run}/events` |
 | `get-config` | The agent configuration of a bot. | `bot` | `GET /bots/{user}/agent` |
+| `list-mcp-servers` | A page of the MCP servers, without address, arguments or values. | – | `GET /mcp-servers` |
 | `get-github` | The GitHub apps (one per account), installations and repos with their project; never a key. | – | `GET /github` |
 | `get-repository` | The repo of a project with base branch, ruleset hint and merge guard; `data` null without one. | `project` | `GET /projects/{project}/repository` |
 | `list-rules` | The working rules of the organization per kind of run, each with the contract of the kind. | – | `GET /agent-rules` |

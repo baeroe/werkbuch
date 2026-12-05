@@ -433,6 +433,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `get-run` | Ein Auftrag. | `run` | `GET /runs/{run}` |
 | `run-events` | Das Protokoll eines Auftrags in seiner Reihenfolge. | `run` | `GET /runs/{run}/events` |
 | `get-config` | Die Agenten-Konfiguration eines Bots. | `bot` | `GET /bots/{user}/agent` |
+| `list-mcp-servers` | Eine Seite der MCP-Server, ohne Adresse, Argumente oder Werte. | – | `GET /mcp-servers` |
 | `get-github` | Die GitHub-Apps (eine je Konto), ihre Installationen und Repos mit ihrem Projekt; nie ein Schlüssel. | – | `GET /github` |
 | `get-repository` | Das Repo eines Projekts mit Basis-Branch, Ruleset-Hinweis und dem Wächter gegen einen eigenmächtigen Merge; `data` null ohne Repo. | `project` | `GET /projects/{project}/repository` |
 | `list-rules` | Die Arbeitsregeln der Organisation je Auftragstyp, jeweils mit dem Vertrag des Typs. | – | `GET /agent-rules` |
