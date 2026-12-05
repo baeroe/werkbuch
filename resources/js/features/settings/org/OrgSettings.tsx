@@ -27,6 +27,7 @@ import Resolutions from './catalogs/Resolutions';
 import Runners from './runners/Runners';
 import GitHub from './github/GitHub';
 import General from './General';
+import McpServers from './mcp-servers/McpServers';
 import People from './People';
 import Properties from './properties/Properties';
 import { findSection, GROUP_NAMES, SECTIONS, sectionLabel, type SectionDef, type SectionProps, type SectionSlug } from './sections';
@@ -50,6 +51,7 @@ const COMPONENTS: Record<SectionSlug, ComponentType<SectionProps>> = {
   runners: Runners,
   github: GitHub,
   agents: AgentRules,
+  'mcp-servers': McpServers,
   system: System,
 };
 
