@@ -139,6 +139,10 @@ func (x *Executor) Run(ctx context.Context, e *Execution) string {
 		redact.Hold(run.Git.Token)
 		defer redact.Release(run.Git.Token)
 	}
+	for _, secret := range run.Secrets() {
+		redact.Hold(secret)
+		defer redact.Release(secret)
+	}
 
 	tok := &gitToken{}
 	defer tok.release()
@@ -409,9 +413,18 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		return failed("mcp config: " + err.Error()), ""
 	}
 	defer private.Remove()
-	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path}
+	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path, MCPServers: private.Servers}
+	// a light run may read its private folder (`--add-dir`): the MCP config with the keys stays in one of its own, the
+	// system prompt and the prepared context go to another (spec MCP-Server 6)
+	files := private
+	if run.Light {
+		if files, err = mcpconfig.Folder(); err != nil {
+			return failed("private folder: " + err.Error()), ""
+		}
+		defer files.Remove()
+	}
 	if run.SystemPrompt != "" {
-		if job.SystemPromptFile, err = private.Put("system-prompt.md", run.SystemPrompt); err != nil {
+		if job.SystemPromptFile, err = files.Put("system-prompt.md", run.SystemPrompt); err != nil {
 			return failed("system prompt: " + err.Error()), ""
 		}
 	}
@@ -419,8 +432,8 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		job.TokenEnv = RunTokenEnv
 	}
 	if run.Light {
-		job.Private = private.Dir
-		if head, err := x.prepareContext(ctx, private, ws, run.Type, spec.Base); err != nil {
+		job.Private = files.Dir
+		if head, err := x.prepareContext(ctx, files, ws, run.Type, spec.Base); err != nil {
 			return failed("context: " + err.Error()), ""
 		} else if head != "" {
 			job.Run.Prompt = head + job.Run.Prompt
@@ -436,6 +449,9 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		cmd = steerer.SteerCommand(job)
 		counted = steerer.SteerStream()
 		stream = counted
+	}
+	if expecting, ok := stream.(adapters.Expecting); ok {
+		expecting.Expect(job.MCPServers)
 	}
 	// a light run pushes nothing: the token is the runner's for clone and fetch; its CLI gets neither file nor gh of the
 	// run, and git and gh fail closed instead of using the logins of the machine (A531)

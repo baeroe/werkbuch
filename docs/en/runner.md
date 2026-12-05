@@ -179,6 +179,8 @@ MCP servers, skills, plugins and hooks of the CLI are equipment of the machine, 
 
 If the machine has another way into werkbuch, for example an MCP server with a personal token, an agent could act past its run token. Doctor warns about it (**werkbuch access**) and names the server; switch it off for the runner's user.
 
+MCP servers of the organization that are switched on in the project come with the run (for now HTTP servers with Claude Code). The runner writes them next to `werkbuch-run` into the private configuration of the run (readable only by the runner's user, removed at the end, also after a cancel), never onto the command line, and blanks their header values and an address with a query in every log. A review or light work may call all their tools but never reads the configuration. A server that does not connect is a line in the log of the run, the run goes on. A server of the machine with the same name stays behind the one from werkbuch; should the CLI ever take the machine's, the log says so.
+
 ## Security
 
 - **Runner token:** one per runner, kept hashed in werkbuch and in the keychain on the machine, good for the runner protocol only. Revoke the runner, and it stops working.
