@@ -43,6 +43,15 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.6.0
+
+- **Agents work like colleagues:** werkbuch wakes an agent at a few causes (assigned in Todo, its pull request needs it, its blocker is done, a person comments); the agent sets the state of its item itself, creates items, assigns and links them, and leads the children of its epic. werkbuch still merges, only after green CI and a review of the same commit. Two kinds of run remain, work and review; the step Correction leaves the workflows, and the five working rules become two ([Agents](https://werkbuch.dev/en/concepts/agents)). Read the notes at the top before the update.
+- **Description of a bot:** under **Settings → Bots → Set up agent**, who the bot is and how it works, in Markdown, for every run of the bot ([Prompt and rules](https://werkbuch.dev/en/concepts/agents#prompt-and-rules)).
+- **MCP servers for agents:** org admins keep MCP servers under **Settings → MCP servers** and switch them on per project; every run of the project gets them ([MCP servers](https://werkbuch.dev/en/concepts/agents#mcp-servers)).
+- **Runners:** the protocol rises to 3; runners update themselves to 0.6.0 and take no runs before.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.6.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.5.0
 
 - **Defer items:** an item that is not due for months can be deferred until a day; it leaves the lists and comes back by itself on that day ([Deferring](https://werkbuch.dev/en/concepts/work-items#deferring)).

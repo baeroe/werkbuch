@@ -10,7 +10,7 @@ use App\Webhooks\WebhookConsumer;
 
 return [
 
-    'version' => '0.5.0',
+    'version' => '0.6.0',
 
     // first admin, created by the install command when no user exists yet
     'admin' => [

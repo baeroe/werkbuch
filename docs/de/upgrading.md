@@ -43,6 +43,15 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.6.0
+
+- **Agenten arbeiten wie Mitarbeiter:** werkbuch weckt einen Agenten zu wenigen Anlässen (in Todo zugewiesen, sein Pull Request braucht ihn, sein Blocker ist erledigt, eine Person kommentiert); der Agent setzt den Status seines Items selbst, legt Items an, weist zu, verknüpft und leitet die Kinder seines Epics. werkbuch mergt weiter selbst, nur nach grüner CI und einem Review desselben Commits. Es bleiben zwei Auftragstypen, Arbeit und Review; der Schritt Korrektur fällt aus den Workflows, aus fünf Arbeitsregeln werden zwei ([Agenten](https://werkbuch.dev/de/concepts/agents)). Vor dem Update die Hinweise oben lesen.
+- **Beschreibung des Bots:** unter **Einstellungen → Bots → Agent einrichten**, wer der Bot ist und wie er arbeitet, in Markdown, für jeden Auftrag des Bots ([Prompt und Regeln](https://werkbuch.dev/de/concepts/agents#prompt-und-regeln)).
+- **MCP-Server für Agenten:** Org-Admins pflegen MCP-Server unter **Einstellungen → MCP-Server** und schalten sie je Projekt ein; jeder Auftrag des Projekts bekommt sie ([MCP-Server](https://werkbuch.dev/de/concepts/agents#mcp-server)).
+- **Runner:** Das Protokoll steigt auf 3; Runner aktualisieren sich selbst auf 0.6.0 und bekommen vorher keine Aufträge.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.6.0` für `linux/amd64` und `linux/arm64`.
+
 ### 0.5.0
 
 - **Items zurückstellen:** Ein Item, das erst in Monaten dran ist, lässt sich bis zu einem Tag zurückstellen; es verschwindet aus den Listen und kommt an dem Tag von selbst wieder ([Zurückstellen](https://werkbuch.dev/de/concepts/work-items#zuruckstellen)).
