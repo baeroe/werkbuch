@@ -1,12 +1,14 @@
 package codex
 
 import (
+	"context"
 	"io"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/baeroe/werkbuch/runner/internal/adapters"
+	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
 
@@ -94,5 +96,47 @@ func TestCodexCannotBeSteered(t *testing.T) {
 	// `codex exec` reads its prompt once: werkbuch makes a correction of the comments after the run (WEBU-95)
 	if _, ok := adapters.For("codex").(adapters.Steering); ok {
 		t.Fatal("codex claims it can be steered")
+	}
+}
+
+func TestMCPServersOfTheOrganizationTakeTheirValuesFromTheEnvironment(t *testing.T) {
+	var r protocol.Run
+	r.Type, r.Light = "review", true
+	j := adapters.Job{Run: r, Dir: "/w", MCPEntries: []mcpconfig.Entry{
+		{Name: "crm", URL: "https://crm.example.com/mcp", Headers: []protocol.NameValue{{Name: "Authorization", Value: "Bearer crm-demo-key-4711"}, {Name: "X-Team", Value: "tools-demo-team"}}},
+		{Name: "files", Command: "/bin/werkbuch-runner", Args: []string{"mcp-start", "/empty", "/bin/npx", "files-mcp@1.0.0"}, Env: []protocol.NameValue{{Name: "FILES_KEY", Value: "files-demo-key-1337"}}},
+	}}
+	joined := strings.Join(Args(j), " ")
+	for _, secret := range []string{"crm-demo-key-4711", "tools-demo-team", "files-demo-key-1337"} {
+		if strings.Contains(joined, secret) {
+			t.Fatalf("%s on the command line: %s", secret, joined)
+		}
+	}
+	for _, want := range []string{
+		`mcp_servers.crm={url="https://crm.example.com/mcp",env_http_headers={"Authorization"="WERKBUCH_MCP_0_HEADER_0","X-Team"="WERKBUCH_MCP_0_HEADER_1"}}`,
+		`mcp_servers.files={command="/bin/werkbuch-runner",args=["mcp-start","/empty","/bin/npx","files-mcp@1.0.0"],env_vars=["WERKBUCH_MCP_1_ENV_FILES_KEY"],env={WERKBUCH_MCP_PREFIX="WERKBUCH_MCP_1_ENV_"},startup_timeout_sec=60}`,
+		`shell_environment_policy.filters."WERKBUCH_MCP_*"="exclude"`,
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("args lack %s: %s", want, joined)
+		}
+	}
+	env := Adapter{}.Env(j)
+	if !slices.Equal(env, []string{"WERKBUCH_MCP_0_HEADER_0=Bearer crm-demo-key-4711", "WERKBUCH_MCP_0_HEADER_1=tools-demo-team", "WERKBUCH_MCP_1_ENV_FILES_KEY=files-demo-key-1337"}) {
+		t.Fatalf("env %v", env)
+	}
+	// without servers neither a table nor the filter
+	if plain := strings.Join(Args(adapters.Job{Run: r}), " "); strings.Contains(plain, "WERKBUCH_MCP") || (Adapter{}).Env(adapters.Job{Run: r}) != nil {
+		t.Fatalf("args %s", plain)
+	}
+	// TOML basic strings: a quote or a control character in an argument stays inside its string
+	if got := toml("a\"b\x01"); got != `"a\"b\u0001"` {
+		t.Fatal(got)
+	}
+}
+
+func TestMachineWithoutAnAnswerNamesNone(t *testing.T) {
+	if got := (Adapter{}).Machine(context.Background(), adapters.Job{Binary: "/usr/bin/false", Dir: t.TempDir()}); got != nil {
+		t.Fatal(got)
 	}
 }

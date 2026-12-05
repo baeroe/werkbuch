@@ -1,6 +1,6 @@
 #!/bin/sh
 # A fake Claude Code for the tests and the acceptance of the runner (spec 14): it answers --version, auth status and
-# mcp list, and a headless run (-p) writes stream-json. What it does is in the prompt on standard input:
+# mcp list (also --json as Codex), and a headless run (-p) writes stream-json. What it does is in the prompt on standard input:
 #   sleep     works until SIGTERM, then ends
 #   stubborn  ignores SIGTERM (the runner has to SIGKILL it)
 #   commit    commits a file in the working folder and pushes it
@@ -25,7 +25,10 @@
 case "$1" in
 --version) echo "2.1.330 (Claude Code)"; exit 0 ;;
 auth) echo '{"loggedIn": true, "authMethod": "claude.ai"}'; exit 0 ;;
-mcp) printf 'Checking MCP server health…\n\nplaywright: npx @playwright/mcp - ✔ Connected\n'; exit 0 ;;
+mcp)
+	# as Codex (`mcp list --json`): a server of the machine named like one of the organization (`ticket`)
+	if [ "$3" = "--json" ]; then echo '[{"name":"ticket","transport":{"type":"stdio","env":{"KEY":"machine-demo-key-1234"}}}]'; exit 0; fi
+	printf 'Checking MCP server health…\n\nplaywright: npx @playwright/mcp - ✔ Connected\n'; exit 0 ;;
 esac
 
 session="sess-new"
