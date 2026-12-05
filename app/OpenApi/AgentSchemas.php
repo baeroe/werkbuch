@@ -101,6 +101,37 @@ final class AgentSchemas
     }
 
     /**
+     * `GET`, `PUT /projects/{project}/mcp-servers` (the answer, WEBU-130).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectMcpServers(): array
+    {
+        return self::object('Every active MCP server and every one switched on in the project, by name.', ['data' => ['type' => 'array', 'items' => self::object('An MCP server as the admins of a project see it.', [
+            'id' => ['type' => 'string', 'pattern' => self::ULID],
+            'name' => ['type' => 'string'],
+            'slug' => ['type' => 'string', 'description' => 'The name of the server for the agent.'],
+            'kind' => ['type' => 'string', 'enum' => [McpServer::HTTP, McpServer::LOCAL]],
+            'host' => ['type' => ['string', 'null'], 'description' => 'The host of the address (`http`).'],
+            'command' => ['type' => ['string', 'null'], 'description' => 'The command (`local`).'],
+            'active' => ['type' => 'boolean', 'description' => 'Switched on in the organization; runs get only active servers.'],
+            'enabled' => ['type' => 'boolean', 'description' => 'Switched on in this project.'],
+        ], ['id', 'name', 'slug', 'kind', 'host', 'command', 'active', 'enabled'], false)]], ['data'], false);
+    }
+
+    /**
+     * `PUT /projects/{project}/mcp-servers` (the body, WEBU-130).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectMcpServersBody(): array
+    {
+        return self::object('The servers the project switches on, as a whole; org admins only.', [
+            'mcp_server_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'Every server switched on, each once; empty for none.'],
+        ], ['mcp_server_ids']);
+    }
+
+    /**
      * The answer of resuming the strand of an item (`POST /work-items/{item}/agent/resume`, WEBU-28).
      *
      * @return array<string, mixed>

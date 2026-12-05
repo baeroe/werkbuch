@@ -57,7 +57,7 @@ it('offers only the session for session routes', function () use ($matrix) {
     $sessionOnly = ['POST /tokens', 'PUT /me/password', 'GET /me/two-factor', 'POST /me/two-factor',
         'POST /me/two-factor/confirm', 'DELETE /me/two-factor', 'POST /me/two-factor/recovery-codes',
         'POST /runner-pairings', 'GET /runner-pairings/{pairing}', 'POST /github/manifest', 'DELETE /github/apps/{githubApp}',
-        'POST /mcp-servers', 'PUT /mcp-servers/{mcpServer}', 'DELETE /mcp-servers/{mcpServer}'];
+        'POST /mcp-servers', 'PUT /mcp-servers/{mcpServer}', 'DELETE /mcp-servers/{mcpServer}', 'PUT /projects/{project}/mcp-servers'];
 
     expect(array_keys(array_filter($matrix(), fn (array $route) => $route['session'])))->toEqualCanonicalizing($sessionOnly);
 

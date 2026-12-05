@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property list<array{name: string, value: string}>|null $env
  * @property list<string> $value_names
  * @property bool $active
+ * @property bool|null $enabled only where read with `withExists` (ListProjectMcpServers)
  * @property string $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -57,6 +59,16 @@ final class McpServer extends Model
         } catch (DecryptException) {
             return null;
         }
+    }
+
+    /**
+     * The projects that switched it on (WEBU-130).
+     *
+     * @return BelongsToMany<Project, $this>
+     */
+    public function projects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_mcp_servers');
     }
 
     /**

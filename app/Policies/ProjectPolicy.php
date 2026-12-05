@@ -51,6 +51,21 @@ final class ProjectPolicy
         return self::inProject($user, $project, Permission::ProjectManage, __('problem.detail.project_agents_admins_only'));
     }
 
+    /** The MCP servers of the project (WEBU-130, spec MCP-Server 5): its admins read which are switched on. */
+    public function viewMcpServers(User $user, Project $project): Response
+    {
+        return self::inProject($user, $project, Permission::ProjectManage, __('problem.detail.project_mcp_servers_admins_only'));
+    }
+
+    /**
+     * Switching MCP servers on in the project (spec MCP-Server 5): org admins only (`org.manage`), never an admin of the
+     * project alone. Every member may create projects and is their admin, and would reach any server through an agent.
+     */
+    public function manageMcpServers(User $user, Project $project): Response
+    {
+        return self::inProject($user, $project, Permission::OrgManage, __('problem.detail.project_mcp_servers_org_admins'));
+    }
+
     /** Switching the workflow (with a mapping of the states): `project.manage`, the admins of the project. */
     public function changeWorkflow(User $user, Project $project): Response
     {
