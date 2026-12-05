@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -57,10 +58,16 @@ func Release(secret string) {
 // String blanks every token in s.
 func String(s string) string {
 	mu.RLock()
+	held := make([]string, 0, len(secrets))
 	for secret := range secrets {
-		s = strings.ReplaceAll(s, secret, Blank)
+		held = append(held, secret)
 	}
 	mu.RUnlock()
+	// the longest first: a secret inside another (the key in the query of an address) must not break up the longer one
+	sort.Slice(held, func(i, j int) bool { return len(held[i]) > len(held[j]) })
+	for _, secret := range held {
+		s = strings.ReplaceAll(s, secret, Blank)
+	}
 	for i, p := range patterns {
 		if i == len(patterns)-1 {
 			s = p.ReplaceAllString(s, "${1}"+Blank)

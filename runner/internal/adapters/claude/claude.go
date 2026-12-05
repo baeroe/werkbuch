@@ -30,7 +30,7 @@ func Args(job adapters.Job) []string {
 		// only the settings of the runner's user: `.claude/settings.json` of the checked-out pull request could allow
 		// tools and add hooks that run whatever the mode (A493)
 		args = append(args, "--setting-sources", "user", "--permission-mode", "dontAsk",
-			"--allowedTools", strings.Join(adapters.ReadRules(job.Private), ","),
+			"--allowedTools", strings.Join(adapters.ReadRules(job.Private, job.MCPServers), ","),
 			"--disallowedTools", strings.Join(adapters.WriteTools, ","))
 		if job.Private != "" {
 			args = append(args, "--add-dir", job.Private)
@@ -106,7 +106,12 @@ type stream struct {
 	taken   int
 	// reset is when a window of the subscription that rejected requests resets (`rate_limit_event`)
 	reset *time.Time
+	// servers are the servers of the organization in the config of the run
+	servers []string
 }
+
+// Expect names the servers of the organization in the run.
+func (s *stream) Expect(servers []string) { s.servers = servers }
 
 // Results counts the results so far (a steered run).
 func (s *stream) Results() int { return s.results }
@@ -136,6 +141,7 @@ type line struct {
 	MCPServers []struct {
 		Name   string `json:"name"`
 		Status string `json:"status"`
+		Source string `json:"source"`
 	} `json:"mcp_servers"`
 	Message struct {
 		Content []block `json:"content"`
@@ -190,6 +196,22 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 		for _, server := range l.MCPServers {
 			if server.Name == "werkbuch-run" && server.Status != "connected" {
 				events = append(events, ev(protocol.KindError, "MCP server werkbuch-run: "+server.Status))
+			}
+		}
+		// a server of the organization that does not connect leaves the run going; one of the machine with the same
+		// name stays behind the one of `--mcp-config` (source `dynamic`, checked with Claude Code 2.1.332), else a warning
+		for _, name := range s.servers {
+			status, source := "not started", ""
+			for _, server := range l.MCPServers {
+				if server.Name == name {
+					status, source = server.Status, server.Source
+				}
+			}
+			switch {
+			case source != "" && source != "dynamic":
+				events = append(events, ev(protocol.KindError, "MCP server "+name+": the one of the machine ("+source+") has the same name and is used instead of werkbuch's"))
+			case status != "connected":
+				events = append(events, ev(protocol.KindError, "MCP server "+name+": "+status+"; the run goes on without it"))
 			}
 		}
 		seen := map[string]bool{}

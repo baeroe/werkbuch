@@ -179,6 +179,8 @@ MCP-Server, Skills, Plugins und Hooks des CLI sind Ausstattung der Maschine, ein
 
 Hat die Maschine einen weiteren Zugang zu werkbuch, etwa einen MCP-Server mit einem persönlichen Token, könnte ein Agent an seinem Run-Token vorbei handeln. Doctor warnt davor (**werkbuch access**) und nennt den Server; schalte ihn für den Runner-Benutzer ab.
 
+MCP-Server der Organisation, die im Projekt eingeschaltet sind, kommen mit dem Auftrag (vorerst HTTP-Server mit Claude Code). Der Runner schreibt sie neben `werkbuch-run` in die private Konfiguration des Auftrags (nur für den Runner-Benutzer lesbar, am Ende weg, auch nach einem Abbruch), nie auf die Befehlszeile, und schwärzt ihre Header-Werte und eine Adresse mit Query in jedem Protokoll. Ein Review oder leichte Arbeit darf alle ihre Tools rufen, liest die Konfiguration aber nie. Ein Server, der sich nicht verbindet, steht als Zeile im Protokoll des Auftrags, der Auftrag läuft weiter. Ein gleichnamiger Server der Maschine bleibt hinter dem aus werkbuch; nähme das CLI je den der Maschine, sagt es das Protokoll.
+
 ## Sicherheit
 
 - **Runner-Token:** eins je Runner, in werkbuch gehasht gespeichert und auf der Maschine im Schlüsselbund, gilt nur für das Runner-Protokoll. Widerrufst du den Runner, gilt es nicht mehr.

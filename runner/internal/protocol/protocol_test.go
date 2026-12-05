@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -24,3 +25,24 @@ func TestDeadline(t *testing.T) {
 		}
 	}
 }
+
+func TestSecretsOfTheMCPServers(t *testing.T) {
+	address := "https://tickets.example.com/mcp?api_key=ticket-demo-key-0815&team=a"
+	r := Run{MCPServers: []MCPServer{
+		{Name: "crm", Kind: "http", URL: ptr("https://crm.example.com/mcp"), Headers: []NameValue{{"Authorization", "Bearer crm-demo-key-4711"}, {"Proxy-Authorization", "Basic ZGVtbzpkZW1v"}, {"X-Team", "tools"}}},
+		{Name: "ticket", Kind: "http", URL: &address},
+		{Name: "files", Kind: "local", Command: ptr("npx"), Env: []NameValue{{"FILES_KEY", "files-demo-key-1337"}}},
+	}}
+	got := r.Secrets()
+	want := []string{"Bearer crm-demo-key-4711", "crm-demo-key-4711", "Basic ZGVtbzpkZW1v", "ZGVtbzpkZW1v", "tools", address, "ticket-demo-key-0815", "a", "files-demo-key-1337"}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	if (Run{}).Secrets() != nil {
+		t.Fatal("no servers, no secrets")
+	}
+}
+
+func ptr(s string) *string { return &s }
