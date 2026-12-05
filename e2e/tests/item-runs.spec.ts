@@ -207,17 +207,24 @@ test('gives an item back to its agent with the keyboard after a run failed and a
   test.setTimeout(240_000);
   const { bot, runner, item, cleanup } = await agentWorld(page, 'give back');
   try {
-    // the run fails, a person takes the item: the strand of the agent pauses
+    // the run fails: werkbuch holds the strand for a person and gives the item to the bot's responsible person (Agenten
+    // 7.3) on its queue; only after that a person takes it, else the late hand-over moves the button under the keys
     const run = await runner.claim(item.id);
     await runner.result(run, 'failed');
+    await expect
+      .poll(async () => {
+        const answer = (await (await api(page, 'GET', `/api/v1/work-items/${item.id}?include=agent`)).json()) as { data: { agent: { thread: { pause_reason: string | null } | null } } };
+        return answer.data.agent.thread?.pause_reason ?? null;
+      }, LIVE)
+      .toBe('needs_person');
     const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
     const taken = await api(page, 'PATCH', `/api/v1/work-items/${item.id}`, { assignee_id: me.data.id });
     expect(taken.status(), await taken.text()).toBe(200);
 
     await page.goto(`/items/${item.key}`);
-    const card = page.getByRole('article', { name: label('items.agents.run.label', { run: implement(), bot: bot.name }) });
-    await expect(card).toContainText(label('items.agents.run.not_with_bot', { key: item.key, bot: bot.name }));
-    await tabTo(page, card.getByRole('button', { name: label('items.agents.give_back.button', { bot: bot.name }) }), { max: 80 });
+    // the notice above the runs says it and gives the way back; the line of the run offers "Start again"
+    await expect(page.getByText(label('items.agents.paused.needs_person_title', { bot: bot.name }))).toBeVisible();
+    await tabTo(page, page.getByRole('button', { name: label('items.agents.give_back.button', { bot: bot.name }) }), { max: 80 });
     await page.keyboard.press('Enter');
     await expect(page.getByText(label('items.agents.give_back.done', { key: item.key, bot: bot.name })).first()).toBeVisible();
     // a correction on the strand is queued; its line takes the focus of the button that went
