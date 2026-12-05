@@ -83,6 +83,9 @@ func TestSimpleCommands(t *testing.T) {
 	if code, _, errs := cmd("update"); code != 1 || !strings.Contains(errs, "no daemon") {
 		t.Fatal(errs)
 	}
+	if code, _, errs := cmd("mcp-start"); code != 1 || !strings.Contains(errs, "needs a folder and a command") {
+		t.Fatal(errs)
+	}
 	if code, _, errs := cmd("daemon"); code != 1 || !strings.Contains(errs, "pair") {
 		t.Fatal(errs)
 	}

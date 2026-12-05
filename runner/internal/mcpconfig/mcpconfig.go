@@ -6,8 +6,12 @@ package mcpconfig
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
+	"syscall"
 
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
@@ -18,6 +22,10 @@ type File struct {
 	Path string
 	// Servers are the names of the servers of the organization in the file (spec MCP-Server 6).
 	Servers []string
+	// Local is how many of them the CLI starts itself (`command`).
+	Local int
+	// Missing are the local servers left out because their command is not in the PATH, one line each for the log.
+	Missing []string
 }
 
 // Folder creates a private folder of the run (0700) without a file: the token of git lives in one of its own, out of
@@ -34,8 +42,11 @@ func Folder() (*File, error) {
 	return &File{Dir: dir}, nil
 }
 
-// Write creates the folder and the file for the run.
-func Write(run protocol.Run) (*File, error) {
+// Write creates the folder and the file for the run. A local server starts in the folder start (the worktree of a
+// code run, an empty folder else: the `.npmrc` or `node_modules` of a pull request must not choose the code that runs
+// with the key): Claude Code starts it in its own working folder and has no `cwd`, so the runner itself starts it
+// (`werkbuch-runner mcp-start <folder> <command> <args…>`, see Launch).
+func Write(run protocol.Run, start string) (*File, error) {
 	f, err := Folder()
 	if err != nil {
 		return nil, err
@@ -50,17 +61,40 @@ func Write(run protocol.Run) (*File, error) {
 		"url":     run.Werkbuch.MCPURL,
 		"headers": map[string]string{"Authorization": "Bearer " + run.Werkbuch.Token},
 	}}
-	var names []string
+	self, err := os.Executable()
+	if err != nil {
+		os.RemoveAll(dir)
+		return nil, err
+	}
+	var names, missing []string
+	local := 0
 	for _, s := range run.MCPServers {
-		// shortcut: only HTTP servers, the local ones (`command`, `args`, `env`) come with WEBU-133
-		if s.Kind != "http" || s.URL == nil || s.Name == name {
+		if s.Name == name {
 			continue
 		}
-		headers := map[string]string{}
-		for _, h := range s.Headers {
-			headers[h.Name] = h.Value
+		switch {
+		case s.Kind == "http" && s.URL != nil:
+			headers := map[string]string{}
+			for _, h := range s.Headers {
+				headers[h.Name] = h.Value
+			}
+			servers[s.Name] = map[string]any{"type": "http", "url": *s.URL, "headers": headers}
+		case s.Kind == "local" && s.Command != nil:
+			command, err := lookPath(*s.Command, start)
+			if err != nil {
+				missing = append(missing, "MCP server "+s.Name+": the command "+*s.Command+" is not in the PATH of the runner; the run goes on without it")
+				continue
+			}
+			env := map[string]string{}
+			for _, v := range s.Env {
+				env[v.Name] = v.Value
+			}
+			args := append([]string{"mcp-start", start, command}, s.Args...)
+			servers[s.Name] = map[string]any{"type": "stdio", "command": self, "args": args, "env": env}
+			local++
+		default:
+			continue
 		}
-		servers[s.Name] = map[string]any{"type": "http", "url": *s.URL, "headers": headers}
 		names = append(names, s.Name)
 	}
 	data, _ := json.MarshalIndent(map[string]any{"mcpServers": servers}, "", "  ")
@@ -69,7 +103,28 @@ func Write(run protocol.Run) (*File, error) {
 		os.RemoveAll(dir)
 		return nil, err
 	}
-	return &File{Dir: dir, Path: path, Servers: names}, nil
+	return &File{Dir: dir, Path: path, Servers: names, Local: local, Missing: missing}, nil
+}
+
+// lookPath finds a command in the PATH of the runner; a relative path (`bin/server`) counts from the start folder, so
+// in an empty folder it finds nothing.
+func lookPath(command, start string) (string, error) {
+	if strings.Contains(command, "/") && !filepath.IsAbs(command) {
+		command = filepath.Join(start, command)
+	}
+	return exec.LookPath(command)
+}
+
+// Launch is `werkbuch-runner mcp-start <folder> <command> <args…>`: it changes into the folder and becomes the
+// command (exec, the CLI keeps talking to the same process), with the environment the CLI gave it.
+func Launch(args []string) error {
+	if len(args) < 2 {
+		return errors.New("mcp-start needs a folder and a command")
+	}
+	if err := os.Chdir(args[0]); err != nil {
+		return err
+	}
+	return syscall.Exec(args[1], args[1:], os.Environ())
 }
 
 // Put writes another private file of the run into the folder (0600), like the system prompt.
