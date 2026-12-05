@@ -304,6 +304,8 @@ Im Workflow-Editor (Organisation → Workflows, Abschnitt „Agenten“) stellt 
 
 *(Rafael, 2026-11-23: kein Katalog in werkbuch; Einrichtung auf dem Runner, wie der Betreiber will; werkbuch setzt kein bestimmtes Tool voraus)*
 
+*Änderung vom 2026-12-03 (WEBU-127):* MCP-Server, die zu Projekten gehören (HTTP und lokale wie `npx …`), pflegen Org-Admins jetzt in einem Katalog in werkbuch und schalten sie je Projekt ein; siehe `2026-12-03-mcp-server-design.md`. Was zur Maschine gehört (Playwright samt Browser, Xcode), bleibt ihre Ausstattung wie unten.
+
 - MCP-Server, Skills, Plugins und Hooks des Agenten sind Ausstattung der Maschine, wie der Login des CLI: eingerichtet für den Benutzer, unter dem der Runner läuft, so, wie der Betreiber seine Harnesses einrichtet (von Hand oder mit einem Werkzeug seiner Wahl; werkbuch setzt keins voraus). Empfohlen ist ein eigener macOS-Benutzer für den Runner (11.1); dann gehört alles, was dort eingerichtet ist, dem Runner, und nichts Persönliches (Hooks der Zeiterfassung, die eigene `~/.claude/CLAUDE.md`) läuft mit.
 - Skills und Regeln, die zum Code gehören, kommen aus dem Repo (`CLAUDE.md`/`AGENTS.md`, `.claude/skills`), wie 7.3.
 - werkbuch selbst hängt der Runner je Auftrag dazu (8.1). Hat die Maschine einen weiteren Zugang zu werkbuch (etwa ein MCP-Server mit einem persönlichen Token), handelte ein Agent damit an Run-Token und Sperre (11.2) vorbei: „Doctor“ warnt davor (der Runner fragt die MCP-Liste des CLI ab und sucht Server, die die Instanz erreichen) und nennt den Server, den der Betreiber für den Runner abschalten sollte. Merges schützt das Ruleset ohnehin (11.3).

@@ -48,6 +48,8 @@ it('knows the events of this phase that have no webhook', function () {
         'project.merge_guard_confirmed',
         // the working rules of the agents and the agent settings of a project (WEBU-26)
         'agent_rules.updated', 'project.agent_settings_updated',
+        // the MCP servers of the organization (WEBU-128)
+        'mcp_server.created', 'mcp_server.updated', 'mcp_server.deleted',
     ])->sort()->values()->all());
 });
 
