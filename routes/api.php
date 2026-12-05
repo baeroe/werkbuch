@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\PagesController;
 use App\Http\Controllers\Api\PageVersionsController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\ProjectAgentsController;
+use App\Http\Controllers\Api\ProjectMcpServersController;
 use App\Http\Controllers\Api\ProjectRepositoriesController;
 use App\Http\Controllers\Api\ProjectsController;
 use App\Http\Controllers\Api\PropertiesController;
@@ -265,6 +266,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     // address and arguments; writing only from the session (below)
     Route::get('mcp-servers', [McpServersController::class, 'index']);
     Route::get('mcp-servers/{mcpServer}', [McpServersController::class, 'show']);
+    // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read; switching on only from the session (below)
+    Route::get('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'index']);
     Route::get('runs', [RunsController::class, 'index']);
     Route::get('runs/{run}', [RunsController::class, 'show']);
     Route::get('runs/{run}/events', [RunsController::class, 'events']);
@@ -294,6 +297,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
         Route::post('mcp-servers', [McpServersController::class, 'store']);
         Route::put('mcp-servers/{mcpServer}', [McpServersController::class, 'update']);
         Route::delete('mcp-servers/{mcpServer}', [McpServersController::class, 'destroy']);
+        // only org admins switch a server on in a project (spec MCP-Server 5, 7)
+        Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
     });
     Route::middleware(EnsureSession::class)->prefix('me')->group(function () {
         Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:password-change');

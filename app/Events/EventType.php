@@ -146,6 +146,10 @@ enum EventType: string
     case McpServerCreated = 'mcp_server.created';
     case McpServerUpdated = 'mcp_server.updated';
     case McpServerDeleted = 'mcp_server.deleted';
+    // a server switched on or off in a project (WEBU-130, spec MCP-Server 5): subject the project, `meta` names the server
+    // (`mcp_server_id`, name, short name, kind, host or command), never a value; no webhook
+    case ProjectMcpServerEnabled = 'project.mcp_server_enabled';
+    case ProjectMcpServerDisabled = 'project.mcp_server_disabled';
 
     /**
      * Whether webhooks can subscribe to this event.

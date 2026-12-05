@@ -96,7 +96,9 @@ use App\Actions\Links\SyncPullRequest;
 use App\Actions\McpServers\DeleteMcpServer;
 use App\Actions\McpServers\GetMcpServer;
 use App\Actions\McpServers\ListMcpServers;
+use App\Actions\McpServers\ListProjectMcpServers;
 use App\Actions\McpServers\SaveMcpServer;
+use App\Actions\McpServers\SetProjectMcpServers;
 use App\Actions\Media\ShowMedia;
 use App\Actions\Notifications\DeleteNotification;
 use App\Actions\Notifications\DispatchDueMails;
@@ -1537,6 +1539,20 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => DeleteMcpServer::run($a, McpServer::factory()->create()),
         'allowed' => ['org_admin', 'default_bot'],
         'event' => EventType::McpServerDeleted,
+    ],
+    // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read, only org admins switch them on
+    'ListProjectMcpServers' => [
+        'action' => ListProjectMcpServers::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListProjectMcpServers::run($a, $w->project($column)),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+    ],
+    'SetProjectMcpServers' => [
+        'action' => SetProjectMcpServers::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SetProjectMcpServers::run($a, $w->project($column), ['mcp_server_ids' => [McpServer::factory()->create()->id]]),
+        'allowed' => ['org_admin', 'default_bot'],
+        'hidden' => ['outsider_private'],
+        'event' => EventType::ProjectMcpServerEnabled,
     ],
     'CreatePairingCode' => [
         'action' => CreatePairingCode::class,

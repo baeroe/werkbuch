@@ -198,6 +198,8 @@ return [
     'show an MCP server' => ['GET', '/api/v1/mcp-servers/{mcpServer}', 'params' => fn (MatrixWorld $w) => ['mcpServer' => McpServer::factory()->create()->id]],
     'create an MCP server' => ['POST', '/api/v1/mcp-servers', 'session' => true],
     'replace an MCP server' => ['PUT', '/api/v1/mcp-servers/{mcpServer}', 'session' => true, 'params' => fn (MatrixWorld $w) => ['mcpServer' => McpServer::factory()->create()->id]],
+    'list the MCP servers of a project' => ['GET', '/api/v1/projects/{project}/mcp-servers', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
+    'set the MCP servers of a project' => ['PUT', '/api/v1/projects/{project}/mcp-servers', 'session' => true, 'params' => fn (MatrixWorld $w) => ['project' => 'WEB'], 'body' => ['mcp_server_ids' => []]],
     'delete an MCP server' => ['DELETE', '/api/v1/mcp-servers/{mcpServer}', 'session' => true, 'params' => fn (MatrixWorld $w) => ['mcpServer' => McpServer::factory()->create()->id]],
     'make a pairing code' => ['POST', '/api/v1/runner-pairings', 'session' => true],
     'show a pairing code' => ['GET', '/api/v1/runner-pairings/{pairing}', 'session' => true, 'params' => fn (MatrixWorld $w) => ['pairing' => CreatePairingCode::run(actor($w->account('org_admin')))['pairing']->id]],
