@@ -103,6 +103,11 @@ func TestWriteTheServersOfTheOrganization(t *testing.T) {
 	if len(body.MCPServers) != 4 || !slices.Equal(f.Servers, []string{"crm", "wiki", "files"}) || f.Local != 1 {
 		t.Fatalf("%s %v", data, f.Servers)
 	}
+	// the same servers for Codex, which takes them as arguments
+	if len(f.Entries) != 3 || f.Entries[0].URL != crm || f.Entries[0].Headers[0].Value != "Bearer crm-demo-key-4711" ||
+		f.Entries[2].Command != self || !slices.Equal(f.Entries[2].Args, body.MCPServers["files"].Args) || f.Entries[2].Env[0].Name != "FILES_KEY" {
+		t.Fatalf("%+v", f.Entries)
+	}
 	if !slices.Equal(f.Missing, []string{
 		"MCP server gone: the command werkbuch-no-such-mcp is not in the PATH of the runner; the run goes on without it",
 		"MCP server repo: the command bin/server is not in the PATH of the runner; the run goes on without it",
@@ -130,6 +135,12 @@ func TestLaunchStartsTheCommandInTheFolderWithItsEnvironment(t *testing.T) {
 	out, err := cmd.Output()
 	want, _ := filepath.EvalSymlinks(start)
 	if err != nil || string(out) != want+"\nfiles-demo-key-1337\n" {
+		t.Fatalf("%q %v", out, err)
+	}
+	// from Codex the variables come under the prefix of their server: they get their names back, the prefix goes
+	cmd = exec.Command(self, "mcp-start", start, shPath, "-c", `echo "$FILES_KEY|$WERKBUCH_MCP_1_ENV_FILES_KEY|$WERKBUCH_MCP_PREFIX|$OTHER|$LANG"`)
+	cmd.Env = append(os.Environ(), "LANG=de_DE.UTF-8", "WERKBUCH_MCP_1_ENV_FILES_KEY=files-demo-key-1337", "WERKBUCH_MCP_PREFIX=WERKBUCH_MCP_1_ENV_", "OTHER=kept", "WERKBUCH_MCP_1_ENV_LANG=C")
+	if out, err := cmd.Output(); err != nil || string(out) != "files-demo-key-1337|||kept|C\n" {
 		t.Fatalf("%q %v", out, err)
 	}
 	for _, args := range [][]string{{"mcp-start", start}, {"mcp-start", filepath.Join(start, "gone"), shPath}, {"mcp-start", start, filepath.Join(start, "gone")}} {

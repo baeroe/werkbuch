@@ -26,6 +26,19 @@ type File struct {
 	Local int
 	// Missing are the local servers left out because their command is not in the PATH, one line each for the log.
 	Missing []string
+	// Entries are the same servers for a CLI that takes them on its command line (Codex), the values never there.
+	Entries []Entry
+}
+
+// Entry is one server of the organization as written to the file: a URL with headers, or the runner itself as the
+// command (`mcp-start <folder> <command> <args…>`) with the variables of the server.
+type Entry struct {
+	Name    string
+	URL     string
+	Headers []protocol.NameValue
+	Command string
+	Args    []string
+	Env     []protocol.NameValue
 }
 
 // Folder creates a private folder of the run (0700) without a file: the token of git lives in one of its own, out of
@@ -67,6 +80,7 @@ func Write(run protocol.Run, start string) (*File, error) {
 		return nil, err
 	}
 	var names, missing []string
+	var entries []Entry
 	local := 0
 	for _, s := range run.MCPServers {
 		if s.Name == name {
@@ -79,6 +93,7 @@ func Write(run protocol.Run, start string) (*File, error) {
 				headers[h.Name] = h.Value
 			}
 			servers[s.Name] = map[string]any{"type": "http", "url": *s.URL, "headers": headers}
+			entries = append(entries, Entry{Name: s.Name, URL: *s.URL, Headers: s.Headers})
 		case s.Kind == "local" && s.Command != nil:
 			command, err := lookPath(*s.Command, start)
 			if err != nil {
@@ -91,6 +106,7 @@ func Write(run protocol.Run, start string) (*File, error) {
 			}
 			args := append([]string{"mcp-start", start, command}, s.Args...)
 			servers[s.Name] = map[string]any{"type": "stdio", "command": self, "args": args, "env": env}
+			entries = append(entries, Entry{Name: s.Name, Command: self, Args: args, Env: s.Env})
 			local++
 		default:
 			continue
@@ -103,7 +119,7 @@ func Write(run protocol.Run, start string) (*File, error) {
 		os.RemoveAll(dir)
 		return nil, err
 	}
-	return &File{Dir: dir, Path: path, Servers: names, Local: local, Missing: missing}, nil
+	return &File{Dir: dir, Path: path, Servers: names, Local: local, Missing: missing, Entries: entries}, nil
 }
 
 // lookPath finds a command in the PATH of the runner; a relative path (`bin/server`) counts from the start folder, so
@@ -115,6 +131,10 @@ func lookPath(command, start string) (string, error) {
 	return exec.LookPath(command)
 }
 
+// PrefixEnv names the prefix of the variables of a server that Codex hands on under other names (WERKBUCH_MCP_<n>_<name>):
+// Launch gives them back their names, so two servers may share a name and none of them changes the variables of Codex.
+const PrefixEnv = "WERKBUCH_MCP_PREFIX"
+
 // Launch is `werkbuch-runner mcp-start <folder> <command> <args…>`: it changes into the folder and becomes the
 // command (exec, the CLI keeps talking to the same process), with the environment the CLI gave it.
 func Launch(args []string) error {
@@ -124,7 +144,36 @@ func Launch(args []string) error {
 	if err := os.Chdir(args[0]); err != nil {
 		return err
 	}
-	return syscall.Exec(args[1], args[1:], os.Environ())
+	return syscall.Exec(args[1], args[1:], Environ(os.Environ()))
+}
+
+// Environ is the environment of a local server: with PrefixEnv set, a variable under that prefix gets its own name back.
+func Environ(env []string) []string {
+	prefix := ""
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, PrefixEnv+"="); ok {
+			prefix = v
+		}
+	}
+	if prefix == "" {
+		return env
+	}
+	// a variable of the server replaces one of the same name Codex hands on (PATH, HOME)
+	own := map[string]bool{}
+	for _, kv := range env {
+		if rest, ok := strings.CutPrefix(kv, prefix); ok {
+			own[strings.SplitN(rest, "=", 2)[0]] = true
+		}
+	}
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		rest, ok := strings.CutPrefix(kv, prefix)
+		if !ok && (strings.HasPrefix(kv, PrefixEnv+"=") || own[strings.SplitN(kv, "=", 2)[0]]) {
+			continue
+		}
+		out = append(out, rest)
+	}
+	return out
 }
 
 // Put writes another private file of the run into the folder (0600), like the system prompt.

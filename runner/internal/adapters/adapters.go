@@ -3,6 +3,7 @@
 package adapters
 
 import (
+	"context"
 	"encoding/json"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
 
@@ -29,6 +31,8 @@ type Job struct {
 	Private string
 	// MCPServers are the names of the servers of the organization in MCPConfig.
 	MCPServers []string
+	// MCPEntries are the same servers whole, for a CLI that takes them as arguments (Codex).
+	MCPEntries []mcpconfig.Entry
 }
 
 // ReadRules are the allow rules of a light run (`review`, `comment`) in Claude Code (A493): reading files only in the
@@ -107,6 +111,16 @@ type Steering interface {
 // Expecting is a stream told which servers of the organization the run has: one that does not connect, or one the
 // CLI took from the machine instead, becomes a line of the log (spec MCP-Server 6).
 type Expecting interface{ Expect(servers []string) }
+
+// Environ is an adapter whose CLI reads values from its environment (Codex: headers and variables of the MCP servers),
+// never from its arguments: the runner adds these to the environment of the call.
+type Environ interface{ Env(job Job) []string }
+
+// Machine is an adapter whose CLI merges a server of the organization with one of the same name it has from the machine
+// or the project (Codex, and fails to start if their kinds differ): it names those, the runner leaves ours out and warns.
+type Machine interface {
+	Machine(ctx context.Context, job Job) []string
+}
 
 // CountingStream is the stream of a steered run.
 type CountingStream interface {

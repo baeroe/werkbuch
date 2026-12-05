@@ -426,6 +426,46 @@ func TestMCPServersOfTheOrganizationAreInTheConfigAndBlanked(t *testing.T) {
 	}
 }
 
+func TestCodexGetsTheServersWithTheirValuesOnlyInItsEnvironment(t *testing.T) {
+	w := newWorld(t)
+	cli := fakeCLI(t)
+	w.x.LookPath = func(string) (string, error) { return cli, nil }
+	envFile := filepath.Join(t.TempDir(), "env")
+	t.Setenv("FAKE_ENV", envFile)
+	for _, kind := range []string{protocol.Work, protocol.Review} {
+		run := w.run("01cx"+kind, kind, "x", mcpServers, func(r *protocol.Run) { r.CLI = "codex" })
+		w.execute(run)
+		args, _ := os.ReadFile(w.args)
+		// the address with its query is an argument (spec MCP-Server 6), header and variable values never
+		for _, secret := range []string{"crm-demo-key-4711", "wiki-demo-key-2342", "files-demo-key-1337", "gone-demo-key-9999", runToken} {
+			if strings.Contains(string(args), secret) {
+				t.Fatalf("%s: %s on the command line:\n%s", kind, secret, args)
+			}
+		}
+		for _, want := range []string{"mcp_servers.crm={url=", "mcp_servers.files={command=", `"mcp-start"`} {
+			if !strings.Contains(string(args), want) {
+				t.Fatalf("%s: args lack %s:\n%s", kind, want, args)
+			}
+		}
+		if strings.Contains(string(args), "mcp_servers.gone") || strings.Contains(string(args), "mcp_servers.ticket") {
+			t.Fatalf("%s: a server without its command or one the machine has:\n%s", kind, args)
+		}
+		// Codex would merge ours into the machine's and fail to start: ours stays out, a line says so
+		if texts := w.texts(run.ID); !strings.Contains(texts, "error:MCP server ticket: codex has one of the same name from this machine; the run goes on without the one of werkbuch") || strings.Contains(texts, "machine-demo-key") {
+			t.Fatalf("%s: events:\n%s", kind, texts)
+		}
+		env, _ := os.ReadFile(envFile)
+		for _, want := range []string{"WERKBUCH_MCP_0_HEADER_0=Bearer crm-demo-key-4711\n", "WERKBUCH_MCP_1_HEADER_0=wiki-demo-key-2342\n", "WERKBUCH_MCP_2_ENV_FILES_KEY=files-demo-key-1337\n"} {
+			if !strings.Contains(string(env), want) {
+				t.Fatalf("%s: env lacks %s", kind, want)
+			}
+		}
+		if texts := w.texts(run.ID); strings.Contains(texts, "demo-key") {
+			t.Fatalf("%s: a key in the log:\n%s", kind, texts)
+		}
+	}
+}
+
 func TestLocalServersStartInTheWorktreeOfWorkElseInAnEmptyFolder(t *testing.T) {
 	w := newWorld(t)
 	// the pull request brings its own registry: in a light run the server must not start where it lies

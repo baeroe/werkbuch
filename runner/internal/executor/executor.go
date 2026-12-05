@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -431,7 +432,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	for _, line := range private.Missing {
 		s.add(protocol.Event{Kind: protocol.KindError, Text: line, At: time.Now().UTC()})
 	}
-	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path, MCPServers: private.Servers}
+	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path, MCPServers: private.Servers, MCPEntries: private.Entries}
 	// a light run may read its private folder (`--add-dir`): the MCP config with the keys stays in one of its own, the
 	// system prompt and the prepared context go to another (spec MCP-Server 6)
 	files := private
@@ -448,6 +449,18 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	if run.CLI == "codex" {
 		job.TokenEnv = RunTokenEnv
+	}
+	if machine, ok := adapter.(adapters.Machine); ok && len(job.MCPEntries) > 0 {
+		taken := machine.Machine(ctx, job)
+		var kept []mcpconfig.Entry
+		for _, e := range job.MCPEntries {
+			if slices.Contains(taken, e.Name) {
+				s.add(protocol.Event{Kind: protocol.KindError, Text: "MCP server " + e.Name + ": " + run.CLI + " has one of the same name from this machine; the run goes on without the one of werkbuch", At: time.Now().UTC()})
+				continue
+			}
+			kept = append(kept, e)
+		}
+		job.MCPEntries = kept
 	}
 	if run.Light {
 		job.Private = files.Dir
@@ -497,6 +510,9 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	if job.TokenEnv != "" {
 		cmd.Env = append(cmd.Env, job.TokenEnv+"="+run.Werkbuch.Token)
+	}
+	if environ, ok := adapter.(adapters.Environ); ok {
+		cmd.Env = append(cmd.Env, environ.Env(job)...)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// stdout and stderr are pipes of their own (files, no copying in os/exec): Wait ends with the CLI, never waits for
