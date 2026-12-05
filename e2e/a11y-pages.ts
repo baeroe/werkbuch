@@ -729,6 +729,25 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'project agents with an MCP server',
+    page: 'Projects/Settings',
+    path: () => '/projects/WEB/settings/agents',
+    state: async (page) => {
+      const slug = `a11y-${variant()}-${runId()}-project`.toLowerCase();
+      const created = await api(page, 'POST', '/api/v1/mcp-servers', { name: `${e2eName()} project`, slug, kind: 'http', active: true, url: 'https://mcp.shop.example.com/mcp', headers: [], command: null, args: null, env: null });
+      expect(created.status(), await created.text()).toBe(201);
+      await page.reload();
+      await expect(page.getByRole('switch', { name: `${e2eName()} project` })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      const response = await api(page, 'GET', '/api/v1/mcp-servers?per_page=100');
+      const { data } = (await response.json()) as { data: { id: string; name: string }[] };
+      for (const server of data.filter((entry) => entry.name === `${e2eName()} project`)) {
+        expect((await api(page, 'DELETE', `/api/v1/mcp-servers/${server.id}`)).status()).toBe(204);
+      }
+    },
+  }),
+  state({
     name: 'runners with a runner',
     page: 'Settings/Organization',
     path: () => '/settings/runners',

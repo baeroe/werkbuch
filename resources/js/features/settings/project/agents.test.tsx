@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentToasts, resetToasts, runToastAction } from '@/components/ui/toast';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
 import { agency, ida, labels, lene, list, makeWorkItem, mara, organization, project, standard } from '@/test/fixtures';
-import type { GitHubApp, GitHubRepository, GitHubStatus, Label, MergeGuard, ProjectAgents, ProjectRelease, ProjectRepository, ReleaseInput, User, Workflow } from '@/types';
+import type { GitHubApp, GitHubRepository, GitHubStatus, Label, MergeGuard, ProjectAgents, ProjectMcpServer, ProjectRelease, ProjectRepository, ReleaseInput, User, Workflow } from '@/types';
 import { ProjectSettings } from './ProjectSettings';
 
 let signedIn: User = ida;
@@ -158,10 +158,12 @@ function renderAgents({
   overrides = {},
   agents = defaults,
   catalog = labels,
-}: { workflow?: Workflow; link?: ProjectRepository | null; status?: GitHubStatus; role?: 'admin' | 'viewer'; overrides?: Record<string, MockRoute>; agents?: ProjectAgents; catalog?: Label[] } = {}) {
+  mcp = [],
+}: { workflow?: Workflow; link?: ProjectRepository | null; status?: GitHubStatus; role?: 'admin' | 'viewer'; overrides?: Record<string, MockRoute>; agents?: ProjectAgents; catalog?: Label[]; mcp?: ProjectMcpServer[] } = {}) {
   const web = project('WEB', role, { id: 'p_web', name: 'Website-Relaunch', workflow_id: workflow.id });
   let current = link;
   let settings = agents;
+  let servers = mcp;
   api = mockApi({
     'GET /api/v1/projects/WEB': () => ({ body: { data: web } }),
     'GET /api/v1/projects': () => ({ body: list([web]) }),
@@ -184,6 +186,12 @@ function renderAgents({
     'PUT /api/v1/projects/p_web/agents': (body) => {
       settings = { ...settings, ...(body as Partial<ProjectAgents>), updated_at: '2026-11-24T10:00:00.000Z' };
       return { body: { data: settings } };
+    },
+    'GET /api/v1/projects/p_web/mcp-servers': () => ({ body: { data: servers } }),
+    'PUT /api/v1/projects/p_web/mcp-servers': (body) => {
+      const ids = (body as { mcp_server_ids: string[] }).mcp_server_ids;
+      servers = servers.map((server) => ({ ...server, enabled: ids.includes(server.id) }));
+      return { body: { data: servers } };
     },
     'GET /api/v1/labels': () => ({ body: list(catalog) }),
     'GET /api/v1/users': () => ({ body: list([mara, ida, lene, kira, rita, vera, gabi]) }),
@@ -387,6 +395,98 @@ describe('Agents: readers', () => {
     renderAgents({ role: 'viewer', link: null });
 
     expect(await screen.findByRole('button', { name: /Repo: Kein Repo/ })).toBeTruthy();
+  });
+});
+
+const shop: ProjectMcpServer = { id: 'm_shop', name: 'Shop-Admin', slug: 'shop', kind: 'http', host: 'mcp.shop.example.com', command: null, active: true, enabled: false };
+const stats: ProjectMcpServer = { id: 'm_stats', name: 'Statistik', slug: 'stats', kind: 'local', host: null, command: 'npx', active: true, enabled: true };
+const old: ProjectMcpServer = { id: 'm_old', name: 'Altes Lager', slug: 'lager', kind: 'http', host: 'lager.example.com', command: null, active: false, enabled: true };
+
+describe('Agents: MCP servers', () => {
+  const section = async () => (await screen.findByRole('heading', { name: 'MCP-Server' })).closest('section')!;
+
+  it('lets an org admin switch a server on and off at once, with a toast each', async () => {
+    const user = userEvent.setup();
+    signedIn = mara;
+    renderAgents({ mcp: [shop, stats, old] });
+
+    const card = await section();
+    expect(within(card).getByText('Wer den Agenten in diesem Projekt beauftragen darf, erreicht über ihn die Daten dieser Server.')).toBeTruthy();
+    expect(await within(card).findByText('mcp.shop.example.com')).toBeTruthy();
+    expect(within(card).getByText('npx')).toBeTruthy();
+    expect(within(card).getByText('In der Organisation ausgeschaltet: Agenten bekommen ihn nicht.')).toBeTruthy();
+    const on = within(card).getByRole('switch', { name: 'Shop-Admin' });
+    expect(on.getAttribute('aria-checked')).toBe('false');
+
+    await user.click(on);
+    await waitFor(() => expect(toastNamed('MCP-Server Shop-Admin eingeschaltet')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/mcp-servers').at(-1)!.body).toEqual({ mcp_server_ids: ['m_stats', 'm_old', 'm_shop'] });
+    await waitFor(() => expect(on.getAttribute('aria-checked')).toBe('true'));
+
+    await user.click(within(card).getByRole('switch', { name: 'Altes Lager' }));
+    await waitFor(() => expect(toastNamed('MCP-Server Altes Lager ausgeschaltet')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/mcp-servers').at(-1)!.body).toEqual({ mcp_server_ids: ['m_shop', 'm_stats'] });
+  });
+
+  it('offers to try again when switching fails', async () => {
+    const user = userEvent.setup();
+    signedIn = mara;
+    let answer: 'fail' | 'ok' = 'fail';
+    renderAgents({
+      mcp: [shop, stats],
+      overrides: {
+        'PUT /api/v1/projects/p_web/mcp-servers': () => (answer === 'fail' ? { status: 500, body: {} } : { body: { data: [{ ...shop, enabled: true }, stats] } }),
+      },
+    });
+
+    const card = await section();
+    await user.click(await within(card).findByRole('switch', { name: 'Shop-Admin' }));
+    await waitFor(() => expect(toastNamed('Die MCP-Server konnten nicht gespeichert werden')).toBeTruthy());
+    expect(within(card).getByRole('switch', { name: 'Shop-Admin' }).getAttribute('aria-checked')).toBe('false');
+    answer = 'ok';
+    runToastAction(toastNamed('Die MCP-Server konnten nicht gespeichert werden')!.id);
+    await waitFor(() => expect(toastNamed('MCP-Server Shop-Admin eingeschaltet')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/mcp-servers').map((call) => call.body)).toEqual([{ mcp_server_ids: ['m_stats', 'm_shop'] }, { mcp_server_ids: ['m_stats', 'm_shop'] }]);
+  });
+
+  it('shows a project admin the servers without a switch to use, and who sets them', async () => {
+    renderAgents({ mcp: [shop, stats] });
+
+    const card = await section();
+    expect(within(card).getByText(/Nur Org-Admins schalten einen MCP-Server im Projekt ein\./)).toBeTruthy();
+    expect(await within(card).findByText('mcp.shop.example.com')).toBeTruthy();
+    expect(within(card).getByRole('switch', { name: 'Shop-Admin' }).hasAttribute('data-disabled')).toBe(true);
+    expect(within(card).getByRole('switch', { name: 'Statistik' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('says there is no server, with the way to the catalog only for org admins', async () => {
+    signedIn = mara;
+    const { unmount } = renderAgents();
+    expect(await screen.findByText(/Die Organisation hat keinen aktiven MCP-Server\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'In den Einstellungen der Organisation anlegen' }).getAttribute('href')).toBe('/settings/mcp-servers');
+    unmount();
+    api!.restore();
+
+    signedIn = ida;
+    renderAgents();
+    expect(await screen.findByText(/Die Organisation hat keinen aktiven MCP-Server\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'In den Einstellungen der Organisation anlegen' })).toBeNull();
+  });
+
+  it('shows nothing of them to a reader of the project', async () => {
+    signedIn = lene;
+    renderAgents({ role: 'viewer', mcp: [shop] });
+
+    expect(await screen.findByRole('heading', { name: 'Repository' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'MCP-Server' })).toBeNull();
+    expect(calls('GET', '/api/v1/projects/p_web/mcp-servers')).toHaveLength(0);
+  });
+
+  it('says when the servers cannot be loaded', async () => {
+    signedIn = mara;
+    renderAgents({ overrides: { 'GET /api/v1/projects/p_web/mcp-servers': () => ({ status: 500, body: {} }) } });
+
+    expect(await screen.findByText('Die MCP-Server konnten nicht geladen werden')).toBeTruthy();
   });
 });
 

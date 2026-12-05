@@ -11,6 +11,7 @@
  * - Bremsen: corrections and conflicts per strand before the item goes back to the bot's responsible person.
  * - Modelle: per kind of run, `cli:model`; the model labels of the organization go first (Organisation → Labels).
  * - Projektinformationen und Regeln: one Markdown text for every kind of run.
+ * Below the form, apart from it, the MCP servers of the project (`McpServers.tsx`, WEBU-136): their switches apply at once.
  * Above them the guard against an unauthorized merge: werkbuch detected a push of the app to the base branch that no
  * merge of werkbuch explains, every strand of the project pauses until a project admin confirms. Without all three
  * steps, agents are off in the project and say so. Everybody in the project reads; project admins change and confirm.
@@ -55,6 +56,7 @@ import { fieldErrors, noticeOf, useDraft, useFieldErrors, useSaveShortcut } from
 import { formatDateTime, useOrgZone } from '../frame/format';
 import { LeaveGuard } from '../frame/LeaveGuard';
 import { Loaded, Measure, readOnlyField, ReadOnlyValue, SettingsCard, SettingsSkeleton } from '../frame/parts';
+import { McpServers } from './McpServers';
 import type { ProjectSectionProps } from './sectionProps';
 
 const NO_REPO = '__none';
@@ -911,16 +913,20 @@ export function Agents({ project, canManage, readOnlyReason }: ProjectSectionPro
         /* istanbul ignore next -- a project always has a workflow of the catalog (NOT NULL, restrictOnDelete) */
         if (!workflow) return null;
         return (
-          <AgentsForm
-            project={project}
-            canManage={canManage}
-            readOnlyReason={readOnlyReason}
-            link={link.data ?? null}
-            settings={settings.data!}
-            github={github.data!}
-            workflow={workflow}
-            labels={labels.data!.items}
-          />
+          <div className="flex flex-col gap-6">
+            <AgentsForm
+              project={project}
+              canManage={canManage}
+              readOnlyReason={readOnlyReason}
+              link={link.data ?? null}
+              settings={settings.data!}
+              github={github.data!}
+              workflow={workflow}
+              labels={labels.data!.items}
+            />
+            {/* apart from the form: a switch applies at once; only the admins of the project read the servers */}
+            {canManage && <McpServers projectId={project.id} />}
+          </div>
         );
       }}
     </Loaded>
