@@ -205,6 +205,25 @@ Every run is a line of the item's activity (filter **Runs**): its kind, the mode
 
 The section **Pull requests** lists the linked pull requests with their state, the checks of the head commit and the verdict of the review. A comment of the agent from a run (a review, an answer, a summary, or a comment it wrote itself during the run) links to it with **From a run**. The log is no live region for screen readers: a status says how many new lines came, at most every five seconds.
 
+## MCP servers
+
+Agents reach the repo and werkbuch. For data from elsewhere, for example the admin MCP of an app or an analytics tool, org admins keep MCP servers once under **Settings → MCP servers** and switch them on per project.
+
+![The MCP servers of the organization: a local one started with npx and an HTTP one with a header](/screenshots/en/mcp-servers.png)
+
+- **Kinds:** an **HTTP** server has an address (`https`, or `http` for a server in your VPN) and up to ten headers; a **local** server has a command, its arguments (one per line, no shell) and up to ten environment variables. The kind is fixed once created. The address may not be your own instance: the agent would get past its run token.
+- **Short name:** the agent calls the tools as `mcp__<short name>__<tool>`; `werkbuch` and `werkbuch-…` are taken.
+- **Values:** werkbuch keeps addresses, headers, arguments and variables encrypted. After saving it shows only the names of headers and variables; leave a value empty to keep it. If scheme, host or port of the address change, or the command or arguments, enter every value again (`422` otherwise). Everywhere else (lists, events, MCP) only the host or the command shows.
+- **Per project:** **Project settings → Agents → MCP servers**, one switch per active server, off by default. Only org admins switch; admins of the project see the servers and who switches them. Whoever may assign the agent in the project reaches the data of these servers through it. A server switched off or made inactive is gone from the next run on.
+- **In the run:** every run of the project (work, review, light work) gets the servers next to `werkbuch-run` and may call all their tools, also tools that write. A server that does not start or answer holds up no run. The [runner](/en/runner#equipment-of-the-machine) says how it passes them to Claude Code and Codex.
+
+What you have to know:
+
+- **The agent can read the key.** A key in a header, a variable or the address goes with the run to the machine, and an agent with a shell can read it there; it does not expire with the run. Create a key of its own for agents that may only read and that you can revoke alone.
+- **The log shows excerpts.** The log of a run shows an excerpt of the arguments of every tool call and its error texts, also for these servers. The runner blanks header values, variable values and an address with a query, but not what a tool sends back.
+- **Keys go in a header or a variable**, never in the address or the arguments: the address lands on the command line of Codex, and arguments show in the process list of the machine.
+- **A local server runs on the runner's machine** with the rights of its user. Enter packages with a fixed version (`package@1.2.3`), or every run gets whatever is new.
+
 ## REST and MCP
 
-The runs are readable under `GET /api/v1/runs` (filters `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status`, `type`), with `GET /api/v1/runs/{run}/events` for the log, `POST …/cancel` and `POST …/retry`. `GET /api/v1/work-items/{item}?include=links,agent` reads the pull requests and the state of the agent at an item. Over [MCP](/en/mcp) the tools `agents` and `manage-agents` do the same. Pairing a runner and connecting GitHub work only in the interface.
+The runs are readable under `GET /api/v1/runs` (filters `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status`, `type`), with `GET /api/v1/runs/{run}/events` for the log, `POST …/cancel` and `POST …/retry`. `GET /api/v1/work-items/{item}?include=links,agent` reads the pull requests and the state of the agent at an item. Over [MCP](/en/mcp) the tools `agents` and `manage-agents` do the same. The MCP servers of the organization read `GET /api/v1/mcp-servers` and `GET /api/v1/projects/{project}/mcp-servers`, over MCP `agents` with `list-mcp-servers`, never with address, arguments or values. Pairing a runner, connecting GitHub, and creating, changing, deleting or switching on an MCP server work only in the interface (the session), so no key runs through the context of an agent.
