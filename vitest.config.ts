@@ -49,6 +49,7 @@ export default defineConfig({
         'resources/js/features/settings/org/bots/**': { lines: 100 },
         'resources/js/features/settings/org/agents/**': { lines: 100 },
         'resources/js/features/settings/org/automations/**': { lines: 100 },
+        'resources/js/features/settings/org/mcp-servers/**': { lines: 100 },
         'resources/js/features/settings/agents/**': { lines: 100 },
         'resources/js/features/settings/org/*.{ts,tsx}': { lines: 100 },
         'resources/js/features/settings/project/**': { lines: 100 },
