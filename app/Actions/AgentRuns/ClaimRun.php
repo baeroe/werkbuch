@@ -16,6 +16,7 @@ use App\Models\AgentConfig;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\McpServer;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\Runner;
@@ -24,10 +25,12 @@ use App\Support\RunnerProtocol;
 use App\Support\RunPrompts;
 use App\Support\RunQueue;
 use App\Support\RunTokens;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -313,6 +316,7 @@ final class ClaimRun
         $bot = $run->bot;
         $host = parse_url((string) config('app.url'), PHP_URL_HOST);
         $settings = AgentProjectSettings::of($run->project_id);
+        $servers = self::mcpServers($run);
 
         return [
             'id' => $run->id,
@@ -339,9 +343,47 @@ final class ClaimRun
             'stop_command' => $settings->stop_command,
             'teardown_command' => $settings->teardown_command,
             'commit_identity' => ['name' => $bot->name, 'email' => $bot->handle.'@users.noreply.'.(is_string($host) ? $host : 'localhost')],
-            ...RunPrompts::for($run),
+            ...RunPrompts::for($run, array_column($servers, 'name')),
             'werkbuch' => ['mcp_url' => url('/mcp'), 'server_name' => Protocol::MCP_SERVER, 'token' => $token],
             'git' => $git,
+            'mcp_servers' => $servers,
         ];
+    }
+
+    /**
+     * The active MCP servers switched on in the project of the run (spec MCP-Server 6), by short name, for every kind
+     * of run: `name` (the short name), `kind`, `url` and `headers` (HTTP) or `command`, `args` and `env` (local), the
+     * fields of the other kind null. A server that does not decrypt (a new APP_KEY) is left out and reported without
+     * its values; the run goes on.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function mcpServers(AgentRun $run): array
+    {
+        $servers = McpServer::query()->where('active', true)
+            ->whereHas('projects', fn (Builder $project) => $project->whereKey($run->project_id))
+            ->orderBy('slug')->get();
+        $out = [];
+
+        foreach ($servers as $server) {
+            $http = $server->kind === McpServer::HTTP;
+            // reading an encrypted field throws for a value of another APP_KEY
+            $entry = fn (): array => [
+                'name' => $server->slug,
+                'kind' => $server->kind,
+                'url' => $http ? $server->url : null,
+                'headers' => $http ? ($server->headers ?? []) : null,
+                'command' => $http ? null : $server->command,
+                'args' => $http ? null : ($server->args ?? []),
+                'env' => $http ? null : ($server->env ?? []),
+            ];
+            try {
+                $out[] = $entry();
+            } catch (DecryptException) {
+                report(new RuntimeException("The MCP server {$server->id} ({$server->slug}) does not decrypt with this APP_KEY: run {$run->id} goes without it."));
+            }
+        }
+
+        return $out;
     }
 }
