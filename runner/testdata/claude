@@ -1,6 +1,6 @@
 #!/bin/sh
 # A fake Claude Code for the tests and the acceptance of the runner (spec 14): it answers --version, auth status and
-# mcp list, and a headless run (-p) writes stream-json. What it does is in the prompt on standard input:
+# mcp list (also --json as Codex), and a headless run (-p) writes stream-json. What it does is in the prompt on standard input:
 #   sleep     works until SIGTERM, then ends
 #   stubborn  ignores SIGTERM (the runner has to SIGKILL it)
 #   commit    commits a file in the working folder and pushes it
@@ -12,6 +12,7 @@
 #   review    answers a review with the verdict approve
 #   leak      prints the run token of its MCP config (the runner has to blank it)
 #   second-access  shows a second MCP server with werkbuch's tools
+#   mcpleak   prints its whole MCP config; the server `crm` fails to connect, `ticket` is one of the machine
 #   awaitrenew  waits until the runner renewed the git token (its file changes), then FAKE_PUSH_DELAY seconds
 #   usegh     runs the gh at $FAKE_GH by its path (gh reads the token of the run from GH_CONFIG_DIR)
 #   steer     waits for a further message on standard input before its result (a steered run, WEBU-95)
@@ -19,11 +20,15 @@
 # With --input-format stream-json (a steered code run) the prompt is the first line of standard input; every message
 # is echoed (--replay-user-messages), FAKE_STEER gets the messages after the prompt and `eof` once standard input ends.
 # FAKE_ARGS (a file) gets the arguments of a run, FAKE_ENV its environment, FAKE_LS the files of --add-dir,
-# FAKE_GHDIR the files of GH_CONFIG_DIR, FAKE_LINES the number of text lines (default 3).
+# FAKE_GHDIR the files of GH_CONFIG_DIR, FAKE_LINES the number of text lines (default 3), FAKE_START the start
+# folder of the first local MCP server, its files and the working folder of the CLI.
 case "$1" in
 --version) echo "2.1.330 (Claude Code)"; exit 0 ;;
 auth) echo '{"loggedIn": true, "authMethod": "claude.ai"}'; exit 0 ;;
-mcp) printf 'Checking MCP server health…\n\nplaywright: npx @playwright/mcp - ✔ Connected\n'; exit 0 ;;
+mcp)
+	# as Codex (`mcp list --json`): a server of the machine named like one of the organization (`ticket`)
+	if [ "$3" = "--json" ]; then echo '[{"name":"ticket","transport":{"type":"stdio","env":{"KEY":"machine-demo-key-1234"}}}]'; exit 0; fi
+	printf 'Checking MCP server health…\n\nplaywright: npx @playwright/mcp - ✔ Connected\n'; exit 0 ;;
 esac
 
 session="sess-new"
@@ -43,6 +48,11 @@ done
 # what a light run could read besides the worktree
 [ -n "$FAKE_LS" ] && [ -n "$adddir" ] && ls -A "$adddir" > "$FAKE_LS"
 [ -n "$FAKE_GHDIR" ] && ls -A "$GH_CONFIG_DIR" > "$FAKE_GHDIR"
+# where a local MCP server would start (the line after "mcp-start" in the config)
+if [ -n "$FAKE_START" ]; then
+	start=$(grep -A1 '"mcp-start"' "$mcp" | tail -1 | tr -d ' ",')
+	{ echo "$start"; ls -A "$start"; echo "cli $(pwd -P)"; } > "$FAKE_START"
+fi
 # the prepared context of a light run, kept for the test (the private folder goes with the run)
 [ -n "$FAKE_CONTEXT" ] && [ -n "$adddir" ] && cp "$adddir"/*.txt "$adddir"/*.diff "$FAKE_CONTEXT"/ 2>/dev/null
 if [ -n "$streaming" ]; then
@@ -55,7 +65,9 @@ fi
 
 tools='"Bash","mcp__werkbuch-run__manage-work-items"'
 case "$prompt" in *second-access*) tools="$tools"',"mcp__skilltri__werkbuch_manage-work-items"' ;; esac
-printf '{"type":"system","subtype":"init","session_id":"%s","model":"fake-model","tools":[%s],"mcp_servers":[{"name":"werkbuch-run","status":"connected"}]}\n' "$session" "$tools"
+servers='{"name":"werkbuch-run","status":"connected","source":"dynamic"}'
+case "$prompt" in *mcpleak*) servers="$servers"',{"name":"crm","status":"failed","source":"dynamic"},{"name":"wiki","status":"connected","source":"dynamic"},{"name":"ticket","status":"connected","source":"user"},{"name":"files","status":"connected","source":"dynamic"}' ;; esac
+printf '{"type":"system","subtype":"init","session_id":"%s","model":"fake-model","tools":[%s],"mcp_servers":[%s]}\n' "$session" "$tools" "$servers"
 [ -n "$streaming" ] && replay "$first"
 
 n=${FAKE_LINES:-3}
@@ -97,6 +109,9 @@ case "$prompt" in
 	;;
 esac
 case "$prompt" in
+*mcpleak*)
+	printf '{"type":"assistant","message":{"content":[{"type":"text","text":"config %s"}]}}\n' "$(tr -d '\n"\\' < "$mcp")"
+	;;
 *leak*)
 	token=$(sed -n 's/.*"Bearer \([^"]*\)".*/\1/p' "$mcp")
 	printf '{"type":"assistant","message":{"content":[{"type":"text","text":"my token is %s, env %s"}]}}\n' "$token" "${WERKBUCH_RUN_TOKEN:-unset}"

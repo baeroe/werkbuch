@@ -79,3 +79,16 @@ func TestHeldTokenInAnEncodedURL(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestTheLongestHeldSecretGoesFirst(t *testing.T) {
+	address, key := "https://tickets.example.com/mcp?api_key=ticket-demo-key-0815", "ticket-demo-key-0815"
+	Hold(key)
+	Hold(address)
+	defer Release(key)
+	defer Release(address)
+	for range 20 {
+		if got := String("url " + address); got != "url "+Blank {
+			t.Fatalf("got %q", got)
+		}
+	}
+}

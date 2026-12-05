@@ -72,6 +72,8 @@ const FLOWS = [
   'set a schedule', // 4.12
   'switch an automation', // 4.13
   'create a webhook', // 6.3, 5.2 Organisation
+  'create and change an MCP server', // MCP-Server 4 (WEBU-135)
+  'switch an MCP server on in a project', // MCP-Server 5 (WEBU-136)
   'ping a webhook', // 6.3
   'create a token', // 5.2 Persönlich, 6.1
   'set up a second factor', // 5.2 Persönlich

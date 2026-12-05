@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -38,6 +39,10 @@ import (
 
 // RunTokenEnv carries the run token to Codex, which reads its MCP token from the environment.
 const RunTokenEnv = "WERKBUCH_RUN_TOKEN"
+
+// MCPStartTimeout is how long Claude Code waits for a local MCP server to start, in milliseconds (`MCP_TIMEOUT`, by
+// default 30 s, measured with 2.1.332): room for the first download of `npx`; the machine may set its own.
+const MCPStartTimeout = "60000"
 
 // Drain is how long the runner reads the output of a CLI that ended while a descendant still holds it.
 const Drain = 2 * time.Second
@@ -138,6 +143,10 @@ func (x *Executor) Run(ctx context.Context, e *Execution) string {
 	if run.Git != nil {
 		redact.Hold(run.Git.Token)
 		defer redact.Release(run.Git.Token)
+	}
+	for _, secret := range run.Secrets() {
+		redact.Hold(secret)
+		defer redact.Release(secret)
 	}
 
 	tok := &gitToken{}
@@ -404,23 +413,58 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		}
 	}
 
-	private, err := mcpconfig.Write(run)
+	// local MCP servers start in the worktree of a code run, else in an empty folder: the worktree of a light run holds
+	// a pull request, whose `.npmrc` or `node_modules` must not choose the code that runs with the key (spec MCP-Server 6)
+	start := ws.Dir
+	if run.Light {
+		empty, err := mcpconfig.Folder()
+		if err != nil {
+			return failed("mcp folder: " + err.Error()), ""
+		}
+		defer empty.Remove()
+		start = empty.Dir
+	}
+	private, err := mcpconfig.Write(run, start)
 	if err != nil {
 		return failed("mcp config: " + err.Error()), ""
 	}
 	defer private.Remove()
-	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path}
+	for _, line := range private.Missing {
+		s.add(protocol.Event{Kind: protocol.KindError, Text: line, At: time.Now().UTC()})
+	}
+	job := adapters.Job{Run: run, Binary: binary, Dir: ws.Dir, MCPConfig: private.Path, MCPServers: private.Servers, MCPEntries: private.Entries}
+	// a light run may read its private folder (`--add-dir`): the MCP config with the keys stays in one of its own, the
+	// system prompt and the prepared context go to another (spec MCP-Server 6)
+	files := private
+	if run.Light {
+		if files, err = mcpconfig.Folder(); err != nil {
+			return failed("private folder: " + err.Error()), ""
+		}
+		defer files.Remove()
+	}
 	if run.SystemPrompt != "" {
-		if job.SystemPromptFile, err = private.Put("system-prompt.md", run.SystemPrompt); err != nil {
+		if job.SystemPromptFile, err = files.Put("system-prompt.md", run.SystemPrompt); err != nil {
 			return failed("system prompt: " + err.Error()), ""
 		}
 	}
 	if run.CLI == "codex" {
 		job.TokenEnv = RunTokenEnv
 	}
+	if machine, ok := adapter.(adapters.Machine); ok && len(job.MCPEntries) > 0 {
+		taken := machine.Machine(ctx, job)
+		var kept []mcpconfig.Entry
+		for _, e := range job.MCPEntries {
+			if slices.Contains(taken, e.Name) {
+				s.add(protocol.Event{Kind: protocol.KindError, Text: "MCP server " + e.Name + ": " + run.CLI + " has one of the same name from this machine; the run goes on without the one of werkbuch", At: time.Now().UTC()})
+				continue
+			}
+			kept = append(kept, e)
+		}
+		job.MCPEntries = kept
+	}
 	if run.Light {
-		job.Private = private.Dir
-		if head, err := x.prepareContext(ctx, private, ws, run.Type, spec.Base); err != nil {
+		job.Private = files.Dir
+		if head, err := x.prepareContext(ctx, files, ws, run.Type, spec.Base); err != nil {
 			return failed("context: " + err.Error()), ""
 		} else if head != "" {
 			job.Run.Prompt = head + job.Run.Prompt
@@ -437,6 +481,9 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		counted = steerer.SteerStream()
 		stream = counted
 	}
+	if expecting, ok := stream.(adapters.Expecting); ok {
+		expecting.Expect(job.MCPServers)
+	}
 	// a light run pushes nothing: the token is the runner's for clone and fetch; its CLI gets neither file nor gh of the
 	// run, and git and gh fail closed instead of using the logins of the machine (A531)
 	cmd.Env = append(os.Environ(), ws.Env...)
@@ -447,6 +494,10 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		}
 		defer empty.Remove()
 		cmd.Env = append(withoutGitAuth(os.Environ()), git.ClosedEnv(empty.Dir)...)
+	}
+	// the first `npx` of a local server downloads its package: Claude Code waits 30 s for a server by default
+	if private.Local > 0 && os.Getenv("MCP_TIMEOUT") == "" {
+		cmd.Env = append(cmd.Env, "MCP_TIMEOUT="+MCPStartTimeout)
 	}
 	cmd.Env = append(cmd.Env,
 		"WERKBUCH_RUN_ID="+run.ID,
@@ -459,6 +510,9 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	if job.TokenEnv != "" {
 		cmd.Env = append(cmd.Env, job.TokenEnv+"="+run.Werkbuch.Token)
+	}
+	if environ, ok := adapter.(adapters.Environ); ok {
+		cmd.Env = append(cmd.Env, environ.Env(job)...)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// stdout and stderr are pipes of their own (files, no copying in os/exec): Wait ends with the CLI, never waits for

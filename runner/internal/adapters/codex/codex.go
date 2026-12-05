@@ -6,6 +6,7 @@
 package codex
 
 import (
+	"context"
 	"encoding/json"
 	"os/exec"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/baeroe/werkbuch/runner/internal/adapters"
+	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
 
@@ -30,10 +32,7 @@ func Args(job adapters.Job) []string {
 	if job.Run.Light {
 		// read-only, and the working folder untrusted: Codex then ignores `.codex/` of the checked-out pull request
 		// (project config, hooks, exec policies, A493)
-		args = append(args, "--sandbox", "read-only")
-		if job.Dir != "" {
-			args = append(args, "-c", "projects."+strconv.Quote(job.Dir)+".trust_level=\"untrusted\"")
-		}
+		args = append(append(args, "--sandbox", "read-only"), untrusted(job)...)
 	} else {
 		args = append(args, "--dangerously-bypass-approvals-and-sandbox")
 	}
@@ -45,10 +44,101 @@ func Args(job adapters.Job) []string {
 			"-c", "mcp_servers.werkbuch-run.url="+strconv.Quote(job.Run.Werkbuch.MCPURL),
 			"-c", "mcp_servers.werkbuch-run.bearer_token_env_var="+strconv.Quote(job.TokenEnv))
 	}
+	for i, e := range job.MCPEntries {
+		args = append(args, "-c", "mcp_servers."+e.Name+"="+server(i, e))
+	}
+	if len(job.MCPEntries) > 0 {
+		// the shell of the agent does not see the values (Codex hands everything else of its environment on)
+		args = append(args, "-c", `shell_environment_policy.filters."`+envPrefix+`*"="exclude"`)
+	}
 	if id := job.Run.SessionID(); id != "" {
 		args = append(args, "resume", id)
 	}
 	return append(args, "-")
+}
+
+func untrusted(job adapters.Job) []string {
+	if !job.Run.Light || job.Dir == "" {
+		return nil
+	}
+	return []string{"-c", "projects." + strconv.Quote(job.Dir) + ".trust_level=\"untrusted\""}
+}
+
+// Machine names the MCP servers Codex has without the run (`codex mcp list --json` in the working folder: the machine
+// and a trusted project). Codex merges `-c mcp_servers.<name>=…` into one of them and refuses to start when the kinds
+// differ (checked with Codex 0.174.0, A841). Without an answer it names none.
+func (Adapter) Machine(ctx context.Context, job adapters.Job) []string {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, job.Binary, append([]string{"mcp", "list", "--json"}, untrusted(job)...)...)
+	cmd.Dir = job.Dir
+	// the answer holds the values of the machine's servers: only the names are read, nothing is logged
+	out, err := cmd.Output()
+	var list []struct {
+		Name string `json:"name"`
+	}
+	if err != nil || json.Unmarshal(out, &list) != nil {
+		return nil
+	}
+	names := make([]string, len(list))
+	for i, s := range list {
+		names[i] = s.Name
+	}
+	return names
+}
+
+// envPrefix starts the variables that carry the values of the MCP servers of the organization to Codex.
+const envPrefix = "WERKBUCH_MCP_"
+
+// LocalStartup is how long Codex waits for a local server (default 10 s): the first `npx` downloads its package.
+const LocalStartup = 60
+
+// server is one MCP server of the organization as an inline table: it replaces a server of the machine with the same
+// name whole (keys of `-c` merge, a table does not). Values come from variables (`env_http_headers`, `env_vars`), never
+// from the arguments; a local server gets its variables under its own prefix, `mcp-start` gives them their names back.
+// The address is an argument: a key in its query lands on the command line (spec MCP-Server 6, the docs advise headers).
+func server(i int, e mcpconfig.Entry) string {
+	if e.URL != "" {
+		headers := make([]string, len(e.Headers))
+		for j, h := range e.Headers {
+			headers[j] = toml(h.Name) + "=" + toml(headerEnv(i, j))
+		}
+		return "{url=" + toml(e.URL) + ",env_http_headers={" + strings.Join(headers, ",") + "}}"
+	}
+	args := make([]string, len(e.Args))
+	for j, a := range e.Args {
+		args[j] = toml(a)
+	}
+	vars := make([]string, len(e.Env))
+	for j, v := range e.Env {
+		vars[j] = toml(localPrefix(i) + v.Name)
+	}
+	return "{command=" + toml(e.Command) + ",args=[" + strings.Join(args, ",") + "],env_vars=[" + strings.Join(vars, ",") +
+		"],env={" + mcpconfig.PrefixEnv + "=" + toml(localPrefix(i)) + "},startup_timeout_sec=" + strconv.Itoa(LocalStartup) + "}"
+}
+
+func headerEnv(i, j int) string { return envPrefix + strconv.Itoa(i) + "_HEADER_" + strconv.Itoa(j) }
+
+func localPrefix(i int) string { return envPrefix + strconv.Itoa(i) + "_ENV_" }
+
+// toml is a basic string of TOML (a JSON string is one).
+func toml(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// Env carries the values of the MCP servers of the organization: headers and variables, each under its own name.
+func (Adapter) Env(job adapters.Job) []string {
+	var env []string
+	for i, e := range job.MCPEntries {
+		for j, h := range e.Headers {
+			env = append(env, headerEnv(i, j)+"="+h.Value)
+		}
+		for _, v := range e.Env {
+			env = append(env, localPrefix(i)+v.Name+"="+v.Value)
+		}
+	}
+	return env
 }
 
 // Prompt is the contract, then the prompt.

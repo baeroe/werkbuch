@@ -749,6 +749,46 @@ export interface Webhook {
   updated_at: string;
 }
 
+/** How an MCP server runs: over HTTP, or as a program the runner starts (stdio). Fixed once created. */
+export type McpServerKind = 'http' | 'local';
+
+/**
+ * An MCP server of the organisation (spec MCP-Server 4). Never a value of a header or variable, only their names; the
+ * whole address and the arguments only in the session of an org admin (`null` for a token or a value that no longer
+ * decrypts).
+ */
+export interface McpServer {
+  id: string;
+  name: string;
+  /** The name of the server for the agent (`mcp__<slug>__…`). */
+  slug: string;
+  kind: McpServerKind;
+  active: boolean;
+  host: string | null;
+  url: string | null;
+  command: string | null;
+  args: string[] | null;
+  /** The names of the headers (`http`) or environment variables (`local`). */
+  value_names: string[];
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** An MCP server as the admins of a project see it (spec MCP-Server 5): host or command, never an address or a value. */
+export interface ProjectMcpServer {
+  id: string;
+  name: string;
+  slug: string;
+  kind: McpServerKind;
+  host: string | null;
+  command: string | null;
+  /** Active in the organisation; an inactive one is listed only while the project still has it switched on. */
+  active: boolean;
+  /** Switched on in this project. */
+  enabled: boolean;
+}
+
 /** How an attempt came about: the schedule, "send again" or the test ping. */
 export type WebhookAttemptKind = 'scheduled' | 'manual' | 'ping';
 

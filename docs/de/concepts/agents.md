@@ -205,6 +205,25 @@ Jeder Auftrag ist eine Zeile der Aktivität des Items (Filter **Aufträge**): se
 
 Der Abschnitt **Pull Requests** nennt die verknüpften Pull Requests mit Zustand, den Checks des Head-Commits und dem Urteil des Reviews. Ein Kommentar des Agenten aus einem Auftrag (ein Review, eine Antwort, eine Zusammenfassung oder ein Kommentar, den er während des Auftrags selbst schrieb) verweist mit **Aus einem Auftrag** auf ihn. Für Screenreader ist das Protokoll keine Live-Region: Ein Status sagt höchstens alle fünf Sekunden, wie viele neue Zeilen kamen.
 
+## MCP-Server
+
+Agenten erreichen das Repo und werkbuch. Für Daten von anderswo, etwa das Admin-MCP einer App oder ein Analyse-Werkzeug, pflegen Org-Admins MCP-Server einmal unter **Einstellungen → MCP-Server** und schalten sie je Projekt ein.
+
+![Die MCP-Server der Organisation: ein lokaler, gestartet mit npx, und einer über HTTP mit Header](/screenshots/de/mcp-servers.png)
+
+- **Arten:** Ein **HTTP**-Server hat eine Adresse (`https`, oder `http` für einen Server im VPN) und bis zu zehn Header; ein **lokaler** Server hat einen Befehl, seine Argumente (eins je Zeile, keine Shell) und bis zu zehn Umgebungsvariablen. Die Art steht nach dem Anlegen fest. Die Adresse darf nicht die eigene Instanz sein: Der Agent käme sonst an seinem Run-Token vorbei.
+- **Kurzname:** Der Agent ruft die Tools als `mcp__<kurzname>__<tool>`; `werkbuch` und `werkbuch-…` sind vergeben.
+- **Werte:** werkbuch hält Adressen, Header, Argumente und Variablen verschlüsselt. Nach dem Speichern zeigt es nur die Namen der Header und Variablen; ein leer gelassener Wert bleibt. Ändern sich Schema, Host oder Port der Adresse oder Befehl oder Argumente, gibst du alle Werte neu ein (sonst `422`). Überall sonst (Listen, Events, MCP) steht nur der Host oder der Befehl.
+- **Je Projekt:** **Projekteinstellungen → Agenten → MCP-Server**, ein Schalter je aktivem Server, anfangs aus. Schalten dürfen nur Org-Admins; Admins des Projekts sehen die Server und wer sie schaltet. Wer den Agenten im Projekt beauftragen darf, erreicht über ihn die Daten dieser Server. Ein ausgeschalteter oder inaktiver Server fehlt ab dem nächsten Auftrag.
+- **Im Auftrag:** Jeder Auftrag des Projekts (Arbeit, Review, leichte Arbeit) bekommt die Server neben `werkbuch-run` und darf alle ihre Tools rufen, auch schreibende. Ein Server, der nicht startet oder nicht antwortet, hält keinen Auftrag auf. Wie der [Runner](/de/runner#ausstattung-der-maschine) sie an Claude Code und Codex gibt, steht dort.
+
+Was du wissen musst:
+
+- **Der Agent kann den Schlüssel lesen.** Ein Schlüssel in Header, Variable oder Adresse geht mit dem Auftrag auf die Maschine, ein Agent mit Shell kann ihn dort lesen, und er läuft mit dem Auftrag nicht ab. Leg für Agenten einen eigenen Schlüssel an, der nur lesen darf und den du einzeln sperren kannst.
+- **Das Protokoll zeigt Auszüge.** Das Protokoll eines Auftrags zeigt bei jedem Tool-Aufruf einen Auszug der Argumente und die Fehlertexte, auch bei diesen Servern. Der Runner schwärzt Header-Werte, Werte der Variablen und eine Adresse mit Query, nicht aber, was ein Tool zurückgibt.
+- **Schlüssel gehören in einen Header oder eine Variable**, nie in die Adresse oder die Argumente: Die Adresse steht bei Codex auf der Befehlszeile, Argumente sieht man in der Prozessliste der Maschine.
+- **Ein lokaler Server läuft auf der Maschine des Runners** mit den Rechten seines Benutzers. Trag Pakete mit fester Version ein (`paket@1.2.3`), sonst bekommt jeder Auftrag, was gerade neu ist.
+
 ## REST und MCP
 
-Die Aufträge liest `GET /api/v1/runs` (Filter `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status`, `type`), dazu `GET /api/v1/runs/{run}/events` für das Protokoll, `POST …/cancel` und `POST …/retry`. `GET /api/v1/work-items/{item}?include=links,agent` liest die Pull Requests und den Stand des Agenten an einem Item. Über [MCP](/de/mcp) machen die Tools `agents` und `manage-agents` dasselbe. Einen Runner verbinden und GitHub verbinden geht nur in der Oberfläche.
+Die Aufträge liest `GET /api/v1/runs` (Filter `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status`, `type`), dazu `GET /api/v1/runs/{run}/events` für das Protokoll, `POST …/cancel` und `POST …/retry`. `GET /api/v1/work-items/{item}?include=links,agent` liest die Pull Requests und den Stand des Agenten an einem Item. Über [MCP](/de/mcp) machen die Tools `agents` und `manage-agents` dasselbe. Die MCP-Server der Organisation liest `GET /api/v1/mcp-servers` und `GET /api/v1/projects/{project}/mcp-servers`, über MCP `agents` mit `list-mcp-servers`, nie mit Adresse, Argumenten oder Werten. Einen Runner verbinden, GitHub verbinden und einen MCP-Server anlegen, ändern, löschen oder einschalten geht nur in der Oberfläche (der Sitzung), damit kein Schlüssel durch den Kontext eines Agenten läuft.

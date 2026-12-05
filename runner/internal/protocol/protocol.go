@@ -2,7 +2,11 @@
 // and its actions, A472–A487). Field names are the JSON keys werkbuch reads and writes.
 package protocol
 
-import "time"
+import (
+	"net/url"
+	"strings"
+	"time"
+)
 
 // Version is the protocol the runner speaks (`X-Werkbuch-Protocol`, App\Domain\Agents\Protocol::VERSION).
 const Version = 3
@@ -196,6 +200,53 @@ type Run struct {
 	Prompt          string     `json:"prompt"`
 	Werkbuch        MCP        `json:"werkbuch"`
 	Git             *Git       `json:"git"`
+	// MCPServers are the servers of the organization switched on in the project (spec MCP-Server 6); a runner before
+	// them ignored the field.
+	MCPServers []MCPServer `json:"mcp_servers"`
+}
+
+// MCPServer is one server of the claim: `url` and `headers` (kind `http`) or `command`, `args` and `env` (kind
+// `local`), the fields of the other kind null. Its values are secrets: they go through redact.Hold.
+type MCPServer struct {
+	Name    string      `json:"name"`
+	Kind    string      `json:"kind"`
+	URL     *string     `json:"url"`
+	Headers []NameValue `json:"headers"`
+	Command *string     `json:"command"`
+	Args    []string    `json:"args"`
+	Env     []NameValue `json:"env"`
+}
+
+// NameValue is a header or an environment variable of an MCP server.
+type NameValue struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// Secrets are what a run holds besides its tokens: every header and variable value of its MCP servers, also without
+// `Bearer ` or `Basic ` before it, and an address with a query and its values (some servers take the key there).
+func (r Run) Secrets() []string {
+	var out []string
+	for _, s := range r.MCPServers {
+		for _, v := range append(append([]NameValue{}, s.Headers...), s.Env...) {
+			out = append(out, v.Value)
+			for _, prefix := range []string{"Bearer ", "Basic "} {
+				if rest, ok := strings.CutPrefix(v.Value, prefix); ok {
+					out = append(out, rest)
+				}
+			}
+		}
+		if s.URL != nil && strings.Contains(*s.URL, "?") {
+			out = append(out, *s.URL)
+			// the values of the query too: an error text may show the address in pieces (Hold skips the short ones)
+			if u, err := url.Parse(*s.URL); err == nil {
+				for _, values := range u.Query() {
+					out = append(out, values...)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // Deadline is when the time limit ends: werkbuch's `deadline_at`, else start plus the limit.

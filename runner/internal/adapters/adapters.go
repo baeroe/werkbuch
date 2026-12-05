@@ -3,6 +3,7 @@
 package adapters
 
 import (
+	"context"
 	"encoding/json"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
 
@@ -24,8 +26,13 @@ type Job struct {
 	SystemPromptFile string
 	// TokenEnv is the environment variable holding the run token for CLIs that read it from there (Codex only).
 	TokenEnv string
-	// Private is the private folder of the run (MCP config, system prompt, prepared context).
+	// Private is the private folder of the run (system prompt, prepared context); a light run may read it, so the MCP
+	// config lives elsewhere (spec MCP-Server 6).
 	Private string
+	// MCPServers are the names of the servers of the organization in MCPConfig.
+	MCPServers []string
+	// MCPEntries are the same servers whole, for a CLI that takes them as arguments (Codex).
+	MCPEntries []mcpconfig.Entry
 }
 
 // ReadRules are the allow rules of a light run (`review`, `comment`) in Claude Code (A493): reading files only in the
@@ -33,7 +40,8 @@ type Job struct {
 // under the path with symlinks resolved, `/var` is `/private/var` on macOS), and werkbuch through `werkbuch-run`. No
 // bare `Read`, no shell (even `git log --output=<file>` writes). Grep and Glob have no path rules of their own: Claude
 // Code checks them against the `Read` rules. What a light run would ask git for, the runner prepares (Job.Context).
-func ReadRules(private string) []string {
+// The servers of the organization come whole, writing tools too: their key limits them (spec MCP-Server 6).
+func ReadRules(private string, servers []string) []string {
 	rules := []string{"Read(./**)"}
 	if private != "" {
 		dirs := []string{private}
@@ -44,7 +52,11 @@ func ReadRules(private string) []string {
 			rules = append(rules, "Read(/"+strings.TrimRight(d, "/")+"/**)")
 		}
 	}
-	return append(rules, "mcp__werkbuch-run__*")
+	rules = append(rules, "mcp__werkbuch-run__*")
+	for _, name := range servers {
+		rules = append(rules, "mcp__"+name+"__*")
+	}
+	return rules
 }
 
 // WriteTools are what a light run never gets.
@@ -94,6 +106,20 @@ type Steering interface {
 	SteerStream() CountingStream
 	// Message is one message as a line of standard input.
 	Message(text string) []byte
+}
+
+// Expecting is a stream told which servers of the organization the run has: one that does not connect, or one the
+// CLI took from the machine instead, becomes a line of the log (spec MCP-Server 6).
+type Expecting interface{ Expect(servers []string) }
+
+// Environ is an adapter whose CLI reads values from its environment (Codex: headers and variables of the MCP servers),
+// never from its arguments: the runner adds these to the environment of the call.
+type Environ interface{ Env(job Job) []string }
+
+// Machine is an adapter whose CLI merges a server of the organization with one of the same name it has from the machine
+// or the project (Codex, and fails to start if their kinds differ): it names those, the runner leaves ours out and warns.
+type Machine interface {
+	Machine(ctx context.Context, job Job) []string
 }
 
 // CountingStream is the stream of a steered run.

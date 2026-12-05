@@ -39,6 +39,8 @@ const DEMO = {
     timeline: 'Roadmap',
     page: 'Seitenstruktur',
     workflow: 'Agentur-Freigabe',
+    mcpHttp: 'Shop-Verwaltung',
+    mcpLocal: 'Analytics',
   },
   en: {
     item: 'Contact form sends twice',
@@ -48,6 +50,8 @@ const DEMO = {
     timeline: 'Roadmap',
     page: 'Page structure',
     workflow: 'Agency approval',
+    mcpHttp: 'Shop admin',
+    mcpLocal: 'Analytics',
   },
 } satisfies Record<DocsLocale, Record<string, string>>;
 
@@ -258,6 +262,30 @@ const SHOTS: Shot[] = [
     open: async (page, locale) => {
       await page.goto('/settings/automations');
       await expect(page.getByRole('switch', { name: tr(locale, 'automations.auto_archive.title') })).toBeChecked();
+    },
+  },
+  {
+    // the MCP servers of the organisation, one of each kind; the demo has none, so the shot adds them (made up, the
+    // database is seeded anew for every language)
+    name: 'mcp-servers',
+    open: async (page, locale) => {
+      const servers = [
+        { name: DEMO[locale].mcpHttp, slug: 'shop', kind: 'http', url: 'https://mcp.shop.example.com/mcp', headers: [{ name: 'Authorization', value: 'Bearer demo-read-only-1234' }], command: null, args: null, env: null },
+        { name: DEMO[locale].mcpLocal, slug: 'analytics', kind: 'local', url: null, headers: null, command: 'npx', args: ['-y', '@example/analytics-mcp@1.4.2'], env: [{ name: 'ANALYTICS_API_KEY', value: 'demo-read-only-5678' }] },
+      ];
+      const existing = (await allEntries(page, 'mcp-servers')).map((entry) => entry.slug);
+      for (const server of servers.filter((server) => !existing.includes(server.slug))) {
+        const response = await api(page, 'POST', '/api/v1/mcp-servers', { ...server, active: true });
+        expect(response.status(), await response.text()).toBe(201);
+      }
+      // the servers were made just now, the shot shows them made on the day of the demo
+      await page.route((url) => url.pathname === '/api/v1/mcp-servers', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { data: { created_at: string }[] };
+        return route.fulfill({ response, json: { ...body, data: body.data.map((entry) => ({ ...entry, created_at: '2026-10-27T14:20:00.000000Z' })) } });
+      });
+      await page.goto('/settings/mcp-servers');
+      await expect(page.getByText(DEMO[locale].mcpLocal, { exact: true })).toBeVisible();
     },
   },
   {

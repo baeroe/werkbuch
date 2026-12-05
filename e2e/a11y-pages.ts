@@ -696,6 +696,58 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'mcp servers with a server of each kind',
+    page: 'Settings/Organization',
+    path: () => '/settings/mcp-servers',
+    state: async (page) => {
+      const base = { active: true, url: null, headers: null, command: null, args: null, env: null };
+      const slug = `a11y-${variant()}-${runId()}`.toLowerCase();
+      await api(page, 'POST', '/api/v1/mcp-servers', { ...base, name: `${e2eName()} http`, slug: `${slug}-http`, kind: 'http', url: 'https://mcp.shop.example.com/mcp', headers: [{ name: 'Authorization', value: 'Bearer a11y-123456' }] });
+      await api(page, 'POST', '/api/v1/mcp-servers', { ...base, name: `${e2eName()} local`, slug: `${slug}-local`, kind: 'local', active: false, command: 'npx', args: ['-y', '@example/stats-mcp@1.2.3'], env: [{ name: 'STATS_KEY', value: 'a11y-schluessel' }] });
+      await page.reload();
+      await expect(page.getByRole('article', { name: `${e2eName()} local` })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      const response = await api(page, 'GET', '/api/v1/mcp-servers?per_page=100');
+      const { data } = (await response.json()) as { data: { id: string; name: string }[] };
+      for (const server of data.filter((entry) => entry.name.startsWith(e2eName()))) {
+        expect((await api(page, 'DELETE', `/api/v1/mcp-servers/${server.id}`)).status()).toBe(204);
+      }
+    },
+  }),
+  state({
+    name: 'mcp server dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/mcp-servers',
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: en('settings.mcp_servers.create') }).first());
+      const dialog = page.getByRole('dialog', { name: en('settings.mcp_servers.dialog.new_title') });
+      // the local kind shows every field and hint of the form, with a row of a variable
+      await press(page, dialog.getByRole('button', { name: en('settings.mcp_servers.kind.local') }), 'Space');
+      await press(page, dialog.getByRole('button', { name: en('settings.mcp_servers.dialog.add_env') }));
+      await expect(dialog.getByRole('textbox', { name: en('settings.mcp_servers.dialog.value_name', { n: 1 }) })).toBeVisible();
+    },
+  }),
+  state({
+    name: 'project agents with an MCP server',
+    page: 'Projects/Settings',
+    path: () => '/projects/WEB/settings/agents',
+    state: async (page) => {
+      const slug = `a11y-${variant()}-${runId()}-project`.toLowerCase();
+      const created = await api(page, 'POST', '/api/v1/mcp-servers', { name: `${e2eName()} project`, slug, kind: 'http', active: true, url: 'https://mcp.shop.example.com/mcp', headers: [], command: null, args: null, env: null });
+      expect(created.status(), await created.text()).toBe(201);
+      await page.reload();
+      await expect(page.getByRole('switch', { name: `${e2eName()} project` })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      const response = await api(page, 'GET', '/api/v1/mcp-servers?per_page=100');
+      const { data } = (await response.json()) as { data: { id: string; name: string }[] };
+      for (const server of data.filter((entry) => entry.name === `${e2eName()} project`)) {
+        expect((await api(page, 'DELETE', `/api/v1/mcp-servers/${server.id}`)).status()).toBe(204);
+      }
+    },
+  }),
+  state({
     name: 'runners with a runner',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -801,6 +853,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   settings('organization', 'runners'),
   settings('organization', 'github'),
   settings('organization', 'agents'),
+  settings('organization', 'mcp-servers'),
   settings('organization', 'system', 'system page'),
   settings('personal', 'security'),
   settings('personal', 'notifications'),

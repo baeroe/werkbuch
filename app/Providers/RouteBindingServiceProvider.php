@@ -6,6 +6,7 @@ use App\Models\AgentRun;
 use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\GitHubApp;
+use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\Page;
 use App\Models\PageVersion;
@@ -69,6 +70,8 @@ final class RouteBindingServiceProvider extends ServiceProvider
         Route::bind('run', fn (string $ref) => References::ulid(AgentRun::class, $ref));
         Route::bind('delivery', fn (string $ref) => References::ulid(WebhookDelivery::class, $ref));
         // a GitHub app of the instance by its ULID only (WEBU-35)
+        // an MCP server of the organization by its ULID only (WEBU-129)
+        Route::bind('mcpServer', fn (string $ref) => References::ulid(McpServer::class, $ref));
         Route::bind('githubApp', fn (string $ref) => References::ulid(GitHubApp::class, $ref));
     }
 }

@@ -141,6 +141,16 @@ enum EventType: string
     case AgentRulesUpdated = 'agent_rules.updated';
     case ProjectAgentSettingsUpdated = 'project.agent_settings_updated';
 
+    // the MCP servers of the organization (WEBU-128, spec MCP-Server 7): never a value, only host or command and the names
+    // of the headers or variables; no webhook
+    case McpServerCreated = 'mcp_server.created';
+    case McpServerUpdated = 'mcp_server.updated';
+    case McpServerDeleted = 'mcp_server.deleted';
+    // a server switched on or off in a project (WEBU-130, spec MCP-Server 5): subject the project, `meta` names the server
+    // (`mcp_server_id`, name, short name, kind, host or command), never a value; no webhook
+    case ProjectMcpServerEnabled = 'project.mcp_server_enabled';
+    case ProjectMcpServerDisabled = 'project.mcp_server_disabled';
+
     /**
      * Whether webhooks can subscribe to this event.
      */

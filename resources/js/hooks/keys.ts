@@ -86,6 +86,8 @@ export const qk = {
   /** `qk.automations.save(key)` is the mutation key of switching one automation of the organisation. */
   automations: { ...resource('automations'), save: (key: string) => ['automations', 'save', key] as const },
   webhooks: resource('webhooks'),
+  /** The MCP servers of the organisation (`qk.mcpServers.list({ pages: 'all' })`). */
+  mcpServers: resource('mcp-servers'),
   deliveries: resource('deliveries'),
   /** Runners (`qk.runners.list({ pages: 'all' })`) and a pairing code while its dialog waits (`qk.pairings.detail(id)`). */
   runners: resource('runners'),

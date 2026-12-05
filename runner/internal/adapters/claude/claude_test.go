@@ -46,6 +46,11 @@ func TestArgs(t *testing.T) {
 	if allowed := light[slices.Index(light, "--allowedTools")+1]; allowed != "Read(./**),mcp__werkbuch-run__*" {
 		t.Fatalf("allowed %q", allowed)
 	}
+	withServers := job("review", nil)
+	withServers.MCPServers = []string{"crm", "wiki"}
+	if a := Args(withServers); a[slices.Index(a, "--allowedTools")+1] != "Read(./**),mcp__werkbuch-run__*,mcp__crm__*,mcp__wiki__*" {
+		t.Fatalf("allowed %v", a)
+	}
 	if light[slices.Index(light, "--disallowedTools")+1] != "Bash,Write,Edit,MultiEdit,NotebookEdit" {
 		t.Fatalf("%v", light)
 	}
@@ -178,5 +183,24 @@ func TestASteeredRunTakesEveryResultAndCountsTheMessagesItTook(t *testing.T) {
 	}
 	if adapters.SteerText(protocol.Steer{ID: "c", Author: "Mara", Body: "hi"}) != "Comment from Mara:\n\nhi" {
 		t.Fatal("steer text")
+	}
+}
+
+func TestServersOfTheOrganizationThatDoNotConnect(t *testing.T) {
+	s := Adapter{}.SteerStream()
+	s.(adapters.Expecting).Expect([]string{"crm", "wiki", "ticket", "gone"})
+	init := `{"type":"system","subtype":"init","session_id":"s","mcp_servers":[{"name":"werkbuch-run","status":"connected","source":"dynamic"},{"name":"crm","status":"needs-auth","source":"dynamic"},{"name":"wiki","status":"connected","source":"dynamic"},{"name":"ticket","status":"connected","source":"project"}]}`
+	var texts []string
+	for _, e := range s.Feed([]byte(init)) {
+		texts = append(texts, e.Kind+":"+e.Text)
+	}
+	want := []string{
+		"system:session started",
+		"error:MCP server crm: needs-auth; the run goes on without it",
+		"error:MCP server ticket: the one of the machine (project) has the same name and is used instead of werkbuch's",
+		"error:MCP server gone: not started; the run goes on without it",
+	}
+	if !slices.Equal(texts, want) {
+		t.Fatalf("%q", texts)
 	}
 }

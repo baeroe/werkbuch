@@ -370,6 +370,183 @@ func TestSecretsNeverLeave(t *testing.T) {
 	}
 }
 
+// mcpServers are servers of the organization as a claim hands them (spec MCP-Server 6), with fictitious keys: one in a
+// header with `Bearer `, one in the query of the address, a local one (not written yet, WEBU-133).
+func mcpServers(r *protocol.Run) {
+	r.MCPServers = []protocol.MCPServer{
+		{Name: "crm", Kind: "http", URL: str("https://crm.example.com/mcp"), Headers: []protocol.NameValue{{Name: "Authorization", Value: "Bearer crm-demo-key-4711"}, {Name: "X-Team", Value: "tools"}}},
+		{Name: "ticket", Kind: "http", URL: str("https://tickets.example.com/mcp?api_key=ticket-demo-key-0815"), Headers: []protocol.NameValue{}},
+		{Name: "wiki", Kind: "http", URL: str("http://wiki.example.com/mcp"), Headers: []protocol.NameValue{{Name: "X-Api-Key", Value: "wiki-demo-key-2342"}}},
+		{Name: "files", Kind: "local", Command: str("sh"), Args: []string{"files-mcp@1.0.0"}, Env: []protocol.NameValue{{Name: "FILES_KEY", Value: "files-demo-key-1337"}}},
+		{Name: "gone", Kind: "local", Command: str("werkbuch-no-such-mcp"), Env: []protocol.NameValue{{Name: "GONE_KEY", Value: "gone-demo-key-9999"}}},
+	}
+}
+
+func TestMCPServersOfTheOrganizationAreInTheConfigAndBlanked(t *testing.T) {
+	w := newWorld(t)
+	envFile := filepath.Join(t.TempDir(), "env")
+	t.Setenv("FAKE_ENV", envFile)
+	run := w.run("01mcp", protocol.Work, "mcpleak", mcpServers)
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatal(status)
+	}
+	texts := w.texts(run.ID)
+	for _, secret := range []string{"crm-demo-key-4711", "ticket-demo-key-0815", "wiki-demo-key-2342", "tickets.example.com/mcp?", "files-demo-key-1337", "gone-demo-key-9999"} {
+		if strings.Contains(texts, secret) || strings.Contains(w.log.String(), secret) {
+			t.Fatalf("%s leaked:\n%s\n%s", secret, texts, w.log.String())
+		}
+	}
+	// the config has the HTTP servers (a value under eight characters stays readable) and the local one with its program
+	for _, want := range []string{"crm: {", "url: https://crm.example.com/mcp", "Authorization: [token]", "X-Team: tools", "url: [token]", "X-Api-Key: [token]", "werkbuch-run: {", "files: {", "type: stdio", "FILES_KEY: [token]", "files-mcp@1.0.0"} {
+		if !strings.Contains(texts, want) {
+			t.Fatalf("config lacks %q:\n%s", want, texts)
+		}
+	}
+	// a server that does not connect is a line and the run goes on; one of the machine with the same name a warning;
+	// one whose program is missing too, and it is not in the config
+	for _, want := range []string{"error:MCP server crm: failed; the run goes on without it", "error:MCP server ticket: the one of the machine (user) has the same name", "error:MCP server gone: the command werkbuch-no-such-mcp is not in the PATH of the runner; the run goes on without it"} {
+		if !strings.Contains(texts, want) {
+			t.Fatalf("events lack %q:\n%s", want, texts)
+		}
+	}
+	if strings.Contains(texts, "MCP server wiki") || strings.Contains(texts, "MCP server files") || strings.Contains(texts, "gone: {") {
+		t.Fatalf("a connected server is no line:\n%s", texts)
+	}
+	// released with the run: the next run of the machine may print them
+	if redact.String("crm-demo-key-4711") != "crm-demo-key-4711" {
+		t.Fatal("still held after the run")
+	}
+	args, _ := os.ReadFile(w.args)
+	if strings.Contains(string(args), "demo-key") {
+		t.Fatalf("a key on the command line: %s", args)
+	}
+	// the first download of `npx` needs more than the 30 s Claude Code waits by default
+	if env, _ := os.ReadFile(envFile); !strings.Contains(string(env), "MCP_TIMEOUT="+MCPStartTimeout+"\n") {
+		t.Fatalf("env %s", env)
+	}
+}
+
+func TestCodexGetsTheServersWithTheirValuesOnlyInItsEnvironment(t *testing.T) {
+	w := newWorld(t)
+	cli := fakeCLI(t)
+	w.x.LookPath = func(string) (string, error) { return cli, nil }
+	envFile := filepath.Join(t.TempDir(), "env")
+	t.Setenv("FAKE_ENV", envFile)
+	for _, kind := range []string{protocol.Work, protocol.Review} {
+		run := w.run("01cx"+kind, kind, "x", mcpServers, func(r *protocol.Run) { r.CLI = "codex" })
+		w.execute(run)
+		args, _ := os.ReadFile(w.args)
+		// the address with its query is an argument (spec MCP-Server 6), header and variable values never
+		for _, secret := range []string{"crm-demo-key-4711", "wiki-demo-key-2342", "files-demo-key-1337", "gone-demo-key-9999", runToken} {
+			if strings.Contains(string(args), secret) {
+				t.Fatalf("%s: %s on the command line:\n%s", kind, secret, args)
+			}
+		}
+		for _, want := range []string{"mcp_servers.crm={url=", "mcp_servers.files={command=", `"mcp-start"`} {
+			if !strings.Contains(string(args), want) {
+				t.Fatalf("%s: args lack %s:\n%s", kind, want, args)
+			}
+		}
+		if strings.Contains(string(args), "mcp_servers.gone") || strings.Contains(string(args), "mcp_servers.ticket") {
+			t.Fatalf("%s: a server without its command or one the machine has:\n%s", kind, args)
+		}
+		// Codex would merge ours into the machine's and fail to start: ours stays out, a line says so
+		if texts := w.texts(run.ID); !strings.Contains(texts, "error:MCP server ticket: codex has one of the same name from this machine; the run goes on without the one of werkbuch") || strings.Contains(texts, "machine-demo-key") {
+			t.Fatalf("%s: events:\n%s", kind, texts)
+		}
+		env, _ := os.ReadFile(envFile)
+		for _, want := range []string{"WERKBUCH_MCP_0_HEADER_0=Bearer crm-demo-key-4711\n", "WERKBUCH_MCP_1_HEADER_0=wiki-demo-key-2342\n", "WERKBUCH_MCP_2_ENV_FILES_KEY=files-demo-key-1337\n"} {
+			if !strings.Contains(string(env), want) {
+				t.Fatalf("%s: env lacks %s", kind, want)
+			}
+		}
+		if texts := w.texts(run.ID); strings.Contains(texts, "demo-key") {
+			t.Fatalf("%s: a key in the log:\n%s", kind, texts)
+		}
+	}
+}
+
+func TestLocalServersStartInTheWorktreeOfWorkElseInAnEmptyFolder(t *testing.T) {
+	w := newWorld(t)
+	// the pull request brings its own registry: in a light run the server must not start where it lies
+	os.WriteFile(filepath.Join(w.origin, ".npmrc"), []byte("registry=https://registry.example.com/\n"), 0o644)
+	gitIn(t, w.origin, "add", ".")
+	gitIn(t, w.origin, "commit", "--quiet", "-m", "npmrc")
+	listing := filepath.Join(t.TempDir(), "start")
+	t.Setenv("FAKE_START", listing)
+	for _, kind := range []string{protocol.Work, protocol.Review, lightWork} {
+		run := w.run("01s"+kind, kind, "x", mcpServers)
+		w.execute(run)
+		data, _ := os.ReadFile(listing)
+		lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+		start, cli := lines[0], strings.TrimPrefix(lines[len(lines)-1], "cli ")
+		if real, err := filepath.EvalSymlinks(start); err == nil {
+			start = real
+		}
+		if kind == protocol.Work {
+			if start != cli || !slices.Contains(lines, ".npmrc") {
+				t.Fatalf("work starts in %q, the CLI in %q: %q", start, cli, lines)
+			}
+			continue
+		}
+		args, _ := os.ReadFile(w.args)
+		argv := strings.Split(string(args), "\n")
+		if start == cli || len(lines) != 2 || filepath.Base(start) == filepath.Base(argv[slices.Index(argv, "--add-dir")+1]) {
+			t.Fatalf("%s starts in %q (not empty or the worktree), the CLI in %q: %q", kind, start, cli, lines)
+		}
+		if _, err := os.Stat(lines[0]); !os.IsNotExist(err) {
+			t.Fatalf("%s: the start folder stays", kind)
+		}
+	}
+}
+
+func TestALightRunMayCallTheServersButNotReadTheirConfig(t *testing.T) {
+	w := newWorld(t)
+	listing := filepath.Join(t.TempDir(), "ls")
+	t.Setenv("FAKE_LS", listing)
+	for _, kind := range []string{protocol.Review, lightWork} {
+		run := w.run("01l"+kind, kind, "answer approve", mcpServers)
+		w.execute(run)
+		args, _ := os.ReadFile(w.args)
+		lines := strings.Split(string(args), "\n")
+		addDir := lines[slices.Index(lines, "--add-dir")+1]
+		config := lines[slices.Index(lines, "--mcp-config")+1]
+		if filepath.Dir(config) == addDir {
+			t.Fatalf("%s: the config is in the readable folder %s", kind, addDir)
+		}
+		if allowed := lines[slices.Index(lines, "--allowedTools")+1]; !strings.HasSuffix(allowed, ",mcp__werkbuch-run__*,mcp__crm__*,mcp__ticket__*,mcp__wiki__*,mcp__files__*") {
+			t.Fatalf("%s: allowed %s", kind, allowed)
+		}
+		if ls, _ := os.ReadFile(listing); strings.Contains(string(ls), "mcp.json") || !strings.Contains(string(ls), "system-prompt.md") {
+			t.Fatalf("%s: readable %q", kind, ls)
+		}
+		for _, dir := range []string{addDir, filepath.Dir(config)} {
+			if _, err := os.Stat(dir); !os.IsNotExist(err) {
+				t.Fatalf("%s: %s stays", kind, dir)
+			}
+		}
+	}
+}
+
+func TestTheConfigGoesWhenARunIsCanceled(t *testing.T) {
+	w := newWorld(t)
+	run := w.run("01mcpcancel", protocol.Work, "sleep", mcpServers)
+	go func() {
+		for !strings.Contains(w.texts(run.ID), "git status") {
+			time.Sleep(20 * time.Millisecond)
+		}
+		w.fake.Cancel(run.ID)
+	}()
+	if _, status := w.execute(run); status != protocol.Canceled {
+		t.Fatal(status)
+	}
+	args, _ := os.ReadFile(w.args)
+	lines := strings.Split(string(args), "\n")
+	if _, err := os.Stat(lines[slices.Index(lines, "--mcp-config")+1]); !os.IsNotExist(err) {
+		t.Fatal("the config stays after a cancel")
+	}
+}
+
 func TestUnknownOrMissingCLI(t *testing.T) {
 	w := newWorld(t)
 	run := w.run("01codex", protocol.Work, "x", func(r *protocol.Run) { r.CLI = "codex" })

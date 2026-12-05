@@ -93,6 +93,12 @@ use App\Actions\Links\LoadChecks;
 use App\Actions\Links\PostLinkback;
 use App\Actions\Links\SyncChecks;
 use App\Actions\Links\SyncPullRequest;
+use App\Actions\McpServers\DeleteMcpServer;
+use App\Actions\McpServers\GetMcpServer;
+use App\Actions\McpServers\ListMcpServers;
+use App\Actions\McpServers\ListProjectMcpServers;
+use App\Actions\McpServers\SaveMcpServer;
+use App\Actions\McpServers\SetProjectMcpServers;
 use App\Actions\Media\ShowMedia;
 use App\Actions\Notifications\DeleteNotification;
 use App\Actions\Notifications\DispatchDueMails;
@@ -243,6 +249,7 @@ use App\Models\Event;
 use App\Models\GitHubApp;
 use App\Models\GitHubDelivery;
 use App\Models\Label;
+use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\NotificationMail;
 use App\Models\PageVersion;
@@ -1507,6 +1514,45 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => RevokeRunner::run($a, $w->runner()),
         'allowed' => ['org_admin', 'default_bot'],
         'event' => EventType::RunnerRevoked,
+    ],
+    // the MCP servers of the organization (WEBU-128): accounts with `org.manage`, like runners
+    'ListMcpServers' => [
+        'action' => ListMcpServers::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListMcpServers::run($a, []),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'GetMcpServer' => [
+        'action' => GetMcpServer::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetMcpServer::run($a, McpServer::factory()->create()),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'SaveMcpServer' => [
+        'action' => SaveMcpServer::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SaveMcpServer::run($a, [
+            'name' => 'Matrix', 'slug' => 'matrix-'.str_replace('_', '-', $column), 'kind' => 'http', 'active' => true, 'url' => 'https://mcp.example.com/mcp', 'headers' => [],
+        ]),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::McpServerCreated,
+    ],
+    'DeleteMcpServer' => [
+        'action' => DeleteMcpServer::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => DeleteMcpServer::run($a, McpServer::factory()->create()),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::McpServerDeleted,
+    ],
+    // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read, only org admins switch them on
+    'ListProjectMcpServers' => [
+        'action' => ListProjectMcpServers::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListProjectMcpServers::run($a, $w->project($column)),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+    ],
+    'SetProjectMcpServers' => [
+        'action' => SetProjectMcpServers::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SetProjectMcpServers::run($a, $w->project($column), ['mcp_server_ids' => [McpServer::factory()->create()->id]]),
+        'allowed' => ['org_admin', 'default_bot'],
+        'hidden' => ['outsider_private'],
+        'event' => EventType::ProjectMcpServerEnabled,
     ],
     'CreatePairingCode' => [
         'action' => CreatePairingCode::class,
