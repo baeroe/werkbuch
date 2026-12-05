@@ -14,6 +14,7 @@ use App\Models\Comment;
 use App\Models\Event;
 use App\Models\Invitation;
 use App\Models\Label;
+use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\Page;
@@ -135,6 +136,7 @@ class AppServiceProvider extends ServiceProvider
             'runner' => Runner::class,
             'agent_config' => AgentConfig::class,
             'agent_run' => AgentRun::class,
+            'mcp_server' => McpServer::class,
         ]);
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
