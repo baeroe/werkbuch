@@ -7,6 +7,7 @@ import type { McpServer, McpServerKind, ProjectMcpServer } from '@/types';
 import type { Page } from './client';
 import { allPages } from './client';
 import { del, get, getPage, post, put } from './http';
+import { projectPath } from './projects';
 
 /** A header or variable: `value` `null` keeps the stored value of that name. */
 export interface McpServerValue {
@@ -44,14 +45,12 @@ export function deleteMcpServer(id: string): Promise<void> {
   return del<void>(path(id));
 }
 
-const projectPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/mcp-servers`;
-
 /** The MCP servers of a project (spec MCP-Server 5, its admins): every active one and every one switched on there. */
 export async function listProjectMcpServers(projectId: string): Promise<ProjectMcpServer[]> {
-  return (await get<{ data: ProjectMcpServer[] }>(projectPath(projectId))).data;
+  return (await get<{ data: ProjectMcpServer[] }>(`${projectPath(projectId)}/mcp-servers`)).data;
 }
 
 /** Sets which servers the project switches on, as a whole (org admins, in the session). */
 export async function setProjectMcpServers({ projectId, ids }: { projectId: string; ids: string[] }): Promise<ProjectMcpServer[]> {
-  return (await put<{ data: ProjectMcpServer[] }>(projectPath(projectId), { mcp_server_ids: ids })).data;
+  return (await put<{ data: ProjectMcpServer[] }>(`${projectPath(projectId)}/mcp-servers`, { mcp_server_ids: ids })).data;
 }
