@@ -2,6 +2,7 @@
 
 namespace App\Actions\AgentRuns;
 
+use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventRecorder;
@@ -38,11 +39,12 @@ final class EnqueueRun
 
     /**
      * @param  array<string, mixed>  $context  `head_sha`, `repository_github_id`, `pr_number` (a review), `trigger_event_id`, and what the flow keeps for the prompt
+     * @param  RunFlow  $flow  what steers the flow of the run; the head of the strand is noted here
      * @param  list<array<string, mixed>>  $causes  why it wakes, entries `{kind, …facts}` (AgentRun::CAUSES)
      *
      * @throws Problem 409 `agent_off` for a bot without an agent configuration
      */
-    public function handle(Actor $actor, User $bot, Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = [], array $causes = [], bool $light = false): AgentRun
+    public function handle(Actor $actor, User $bot, Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = [], array $causes = [], bool $light = false, RunFlow $flow = new RunFlow): AgentRun
     {
         $kind = RunType::tryFrom($type) ?? throw new InvalidArgumentException("Unknown kind of run [{$type}].");
 
@@ -50,7 +52,7 @@ final class EnqueueRun
             throw new InvalidArgumentException('The item of a run belongs to its project.');
         }
 
-        return DB::transaction(function () use ($actor, $bot, $project, $item, $kind, $thread, $context, $causes, $light): AgentRun {
+        return DB::transaction(function () use ($actor, $bot, $project, $item, $kind, $thread, $context, $causes, $light, $flow): AgentRun {
             $config = AgentConfig::query()->where('bot_id', $bot->id)->first();
             // a bot switched off still gets the run, it waits with `agent_off` (spec Agenten 4.2): no cause is lost
             if ($config === null) {
@@ -65,7 +67,7 @@ final class EnqueueRun
             $effort = RunModels::effort($config, $kind, $project->id, $item);
             // the head of the PR when a run that changes code was queued: its end tells a push from none (A606)
             if ($thread !== null && $kind === RunType::Work && ! $light) {
-                $context['start_head'] = $thread->head_sha;
+                $flow = $flow->withStartHead($thread->head_sha);
             }
 
             $run = AgentRun::query()->create([
@@ -88,6 +90,7 @@ final class EnqueueRun
                 'pr_number' => is_int($number) ? $number : null,
                 'trigger_event_id' => is_string($trigger) ? $trigger : null,
                 'context' => array_diff_key($context, array_flip(self::COLUMNS)),
+                'flow' => $flow,
                 'attempt' => 1,
                 'events_dropped' => 0,
             ]);

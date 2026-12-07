@@ -7,6 +7,7 @@ use App\Actions\AgentRuns\EnqueueRun;
 use App\Actions\GitHub\DetectUnauthorizedPush;
 use App\Domain\Agents\Brakes;
 use App\Domain\Agents\Pause;
+use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Agents\WokeBy;
@@ -43,6 +44,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * strand of its own into it, and work at the epic is light while its PR is missing or a draft (6.3). The cause `epic`
  * comes from the changes of its children (FollowEvent).
  * Locks the item (a child, then its epic), the runs, then the strand (A592).
+ *
+ * @phpstan-import-type PendingCause from RunFlow
  */
 final class WakeAgent
 {
@@ -57,10 +60,11 @@ final class WakeAgent
     /**
      * @param  array<string, mixed>  $cause  `{kind, …facts}` (AgentRun::CAUSES)
      * @param  array<string, mixed>  $context  what the prompt keeps (`findings`, `source`, `question`, `author`, `head_sha`, `trigger_event_id`)
+     * @param  bool  $kept  a cause that waited at the strand for a run that pushed nothing: its head gets no second look
      */
-    public function handle(Actor $actor, WorkItem $item, User $bot, array $cause, array $context = [], WokeBy $by = WokeBy::Werkbuch): ?AgentRun
+    public function handle(Actor $actor, WorkItem $item, User $bot, array $cause, array $context = [], WokeBy $by = WokeBy::Werkbuch, bool $kept = false): ?AgentRun
     {
-        return DB::transaction(function () use ($actor, $item, $bot, $cause, $context, $by): ?AgentRun {
+        return DB::transaction(function () use ($actor, $item, $bot, $cause, $context, $by, $kept): ?AgentRun {
             $locked = ItemLock::take($item);
             // a child locks its epic too, before the runs (A592): the strand it opens may make the one of the epic
             if ($locked->parent_id !== null) {
@@ -96,30 +100,30 @@ final class WakeAgent
             // light run itself (spec Agenten 4.2); one being canceled goes, the cause gets a run of its own
             $running = $runs->first(fn (AgentRun $run) => $run->status === RunStatus::Running && in_array($run->thread_id, [null, $thread?->id], true));
             if ($running !== null) {
-                self::remember($thread ?? $running, ['cause' => $cause, 'context' => $context, 'by' => $by->value]);
+                self::remember($thread ?? $running, ['cause' => $cause, 'context' => $context, 'by' => $by->value, ...($kept ? ['kept' => true] : [])]);
 
                 return null;
             }
 
-            return self::enqueue($actor, $locked, $bot, $thread, $cause, $context, $by);
+            return self::enqueue($actor, $locked, $bot, $thread, $cause, $context, $by, $kept);
         }, 3);
     }
 
     /**
-     * A cause that waits for the end of the run that works: in `pending_causes` of the strand, else in the context of the
+     * A cause that waits for the end of the run that works: in `pending_causes` of the strand, else in the flow of the
      * light run (HandleRunResult wakes with it). The same cause waits once.
      *
-     * @param  array{cause: array<string, mixed>, context: array<string, mixed>, by: string}  $entry
+     * @param  PendingCause  $entry
      */
     private static function remember(AgentThread|AgentRun $holder, array $entry): void
     {
-        $pending = $holder instanceof AgentThread ? ($holder->pending_causes ?? []) : ($holder->context['pending_causes'] ?? []);
+        $pending = $holder instanceof AgentThread ? ($holder->pending_causes ?? []) : $holder->flow->pendingCauses;
         if (in_array($entry, $pending, true)) {
             return;
         }
         $holder instanceof AgentThread
             ? $holder->forceFill(['pending_causes' => [...$pending, $entry]])->save()
-            : $holder->forceFill(['context' => [...($holder->context ?? []), 'pending_causes' => [...$pending, $entry]]])->save();
+            : $holder->forceFill(['flow' => $holder->flow->withPendingCauses([...$pending, $entry])])->save();
     }
 
     /**
@@ -246,11 +250,9 @@ final class WakeAgent
         }
         $light = self::light($thread);
         $merged = array_diff_key($context, array_flip(EnqueueRun::COLUMNS)) + $mine;
-        if ($thread !== null && ! $light && ! array_key_exists('start_head', $merged)) {
-            $merged['start_head'] = $thread->head_sha;
-        }
+        $flow = $thread !== null && ! $light && ! $waiting->flow->headNoted ? $waiting->flow->withStartHead($thread->head_sha) : $waiting->flow;
 
-        $waiting->forceFill(['thread_id' => $thread?->id, 'light' => $light, 'context' => $merged,
+        $waiting->forceFill(['thread_id' => $thread?->id, 'light' => $light, 'context' => $merged, 'flow' => $flow,
             'causes' => in_array($cause, $waiting->causes, true) ? $waiting->causes : [...$waiting->causes, $cause]])->save();
 
         return $waiting;
@@ -263,11 +265,11 @@ final class WakeAgent
      * @param  array<string, mixed>  $cause
      * @param  array<string, mixed>  $context
      */
-    private static function enqueue(Actor $actor, WorkItem $item, User $bot, ?AgentThread $thread, array $cause, array $context, WokeBy $by): ?AgentRun
+    private static function enqueue(Actor $actor, WorkItem $item, User $bot, ?AgentThread $thread, array $cause, array $context, WokeBy $by, bool $kept): ?AgentRun
     {
         $reason = $cause['kind'] === 'pull_request' ? (string) $cause['reason'] : null;
         // findings that waited at the strand for a run that pushed nothing were never worked on: no second look at the head
-        $head = ($context['kept'] ?? false) === true ? null : ($cause['head_sha'] ?? null);
+        $head = $kept ? null : ($cause['head_sha'] ?? null);
         $counts = $thread !== null && ($reason !== null || ($by === WokeBy::Agent && AgentRun::query()->where('work_item_id', $item->id)->whereNotNull('thread_id')->exists()));
 
         if ($thread !== null && $reason !== null && ! self::fresh($thread, $item, $reason, $head)) {
@@ -316,6 +318,6 @@ final class WakeAgent
         $sources = $reason === 'conflict' ? ['conflict'] : self::SOURCES;
 
         return ! AgentRun::query()->where('thread_id', $thread->id)->wokeBy('pull_request', ...$sources)->where('head_sha', $head)
-            ->whereNot('status', RunStatus::Canceled->value)->get()->contains(fn (AgentRun $run) => ! ($run->context['superseded'] ?? false));
+            ->whereNot('status', RunStatus::Canceled->value)->get()->contains(fn (AgentRun $run) => ! $run->flow->superseded);
     }
 }

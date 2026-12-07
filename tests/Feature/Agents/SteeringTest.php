@@ -95,7 +95,7 @@ it('keeps the findings of CI that waited at the strand in that correction when t
     $head = str_repeat('b', 40);
     $thread = AgentRun::query()->findOrFail($run['id'])->thread;
     $thread->forceFill(['head_sha' => $head, 'pending_causes' => [['cause' => ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => null, 'head_sha' => $head], 'context' => ['head_sha' => $head, 'source' => 'ci', 'findings' => 'CI: tests failed.'], 'by' => 'werkbuch']]])->save();
-    AgentRun::query()->whereKey($run['id'])->update(['context' => json_encode(['start_head' => $head])]);
+    AgentRun::query()->whereKey($run['id'])->update(['flow' => json_encode(['start_head' => $head])]);
     AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
 
     $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => 1, 'status' => 'succeeded'], AgentWorld::headers($this->token))->assertOk();
@@ -111,7 +111,7 @@ it('keeps the findings of CI in that correction when the run reports the head it
     $head = str_repeat('b', 40);
     $thread = AgentRun::query()->findOrFail($run['id'])->thread;
     $thread->forceFill(['head_sha' => $head, 'pending_causes' => [['cause' => ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => null, 'head_sha' => $head], 'context' => ['head_sha' => $head, 'source' => 'ci', 'findings' => 'CI: tests failed.'], 'by' => 'werkbuch']]])->save();
-    AgentRun::query()->whereKey($run['id'])->update(['context' => json_encode(['start_head' => $head])]);
+    AgentRun::query()->whereKey($run['id'])->update(['flow' => json_encode(['start_head' => $head])]);
     AddComment::run(actor($this->mara), $this->item, ['body' => 'Use the office number.']);
 
     // a worktree behind its branch pulled the head of the PR and reports it as new (WEBU-105): nothing was pushed

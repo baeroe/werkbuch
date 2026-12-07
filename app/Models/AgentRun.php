@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Access\Visibility;
 use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\Protocol;
+use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use Carbon\CarbonImmutable;
 use Database\Factories\AgentRunFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -44,7 +46,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $repository_github_id
  * @property int|null $pr_number
  * @property string|null $trigger_event_id
- * @property array<string, mixed> $context
+ * @property array<string, mixed> $context what the prompt reads (findings, question, their source and author)
+ * @property RunFlow $flow what steers the flow (WEBU-161)
  * @property int $attempt
  * @property int $retries
  * @property CarbonImmutable|null $lease_expires_at
@@ -68,7 +71,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'type', 'causes', 'light', 'status', 'waiting_reason', 'bot_id', 'cli', 'model', 'model_source', 'model_label_id', 'effort', 'effort_source', 'runner_id', 'project_id',
-    'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'attempt', 'retries', 'lease_expires_at', 'retry_at', 'started_at',
+    'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'flow', 'attempt', 'retries', 'lease_expires_at', 'retry_at', 'started_at',
     'finished_at', 'result', 'session_id', 'usage', 'error', 'canceled_by', 'events_dropped',
 ])]
 final class AgentRun extends Model
@@ -133,6 +136,17 @@ final class AgentRun extends Model
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         $query->whereIn('agent_runs.project_id', Visibility::projectIds($user));
+    }
+
+    /**
+     * @return Attribute<RunFlow, RunFlow>
+     */
+    protected function flow(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $stored) => RunFlow::from($stored === null ? [] : json_decode($stored, true, flags: JSON_THROW_ON_ERROR)),
+            set: fn (RunFlow $flow) => json_encode($flow->toArray(), JSON_THROW_ON_ERROR),
+        );
     }
 
     /** When the run has to end at the latest: its start, the fixed limit of its kind (spec 6.4) and the time werkbuch was down meanwhile (WEBU-97). */
