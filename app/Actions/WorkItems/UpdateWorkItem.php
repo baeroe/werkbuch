@@ -134,7 +134,7 @@ final class UpdateWorkItem
         $state = is_string($state) ? $state : '';
         $resolution = TransitionWorkItem::resolutionOf($input['resolution_id'] ?? null);
         if ($moving) {
-            TransitionWorkItem::check($locked, $state, $resolution, actor: $actor);
+            TransitionWorkItem::check($actor, $locked, $state, $resolution);
         }
         AttachmentLinks::link($locked, $locked->project, $actor->user, $texts);
         $mentionedBefore = $texts === [] ? [] : Mentions::ofItem($locked);
