@@ -43,7 +43,7 @@ import { askResolution, askTypeChange, ItemDialogsHost } from './ItemDialogs';
 import { projectPeople, useToday } from './itemData';
 import { LabelsPicker } from './LabelsPicker';
 import { NO_PARENT_OPTION, ParentPicker, parentCandidates } from './ParentPicker';
-import { Picker, type PickerOption } from './Picker';
+import { Picker, triggerClass, type PickerOption } from './Picker';
 import { PRIORITY_OPTIONS, PriorityPicker } from './PriorityPicker';
 import { StatePicker } from './StatePicker';
 import { TypeChangeDialog, typeChangeOf, TypePicker } from './TypePicker';
@@ -991,6 +991,15 @@ describe('TypePicker and the type change', () => {
 
 describe('Picker', () => {
   const many: PickerOption[] = Array.from({ length: 60 }, (_, index) => ({ value: `o${index}`, label: `Option ${index + 1}`, disabled: index === 0 }));
+
+  it('lets a form field grow with chips that wrap, at least as tall as a single-line field', () => {
+    for (const readOnly of [false, true]) {
+      const classes = triggerClass('form', { readOnly }).split(' ');
+      expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-9', 'py-2', 'md:py-1', 'items-center']));
+      expect(classes).not.toContain('h-11');
+      expect(classes).not.toContain('md:h-9');
+    }
+  });
 
   it('shows the first fifty of a long list and says how to narrow it', async () => {
     const user = userEvent.setup();

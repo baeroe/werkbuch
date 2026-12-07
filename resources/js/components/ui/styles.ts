@@ -12,6 +12,9 @@ export function fieldClass(invalid: boolean): string {
 /** Single-line control height: 44 px touch target on phones, 36 px from md on; 16 px text avoids iOS zoom. */
 export const fieldSize = 'h-11 px-3 text-input md:h-9 md:text-md';
 
+/** `fieldSize` for a field whose value may wrap (chips): at least as tall, one line keeps the same air above and below. */
+export const fieldMinSize = 'min-h-11 px-3 py-2 text-input md:min-h-9 md:py-1 md:text-md';
+
 /** Floating list surface (menus, select, combobox, popover): strong tracing paper, elevation 2. */
 export const popupSurface = 'tracing-strong popup-motion rounded-card text-ui text-ink outline-none [--glass-shadow:var(--elev-2)]';
 

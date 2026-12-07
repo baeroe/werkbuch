@@ -46,7 +46,7 @@ export function LabelsPicker({ item, look = 'field', shortcut, ...extras }: Labe
     <Picker
       {...extras}
       look={inRow ? 'bare' : look}
-      className={look === 'field' ? 'h-auto min-h-11 flex-wrap py-1 md:min-h-7' : undefined}
+      className={look === 'field' ? 'flex-wrap py-0.5' : undefined}
       shortcut={shortcut ?? (look === 'field' ? SHORTCUTS['item.labels'].keys : undefined)}
       label={t('items.fields.labels.label')}
       display={display}
