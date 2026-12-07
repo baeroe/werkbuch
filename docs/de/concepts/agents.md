@@ -15,7 +15,7 @@ Ein Agent arbeitet wie ein Mitarbeiter. werkbuch weckt ihn zu wenigen Anlässen 
 
 1. **Ein Runner:** unter **Einstellungen → Runner** verbinden ([Runner](/de/runner)).
 2. **GitHub**, für Projekte mit Code: die App unter **Einstellungen → GitHub** verbinden und das Repo des Projekts unter **Projekteinstellungen → Agenten** wählen ([GitHub](/de/github)). Ein Projekt ohne Repo geht auch, siehe [ohne Repo](#ohne-repo).
-3. **Der Setup-Befehl**, für Projekte mit Code: unter **Projekteinstellungen → Agenten**, damit jeder Worktree seine Abhängigkeiten und eine eigene Testumgebung bekommt, mit DDEV einen eigenen Projektnamen je Strang ([Setup und Teardown](/de/runner#setup-und-teardown)). Er läuft vor jedem Auftrag, der Code ändert; schreib ihn also so, dass er wiederholt laufen darf. Ein optionaler Stop-Befehl (bei DDEV `ddev stop`) läuft nach jedem solchen Auftrag und hält ruhende Stränge von der CPU fern.
+3. **Der Setup-Befehl**, für Projekte mit Code: unter **Projekteinstellungen → Agenten**, damit jeder Worktree seine Abhängigkeiten und eine eigene Testumgebung bekommt, mit DDEV einen eigenen Projektnamen je Strang ([Setup und Teardown](/de/runner#setup-und-teardown)). Er läuft vor jedem Auftrag, der Code ändert; schreib ihn also so, dass er wiederholt laufen darf. Ein optionaler Stop-Befehl (bei DDEV `ddev stop`) läuft nach jedem solchen Auftrag und hält ruhende Stränge von der CPU fern. Werte, die die App braucht und die nicht im Repo stehen, etwa Testschlüssel, kommen aus den [Variablen](#variablen) des Projekts.
 4. **Das Ruleset des Basis-Branchs:** Verlangt es eine Freigabe, trag die App in seine Bypass-Liste ein, nur für Pull Requests; sonst kann werkbuch nicht mergen ([Freigabe verlangt](/de/github#freigabe-verlangt)).
 5. **Ein Bot als Agent:** **Einstellungen → Bots → Agent einrichten**: an, der Runner-Pool (keiner angehakt: alle Runner), das CLI, das Standard-Modell und ein Modell je Auftragstyp. Der Bot braucht eine verantwortliche Person, muss aktiv und Mitglied des Projekts mit dem Recht sein, Items zu bearbeiten. Der Standard-Bot kann kein Agent sein.
 6. **Die Schritte des Workflows:** Der Workflow des Projekts nennt für jeden der drei [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten) einen Status: In Arbeit, In Review, Gemergt. Ohne alle drei arbeiten die Agenten in seinen Projekten an keinem Item, und die Zuweisung an einen Bot bleibt eine normale Zuweisung; Erwähnungen beantworten sie trotzdem (eine Antwort bewegt kein Item).
@@ -223,6 +223,23 @@ Was du wissen musst:
 - **Das Protokoll zeigt Auszüge.** Das Protokoll eines Auftrags zeigt bei jedem Tool-Aufruf einen Auszug der Argumente und die Fehlertexte, auch bei diesen Servern. Der Runner schwärzt Header-Werte, Werte der Variablen und eine Adresse mit Query, nicht aber, was ein Tool zurückgibt.
 - **Schlüssel gehören in einen Header oder eine Variable**, nie in die Adresse oder die Argumente: Die Adresse steht bei Codex auf der Befehlszeile, Argumente sieht man in der Prozessliste der Maschine.
 - **Ein lokaler Server läuft auf der Maschine des Runners** mit den Rechten seines Benutzers. Trag Pakete mit fester Version ein (`paket@1.2.3`), sonst bekommt jeder Auftrag, was gerade neu ist.
+
+## Variablen
+
+Manche Apps brauchen Werte, die nicht im Repo stehen, bevor der Agent sie ausprobieren kann, etwa die Testschlüssel eines Zahlungsanbieters. Admins des Projekts pflegen sie unter **Projekteinstellungen → Agenten → Worktree → Variablen**: Variable hinzufügen, ihren Wert ersetzen oder sie entfernen, dann das Formular speichern.
+
+![Der Worktree eines Projekts: der Setup-Befehl und zwei Variablen, deren Werte gespeichert sind](/screenshots/de/project-variables.png)
+
+- **Name:** Buchstaben, Ziffern und `_`, nicht mit einer Ziffer am Anfang, höchstens 64 Zeichen, einmal je Projekt. `WERKBUCH_…` und `GIT_…` (in jeder Schreibung) gehören dem Runner.
+- **Wert:** 1 bis 8000 Zeichen, auch mehrzeilig. Nach dem Speichern zeigt werkbuch nur den Namen und dass ein Wert gespeichert ist; ein leer gelassener Wert behält ihn. Ein neuer Name braucht einen Wert.
+- **Höchstens 30** je Projekt.
+- **Wer:** Jedes Mitglied des Projekts sieht die Namen, seine Admins ändern sie. werkbuch hält die Werte verschlüsselt und zeigt sie nie wieder, auch nicht über REST oder MCP oder in Events.
+- **Im Auftrag:** Setup- und Stop-Befehl bekommen sie in ihre Umgebung, bei jedem Auftrag, der Code ändert, neben `WERKBUCH_WORKTREE` und `WERKBUCH_STRAND`. Das CLI des Agenten, seine MCP-Server und der Teardown-Befehl bekommen sie nicht. Ein geänderter Wert gilt ab dem nächsten Auftrag, auch in einem vorhandenen Worktree, weil das Setup neu läuft. Der Prompt nennt die Variablen, nie ihre Werte, und sagt dem Agenten, dass sie in keinen Commit, Kommentar, Pull Request oder Nachweis gehören. Wie ein Setup-Befehl sie in eine `.env` schreibt, steht beim [Runner](/de/runner#variablen).
+
+Was du wissen musst:
+
+- **Der Agent kann lesen, was der Setup-Befehl schreibt.** Steht ein Wert in einer `.env` des Worktrees, liest der Agent ihn dort. Nimm Testschlüssel oder Schlüssel, die nur lesen dürfen, nie einen Live-Schlüssel mit vollen Rechten.
+- **Das Protokoll verbirgt die Werte.** Der Runner schwärzt die Werte in der Ausgabe von Setup- und Stop-Befehl; ein Wert unter acht Zeichen bleibt sichtbar.
 
 ## REST und MCP
 

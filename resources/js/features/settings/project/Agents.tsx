@@ -6,7 +6,10 @@
  *   comment at the PR. The repo goes through `PUT …/repository`, the rest through `PUT …/agents`: only what changed.
  * - Release-Tickets (WEBU-104): off, tags (their patterns) or branches (the release branch), saved with the repo; where
  *   the last update stands and the open release ticket.
- * - Worktree: the setup and teardown commands the runner runs around a worktree (spec 8.4).
+ * - Worktree: the setup and teardown commands the runner runs around a worktree (spec 8.4), and the variables of the
+ *   project their setup and stop commands see (WEBU-178): readers see the names, admins add, replace and remove. A
+ *   stored value never comes back: its row says it is stored, an empty value keeps it. They go through
+ *   `PUT …/variables`, as a whole.
  * - Status je Schritt: read only. The steps belong to the workflow (spec 7.4) and are set in the workflow editor.
  * - Bremsen: corrections and conflicts per strand before the item goes back to the bot's responsible person.
  * - Modelle: per kind of run, `cli:model`; the model labels of the organization go first (Organisation → Labels).
@@ -18,7 +21,7 @@
  */
 
 import { Link } from '@inertiajs/react';
-import { CircleAlert, GitBranch, ShieldAlert } from 'lucide-react';
+import { CircleAlert, GitBranch, Plus, ShieldAlert, X } from 'lucide-react';
 import { Fragment, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
@@ -27,6 +30,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { ToneDot } from '@/components/ui/Chip';
+import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
@@ -37,7 +41,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { toast } from '@/components/ui/toast';
 import { useUserMap } from '@/components/fields/itemData';
 import { AGENT_STEPS, ALL_STEPS, botModels, isModelLabel, missingSteps, parseModel, RUN_TYPES, STEP_CATEGORIES, stepsComplete } from '@/domain/agents';
-import { useProjectAgents, useSaveProjectAgents } from '@/hooks/agents';
+import { useProjectAgents, useProjectVariables, useSaveProjectAgents, useSaveProjectVariables } from '@/hooks/agents';
 import { useLabels } from '@/hooks/catalog';
 import { useConfirmMergeGuard, useGitHub, useProjectRepository, useSetProjectRepository } from '@/hooks/github';
 import { useSettle } from '@/hooks/mutation';
@@ -48,11 +52,11 @@ import { focusWhenLost } from '@/lib/focusOrigin';
 import { intlLocale, t, tx, type TranslationKey } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
-import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMethod, Project, ProjectAgents, ProjectRelease, ProjectRepository, ReleaseInput, ReleaseMode, RunType, StateCategory, Workflow } from '@/types';
+import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMethod, Project, ProjectAgents, ProjectRelease, ProjectRepository, ProjectVariable, ReleaseInput, ReleaseMode, RunType, StateCategory, Workflow } from '@/types';
 import { EffortField, ModelChoice } from '../agents/ModelField';
 import { runName } from '../agents/runTypes';
 import { SaveBar } from '../agents/SaveBar';
-import { fieldErrors, noticeOf, useDraft, useFieldErrors, useSaveShortcut } from '../frame/form';
+import { fieldErrors, focusNeighbour, noticeOf, useDraft, useFieldErrors, useSaveShortcut } from '../frame/form';
 import { formatDateTime, useOrgZone } from '../frame/format';
 import { LeaveGuard } from '../frame/LeaveGuard';
 import { Loaded, Measure, readOnlyField, ReadOnlyValue, SettingsCard, SettingsSkeleton } from '../frame/parts';
@@ -105,7 +109,20 @@ interface Fields {
   /** One tag pattern per line. */
   release_tag_patterns: string;
   release_branch: string;
+  variables: VariableRow[];
 }
+
+/**
+ * A row of the variables. `stored`: the server has a value under this name, which never comes back; an empty value keeps
+ * it, and its name stays (another name would be a new variable). The key of a stored row is its name, so the rows of the
+ * server compare equal when they are read again.
+ */
+type VariableRow = { key: string; name: string; value: string; stored: boolean };
+
+/** At most this many variables (`SetProjectVariables::MAX`). */
+const MAX_VARIABLES = 30;
+
+const variableRowsOf = (variables: readonly ProjectVariable[]): VariableRow[] => variables.map(({ name }) => ({ key: `stored:${name}`, name, value: '', stored: true }));
 
 /** The fields that go through `PUT …/repository`; all others through `PUT …/agents`. */
 const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch', 'release_mode', 'release_tag_patterns', 'release_branch'];
@@ -135,7 +152,7 @@ function releaseInput(value: Fields): ReleaseInput {
   return { mode: 'off' };
 }
 
-const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents): Fields => ({
+const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents, variables: readonly ProjectVariable[]): Fields => ({
   repository_id: link?.repository.id ?? NO_REPO,
   base_branch: link?.base_branch ?? '',
   merge_method: settings.merge_method,
@@ -152,6 +169,7 @@ const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents): Fiel
   efforts: Object.fromEntries(RUN_TYPES.map((type) => [type, settings.efforts?.[type] ?? null])) as Record<RunType, string | null>,
   instructions: settings.instructions ?? '',
   ...releaseFieldsOf(link?.release),
+  variables: variableRowsOf(variables),
 });
 
 const textOrNull = (text: string) => (text.trim() === '' ? null : text);
@@ -436,20 +454,128 @@ function ReleaseCard({
   );
 }
 
+/* ---------------------------------------------------------------------------- variables */
+
+/**
+ * The variables of the project for its setup and stop commands (WEBU-178, spec Projekt-Variablen 4): rows of name and
+ * value for the admins, the names for everybody else. A refusal stands at its row (`variables.<key>.name`).
+ */
+function Variables({ rows, canManage, errors, onChange }: { rows: VariableRow[]; canManage: boolean; errors: Record<string, string | undefined>; onChange: (rows: VariableRow[], ...paths: string[]) => void }) {
+  const next = useRef(0);
+  // a row added from the keyboard takes the focus at its name
+  const [added, setAdded] = useState<string | null>(null);
+  const change = (key: string, patch: Partial<VariableRow>) =>
+    onChange(
+      rows.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+      ...Object.keys(patch).map((part) => `variables.${key}.${part}`),
+    );
+  return (
+    // the line above sits on a box of its own: on the fieldset it would run through the legend
+    <div className="border-t border-line pt-4">
+      <fieldset className="flex min-w-0 flex-col gap-2" aria-describedby="variables-hint">
+        <legend className={labelClass}>{t('settings.project.agents.variables.title')}</legend>
+        <Measure>
+          <span id="variables-hint" className="text-sm text-muted">
+            {t('settings.project.agents.variables.hint')}
+          </span>
+        </Measure>
+        <Banner icon={ShieldAlert} title={t('settings.project.agents.variables.readable.title')}>
+          <Measure>{t('settings.project.agents.variables.readable.body')}</Measure>
+        </Banner>
+        {!canManage ? (
+          rows.length === 0 ? (
+            <p className="text-sm text-muted">{t('settings.project.agents.variables.none')}</p>
+          ) : (
+            <ul aria-label={t('settings.project.agents.variables.title')} className="flex flex-col divide-y divide-line rounded-card border border-line">
+              {rows.map((row) => (
+                <li key={row.key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2">
+                  <span className="min-w-0 font-mono text-sm break-all text-ink" translate="no">
+                    {row.name}
+                  </span>
+                  <span className="text-sm text-muted">{t('settings.project.agents.variables.stored')}</span>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <>
+            {rows.map((row, index) => {
+              const position = { n: index + 1 };
+              return (
+                // on a phone the name and its button take a line, the value the next
+                <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" data-variable-row="">
+                  <Input
+                    aria-label={t('settings.project.agents.variables.name', position)}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    translate="no"
+                    placeholder="STRIPE_SECRET_KEY"
+                    value={row.name}
+                    readOnly={row.stored}
+                    autoFocus={row.key === added}
+                    className={cx(row.stored && readOnlyField, 'font-mono')}
+                    error={errors[`variables.${row.key}.name`]}
+                    onChange={(event) => change(row.key, { name: event.target.value })}
+                  />
+                  <Input
+                    type="password"
+                    aria-label={t('settings.project.agents.variables.value', position)}
+                    autoComplete="new-password"
+                    placeholder={row.stored ? t('settings.project.agents.variables.value_kept') : ''}
+                    value={row.value}
+                    error={errors[`variables.${row.key}.value`]}
+                    onChange={(event) => change(row.key, { value: event.target.value })}
+                  />
+                  <IconButton
+                    icon={X}
+                    label={t('settings.project.agents.variables.remove', position)}
+                    className="col-start-2 row-start-1 mt-1 sm:col-start-3"
+                    onClick={(event) => {
+                      focusNeighbour(event.currentTarget.closest('[data-variable-row]'), document.getElementById('variables-add'));
+                      onChange(rows.filter((entry) => entry.key !== row.key), 'variables');
+                    }}
+                  />
+                </div>
+              );
+            })}
+            {errors.variables && <p className="text-sm font-medium text-danger">{errors.variables}</p>}
+            <Button
+              id="variables-add"
+              variant="secondary"
+              icon={Plus}
+              className="self-start"
+              disabledReason={rows.length >= MAX_VARIABLES ? t('settings.project.agents.variables.full', { max: MAX_VARIABLES }) : null}
+              onClick={() => {
+                const key = `new:${next.current++}`;
+                setAdded(key);
+                onChange([...rows, { key, name: '', value: '', stored: false }]);
+              }}
+            >
+              {t('settings.project.agents.variables.add')}
+            </Button>
+          </>
+        )}
+      </fieldset>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------------- the screen */
 
-type FormProps = ProjectSectionProps & { link: ProjectRepository | null; settings: ProjectAgents; github: GitHubStatus; workflow: Workflow; labels: Label[] };
+type FormProps = ProjectSectionProps & { link: ProjectRepository | null; settings: ProjectAgents; variables: ProjectVariable[]; github: GitHubStatus; workflow: Workflow; labels: Label[] };
 
-function AgentsForm({ project, canManage, readOnlyReason, link, settings, github, workflow, labels }: FormProps) {
+function AgentsForm({ project, canManage, readOnlyReason, link, settings, variables, github, workflow, labels }: FormProps) {
   const form = useRef<HTMLFormElement>(null);
   const saveRepo = useSetProjectRepository();
   const saveSettings = useSaveProjectAgents();
+  const saveVariables = useSaveProjectVariables();
   const [saving, setSaving] = useState(false);
   const settle = useSettle();
   const confirm = useConfirmMergeGuard();
   const users = useUserMap();
   const { can } = usePermissions();
-  const draft = useDraft(useMemo(() => fieldsOf(link, settings), [link, settings]));
+  const draft = useDraft(useMemo(() => fieldsOf(link, settings, variables), [link, settings, variables]));
   const problems = useFieldErrors(form);
   const [notice, setNotice] = useState<string | null>(null);
   useSaveShortcut(form, canManage);
@@ -480,9 +606,8 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
     setNotice(null);
   }
 
-  /** A refusal of one of the two calls: at its fields, the rest as a notice; anything but a 4xx as a toast. */
-  function refused(error: unknown, placed: readonly string[]) {
-    const fields = fieldErrors(error);
+  /** A refusal of one of the calls: at its fields, the rest as a notice; anything but a 4xx as a toast. */
+  function refused(error: unknown, placed: readonly string[], fields = fieldErrors(error)) {
     if (Object.keys(fields).length > 0) problems.show(fields);
     if (error instanceof ApiError && error.status < 500) setNotice(noticeOf(error, placed));
     else notifyError(t('settings.project.agents.not_saved'), error, () => form.current?.requestSubmit());
@@ -496,7 +621,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
     const wrong = (Object.keys(brakes) as (keyof typeof brakes)[]).filter((key) => brakes[key] === null);
     if (wrong.length > 0) return problems.show(Object.fromEntries(wrong.map((key) => [key, t('field.brake.invalid', { max: BRAKE_MAX })])));
     const repoChanged = draft.changed.some((field) => REPO_FIELDS.includes(field));
-    const settingsChanged = draft.changed.some((field) => !REPO_FIELDS.includes(field));
+    const settingsChanged = draft.changed.some((field) => !REPO_FIELDS.includes(field) && field !== 'variables');
     setSaving(true);
     let saved: Pick<Fields, 'repository_id' | 'base_branch' | 'release_mode' | 'release_tag_patterns' | 'release_branch'> | null = null;
     try {
@@ -540,6 +665,18 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
           // change any more), the others wait for the next try
           if (saved) draft.set(saved);
           return refused(error, [...SETTINGS_PLACED, ...RUN_TYPES.map((type) => `models.${type}`), ...RUN_TYPES.map((type) => `efforts.${type}`)]);
+        }
+      }
+      if (draft.changed.includes('variables')) {
+        // a row without name and value is an empty line of the form, not a variable
+        const sent = value.variables.filter((row) => row.name.trim() !== '' || row.value !== '');
+        try {
+          await saveVariables.mutateAsync({ projectId: project.id, variables: sent.map((row) => ({ name: row.name.trim(), value: row.value === '' ? null : row.value })) });
+        } catch (error) {
+          if (saved) draft.set(saved);
+          // the server names a row by its place in the list sent (`variables.2.value`), the form by its key
+          const fields = Object.fromEntries(Object.entries(fieldErrors(error)).map(([path, message]) => [path.replace(/^variables\.(\d+)\./, (whole, at: string) => (sent[Number(at)] ? `variables.${sent[Number(at)]!.key}.` : whole)), message]));
+          return refused(error, Object.keys(fieldErrors(error)).filter((path) => path === 'variables' || path.startsWith('variables.')), fields);
         }
       }
       draft.reset();
@@ -787,6 +924,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, github
             {...area('teardown_command')}
           />
         </div>
+        <Variables rows={value.variables} canManage={canManage} errors={problems.errors} onChange={(rows, ...paths) => edit({ variables: rows }, ...paths)} />
       </SettingsCard>
 
       <SettingsCard title={t('settings.project.agents.steps.title')} description={t('settings.project.agents.steps.description', { workflow: workflow.name })}>
@@ -903,11 +1041,12 @@ const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_correct
 export function Agents({ project, canManage, readOnlyReason }: ProjectSectionProps) {
   const link = useProjectRepository(project.id);
   const settings = useProjectAgents(project.id);
+  const variables = useProjectVariables(project.id);
   const github = useGitHub();
   const workflows = useWorkflows();
   const labels = useLabels();
   return (
-    <Loaded queries={[link, settings, github, workflows, labels]} keepData failure={t('settings.project.agents.load_failed')} skeleton={<SettingsSkeleton rows={6} label={t('settings.project.agents.loading')} />}>
+    <Loaded queries={[link, settings, variables, github, workflows, labels]} keepData failure={t('settings.project.agents.load_failed')} skeleton={<SettingsSkeleton rows={6} label={t('settings.project.agents.loading')} />}>
       {() => {
         const workflow = workflows.data!.items.find((entry) => entry.id === project.workflow_id);
         /* istanbul ignore next -- a project always has a workflow of the catalog (NOT NULL, restrictOnDelete) */
@@ -920,6 +1059,7 @@ export function Agents({ project, canManage, readOnlyReason }: ProjectSectionPro
               readOnlyReason={readOnlyReason}
               link={link.data ?? null}
               settings={settings.data!}
+              variables={variables.data!}
               github={github.data!}
               workflow={workflow}
               labels={labels.data!.items}

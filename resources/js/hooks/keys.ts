@@ -102,9 +102,15 @@ export const qk = {
   },
   /** The agent configuration of a bot: `qk.agentConfigs.detail(botId)`. */
   agentConfigs: resource('agent-configs'),
-  /** The working rules of the organization (`qk.agentRules.list({})`) and the agent settings of a project (`qk.projectAgents.detail(projectId)`). */
+  /**
+   * The working rules of the organization (`qk.agentRules.list({})`), the agent settings of a project
+   * (`qk.projectAgents.detail(projectId)`) and its variables (`qk.projectAgents.variables(projectId)`).
+   */
   agentRules: resource('agent-rules'),
-  projectAgents: resource('project-agents'),
+  projectAgents: {
+    ...resource('project-agents'),
+    variables: (projectId: string) => ['project-agents', 'variables', projectId] as const,
+  },
   /** The GitHub connection (`qk.github.detail('status')`) and the repo of a project (`qk.repository.detail(projectId)`). */
   github: resource('github'),
   repository: resource('repository'),

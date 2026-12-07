@@ -15,7 +15,7 @@ An agent works like a colleague. werkbuch wakes it at a few causes (it was assig
 
 1. **A runner:** connect one under **Settings → Runners** ([Runner](/en/runner)).
 2. **GitHub**, for projects with code: connect the app under **Settings → GitHub** and pick the repo of the project under **Project settings → Agents** ([GitHub](/en/github)). A project without a repo works too, see [without a repo](#without-a-repo).
-3. **The setup command**, for projects with code: under **Project settings → Agents**, so that each worktree gets its dependencies and its own test environment, with DDEV a project name of its own per strand ([setup and teardown](/en/runner#setup-and-teardown)). It runs before every run that changes code, so write it so it can run again. An optional stop command (with DDEV `ddev stop`) runs after every such run and keeps idle strands from eating CPU.
+3. **The setup command**, for projects with code: under **Project settings → Agents**, so that each worktree gets its dependencies and its own test environment, with DDEV a project name of its own per strand ([setup and teardown](/en/runner#setup-and-teardown)). It runs before every run that changes code, so write it so it can run again. An optional stop command (with DDEV `ddev stop`) runs after every such run and keeps idle strands from eating CPU. Values the app needs that are not in the repo, such as test keys, come from the [variables](#variables) of the project.
 4. **The ruleset of the base branch:** if it requires an approval, put the app in its bypass list, for pull requests only; otherwise werkbuch cannot merge ([approval required](/en/github#approval-required)).
 5. **A bot as agent:** **Settings → Bots → Set up agent**: on, the runner pool (none ticked: every runner), the CLI, the default model and a model per kind of run. The bot needs a responsible person, has to be active and a member of the project with the right to edit items. The default bot cannot be an agent.
 6. **The steps of the workflow:** the workflow of the project names a state for each of the three [steps of the agents](/en/concepts/workflows#steps-of-the-agents): In progress, In review, Merged. Without all three, agents work on no item in its projects, and assigning a bot stays a plain assignment; they still answer mentions (an answer moves no item).
@@ -223,6 +223,23 @@ What you have to know:
 - **The log shows excerpts.** The log of a run shows an excerpt of the arguments of every tool call and its error texts, also for these servers. The runner blanks header values, variable values and an address with a query, but not what a tool sends back.
 - **Keys go in a header or a variable**, never in the address or the arguments: the address lands on the command line of Codex, and arguments show in the process list of the machine.
 - **A local server runs on the runner's machine** with the rights of its user. Enter packages with a fixed version (`package@1.2.3`), or every run gets whatever is new.
+
+## Variables
+
+Some apps need values that are not in the repo before the agent can try them, for example the test keys of a payment provider. Admins of the project keep them under **Project settings → Agents → Worktree → Variables**: add a variable, replace its value or remove it, then save the form.
+
+![The worktree of a project: the setup command and two variables whose values are stored](/screenshots/en/project-variables.png)
+
+- **Name:** letters, digits and `_`, not starting with a digit, at most 64 characters, once per project. `WERKBUCH_…` and `GIT_…` (in any case) belong to the runner.
+- **Value:** 1 to 8000 characters, also several lines. After saving werkbuch shows only the name and that a value is stored; leave the value empty to keep it. A new name needs a value.
+- **At most 30** per project.
+- **Who:** every member of the project sees the names, its admins change them. werkbuch keeps the values encrypted and never shows them again, not over REST or MCP, not in events.
+- **In the run:** the setup and stop commands get them in their environment, in every run that changes code, next to `WERKBUCH_WORKTREE` and `WERKBUCH_STRAND`. The CLI of the agent, its MCP servers and the teardown command do not. A changed value counts from the next run on, also in a worktree that exists, because the setup runs again. The prompt names the variables, never their values, and tells the agent to keep them out of commits, comments, pull requests and the proof. The [runner](/en/runner#variables) says how a setup command writes them into a `.env`.
+
+What you have to know:
+
+- **The agent can read what the setup command writes.** Put a value into a `.env` of the worktree and the agent reads it there. Use test keys or keys that may only read, never a live key with full rights.
+- **The log hides the values.** The runner blanks the values in the output of the setup and stop commands; a value under eight characters stays visible.
 
 ## REST and MCP
 

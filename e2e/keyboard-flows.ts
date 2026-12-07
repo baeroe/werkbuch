@@ -312,6 +312,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'give a type guidance for agents', file: 'agent-settings.spec.ts', test: 'gives a type guidance for agents and a label a model for agents, keyboard only' },
   { flow: 'give a label a model for agents', file: 'agent-settings.spec.ts', test: 'gives a type guidance for agents and a label a model for agents, keyboard only' },
   { flow: 'set the agents of a project', file: 'agent-settings.spec.ts', test: 'sets the agents of a project: merge method, brakes, a model per kind of run and the text, saved with mod+enter' },
+  { flow: 'set the variables of a project', file: 'agent-settings.spec.ts', test: 'sets the variables of a project, keyboard only: replaces a value, removes one, adds one, a refused name at its row, a value left empty kept' },
   { flow: 'choose the models of an agent per kind of run', file: 'agent-settings.spec.ts', test: 'chooses the model of an agent per kind of run, keyboard only' },
   // runs at an item (WEBU-28)
   { flow: 'follow the log of a run at an item', file: 'item-runs.spec.ts', test: 'follows a run of an agent at an item with the keyboard: its log live, cancel it, start it again' },
