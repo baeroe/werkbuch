@@ -301,7 +301,7 @@
   color: var(--muted);
   text-decoration: none;
 }
-/* a page title wraps like text (WEBU-14): background, corners and underline repeat on every line, the glyph stays
+/* a page title and the title of an item wrap like text (WEBU-14, WEBU-147): background, corners and underline repeat on every line, the glyph stays
    with the first word (`Glued`); a key stays in one piece */
 .rt .rt-ref-flow {
   display: inline;
@@ -314,6 +314,12 @@
 }
 .rt .rt-glued > :first-child {
   margin-inline-end: 0.25rem;
+}
+/* the title of an item after its key (WEBU-147): the same link, the key keeps its weight and colour, the title reads
+   as text */
+.rt .rt-ref-title {
+  font-weight: 400;
+  color: var(--text);
 }
 .rt .rt-ref-flow svg {
   display: inline;

@@ -317,27 +317,31 @@ async function glyphApart(chip: Locator): Promise<number[]> {
   });
 }
 
-test('wraps a long page reference and a long file name inside the card (WEBU-14)', async ({ page }) => {
+test('wraps a long page reference, a long item title and a long file name inside the card (WEBU-14, WEBU-147)', async ({ page }) => {
   const { id, identifier } = await createE2eProject(page, name('wrap'), { types: ['Task'] });
   try {
     const item = await createItem(page, { project_id: id, title: 'E2E Lange Verweise' });
     const title = 'E2E Rahmenvertrag Betrieb & Support: Konditionen, Leistungsscheine und Eskalationsstufen im Regelbetrieb';
+    const target = await createItem(page, { project_id: id, title: 'E2E Kontaktformular sendet doppelt, wenn die Verbindung im Mobilfunknetz kurz abreißt' });
     const wiki = await createE2ePage(page, id, { title });
     const fileName = 'e2e-rahmenvertrag-betrieb-und-support-konditionen-leistungsscheine-entwurf.txt';
     const file = await uploadViaApi(page, id, { name: fileName, type: 'text/plain', bytes: Buffer.from('Entwurf\n') });
-    await addComment(page, item.id, `Siehe [Vertrag](page:${wiki.id}). Dazu [${fileName}](attachment:${file.id}).`);
+    await addComment(page, item.id, `Siehe [Vertrag](page:${wiki.id}) und ${target.key}. Dazu [${fileName}](attachment:${file.id}).`);
 
     await page.goto(`/items/${item.key}`);
     const card = page.locator('[data-comment-card]');
-    const reference = card.locator('a.rt-ref');
+    const reference = card.locator('a.rt-ref').first();
     await expect(reference).toHaveText(title);
+    // an item shows its title after its key, the key in one piece (WEBU-147)
+    const itemReference = card.locator('a.rt-ref').nth(1);
+    await expect(itemReference).toHaveText(`${target.key} E2E Kontaktformular sendet doppelt, wenn die Verbindung im Mobilfunknetz kurz abreißt`);
     await expect(card.locator('.rt-file a')).toHaveText(fileName);
 
     // nothing runs over the card or the page: the title and the name wrap like text
     const widths = await card.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const chip of [reference, card.locator('.rt-file')]) {
+    for (const chip of [reference, itemReference, card.locator('.rt-file')]) {
       const outside = await chip.evaluate((element) => {
         const box = element.closest('[data-comment-card]')!.getBoundingClientRect();
         return [...element.getClientRects()].some((line) => line.right > box.right + 0.5 || line.left < box.left - 0.5);
@@ -345,7 +349,7 @@ test('wraps a long page reference and a long file name inside the card (WEBU-14)
       expect(outside).toBe(false);
     }
     // the glyph stays on the line of the first word, never alone at the end of one: at every width of the paragraph
-    for (const chip of [reference, card.locator('.rt-file a')]) {
+    for (const chip of [reference, itemReference, card.locator('.rt-file a')]) {
       expect(await glyphApart(chip)).toEqual([]);
     }
     // a click on the chip outside its link selects it while reading too (ProseMirror), but only an editable text
@@ -357,6 +361,7 @@ test('wraps a long page reference and a long file name inside the card (WEBU-14)
     if (isPhone(page)) {
       // at 390 px the title takes more than one line, the period stays after it
       expect(await reference.evaluate((element) => element.getClientRects().length)).toBeGreaterThan(1);
+      expect(await itemReference.evaluate((element) => element.getClientRects().length)).toBeGreaterThan(1);
       expect(await card.locator('.rt-file').evaluate((element) => element.getClientRects().length)).toBeGreaterThan(1);
     }
 
