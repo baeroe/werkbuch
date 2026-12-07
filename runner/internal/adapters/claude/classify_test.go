@@ -39,3 +39,17 @@ func TestClassify(t *testing.T) {
 		t.Error("an error that is not the API's is permanent")
 	}
 }
+
+// WEBU-151: a rejected window earlier in the run makes no later error transient; a 429 after it waits for the reset.
+func TestClassifyAfterRateLimit(t *testing.T) {
+	limit := `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1796140800}}`
+	s := Adapter{}.Stream()
+	s.Feed([]byte(limit))
+	s.Feed([]byte(`{"type":"result","subtype":"error_during_execution","is_error":true,"result":"the tests do not pass"}`))
+	if o := s.Outcome(); o.Transient || o.RetryAfter != nil {
+		t.Errorf("an error that is not the API's stays permanent after a rate limit: %+v", o)
+	}
+	if ok, after := Classify(500, "api_error", "API Error: 500", &time.Time{}); !ok || after != nil {
+		t.Errorf("a 5xx after a rate limit does not wait for its reset: %v %v", ok, after)
+	}
+}
