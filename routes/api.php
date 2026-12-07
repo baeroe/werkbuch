@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\ProjectAgentsController;
 use App\Http\Controllers\Api\ProjectMcpServersController;
 use App\Http\Controllers\Api\ProjectRepositoriesController;
 use App\Http\Controllers\Api\ProjectsController;
+use App\Http\Controllers\Api\ProjectSkillsController;
 use App\Http\Controllers\Api\ProjectVariablesController;
 use App\Http\Controllers\Api\PropertiesController;
 use App\Http\Controllers\Api\RelationsController;
@@ -289,6 +290,11 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('skills/{skill}/versions', [SkillVersionsController::class, 'index']);
     Route::get('skills/{skill}/versions/{skillVersion}', [SkillVersionsController::class, 'show']);
     Route::post('skills/{skill}/versions/{skillVersion}/restore', [SkillVersionsController::class, 'restore']);
+    // the skills of a project (WEBU-167, spec Skills 6 and 7): its admins switch them on; whoever sees the project, the
+    // token of a run in its project too, reads one switched on
+    Route::get('projects/{project}/skills', [ProjectSkillsController::class, 'index']);
+    Route::put('projects/{project}/skills', [ProjectSkillsController::class, 'update']);
+    Route::get('projects/{project}/skills/{skill}', [ProjectSkillsController::class, 'show']);
     Route::get('runs', [RunsController::class, 'index']);
     Route::get('runs/{run}', [RunsController::class, 'show']);
     Route::get('runs/{run}/events', [RunsController::class, 'events']);

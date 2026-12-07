@@ -9,6 +9,7 @@ use App\Models\Label;
 use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\PageVersion;
+use App\Models\ProjectSkill;
 use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
@@ -217,6 +218,14 @@ return [
         $skill = Skill::factory()->create();
 
         return ['skill' => $skill->id, 'skillVersion' => $skill->versions()->sole()->id];
+    }],
+    'list the skills of a project' => ['GET', '/api/v1/projects/{project}/skills', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
+    'set the skills of a project' => ['PUT', '/api/v1/projects/{project}/skills', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB'], 'body' => ['skill_ids' => []]],
+    'read a skill of a project' => ['GET', '/api/v1/projects/{project}/skills/{skill}', 'params' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+        ProjectSkill::query()->create(['project_id' => $w->web->id, 'skill_id' => $skill->id]);
+
+        return ['project' => 'WEB', 'skill' => $skill->id];
     }],
     'make a pairing code' => ['POST', '/api/v1/runner-pairings', 'session' => true],
     'show a pairing code' => ['GET', '/api/v1/runner-pairings/{pairing}', 'session' => true, 'params' => fn (MatrixWorld $w) => ['pairing' => CreatePairingCode::run(actor($w->account('org_admin')))['pairing']->id]],

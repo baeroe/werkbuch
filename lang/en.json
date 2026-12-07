@@ -529,6 +529,8 @@
     "field.skill.name_fixed": "The name of a skill cannot change once it is created.",
     "field.skill.name_invalid": "The name has only lower-case letters, digits and hyphens, at most :max.",
     "field.skill.name_taken": "Another skill has this name.",
+    "field.skill_ids.invalid": "Name the switched-on skills as a list of IDs, each once.",
+    "field.skill_ids.unknown": "There is no skill with this ID.",
     "field.slots.invalid": "The places are whole numbers from 1 to :max, with total, per_repo and light.",
     "field.slots.per_repo": "At most as many per repo as in all.",
     "field.sort.invalid": "This sort does not exist.",

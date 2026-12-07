@@ -529,6 +529,8 @@
     "field.skill.name_fixed": "Der Name eines Skills lässt sich nach dem Anlegen nicht mehr ändern.",
     "field.skill.name_invalid": "Der Name hat nur Kleinbuchstaben, Ziffern und Bindestriche, höchstens :max.",
     "field.skill.name_taken": "Ein anderer Skill hat diesen Namen.",
+    "field.skill_ids.invalid": "Nenne die eingeschalteten Skills als Liste von IDs, jede einmal.",
+    "field.skill_ids.unknown": "Einen Skill mit dieser ID gibt es nicht.",
     "field.slots.invalid": "Die Plätze sind ganze Zahlen von 1 bis :max, mit total, per_repo und light.",
     "field.slots.per_repo": "Je Repo höchstens so viele wie gesamt.",
     "field.sort.invalid": "Diese Sortierung gibt es nicht.",

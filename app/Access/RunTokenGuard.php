@@ -24,9 +24,9 @@ use App\Support\Actor;
  * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
  * create items (with a start state and an assignee), write the description and values of an item, move it within the
  * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, add and remove
- * relations, watch (bots watch nothing: the policy refuses) and write wiki pages; everything else (type, archive,
- * restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks, automations, templates, views, deleting
- * pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
+ * relations, watch (bots watch nothing: the policy refuses), write wiki pages and read the skills of the project of its
+ * run; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
+ * automations, templates, views, deleting pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
  * allow-list of abilities per subject); the actions whose ability allows more than a run token may do call `refuse`
  * themselves.
  */
@@ -37,6 +37,7 @@ final class RunTokenGuard
         'view' => '*',
         'viewAny' => [View::class, Template::class, Project::class, Page::class],
         'viewMembers' => [Project::class],
+        'viewSkills' => [Project::class],
         'update' => [WorkItem::class, Page::class, Comment::class],
         'create' => [Comment::class, Page::class, WorkItem::class],
         'watch' => [WorkItem::class],

@@ -328,6 +328,14 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   REST `skills`, `skills/{skill}` (`PATCH`: nur gesendete Schlüssel), `skills/{skill}/versions[/{skillVersion}[/restore]]`, Bindungen per ULID; der Text steht nur im einzelnen Skill und in der einzelnen Version, nie in einer Liste.
   MCP eigene Tools `skills` und `manage-skills` (nicht in `agents`, Budget von `manage-agents`); ein Run-Token kommt nicht durch die Positivliste von `RunTokenGuard` (403 `agent_forbidden`).
   Tests: `tests/Feature/Skills/SkillsApiTest.php`.
+- **Skills: Haken im Projekt und im Auftrag** (WEBU-167, Spec Skills 6 und 7, Ruling WEBU-167): Tabelle `project_skills` (Migration `…_2026_12_08_000200`, ULID, eindeutig je Projekt und Skill, beide Fremdschlüssel `cascadeOnDelete`), Modell `ProjectSkill`, Relation `Skill::projects()`, `Skill::ofRunsIn($projectId)` (aktiv und dort eingeschaltet, nach Name).
+  Standard: kein Skill.
+  `ListProjectSkills` und `SetProjectSkills` (`skill_ids` als Ganzes, `ProjectLock`, Skills `sharedLock`, 422 `field.skill_ids.invalid` bzw. `.unknown`) mit `ProjectPolicy::manageAgentSettings`: Org-Admins und die Admins des Projekts, anders als bei MCP-Servern, weil an einem Skill kein Zugang hängt.
+  Je ein- oder ausgeschaltetem Skill ein Event `project.skill_enabled|disabled` (Subjekt das Projekt, `meta` `skill_id`, `name`, nie der Text; ohne Webhook).
+  `ReadProjectSkill` (`ProjectPolicy::viewSkills`: wer das Projekt sieht, in `RunTokenGuard::ALLOWED`) gibt den gültigen Text nur, solange der Skill aktiv und im Projekt eingeschaltet ist, einem Run-Token nur im Projekt seines Auftrags; sonst 404.
+  REST `ProjectSkillsController` `GET|PUT /projects/{project}/skills`, `GET /projects/{project}/skills/{skill}`; MCP `skills:project|read`, `manage-skills:set-project`.
+  `RunPrompts::skills` setzt die Schicht `# Skills` nach den Arbeitsregeln (`RunPrompt::build`), Arbeit und Review gleich: je Skill Name, Beschreibung auf einer Zeile und der genaue Aufruf `skills` `read` mit Projekt und ULID; nie der Text; ohne Skills fehlt die Schicht.
+  Test `tests/Feature/Skills/ProjectSkillsTest.php`.
 - **Einstellungen: Runner, GitHub, Agenten** (WEBU-27, Plan `2026-11-24-runner-t10a-settings.md`, Rulings A580–A586; Port des Klickdummys von WEBU-18): API `api/{runners,agents,github}.ts`, Hooks `hooks/{runners,agents,github}.ts`, Keys `qk.runners|pairings|runs|agentConfigs|github|repository`; Live: `agent_run.*` lädt Runner und Aufträge,
   `project.repository_changed|merge_guard_*` Repo und GitHub (`hooks/live.ts`).
   Online heißt ein Kontakt in der letzten Minute und ist kein Event: `useRunners({ live: true })` und `useActiveRuns({ live: true })` fragen alle 15 s (`RUNNERS_REFRESH_MS`), `usePairing(id)` alle 2 s, bis ein Runner den Code einlöst (A580).

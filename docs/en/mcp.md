@@ -466,7 +466,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 
 ### `skills`
 
-Reads the skills of the organization, procedures for agents, and their versions; org admins only. (Needs `read`.)
+Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) and the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run). (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -474,10 +474,12 @@ Reads the skills of the organization, procedures for agents, and their versions;
 | `get` | One skill with its valid text. | `skill` | `GET /skills/{skill}` |
 | `versions` | The versions of a skill, newest first, without text. | `skill` | `GET /skills/{skill}/versions` |
 | `version` | One version of a skill with its text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
+| `project` | The skills of a project with `enabled`, without text. | `project` | `GET /projects/{project}/skills` |
+| `read` | The valid text of a skill switched on in a project. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
 
 ### `manage-skills`
 
-Writes the skills of the organization; org admins only. A new description or text is the next version, and restoring makes an old version the next one. A run token gets 403 `agent_forbidden`. (Needs `write`.)
+Writes the skills of the organization; org admins only. A new description or text is the next version, and restoring makes an old version the next one. Org admins and the admins of a project switch skills on in the project. A run token gets 403 `agent_forbidden`. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -485,6 +487,7 @@ Writes the skills of the organization; org admins only. A new description or tex
 | `update` | Changes the keys sent of a skill. | `skill`, `input` | `PATCH /skills/{skill}` |
 | `delete` | Deletes a skill with its versions. | `skill` | `DELETE /skills/{skill}` |
 | `restore` | Makes a version of a skill its next one. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
+| `set-project` | Sets the skills a project switches on, as a whole. | `project`, `input` | `PUT /projects/{project}/skills` |
 
 <!-- tools:end -->
 

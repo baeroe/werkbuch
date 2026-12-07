@@ -170,6 +170,35 @@ final class AgentSchemas
     }
 
     /**
+     * `GET`, `PUT /projects/{project}/skills` (the answer, WEBU-167).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectSkills(): array
+    {
+        return self::object('Every active skill and every one switched on in the project, by name, without the text.', ['data' => ['type' => 'array', 'items' => self::object('A skill as the admins of a project see it.', [
+            'id' => ['type' => 'string', 'pattern' => self::ULID],
+            'name' => ['type' => 'string', 'description' => 'How a prompt names it.'],
+            'description' => ['type' => 'string', 'description' => 'When an agent needs it; every run of the project reads it.'],
+            'version' => ['type' => 'integer', 'description' => 'The valid version.'],
+            'active' => ['type' => 'boolean', 'description' => 'Switched on in the organization; runs get only active skills.'],
+            'enabled' => ['type' => 'boolean', 'description' => 'Switched on in this project.'],
+        ], ['id', 'name', 'description', 'version', 'active', 'enabled'], false)]], ['data'], false);
+    }
+
+    /**
+     * `PUT /projects/{project}/skills` (the body, WEBU-167).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectSkillsBody(): array
+    {
+        return self::object('The skills the project switches on, as a whole; org admins and the admins of the project.', [
+            'skill_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'Every skill switched on, each once; empty for none.'],
+        ], ['skill_ids']);
+    }
+
+    /**
      * The variables of a project by name (`GET|PUT /projects/{project}/variables`, WEBU-176): never a value.
      *
      * @return array<string, mixed>

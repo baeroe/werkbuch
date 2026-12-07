@@ -155,6 +155,10 @@ enum EventType: string
     case SkillCreated = 'skill.created';
     case SkillUpdated = 'skill.updated';
     case SkillDeleted = 'skill.deleted';
+    // a skill switched on or off in a project (WEBU-167, spec Skills 6): subject the project, `meta` names the skill
+    // (`skill_id`, `name`), never its text; no webhook
+    case ProjectSkillEnabled = 'project.skill_enabled';
+    case ProjectSkillDisabled = 'project.skill_disabled';
     // the variables of a project changed (WEBU-176, spec Projekt-Variablen 6): subject the project, `meta` names the
     // variables `added`, `replaced` (a new value) and `removed`, never a value; no webhook
     case ProjectVariablesUpdated = 'project.variables_updated';

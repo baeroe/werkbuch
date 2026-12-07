@@ -65,11 +65,11 @@ it('lets corrections and conflicts start up to their brakes, apart from each oth
 });
 
 it('builds the system prompt from the layers in their order and leaves out an empty one', function () {
-    $prompt = RunPrompt::build('The contract.', null, 'The rules.', null, "  \n", "  Run `task`.\n");
+    $prompt = RunPrompt::build('The contract.', null, 'The rules.', null, null, "  \n", "  Run `task`.\n");
 
     expect($prompt['system_prompt'])->toBe("# Contract\n\nThe contract.\n\n# Working rules of the organization\n\nThe rules.")
         ->and($prompt['prompt'])->toBe('Run `task`.')
-        ->and(RunPrompt::build('C', 'B', 'R', 'G', 'P', 'J')['system_prompt'])->toBe("# Contract\n\nC\n\n# Who you are\n\nB\n\n# Working rules of the organization\n\nR\n\n# How to work on items of this type\n\nG\n\n# The project\n\nP");
+        ->and(RunPrompt::build('C', 'B', 'R', 'S', 'G', 'P', 'J')['system_prompt'])->toBe("# Contract\n\nC\n\n# Who you are\n\nB\n\n# Working rules of the organization\n\nR\n\n# Skills\n\nS\n\n# How to work on items of this type\n\nG\n\n# The project\n\nP");
 });
 
 it('quotes data in a fence longer than any run of backticks in it', function () {
