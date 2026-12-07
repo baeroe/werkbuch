@@ -26,6 +26,7 @@ use App\Mcp\Tools\ManagePagesTool;
 use App\Mcp\Tools\ManagePeopleTool;
 use App\Mcp\Tools\ManageProjectsTool;
 use App\Mcp\Tools\ManageRelationsTool;
+use App\Mcp\Tools\ManageSkillsTool;
 use App\Mcp\Tools\ManageTemplatesTool;
 use App\Mcp\Tools\ManageViewsTool;
 use App\Mcp\Tools\ManageWebhooksTool;
@@ -37,6 +38,7 @@ use App\Mcp\Tools\PeopleTool;
 use App\Mcp\Tools\ProjectsTool;
 use App\Mcp\Tools\RelationsTool;
 use App\Mcp\Tools\SearchTool;
+use App\Mcp\Tools\SkillsTool;
 use App\Mcp\Tools\TemplatesTool;
 use App\Mcp\Tools\ViewsTool;
 use App\Mcp\Tools\WebhooksTool;
@@ -124,6 +126,8 @@ final class WerkbuchServer extends Server
         ManageWebhooksTool::class,
         AgentsTool::class,
         ManageAgentsTool::class,
+        SkillsTool::class,
+        ManageSkillsTool::class,
     ];
 
     protected array $resources = [

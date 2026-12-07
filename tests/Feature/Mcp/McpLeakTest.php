@@ -487,6 +487,18 @@ it('lets secrets and invitation links leave only where REST shows them', functio
         ->and($listed['structuredContent'])->toBe($refused['structuredContent'])
         ->and(array_column($ok($erik->call('webhooks', ['action' => 'list']))['data'], 'name'))->toBe(['Umbenannt']);
 
+    // a skill (WEBU-166): of the organization like a webhook, a member is refused before the skill is read, its text nowhere
+    $skill = $ok($erik->call('manage-skills', ['action' => 'create', 'input' => ['name' => 'release-check', 'description' => 'Vor einem Release.', 'body' => 'Geheimes Vorgehen.']]))['data'];
+    $skillRefusal = ['type' => 'urn:werkbuch:problem:forbidden', 'title' => 'Forbidden', 'status' => 403, 'detail' => __('problem.detail.skills_admins_only'), 'reason' => 'forbidden'];
+    foreach ([
+        ['skills', ['action' => 'get', 'skill' => $skill['id']]],
+        ['skills', ['action' => 'list']],
+        ['manage-skills', ['action' => 'update', 'skill' => $skill['id'], 'input' => ['body' => 'Anders.']]],
+    ] as [$tool, $arguments]) {
+        expect($ida->call($tool, $arguments)['structuredContent'])->toBe($skillRefusal, "{$tool} {$arguments['action']}");
+    }
+    expect($ok($erik->call('skills', ['action' => 'get', 'skill' => $skill['id']]))['data']['body'])->toBe('Geheimes Vorgehen.');
+
     // a workflow only OPS uses: the admin hears that OPS uses it, a member is refused before it is looked at (the
     // workflows themselves are no secret, every account reads them)
     $only = Workflow::factory()->create(['name' => 'Nur Betrieb']);
@@ -538,7 +550,7 @@ it('probes every tool of the server', function () use ($world) {
         'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-attachments', 'manage-pages', 'manage-templates',
         'manage-automations', 'manage-projects', 'manage-notifications',
         'search', 'manage-views', 'views', 'notifications', 'webhooks', 'manage-webhooks', 'manage-organization', 'whoami', 'manage-people',
-        'agents', 'manage-agents',
+        'agents', 'manage-agents', 'skills', 'manage-skills',
     ];
     $w = $world();
     $mcp = McpClient::for($this, apiToken($w['admin'], ['read', 'write', 'mcp']));

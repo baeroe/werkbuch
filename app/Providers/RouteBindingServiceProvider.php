@@ -12,6 +12,8 @@ use App\Models\Page;
 use App\Models\PageVersion;
 use App\Models\Runner;
 use App\Models\RunnerPairingCode;
+use App\Models\Skill;
+use App\Models\SkillVersion;
 use App\Models\Template;
 use App\Models\View;
 use App\Models\Webhook;
@@ -72,6 +74,9 @@ final class RouteBindingServiceProvider extends ServiceProvider
         // a GitHub app of the instance by its ULID only (WEBU-35)
         // an MCP server of the organization by its ULID only (WEBU-129)
         Route::bind('mcpServer', fn (string $ref) => References::ulid(McpServer::class, $ref));
+        // a skill and its versions by ULID only (WEBU-166); whether a version belongs to the skill, the action decides
+        Route::bind('skill', fn (string $ref) => References::ulid(Skill::class, $ref));
+        Route::bind('skillVersion', fn (string $ref) => References::ulid(SkillVersion::class, $ref));
         Route::bind('githubApp', fn (string $ref) => References::ulid(GitHubApp::class, $ref));
     }
 }

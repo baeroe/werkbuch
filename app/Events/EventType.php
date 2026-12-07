@@ -150,6 +150,11 @@ enum EventType: string
     // (`mcp_server_id`, name, short name, kind, host or command), never a value; no webhook
     case ProjectMcpServerEnabled = 'project.mcp_server_enabled';
     case ProjectMcpServerDisabled = 'project.mcp_server_disabled';
+    // the skills of the organization (WEBU-166, spec Skills 8): `meta` names the skill and its version (`name`, `version`,
+    // `restored_version` for a restored one), `changes` only `active` and `version`, never description or text; no webhook
+    case SkillCreated = 'skill.created';
+    case SkillUpdated = 'skill.updated';
+    case SkillDeleted = 'skill.deleted';
     // the variables of a project changed (WEBU-176, spec Projekt-Variablen 6): subject the project, `meta` names the
     // variables `added`, `replaced` (a new value) and `removed`, never a value; no webhook
     case ProjectVariablesUpdated = 'project.variables_updated';

@@ -35,6 +35,8 @@ use App\Http\Controllers\Api\RunnerPairingsController;
 use App\Http\Controllers\Api\RunnersController;
 use App\Http\Controllers\Api\RunsController;
 use App\Http\Controllers\Api\SearchController;
+use App\Http\Controllers\Api\SkillsController;
+use App\Http\Controllers\Api\SkillVersionsController;
 use App\Http\Controllers\Api\StateUsageController;
 use App\Http\Controllers\Api\SubscribersController;
 use App\Http\Controllers\Api\SystemController;
@@ -277,6 +279,16 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read, org admins switch them on
     Route::get('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'index']);
     Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
+    // the skills of the organization and their versions (WEBU-166, spec Skills 4 and 8, org admins): also with a token;
+    // never a run token
+    Route::get('skills', [SkillsController::class, 'index']);
+    Route::post('skills', [SkillsController::class, 'store']);
+    Route::get('skills/{skill}', [SkillsController::class, 'show']);
+    Route::patch('skills/{skill}', [SkillsController::class, 'update']);
+    Route::delete('skills/{skill}', [SkillsController::class, 'destroy']);
+    Route::get('skills/{skill}/versions', [SkillVersionsController::class, 'index']);
+    Route::get('skills/{skill}/versions/{skillVersion}', [SkillVersionsController::class, 'show']);
+    Route::post('skills/{skill}/versions/{skillVersion}/restore', [SkillVersionsController::class, 'restore']);
     Route::get('runs', [RunsController::class, 'index']);
     Route::get('runs/{run}', [RunsController::class, 'show']);
     Route::get('runs/{run}/events', [RunsController::class, 'events']);

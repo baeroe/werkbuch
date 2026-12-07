@@ -12,6 +12,7 @@ use App\Models\PageVersion;
 use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
+use App\Models\Skill;
 use App\Models\WebhookAttempt;
 use App\Models\WebhookDelivery;
 use App\Models\Workflow;
@@ -328,6 +329,28 @@ return [
     ]]],
     'manage-agents:delete-mcp-server' => ['arguments' => fn (MatrixWorld $w) => ['mcp_server' => McpServer::factory()->create()->id]],
     'manage-agents:set-project-mcp-servers' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['mcp_server_ids' => [McpServer::factory()->create()->id]]]],
+    'skills:list' => ['arguments' => function (MatrixWorld $w) {
+        Skill::factory()->create();
+
+        return ['sort' => 'name', 'per_page' => 5];
+    }],
+    'skills:get' => ['arguments' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id]],
+    'skills:versions' => ['arguments' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id, 'per_page' => 5]],
+    'skills:version' => ['arguments' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+
+        return ['skill' => $skill->id, 'skill_version' => $skill->versions()->sole()->id];
+    }],
+    'manage-skills:create' => ['arguments' => fn (MatrixWorld $w) => ['input' => [
+        'name' => 'release-check', 'description' => 'Before a pull request touches the release notes.', 'body' => 'Name the version in both languages.',
+    ]]],
+    'manage-skills:update' => ['arguments' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id, 'input' => ['body' => 'Name the version in English and German.', 'active' => false]]],
+    'manage-skills:delete' => ['arguments' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id]],
+    'manage-skills:restore' => ['arguments' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+
+        return ['skill' => $skill->id, 'skill_version' => $skill->versions()->sole()->id];
+    }],
     'agents:list-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB']],
     'manage-agents:set-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['variables' => [['name' => 'STRIPE_KEY', 'value' => 'sk_test_mcp']]]]],
     'manage-agents:save-rule' => ['arguments' => fn (MatrixWorld $w) => ['kind' => 'work', 'input' => ['body' => 'Answer in one sentence.']]],
