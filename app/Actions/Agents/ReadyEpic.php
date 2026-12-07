@@ -71,6 +71,19 @@ final class ReadyEpic
         return $outcome;
     }
 
+    /**
+     * A ready epic whose last open child closed or left, or whose last child strand ended (WEBU-150): the merge
+     * MergeThread held for it (an approve at the head, no `merge_sha`) is decided again. Null when there is none.
+     */
+    public static function decideAgain(Actor $actor, AgentThread $thread): ?string
+    {
+        $epic = WorkItem::query()->find($thread->work_item_id);
+        $held = $thread->merge_sha === null && $thread->head_sha !== null
+            && $thread->review_sha === $thread->head_sha && $thread->review_verdict === 'approve';
+
+        return $held && $epic !== null && self::done($thread, $epic) ? HandleCheckResult::recheck($actor, $thread) : null;
+    }
+
     /** Whether the children of an epic merged and none of them with a PR (all needed no code). */
     public static function withoutCode(AgentThread $thread): bool
     {
