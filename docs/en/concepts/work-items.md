@@ -99,7 +99,7 @@ Some items are not due for months, say a customer is interested but has no budge
 - **While it is deferred** the item gets no [due reminders](/en/concepts/notifications#reminders) and [Auto-close](/en/concepts/automations#auto-close) passes it over. The end of the deferral counts as activity, so Auto-close does not close it the next night.
 - **Closing and archiving** end the deferral without a notice. Other moves of the status keep it.
 
-The field is `deferred_until` (a day or `null`). `PATCH /api/v1/work-items/{item}` sets it (`422` at `deferred_until` for today or a day before) and `null` lifts it; the filter field `deferred_until` finds the deferred items (`is_not_empty`) and those still out of the lists (`after today`). Lists over the API without a view show deferred items; with a view, its display decides, and `show_deferred` in the body of `POST /work-items/query` and `/groups` says it for the one request.
+The field is `deferred_until` (a day or `null`). `PATCH /api/v1/work-items/{item}` sets it (`422` at `deferred_until` for today or a day before) and `null` lifts it; `comment` (Markdown) or `comment_json` in the same body adds a comment with it, and a comment that fails leaves the item as it was; the filter field `deferred_until` finds the deferred items (`is_not_empty`) and those still out of the lists (`after today`). Lists over the API without a view show deferred items; with a view, its display decides, and `show_deferred` in the body of `POST /work-items/query` and `/groups` says it for the one request.
 
 ## Bulk changes
 

@@ -10,6 +10,7 @@ use App\Exceptions\Problem;
 use App\Models\Comment;
 use App\Models\WorkItem;
 use App\Models\WorkItemSubscriber;
+use App\RichText\Document;
 use App\Support\Actor;
 use App\Support\AttachmentLinks;
 use App\Support\CommentInput;
@@ -60,32 +61,42 @@ final class AddComment
             $locked = ItemLock::take($item);
             ItemLock::refuseArchived($locked);
 
-            $comment = Comment::query()->create([
-                'work_item_id' => $locked->id,
-                'author_id' => $actor->user->id,
-                'run_id' => $runId,
-                'body' => $body->toJson(),
-                'body_text' => $body->toText(),
-            ]);
-            AttachmentLinks::link($comment, $locked->project, $actor->user, [$key => $body]);
-
-            if ($actor->user->isPerson()) {
-                // an existing row stays as it is: an opt-out above all (A246)
-                WorkItemSubscriber::query()->firstOrCreate(['work_item_id' => $locked->id, 'user_id' => $actor->user->id], ['reason' => 'commented']);
-            }
-            $mentioned = ['comment' => Mentions::after($locked, [], $body->mentionedUserIds(), $actor->user)];
-
-            EventRecorder::record(EventType::CommentCreated, $actor, $locked, $locked->project, null, ['comment_id' => $comment->id] + ($runId === null ? [] : ['run_id' => $runId]) + Mentions::meta($mentioned));
-            UpdateWorkItem::announceBots($actor, $locked, $mentioned, $comment->id);
-            // a bot's comment quotes code, logs and reviews: the keys there relate nothing (A796)
-            if ($actor->user->isPerson()) {
-                ItemReferences::queue($actor, $locked, ItemReferences::anew($locked, [], [$key => $body]));
-            }
-
-            return $comment;
+            return self::write($actor, $locked, $body, $key, $runId);
         }, 3);
 
         Comment::loadForResource($comment, $actor->user);
+
+        return $comment;
+    }
+
+    /**
+     * Writes a comment the caller has read (CommentInput) and may write onto an item it has locked (ItemLock) in its
+     * transaction: the row, its uploads, watching, the event, the bots it mentions and the references. UpdateWorkItem
+     * writes the comment of a change with it (WEBU-153).
+     */
+    public static function write(Actor $actor, WorkItem $locked, Document $body, string $key, ?string $runId): Comment
+    {
+        $comment = Comment::query()->create([
+            'work_item_id' => $locked->id,
+            'author_id' => $actor->user->id,
+            'run_id' => $runId,
+            'body' => $body->toJson(),
+            'body_text' => $body->toText(),
+        ]);
+        AttachmentLinks::link($comment, $locked->project, $actor->user, [$key => $body]);
+
+        if ($actor->user->isPerson()) {
+            // an existing row stays as it is: an opt-out above all (A246)
+            WorkItemSubscriber::query()->firstOrCreate(['work_item_id' => $locked->id, 'user_id' => $actor->user->id], ['reason' => 'commented']);
+        }
+        $mentioned = ['comment' => Mentions::after($locked, [], $body->mentionedUserIds(), $actor->user)];
+
+        EventRecorder::record(EventType::CommentCreated, $actor, $locked, $locked->project, null, ['comment_id' => $comment->id] + ($runId === null ? [] : ['run_id' => $runId]) + Mentions::meta($mentioned));
+        UpdateWorkItem::announceBots($actor, $locked, $mentioned, $comment->id);
+        // a bot's comment quotes code, logs and reviews: the keys there relate nothing (A796)
+        if ($actor->user->isPerson()) {
+            ItemReferences::queue($actor, $locked, ItemReferences::anew($locked, [], [$key => $body]));
+        }
 
         return $comment;
     }
