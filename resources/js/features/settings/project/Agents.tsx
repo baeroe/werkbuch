@@ -502,27 +502,35 @@ function Variables({ rows, canManage, errors, onChange }: { rows: VariableRow[];
             {rows.map((row, index) => {
               const position = { n: index + 1 };
               return (
-                // on a phone the name and its button take a line, the value the next
+                // on a phone the name takes a line, the value and its button the next: the order of the page is the
+                // order of the keyboard on every width
                 <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" data-variable-row="">
-                  <Input
-                    aria-label={t('settings.project.agents.variables.name', position)}
+                  <div className="col-span-2 sm:col-span-1">
+                    <Input
+                      aria-label={t('settings.project.agents.variables.name', position)}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      translate="no"
+                      placeholder="STRIPE_SECRET_KEY"
+                      value={row.name}
+                      readOnly={row.stored}
+                      autoFocus={row.key === added}
+                      className={cx(row.stored && readOnlyField, 'font-mono')}
+                      error={errors[`variables.${row.key}.name`]}
+                      onChange={(event) => change(row.key, { name: event.target.value })}
+                    />
+                  </div>
+                  {/* a text area, not a password field: a value may span lines (a key in PEM), and it never comes back */}
+                  <Textarea
+                    aria-label={t('settings.project.agents.variables.value', position)}
+                    rows={1}
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
                     translate="no"
-                    placeholder="STRIPE_SECRET_KEY"
-                    value={row.name}
-                    readOnly={row.stored}
-                    autoFocus={row.key === added}
-                    className={cx(row.stored && readOnlyField, 'font-mono')}
-                    error={errors[`variables.${row.key}.name`]}
-                    onChange={(event) => change(row.key, { name: event.target.value })}
-                  />
-                  <Input
-                    type="password"
-                    aria-label={t('settings.project.agents.variables.value', position)}
-                    autoComplete="new-password"
                     placeholder={row.stored ? t('settings.project.agents.variables.value_kept') : ''}
+                    className="min-h-11! font-mono md:min-h-9!"
                     value={row.value}
                     error={errors[`variables.${row.key}.value`]}
                     onChange={(event) => change(row.key, { value: event.target.value })}
@@ -530,7 +538,7 @@ function Variables({ rows, canManage, errors, onChange }: { rows: VariableRow[];
                   <IconButton
                     icon={X}
                     label={t('settings.project.agents.variables.remove', position)}
-                    className="col-start-2 row-start-1 mt-1 sm:col-start-3"
+                    className="mt-1"
                     onClick={(event) => {
                       focusNeighbour(event.currentTarget.closest('[data-variable-row]'), document.getElementById('variables-add'));
                       onChange(rows.filter((entry) => entry.key !== row.key), 'variables');

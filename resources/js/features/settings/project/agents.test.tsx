@@ -421,7 +421,8 @@ describe('Agents: variables', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Wert 2').placeholder).toBe('Gespeichert, leer behält ihn');
     expect(screen.getByText('Der Agent kann lesen, was der Setup-Befehl in den Worktree schreibt.')).toBeTruthy();
 
-    await user.type(screen.getByLabelText('Wert 3'), 'whsec_neu');
+    // a value may span lines (a key in PEM): it goes to the server as it was typed
+    await user.type(screen.getByLabelText('Wert 3'), 'whsec_neu{Enter}zweite Zeile');
     await user.click(screen.getByRole('button', { name: 'Variable 1 entfernen' }));
     // the focus stays in the list, on the row that took the place
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name 1' })));
@@ -440,7 +441,7 @@ describe('Agents: variables', () => {
     expect(calls('PUT', '/api/v1/projects/p_web/variables')[0].body).toEqual({
       variables: [
         { name: 'STRIPE_KEY', value: null },
-        { name: 'STRIPE_WEBHOOK_SECRET', value: 'whsec_neu' },
+        { name: 'STRIPE_WEBHOOK_SECRET', value: 'whsec_neu\nzweite Zeile' },
         { name: 'MAIL_PASSWORD', value: 'geheim-123' },
       ],
     });

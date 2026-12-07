@@ -191,8 +191,12 @@ test('sets the variables of a project, keyboard only: replaces a value, removes 
     await expect(valueField(2)).toHaveValue('');
     await expect(valueField(2)).toHaveAttribute('placeholder', label('settings.project.agents.variables.value_kept'));
 
+    // a value may span lines: Enter in the field is a new line, mod+enter saves
     await tabTo(page, valueField(2), { max: 80 });
+    await page.keyboard.type('-----BEGIN TEST KEY-----');
+    await page.keyboard.press('Enter');
     await page.keyboard.type('sk_test_new_2');
+    await expect(valueField(2)).toHaveValue('-----BEGIN TEST KEY-----\nsk_test_new_2');
     await tabTo(page, page.getByRole('button', { name: label('settings.project.agents.variables.remove', { n: 1 }) }), { backwards: true });
     await page.keyboard.press('Enter');
     await expect(nameField(1)).toHaveValue('STRIPE_KEY');
