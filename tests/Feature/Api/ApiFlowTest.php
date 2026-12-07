@@ -189,8 +189,8 @@ it('answers every list with the same envelope', function () {
         })
         ->map(fn (RoutingRoute $route) => '/'.$route->uri())
         ->values();
-    // 24 since GET /work-items/{item}/pages (Task 21u), 27 since the runners and runs (WEBU-20), 28 with the MCP servers (WEBU-129), 30 with the skills and their versions (WEBU-166)
-    expect($lists)->toHaveCount(30);
+    // 24 since GET /work-items/{item}/pages (Task 21u), 27 since the runners and runs (WEBU-20), 28 with the MCP servers (WEBU-129), 30 with the skills and their versions (WEBU-166), 31 with the proposals of skills (WEBU-168)
+    expect($lists)->toHaveCount(31);
 
     foreach ($lists as $uri) {
         $row = $rows->first(fn (array $row) => $row[0] === 'GET' && $row[1] === $uri);
