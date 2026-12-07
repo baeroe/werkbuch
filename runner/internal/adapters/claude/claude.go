@@ -283,14 +283,14 @@ func (s *stream) Feed(raw []byte) []protocol.Event {
 }
 
 // Classify says whether the error of a result may pass by itself (WEBU-96, fixtures in testdata): Claude Code gave up
-// after its own attempts on a 429, a 5xx (529 overloaded) or a missing connection (`API Error: …` without a status),
-// or a window of the subscription rejected requests until reset. Anything else (unknown model, no login, another 4xx, an
-// error that is not the API's) is permanent.
+// after its own attempts on a 429, a 5xx (529 overloaded) or a missing connection (`API Error: …` without a status).
+// A 429 waits for the reset of a window of the subscription that rejected requests; the window alone makes no error
+// transient (WEBU-151). Anything else (unknown model, no login, another 4xx, an error that is not the API's) is permanent.
 func Classify(status int, terminal, text string, reset *time.Time) (bool, *time.Time) {
 	switch {
-	case reset != nil:
+	case status == 429:
 		return true, reset
-	case status == 429 || status >= 500:
+	case status >= 500:
 		return true, nil
 	case status == 0 && terminal == "api_error" && strings.HasPrefix(text, "API Error:"):
 		return true, nil
