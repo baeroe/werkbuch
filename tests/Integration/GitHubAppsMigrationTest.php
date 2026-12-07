@@ -39,7 +39,4 @@ it('refuses to go back with two apps', function () {
 
     expect(fn () => Artisan::call('migrate:rollback', ['--path' => GITHUB_APPS_MIGRATION]))->toThrow(RuntimeException::class, 'More than one GitHub app');
     expect(GitHubApp::query()->count())->toBe(2);
-
-    // DatabaseMigrations rolls everything back after the test: with one app it may
-    GitHubApp::query()->where('owner_login', 'feldwerk-labs')->delete();
 });
