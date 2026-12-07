@@ -81,6 +81,50 @@ func TestStrandWorktree(t *testing.T) {
 	}
 }
 
+// A worktree that is there already starts on its branch as pushed meanwhile (WEBU-155); work not pushed stays.
+func TestReusedWorktreeCatchesUpWithItsBranch(t *testing.T) {
+	ctx := context.Background()
+	origin := Origin(t)
+	m := &Manager{Data: t.TempDir()}
+	spec := Spec{Name: "s", Repo: origin, Branch: "b"}
+	ws, err := m.Prepare(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh(t, ws.Dir, "push", "--quiet", "origin", "b")
+	// someone else pushes to the branch (a merged child, a person)
+	other := filepath.Join(t.TempDir(), "other")
+	sh(t, "", "clone", "--quiet", "--branch", "b", origin, other)
+	os.WriteFile(filepath.Join(other, "c.txt"), []byte("c"), 0o644)
+	sh(t, other, "add", ".")
+	sh(t, other, "commit", "--quiet", "-m", "pushed elsewhere")
+	sh(t, other, "push", "--quiet")
+	pushed := sh(t, origin, "rev-parse", "b")
+	os.WriteFile(filepath.Join(ws.Dir, "notes.txt"), []byte("not committed"), 0o644)
+
+	again, err := m.Prepare(ctx, spec)
+	if err != nil || again.Created || again.StartHead != pushed {
+		t.Fatalf("stale start %+v %v, want %s", again, err, pushed)
+	}
+	if data, _ := os.ReadFile(filepath.Join(ws.Dir, "notes.txt")); string(data) != "not committed" {
+		t.Fatal("uncommitted work lost")
+	}
+
+	// a local commit not pushed while the branch moved on: nothing is lost, the agent merges
+	os.WriteFile(filepath.Join(ws.Dir, "local.txt"), []byte("l"), 0o644)
+	sh(t, ws.Dir, "add", "local.txt")
+	sh(t, ws.Dir, "commit", "--quiet", "-m", "local")
+	local := m.Head(ctx, ws)
+	os.WriteFile(filepath.Join(other, "d.txt"), []byte("d"), 0o644)
+	sh(t, other, "add", ".")
+	sh(t, other, "commit", "--quiet", "-m", "pushed again")
+	sh(t, other, "push", "--quiet")
+	diverged, err := m.Prepare(ctx, spec)
+	if err != nil || diverged.StartHead != local {
+		t.Fatalf("local commit lost %+v %v", diverged, err)
+	}
+}
+
 func TestReviewWorktreeAndSweep(t *testing.T) {
 	ctx := context.Background()
 	origin := Origin(t)
