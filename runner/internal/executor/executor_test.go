@@ -811,6 +811,79 @@ func TestAFailedSetupEndsTheRunWithItsMessage(t *testing.T) {
 	}
 }
 
+// variables are the variables of a project as a claim hands them to a run with a place to write (spec Projekt-Variablen 5).
+func variables(r *protocol.Run) {
+	r.Variables = []protocol.NameValue{{Name: "SHOP_KEY", Value: "shop-demo-key-4711"}}
+}
+
+// noFileHolds fails when a file under dir holds the value.
+func noFileHolds(t *testing.T, dir, value string) {
+	t.Helper()
+	filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if data, _ := os.ReadFile(path); bytes.Contains(data, []byte(value)) {
+				t.Fatalf("%s holds the value", path)
+			}
+		}
+		return nil
+	})
+}
+
+func TestTheVariablesOfTheProjectReachOnlySetupAndStopAndAreBlanked(t *testing.T) {
+	w := newWorld(t)
+	tmp := t.TempDir()
+	envFile := filepath.Join(tmp, "cli-env")
+	t.Setenv("FAKE_ENV", envFile)
+	run := w.run("01vars", protocol.Work, "answer", variables, func(r *protocol.Run) {
+		r.SetupCommand = str(`echo "$SHOP_KEY" > ` + filepath.Join(tmp, "setup") + `; echo "setup sees $SHOP_KEY"`)
+		r.StopCommand = str(`echo "$SHOP_KEY" > ` + filepath.Join(tmp, "stop") + `; echo "stop sees $SHOP_KEY"`)
+		r.TeardownCommand = str(`echo "teardown sees ${SHOP_KEY:-nothing}" > ` + filepath.Join(tmp, "teardown"))
+	})
+	e, status := w.execute(run)
+	if status != protocol.Succeeded {
+		t.Fatal(status)
+	}
+	for _, command := range []string{"setup", "stop"} {
+		if data, _ := os.ReadFile(filepath.Join(tmp, command)); string(data) != "shop-demo-key-4711\n" {
+			t.Fatalf("%s saw %q", command, data)
+		}
+	}
+	if env, _ := os.ReadFile(envFile); len(env) == 0 || bytes.Contains(env, []byte("SHOP_KEY")) {
+		t.Fatalf("the CLI sees the variable:\n%s", env)
+	}
+	texts := w.texts(run.ID)
+	if strings.Contains(texts, "shop-demo-key-4711") || strings.Contains(w.log.String(), "shop-demo-key-4711") ||
+		!strings.Contains(texts, "setup: setup sees [token]") || !strings.Contains(texts, "stop: stop sees [token]") {
+		t.Fatalf("events:\n%s\nlog:\n%s", texts, w.log.String())
+	}
+	if redact.String("shop-demo-key-4711") != "shop-demo-key-4711" {
+		t.Fatal("still held after the run")
+	}
+	noFileHolds(t, w.x.Git.Data, "shop-demo-key-4711")
+	if err := w.x.Git.Remove(context.Background(), e.Summary().Dir, w.x.Teardown); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(tmp, "teardown")); string(data) != "teardown sees nothing\n" {
+		t.Fatalf("teardown saw %q", data)
+	}
+}
+
+func TestAFailedSetupShowsAVariableBlanked(t *testing.T) {
+	w := newWorld(t)
+	run := w.run("01varbad", protocol.Work, "answer", variables, func(r *protocol.Run) {
+		r.SetupCommand = str(`echo "no shop with $SHOP_KEY"; exit 3`)
+	})
+	w.execute(run)
+	res := w.fake.State(run.ID).Result
+	if res.Status != protocol.Failed || res.Error == nil || !strings.Contains(*res.Error, "no shop with [token]") || strings.Contains(*res.Error, "shop-demo-key-4711") {
+		t.Fatalf("%+v", res)
+	}
+	if texts := w.texts(run.ID); strings.Contains(texts, "shop-demo-key-4711") {
+		t.Fatalf("events:\n%s", texts)
+	}
+	noFileHolds(t, w.x.Git.Data, "shop-demo-key-4711")
+}
+
 func TestTheRunEndsWithTheFirstResult(t *testing.T) {
 	w := newWorld(t)
 	envFile := filepath.Join(t.TempDir(), "env")

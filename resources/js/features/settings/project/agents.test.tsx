@@ -1,7 +1,8 @@
 /*
  * Project → Agenten (spec 10.3, 11.3) against a fake server: the repo and its base branch, GitHub not connected, the
  * status per step to read with the way to the workflow, agents off without all steps, the guard against an
- * unauthorized merge and its confirmation, readers, the release tickets (off, tags, branches, error, no repo, readers). The flows with a real server run in e2e/tests/github.spec.ts.
+ * unauthorized merge and its confirmation, readers, the release tickets (off, tags, branches, error, no repo, readers),
+ * the variables of the worktree commands (add, replace, remove, keep, refusals at their row, readers). The flows with a real server run in e2e/tests/github.spec.ts.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -159,11 +160,13 @@ function renderAgents({
   agents = defaults,
   catalog = labels,
   mcp = [],
-}: { workflow?: Workflow; link?: ProjectRepository | null; status?: GitHubStatus; role?: 'admin' | 'viewer'; overrides?: Record<string, MockRoute>; agents?: ProjectAgents; catalog?: Label[]; mcp?: ProjectMcpServer[] } = {}) {
+  variables = [],
+}: { workflow?: Workflow; link?: ProjectRepository | null; status?: GitHubStatus; role?: 'admin' | 'viewer'; overrides?: Record<string, MockRoute>; agents?: ProjectAgents; catalog?: Label[]; mcp?: ProjectMcpServer[]; variables?: string[] } = {}) {
   const web = project('WEB', role, { id: 'p_web', name: 'Website-Relaunch', workflow_id: workflow.id });
   let current = link;
   let settings = agents;
   let servers = mcp;
+  let names = variables;
   api = mockApi({
     'GET /api/v1/projects/WEB': () => ({ body: { data: web } }),
     'GET /api/v1/projects': () => ({ body: list([web]) }),
@@ -192,6 +195,11 @@ function renderAgents({
       const ids = (body as { mcp_server_ids: string[] }).mcp_server_ids;
       servers = servers.map((server) => ({ ...server, enabled: ids.includes(server.id) }));
       return { body: { data: servers } };
+    },
+    'GET /api/v1/projects/p_web/variables': () => ({ body: { data: names.map((name) => ({ name })) } }),
+    'PUT /api/v1/projects/p_web/variables': (body) => {
+      names = (body as { variables: { name: string }[] }).variables.map((entry) => entry.name).sort();
+      return { body: { data: names.map((name) => ({ name })) } };
     },
     'GET /api/v1/labels': () => ({ body: list(catalog) }),
     'GET /api/v1/users': () => ({ body: list([mara, ida, lene, kira, rita, vera, gabi]) }),
@@ -395,6 +403,121 @@ describe('Agents: readers', () => {
     renderAgents({ role: 'viewer', link: null });
 
     expect(await screen.findByRole('button', { name: /Repo: Kein Repo/ })).toBeTruthy();
+  });
+});
+
+describe('Agents: variables', () => {
+  const rowCount = () => document.querySelectorAll('[data-variable-row]').length;
+
+  it('adds a variable, replaces a value, keeps one left empty and removes one, then saves them in one call', async () => {
+    const user = userEvent.setup();
+    renderAgents({ variables: ['STRIPE_KEY', 'STRIPE_WEBHOOK_SECRET', 'OLD_TOKEN'].sort() });
+
+    const stripe = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Name 2' });
+    expect(stripe.value).toBe('STRIPE_KEY');
+    expect(stripe.readOnly).toBe(true);
+    // a stored value never shows; its field says it is stored
+    expect(screen.getByLabelText<HTMLInputElement>('Wert 2').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>('Wert 2').placeholder).toBe('Gespeichert, leer behält ihn');
+    expect(screen.getByText('Der Agent kann lesen, was der Setup-Befehl in den Worktree schreibt.')).toBeTruthy();
+
+    // a value may span lines (a key in PEM): it goes to the server as it was typed
+    await user.type(screen.getByLabelText('Wert 3'), 'whsec_neu{Enter}zweite Zeile');
+    await user.click(screen.getByRole('button', { name: 'Variable 1 entfernen' }));
+    // the focus stays in the list, on the row that took the place
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name 1' })));
+    await user.click(screen.getByRole('button', { name: 'Variable hinzufügen' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name 3' }));
+    await user.keyboard(' MAIL_PASSWORD ');
+    await user.type(screen.getByLabelText('Wert 3'), 'geheim-123');
+    // an empty line is no variable
+    await user.click(screen.getByRole('button', { name: 'Variable hinzufügen' }));
+    expect(rowCount()).toBe(4);
+
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(toastNamed('Agenten gespeichert')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/agents')).toHaveLength(0);
+    expect(calls('PUT', '/api/v1/projects/p_web/variables')[0].body).toEqual({
+      variables: [
+        { name: 'STRIPE_KEY', value: null },
+        { name: 'STRIPE_WEBHOOK_SECRET', value: 'whsec_neu\nzweite Zeile' },
+        { name: 'MAIL_PASSWORD', value: 'geheim-123' },
+      ],
+    });
+    // the list as the server has it now, without a value
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name 1' }).value).toBe('MAIL_PASSWORD'));
+    expect(rowCount()).toBe(3);
+    expect(screen.getByLabelText<HTMLInputElement>('Wert 1').value).toBe('');
+    expect(screen.queryByText('Nicht gespeicherte Änderungen')).toBeNull();
+  });
+
+  it('shows a refusal at its row and the list error below it, and the focus goes to the add button when the last row goes', async () => {
+    const user = userEvent.setup();
+    renderAgents({
+      variables: ['API_KEY'],
+      overrides: {
+        'PUT /api/v1/projects/p_web/variables': () =>
+          problem(422, 'validation_failed', { errors: { 'variables.1.name': ['Namen mit WERKBUCH_ oder GIT_ am Anfang gehören dem Runner.'], variables: ['Höchstens 30.'] } }),
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Variable hinzufügen' }));
+    const name = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Name 2' });
+    await user.type(name(), 'GIT_TOKEN');
+    await user.type(screen.getByLabelText('Wert 2'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Namen mit WERKBUCH_ oder GIT_ am Anfang gehören dem Runner.')).toBeTruthy();
+    expect(screen.getByText('Höchstens 30.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(name()));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.type(name(), 'X');
+    expect(screen.queryByText('Namen mit WERKBUCH_ oder GIT_ am Anfang gehören dem Runner.')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Variable 2 entfernen' }));
+    await user.click(screen.getByRole('button', { name: 'Variable 1 entfernen' }));
+    expect(screen.queryByText('Höchstens 30.')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Variable hinzufügen' })));
+  });
+
+  it('keeps the settings saved when the variables are refused, and says a refusal without a field as a notice', async () => {
+    const user = userEvent.setup();
+    renderAgents({ overrides: { 'PUT /api/v1/projects/p_web/variables': () => problem(403, 'forbidden') } });
+
+    await user.type(await screen.findByRole('textbox', { name: /Setup-Befehl/ }), 'ddev start');
+    await user.click(screen.getByRole('button', { name: 'Variable hinzufügen' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name 1' }), 'A');
+    await user.type(screen.getByLabelText('Wert 1'), 'b');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('forbidden');
+    expect(calls('PUT', '/api/v1/projects/p_web/agents')[0].body).toMatchObject({ setup_command: 'ddev start' });
+  });
+
+  it('offers no more rows than the server takes', async () => {
+    renderAgents({ variables: Array.from({ length: 30 }, (_, index) => `VAR_${String(index).padStart(2, '0')}`) });
+
+    const add = await screen.findByRole('button', { name: 'Variable hinzufügen' });
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows a reader the names and that a value is stored, nothing to change', async () => {
+    signedIn = lene;
+    renderAgents({ role: 'viewer', variables: ['STRIPE_KEY'] });
+
+    const names = await screen.findByRole('list', { name: 'Variablen' });
+    expect(within(names).getByText('STRIPE_KEY')).toBeTruthy();
+    expect(within(names).getByText('Wert gespeichert')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Variable hinzufügen' })).toBeNull();
+    expect(screen.queryByLabelText('Wert 1')).toBeNull();
+  });
+
+  it('tells a reader there are none', async () => {
+    signedIn = lene;
+    renderAgents({ role: 'viewer' });
+
+    expect(await screen.findByText('Keine Variablen.')).toBeTruthy();
   });
 });
 

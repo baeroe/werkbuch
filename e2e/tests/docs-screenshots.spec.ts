@@ -289,6 +289,28 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // the worktree of a project with its setup command and two variables (WEBU-178); the demo has none, so the shot
+    // sets them (made-up test keys), then shows the card with the commands
+    name: 'project-variables',
+    open: async (page, locale) => {
+      const current = (await (await api(page, 'GET', '/api/v1/projects/WEB/agents')).json()) as { data: Record<string, unknown> };
+      const keys = ['review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'review_person_prs', 'comment_on_pr', 'merge_method', 'stop_command', 'teardown_command'];
+      const settings = await api(page, 'PUT', '/api/v1/projects/WEB/agents', { ...Object.fromEntries(keys.map((key) => [key, current.data[key]])), setup_command: './scripts/worktree-setup.sh' });
+      expect(settings.status(), await settings.text()).toBe(200);
+      const variables = await api(page, 'PUT', '/api/v1/projects/WEB/variables', {
+        variables: [
+          { name: 'STRIPE_SECRET_KEY', value: 'sk_test_demo_1234567890' },
+          { name: 'STRIPE_WEBHOOK_SECRET', value: 'whsec_demo_1234567890' },
+        ],
+      });
+      expect(variables.status(), await variables.text()).toBe(200);
+      await page.goto('/projects/WEB/settings/agents');
+      const title = page.getByRole('heading', { name: tr(locale, 'settings.project.agents.worktree.title'), exact: true });
+      await expect(page.getByRole('textbox', { name: tr(locale, 'settings.project.agents.variables.name', { n: 2 }) })).toHaveValue('STRIPE_WEBHOOK_SECRET');
+      await title.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    },
+  },
+  {
     // the API reference (Stoplight), in English only
     name: 'api-docs',
     only: 'en',

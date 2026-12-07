@@ -14,6 +14,7 @@ use App\Models\McpServer;
 use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\ProjectMcpServer;
+use App\Models\ProjectVariable;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
@@ -469,4 +470,54 @@ it('leaves out an MCP server a new APP_KEY cannot decrypt, reports it without it
         ->and($answer['system_prompt'])->toContain('MCP servers `fine`.')->not->toContain('`broken`')
         ->and($run->fresh()->status)->toBe(RunStatus::Running);
     Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), $broken->id) && ! str_contains($e->getMessage(), 'demo-key'));
+});
+
+/*
+ * Variables of the project (WEBU-177, spec Projekt-Variablen 5): a run with a place to write gets them with their values
+ * and the contract names them; a light run, a review and a run of another project get none.
+ */
+it('hands a run with a place to write the variables of its project with their values and names them in the contract', function () use ($claim) {
+    [, $token] = AgentWorld::runner();
+    ProjectVariable::query()->create(['project_id' => $this->project->id, 'name' => 'SHOP_SECRET', 'value' => "line one\nline two"]);
+    ProjectVariable::query()->create(['project_id' => $this->project->id, 'name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']);
+    ProjectVariable::query()->create(['project_id' => Project::factory()->create()->id, 'name' => 'OTHER_KEY', 'value' => 'other-demo-key-4711']);
+    AgentWorld::run($this->agent, $this->project);
+
+    $answer = $claim($token)->assertOk()->json('run');
+
+    expect($answer['variables'])->toBe([['name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890'], ['name' => 'SHOP_SECRET', 'value' => "line one\nline two"]])
+        ->and($answer['system_prompt'])->toContain('know the variables `SHOP_KEY`, `SHOP_SECRET`.')->not->toContain('sk_test')
+        ->and($answer['prompt'])->not->toContain('sk_test');
+});
+
+it('hands a light run, a review and a run of a project without variables none, and no sentence about them', function (string $step, bool $withVariables) use ($claim) {
+    [, $token] = AgentWorld::runner();
+    if ($withVariables) {
+        ProjectVariable::query()->create(['project_id' => $this->project->id, 'name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']);
+    }
+    AgentWorld::run($this->agent, $this->project, $step);
+
+    $answer = $claim($token)->assertOk()->json('run');
+
+    expect($answer['variables'])->toBe([])
+        ->and($answer['system_prompt'])->not->toContain('know the variables');
+})->with(['light' => ['comment', true], 'review' => ['review', true], 'no variables' => ['task', false]]);
+
+it('leaves out a variable a new APP_KEY cannot decrypt, reports it without its value, and the run goes on', function () use ($claim) {
+    Exceptions::fake();
+    [, $token] = AgentWorld::runner();
+    $broken = ProjectVariable::query()->create(['project_id' => $this->project->id, 'name' => 'BROKEN_KEY', 'value' => 'placeholder']);
+    ProjectVariable::query()->create(['project_id' => $this->project->id, 'name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']);
+    // written with another APP_KEY
+    $foreign = new Encrypter(random_bytes(32), 'aes-256-cbc');
+    DB::table('project_variables')->where('id', $broken->id)->update(['value' => $foreign->encrypt('broken-demo-key-0815', false)]);
+    $run = AgentWorld::run($this->agent, $this->project);
+
+    $answer = $claim($token)->assertOk()->json('run');
+
+    expect($answer['id'])->toBe($run->id)
+        ->and($answer['variables'])->toBe([['name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']])
+        ->and($answer['system_prompt'])->toContain('know the variables `SHOP_KEY`.')
+        ->and($run->fresh()->status)->toBe(RunStatus::Running);
+    Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), $broken->id) && ! str_contains($e->getMessage(), 'broken-demo-key'));
 });

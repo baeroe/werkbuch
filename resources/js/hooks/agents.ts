@@ -1,5 +1,17 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { getAgentConfig, getProjectAgents, listAgentRules, saveAgentConfig, saveAgentRule, saveProjectAgents, type AgentConfigInput, type ProjectAgentsInput } from '@/api/agents';
+import {
+  getAgentConfig,
+  getProjectAgents,
+  listAgentRules,
+  listProjectVariables,
+  saveAgentConfig,
+  saveAgentRule,
+  saveProjectAgents,
+  saveProjectVariables,
+  type AgentConfigInput,
+  type ProjectAgentsInput,
+  type ProjectVariableInput,
+} from '@/api/agents';
 import type { RunType } from '@/types';
 import { qk } from './keys';
 import { useApiMutation } from './mutation';
@@ -38,4 +50,14 @@ export function useProjectAgents(projectId: string | null | undefined) {
 /** Variables: `{ projectId, input }`; the settings as a whole. */
 export function useSaveProjectAgents() {
   return useApiMutation(({ projectId, input }: { projectId: string; input: ProjectAgentsInput }) => saveProjectAgents(projectId, input), [qk.projectAgents.all]);
+}
+
+/** The variables of a project, their names. */
+export function useProjectVariables(projectId: string) {
+  return useQuery({ queryKey: qk.projectAgents.variables(projectId), queryFn: () => listProjectVariables(projectId) });
+}
+
+/** Variables: `{ projectId, variables }`; the list as a whole. */
+export function useSaveProjectVariables() {
+  return useApiMutation(({ projectId, variables }: { projectId: string; variables: ProjectVariableInput[] }) => saveProjectVariables(projectId, variables), [qk.projectAgents.all]);
 }

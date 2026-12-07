@@ -169,6 +169,72 @@ test('sets the agents of a project: merge method, brakes, a model per kind of ru
   }
 });
 
+test('sets the variables of a project, keyboard only: replaces a value, removes one, adds one, a refused name at its row, a value left empty kept', async ({ page, allowedErrors }) => {
+  // the name of the runner is refused on purpose
+  allowedErrors.push(/status of 422 .*\/variables/);
+  await page.goto('/my-items');
+  const project = await createE2eProject(page, `${prefix()} Variables`);
+  const names = async () => ((await (await api(page, 'GET', `/api/v1/projects/${project.id}/variables`)).json()) as { data: { name: string }[] }).data.map((entry) => entry.name);
+  try {
+    const stored = await api(page, 'PUT', `/api/v1/projects/${project.id}/variables`, {
+      variables: [
+        { name: 'OLD_TOKEN', value: 'old-value-1' },
+        { name: 'STRIPE_KEY', value: 'sk_test_old_1' },
+      ],
+    });
+    expect(stored.status(), await stored.text()).toBe(200);
+    await page.goto(`/projects/${project.identifier}/settings/agents`);
+    const nameField = (n: number) => page.getByRole('textbox', { name: label('settings.project.agents.variables.name', { n }) });
+    const valueField = (n: number) => page.getByLabel(label('settings.project.agents.variables.value', { n }), { exact: true });
+    await expect(nameField(2)).toHaveValue('STRIPE_KEY');
+    // a stored value never comes back
+    await expect(valueField(2)).toHaveValue('');
+    await expect(valueField(2)).toHaveAttribute('placeholder', label('settings.project.agents.variables.value_kept'));
+
+    // a value may span lines: Enter in the field is a new line, mod+enter saves
+    await tabTo(page, valueField(2), { max: 80 });
+    await page.keyboard.type('-----BEGIN TEST KEY-----');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('sk_test_new_2');
+    await expect(valueField(2)).toHaveValue('-----BEGIN TEST KEY-----\nsk_test_new_2');
+    await tabTo(page, page.getByRole('button', { name: label('settings.project.agents.variables.remove', { n: 1 }) }), { backwards: true });
+    await page.keyboard.press('Enter');
+    await expect(nameField(1)).toHaveValue('STRIPE_KEY');
+    await expect(nameField(1)).toBeFocused();
+
+    // a new row takes the focus at its name; a name of the runner comes back at its row
+    await tabTo(page, page.getByRole('button', { name: label('settings.project.agents.variables.add') }));
+    await page.keyboard.press('Enter');
+    await expect(nameField(2)).toBeFocused();
+    await page.keyboard.type('GIT_TOKEN');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('ghp_example_1');
+    await pressMod(page, 'Enter');
+    await expect(page.getByText(label('field.variable.name_reserved'))).toBeVisible();
+    await expect(nameField(2)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('MAIL_PASSWORD');
+    await expect(page.getByText(label('field.variable.name_reserved'))).toHaveCount(0);
+    await pressMod(page, 'Enter');
+    await expect(page.getByText(label('settings.project.agents.saved'), { exact: true })).toBeVisible();
+    expect(await names()).toEqual(['MAIL_PASSWORD', 'STRIPE_KEY']);
+    await expect(nameField(1)).toHaveValue('MAIL_PASSWORD');
+    await expect(valueField(1)).toHaveValue('');
+
+    // saving with every value left empty keeps them; only the new one is sent with a value
+    await tabTo(page, page.getByRole('button', { name: label('settings.project.agents.variables.add') }), { max: 80 });
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('APP_URL');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('https://shop.example.com');
+    await pressMod(page, 'Enter');
+    await expect(nameField(1)).toHaveValue('APP_URL');
+    expect(await names()).toEqual(['APP_URL', 'MAIL_PASSWORD', 'STRIPE_KEY']);
+  } finally {
+    await removeE2eProject(page, project.identifier);
+  }
+});
+
 test('chooses the model of an agent per kind of run, keyboard only', async ({ page }) => {
   await page.goto('/my-items');
   const bot = await agentBot(page);

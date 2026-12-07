@@ -157,6 +157,16 @@ it('lets a light run set blocked only on its own ticket', function () {
         ->and(Contract::for(RunType::Work, light: true, blocked: false))->toContain('assign your ticket to that person');
 });
 
+it('names the variables of the project in one sentence to a run with a place to write, none to a light run or a review (spec Projekt-Variablen 5)', function () {
+    expect(Contract::for(RunType::Work, 'en', 'Kira', variables: ['SHOP_KEY', 'SHOP_SECRET']))
+        ->toContain('**Variables.** The setup and stop commands of the project know the variables `SHOP_KEY`, `SHOP_SECRET`. Their values go into no commit, comment, pull request or proof.')
+        ->and(Contract::for(RunType::Work, 'de', 'Kira', repo: false, variables: ['SHOP_KEY']))
+        ->toContain('**Variablen.** Setup- und Stop-Befehl des Projekts kennen die Variablen `SHOP_KEY`. Ihre Werte gehören in keinen Commit, Kommentar, Pull Request und Nachweis.')
+        ->and(Contract::for(RunType::Work, 'en', 'Kira'))->not->toContain('**Variables.**')
+        ->and(Contract::for(RunType::Work, 'en', 'Kira', light: true, variables: ['SHOP_KEY']))->not->toContain('SHOP_KEY')
+        ->and(Contract::for(RunType::Review, 'en', 'Kira', variables: ['SHOP_KEY']))->not->toContain('SHOP_KEY');
+});
+
 it('names the MCP servers of the project in one sentence, data and no keys, and leaves it out without (spec MCP-Server 6)', function (RunType $type, array $flags) {
     $en = Contract::for($type, 'en', 'Kira', ...$flags, mcpServers: ['analytics', 'shop-admin']);
     $de = Contract::for($type, 'de', 'Kira', ...$flags, mcpServers: ['analytics']);

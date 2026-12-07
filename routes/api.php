@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\ProjectAgentsController;
 use App\Http\Controllers\Api\ProjectMcpServersController;
 use App\Http\Controllers\Api\ProjectRepositoriesController;
 use App\Http\Controllers\Api\ProjectsController;
+use App\Http\Controllers\Api\ProjectVariablesController;
 use App\Http\Controllers\Api\PropertiesController;
 use App\Http\Controllers\Api\RelationsController;
 use App\Http\Controllers\Api\RelationTypesController;
@@ -262,6 +263,10 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::put('agent-rules/{kind}', [AgentRulesController::class, 'update']);
     Route::get('projects/{project}/agents', [ProjectAgentsController::class, 'show']);
     Route::put('projects/{project}/agents', [ProjectAgentsController::class, 'update']);
+    // the variables of a project for the commands of a worktree (WEBU-176): who sees the project reads the names, its
+    // admins set them; never a run token
+    Route::get('projects/{project}/variables', [ProjectVariablesController::class, 'index']);
+    Route::put('projects/{project}/variables', [ProjectVariablesController::class, 'update']);
     // the MCP servers of the organization (WEBU-129, WEBU-145, spec MCP-Server 7, org admins): also with a token, then
     // without address and arguments; never a run token
     Route::get('mcp-servers', [McpServersController::class, 'index']);

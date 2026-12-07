@@ -150,6 +150,9 @@ enum EventType: string
     // (`mcp_server_id`, name, short name, kind, host or command), never a value; no webhook
     case ProjectMcpServerEnabled = 'project.mcp_server_enabled';
     case ProjectMcpServerDisabled = 'project.mcp_server_disabled';
+    // the variables of a project changed (WEBU-176, spec Projekt-Variablen 6): subject the project, `meta` names the
+    // variables `added`, `replaced` (a new value) and `removed`, never a value; no webhook
+    case ProjectVariablesUpdated = 'project.variables_updated';
 
     /**
      * Whether webhooks can subscribe to this event.

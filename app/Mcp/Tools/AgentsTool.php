@@ -8,6 +8,7 @@ use App\Actions\AgentRuns\ListRuns;
 use App\Actions\Agents\GetAgentConfig;
 use App\Actions\Agents\GetProjectAgents;
 use App\Actions\Agents\ListAgentRules;
+use App\Actions\Agents\ListProjectVariables;
 use App\Actions\GitHub\GetGitHub;
 use App\Actions\GitHub\GetProjectRepository;
 use App\Actions\McpServers\ListMcpServers;
@@ -23,6 +24,7 @@ use App\Http\Resources\GitHubResource;
 use App\Http\Resources\McpServerResource;
 use App\Http\Resources\ProjectMcpServerResource;
 use App\Http\Resources\ProjectRepositoryResource;
+use App\Http\Resources\ProjectVariableResource;
 use App\Http\Resources\RunnerResource;
 use App\Mcp\Support\McpAction;
 use App\Mcp\Support\McpArguments;
@@ -32,6 +34,7 @@ use App\Mcp\Support\ToolSchema;
 use App\Models\AgentRun;
 use App\Models\McpServer;
 use App\Models\ProjectRepository;
+use App\Models\ProjectVariable;
 use App\Models\Runner;
 use App\Models\User;
 use App\Support\Actor;
@@ -52,7 +55,7 @@ final class AgentsTool extends ReadTool
 
     protected string $title = 'Agents';
 
-    protected string $description = 'Reads runners, agent configurations, MCP servers (org admins), runs with their logs (who sees the project), GitHub, repo, MCP servers and agent settings of a project, working rules.';
+    protected string $description = 'Reads runners, agent configurations, MCP servers (org admins), runs with their logs (who sees the project), GitHub, repo, MCP servers, variables and agent settings of a project, working rules.';
 
     protected function actions(): array
     {
@@ -127,6 +130,14 @@ final class AgentsTool extends ReadTool
                 twin: 'GET projects/{project}/mcp-servers',
             ),
             new McpAction(
+                name: 'list-project-variables',
+                summary: 'The names of the variables of a project; never a value.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => self::projectVariables(ListProjectVariables::run($actor, References::project($args->reference('project')))),
+                parameters: ['project' => ToolSchema::reference('project')],
+                required: ['project'],
+                twin: 'GET projects/{project}/variables',
+            ),
+            new McpAction(
                 name: 'get-github',
                 summary: 'The GitHub apps (one per account), installations and repos with their project; never a key.',
                 run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => (new GitHubResource(GetGitHub::run($actor)))->resolve(request())]),
@@ -171,6 +182,16 @@ final class AgentsTool extends ReadTool
     public static function projectMcpServers(iterable $servers): McpResult
     {
         return McpResult::body(['data' => ProjectMcpServerResource::collection($servers)->resolve(request())]);
+    }
+
+    /**
+     * The variables of a project as REST answers them: `{data}` with the names.
+     *
+     * @param  iterable<ProjectVariable>  $variables
+     */
+    public static function projectVariables(iterable $variables): McpResult
+    {
+        return McpResult::body(['data' => ProjectVariableResource::collection($variables)->resolve(request())]);
     }
 
     public static function mcpServer(McpArguments $args): McpServer
