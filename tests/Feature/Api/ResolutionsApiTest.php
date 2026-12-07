@@ -269,11 +269,12 @@ it('lets an item keep an archived resolution it already has, but offers it to no
     $open = WorkItem::factory()->for($project)->create();
     $duplicate->update(['archived_at' => now()]);
     $done = (string) $project->workflow()->firstOrFail()->states()->where('name', 'Done')->value('id');
+    $actor = actor(User::factory()->admin()->create());
 
     // within the same category the item keeps what it has; the default is no fallback for it
-    [, , $kept] = TransitionWorkItem::check($item->load('project'), $done, null, false);
+    [, , $kept] = TransitionWorkItem::check($actor, $item->load('project'), $done, null, false);
     // the archived one is no choice
-    $refused = invalidOf(fn () => TransitionWorkItem::check($open->load('project'), $done, $duplicate->id, false));
+    $refused = invalidOf(fn () => TransitionWorkItem::check($actor, $open->load('project'), $done, $duplicate->id, false));
 
     expect($kept)->toBe($duplicate->id)
         ->and($refused)->toBe(['resolution_id' => [__('field.resolution_id.archived')]]);

@@ -59,6 +59,7 @@ it('refuses what stays with people through a run token with agent_forbidden', fu
     $refused('PATCH', "/api/v1/work-items/{$id}", ['priority' => 'high']);
     $refused('PUT', "/api/v1/work-items/{$id}/type", ['type_id' => WorkItemType::query()->where('name', 'Bug')->value('id')]);
     $refused('POST', '/api/v1/work-items/bulk', ['ids' => [$id], 'patch' => ['priority' => 'high']]);
+    $refused('POST', '/api/v1/work-items/bulk', ['ids' => [$id], 'patch' => ['state_id' => $this->states['Cancelled']]]);
     $refused('POST', "/api/v1/work-items/{$done->id}/archive");
     $refused('POST', "/api/v1/work-items/{$done->id}/restore");
     $refused('DELETE', "/api/v1/work-items/{$id}");
@@ -79,6 +80,7 @@ it('refuses what stays with people through a run token with agent_forbidden', fu
 
     expect($this->item->fresh()->title)->not->toBe('Mine now')
         ->and(WorkItem::query()->find($id))->not->toBeNull()
+        ->and($this->item->fresh()->state_id)->toBe($this->workflow->initial_state_id)
         ->and($this->run->fresh()->status)->toBe($this->run->status);
 });
 
