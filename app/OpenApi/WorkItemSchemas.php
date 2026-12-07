@@ -165,6 +165,8 @@ final class WorkItemSchemas
                 'rank' => ['type' => 'string', 'maxLength' => ItemInput::RANK_MAX, 'description' => 'The place in the manual order (a fractional index, compared byte by byte).'],
                 'state_id' => self::ulid('A state of the workflow of the project.'),
                 'resolution_id' => self::ulid('For a closed state: the resolution (`null` is none chosen: the one it has or the default).', true),
+                'comment' => ['type' => 'string', 'description' => 'A comment as Markdown, saved with the change or neither.'],
+                'comment_json' => ['allOf' => [self::ref('RichTextDocument')], 'description' => 'The comment as Tiptap JSON.'],
             ],
         );
     }

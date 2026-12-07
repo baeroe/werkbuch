@@ -3,6 +3,7 @@
 namespace App\Actions\Agents;
 
 use App\Actions\AgentRuns\CancelRun;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\AgentStep;
 use App\Models\AgentRun;
@@ -17,7 +18,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * Holds a strand until a person goes on (spec Agenten 4.4, 7.3, 7.4: `needs_person`): its PR, branch, worktree and
- * session stay, what of it waits or runs is canceled. How the item goes with it (`$how`):
+ * session stay, what of it waits or runs is canceled. How the item goes with it (`$how`, Pause):
  * - `person` (a brake, a failed run, twice `unfinished`, a merge GitHub refused): „Pending“, to the responsible person
  *   of the bot, with the comment `$said`;
  * - `stopped` (a person canceled a run): „Pending“, it stays with the agent;
@@ -32,7 +33,7 @@ final class PauseThread
     public const REASON = 'needs_person';
 
     /** @param  string|null  $runId  the run the comment answers (A643) */
-    public function handle(Actor $actor, AgentThread $thread, string $how, ?string $said = null, ?string $runId = null): AgentThread
+    public function handle(Actor $actor, AgentThread $thread, Pause $how, ?string $said = null, ?string $runId = null): AgentThread
     {
         return DB::transaction(function () use ($actor, $thread, $how, $said, $runId): AgentThread {
             // the item before the runs and the strand, as every action of the flow locks them
@@ -48,14 +49,14 @@ final class PauseThread
             }
 
             $locked->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => self::REASON])->save();
-            if ($how === 'left') {
+            if ($how === Pause::Left) {
                 return $locked;
             }
 
             $bot = User::query()->findOrFail($locked->bot_id);
             $item = WorkItem::query()->findOrFail($locked->work_item_id);
             AgentFlow::move($bot, $item, AgentStep::Blocked);
-            if ($how === 'person' && $bot->owner_id !== null) {
+            if ($how === Pause::Person && $bot->owner_id !== null) {
                 AgentFlow::assign($bot, $item, $bot->owner_id);
             }
             if ($said !== null) {

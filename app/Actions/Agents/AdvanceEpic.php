@@ -14,10 +14,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
 /**
- * The technique of an epic on its own branch (WEBU-71, spec Agenten 8), after a child merged into it and every minute
+ * The technique of an epic on its own branch (WEBU-71, spec Agenten 8), after a strand of a child ended and every minute
  * (the sweep): its draft PR into the base of the project, once a child merged into the branch of the epic (GitHub takes
  * no PR without a difference); werkbuch opens it with a token of its own (no HTTP under a lock). Then an epic that
- * waits on `review` gets ready (ReadyEpic). Which child comes next the agent decides. Answers what it did.
+ * waits on `review` gets ready (ReadyEpic); a ready one decides the merge it held again. Which child comes next the agent
+ * decides. Answers what it did.
  */
 final class AdvanceEpic
 {
@@ -31,8 +32,11 @@ final class AdvanceEpic
     public function handle(Actor $actor, string $threadId): string
     {
         $thread = AgentThread::query()->find($threadId);
-        if ($thread === null || ! $thread->per_child || $thread->status !== AgentThread::OPEN || $thread->ready_requested_at !== null) {
+        if ($thread === null || ! $thread->per_child || $thread->status !== AgentThread::OPEN) {
             return 'stale';
+        }
+        if ($thread->ready_requested_at !== null) {
+            return ReadyEpic::decideAgain($actor, $thread) ?? 'stale';
         }
 
         if ($thread->pr_number === null && $thread->repository_github_id !== null

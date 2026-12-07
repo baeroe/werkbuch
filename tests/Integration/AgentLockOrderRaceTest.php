@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -37,7 +38,7 @@ it('keeps the runner waiting at the run while the flow holds a strand, and lets 
     ]);
 
     // the flow pauses the strand and holds its locks ...
-    RaceConnections::hold(fn () => PauseThread::run($bot(), $thread, 'left'));
+    RaceConnections::hold(fn () => PauseThread::run($bot(), $thread, Pause::Left));
 
     // ... the runner waits at the run, not at the strand
     RaceConnections::expectLockWait(RaceConnections::second($runner), 'agent_runs');

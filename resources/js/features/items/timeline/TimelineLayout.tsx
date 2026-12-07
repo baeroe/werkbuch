@@ -41,10 +41,12 @@ import { addDays } from '@/domain/tz';
 import { useProjects } from '@/hooks/projects';
 import { useUpdateWorkItem } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
+import { whenRendered } from '@/lib/focusOrigin';
 import { intlLocale, t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
+import { FILL_WINDOW, fillHeight } from '../fillWindow';
 import type { LayoutProps } from '../layouts';
 import { ListSkeleton } from '../ListStates';
 import { focusIsNeutral, revealBelowToolbar, useSelection } from '../selection/useSelection';
@@ -241,15 +243,17 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
       if (index >= 0 && !rows.current.get(id)?.isConnected) virtualizer.scrollToIndex(index, { align: 'auto' });
       // a card of "Ohne Datum" scrolls into its box (its own scroll, not the axis's)
       if (index < 0) revealUnplanned.current?.(id);
-      let attempts = 0;
-      const attempt = () => {
+      const find = () => {
         const element = rows.current.get(id);
-        if (element?.isConnected) {
-          element.focus({ preventScroll: true });
-          reveal(element, id);
-        } else if (attempts++ < 12) requestAnimationFrame(attempt);
+        return element?.isConnected ? element : null;
       };
-      attempt();
+      const take = (element: HTMLElement) => {
+        element.focus({ preventScroll: true });
+        reveal(element, id);
+      };
+      const rendered = find();
+      if (rendered) take(rendered);
+      else whenRendered(find, take, () => true);
     },
     [indexOf, virtualizer, reveal],
   );
@@ -504,7 +508,7 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
   const monthOf = (day: string) => monthYear.format(new Date(`${day}T00:00:00Z`));
 
   return (
-    <div ref={root} className="flex flex-col gap-4 lg:flex-row lg:items-start">
+    <div ref={root} className={cx('flex flex-col gap-4 lg:flex-row lg:items-start', FILL_WINDOW)}>
       <div role="status" aria-label={t('items.timeline.announcements')} className="sr-only">
         {announcement}
       </div>
@@ -533,7 +537,8 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
           ref={scroller}
           data-timeline-scroller=""
           className="relative overflow-auto overscroll-contain [--label-w:8.5rem] sm:[--label-w:14.5rem]"
-          style={{ maxHeight: `max(16rem, calc(100dvh - ${top}px - 1rem))` }}
+          // + 1: the border of the section below the box
+          style={{ maxHeight: fillHeight(top + 1, '16rem') }}
         >
           <div className="relative w-max min-w-full">
             <TimelineAxis scale={scale} width={width} ticks={ticks} today={today} drafts={draftList} planningDay={drag.planning?.day ?? null} />

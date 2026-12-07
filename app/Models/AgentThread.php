@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Agents\RunFlow;
 use Database\Factories\AgentThreadFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -35,7 +36,7 @@ use Illuminate\Support\Str;
  * @property string|null $merge_sha
  * @property Carbon|null $awaiting_pr_since
  * @property Carbon|null $ready_requested_at
- * @property list<array{cause: array<string, mixed>, context: array<string, mixed>, by: string}>|null $pending_causes
+ * @property list<PendingCause>|null $pending_causes
  * @property string|null $pushed_sha
  * @property Carbon|null $pushed_at
  * @property string $status
@@ -48,6 +49,8 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Runner|null $runner
+ *
+ * @phpstan-import-type PendingCause from RunFlow
  */
 #[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'pushed_sha', 'pushed_at', 'status', 'pause_reason', 'corrections', 'conflicts', 'per_child', 'parent_thread_id', 'wake_epic'])]
 final class AgentThread extends Model

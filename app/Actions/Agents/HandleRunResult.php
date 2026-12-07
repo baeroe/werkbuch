@@ -3,8 +3,10 @@
 namespace App\Actions\Agents;
 
 use App\Domain\Agents\Contract;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\Agents\WokeBy;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
@@ -73,7 +75,7 @@ final class HandleRunResult
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
         if ($run->thread !== null) {
-            PauseThread::run($actor, $run->thread, 'person');
+            PauseThread::run($actor, $run->thread, Pause::Person);
         } elseif ($run->type === RunType::Work) {
             self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)
         }
@@ -193,10 +195,9 @@ final class HandleRunResult
     {
         // a new commit in this session: the commit the runner reports, or the head the strand knew at the start moved
         $fresh = $thread->fresh() ?? $thread;
-        $context = $run->context ?? [];
-        $start = $context['start_head'] ?? null;
+        $start = $run->flow->startHead;
         $commit = self::commit($run);
-        $pushed = $commit !== null || (array_key_exists('start_head', $context) && $fresh->head_sha !== $start);
+        $pushed = $commit !== null || ($run->flow->headNoted && $fresh->head_sha !== $start);
         $unarrived = $commit !== null && $fresh->pr_number !== null && $fresh->head_sha === $start;
         $pending = $fresh->pending_causes ?? [];
         $fresh->forceFill(['pending_causes' => null] + ($pushed ? ['pushed_sha' => $unarrived ? $commit : null, 'pushed_at' => $unarrived ? now() : null] : []))->save();
@@ -211,7 +212,7 @@ final class HandleRunResult
         // left behind judged something else and goes (A607), a commit the PR does not have yet is awaited (A610)
         $missed = Comment::query()->with('author')->where('steer_run_id', $run->id)->whereNull('steered_at')->orderBy('id')->get();
         if ($missed->isNotEmpty()) {
-            $pending[] = ['cause' => ['kind' => 'comment', 'comment_ids' => $missed->modelKeys()], 'by' => 'werkbuch', 'context' => ['source' => 'comments',
+            $pending[] = ['cause' => ['kind' => 'comment', 'comment_ids' => $missed->modelKeys()], 'by' => WokeBy::Werkbuch->value, 'context' => ['source' => 'comments',
                 'findings' => __('agents.findings.steered', [], AgentFlow::locale())."\n\n".$missed->map(fn (Comment $comment) => "{$comment->author->name}: {$comment->body_text}")->implode("\n\n")]];
         }
         $woke = null;
@@ -220,7 +221,7 @@ final class HandleRunResult
             if ($entry['cause']['kind'] === 'pull_request' && $head !== null && ($pushed || $head !== $fresh->head_sha)) {
                 continue;
             }
-            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'] + ['kept' => true], $entry['by']) ?? $woke;
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], WokeBy::from($entry['by']), true) ?? $woke;
         }
         if ($woke !== null) {
             return 'woke';
@@ -240,7 +241,7 @@ final class HandleRunResult
         $closed = $item->state->category->isClosed();
         $planning = $fresh->per_child && $fresh->ready_requested_at === null;
 
-        if (self::on($item, AgentStep::Blocked) && (! $planning || self::settled($fresh, $item))) {
+        if (AgentFlow::on($item, AgentStep::Blocked) && (! $planning || self::settled($fresh, $item))) {
             return self::unblocked($actor, $run, $fresh, $item) ?? 'blocked';
         }
         // closed without code: done ends the strand as merged (a child of an epic has the epic go on), canceled as closed (A804)
@@ -263,7 +264,7 @@ final class HandleRunResult
             return self::planning($actor, $run, $fresh, $item, $wrote);
         }
         // CI and review judge the PR; a conflict the run did not resolve stays one (the door makes one per head)
-        if (self::on($item, AgentStep::Review) && $openPr && ($pushed || ! $run->wokeBy('pull_request', 'conflict'))) {
+        if (AgentFlow::on($item, AgentStep::Review) && $openPr && ($pushed || ! $run->wokeBy('pull_request', 'conflict'))) {
             HandleCheckResult::recheck($actor, $fresh);
 
             return 'review';
@@ -273,7 +274,7 @@ final class HandleRunResult
         }
 
         // commits without a PR yet: its webhook may come a little later, the sweep says „no PR“ after that (noPr)
-        if ($fresh->repository_github_id !== null && $fresh->pr_number === null && $pushed && ($closed || self::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review))) {
+        if ($fresh->repository_github_id !== null && $fresh->pr_number === null && $pushed && ($closed || AgentFlow::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review))) {
             if ($closed) {
                 AgentFlow::move($run->bot, $item, AgentStep::Working, true);
             }
@@ -282,13 +283,13 @@ final class HandleRunResult
             return 'awaiting_pr';
         }
         // it only forgot to say it is done
-        if (self::on($item, AgentStep::Working, AgentStep::Ready) && $openPr && ! $fresh->pr_draft && $pushed) {
+        if (AgentFlow::on($item, AgentStep::Working, AgentStep::Ready) && $openPr && ! $fresh->pr_draft && $pushed) {
             AgentFlow::move($run->bot, $item, AgentStep::Review);
 
             return 'review';
         }
 
-        return self::unfinished($actor, $fresh, $item, $fresh->repository_github_id !== null && $fresh->pr_number === null && self::on($item, AgentStep::Review) ? 'no_pr' : 'open', $wrote ? null : self::report($run));
+        return self::unfinished($actor, $fresh, $item, $fresh->repository_github_id !== null && $fresh->pr_number === null && AgentFlow::on($item, AgentStep::Review) ? 'no_pr' : 'open', $wrote ? null : self::report($run));
     }
 
     /**
@@ -298,7 +299,7 @@ final class HandleRunResult
      */
     private static function wakeWaiting(Actor $actor, AgentRun $run, WorkItem $item): bool
     {
-        $pending = $run->context['pending_causes'] ?? [];
+        $pending = $run->flow->pendingCauses;
         $strand = AgentThread::query()->where('work_item_id', $item->id)->where('bot_id', $run->bot_id)->where('status', AgentThread::OPEN)->whereNotNull('pending_causes')->first();
         if ($strand !== null) {
             $pending = [...$pending, ...($strand->pending_causes ?? [])];
@@ -307,7 +308,7 @@ final class HandleRunResult
 
         $woke = false;
         foreach ($pending as $entry) {
-            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], $entry['by']) !== null || $woke;
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], WokeBy::from($entry['by']), $entry['kept'] ?? false) !== null || $woke;
         }
 
         return $woke;
@@ -324,7 +325,7 @@ final class HandleRunResult
         $touched = Event::query()->where('subject_id', $item->id)->where('meta->run_id', $run->id)
             ->whereIn('type', [EventType::WorkItemStateChanged->value, EventType::WorkItemAssigned->value])->exists();
 
-        return $touched && $bot !== null && $bot->isBot() && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], [], 'agent') !== null;
+        return $touched && $bot !== null && $bot->isBot() && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], [], WokeBy::Agent) !== null;
     }
 
     /**
@@ -336,7 +337,7 @@ final class HandleRunResult
     {
         $last = AgentRun::query()->where('thread_id', $thread->id)->whereNotNull('finished_at')->orderByDesc('finished_at')->orderByDesc('id')->first();
         if ($last?->wokeBy('unfinished')) {
-            PauseThread::run($actor, $thread, 'person', rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id);
+            PauseThread::run($actor, $thread, Pause::Person, rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id);
 
             return 'needs_person';
         }
@@ -350,10 +351,7 @@ final class HandleRunResult
      */
     private static function unblocked(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $item): ?string
     {
-        $closed = WorkItem::query()->whereIn('id', fn ($q) => $q->select('blocks.source_id')->from('work_item_relations as blocks')
-            ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
-            ->where('block_types.built_in', 'blocks')->where('blocks.target_id', $item->id))
-            ->where('closed_at', '>=', $run->started_at ?? $run->created_at)->orderBy('id')->get()->map(fn (WorkItem $blocker) => $blocker->key);
+        $closed = AgentFlow::blockersOf($item->id)->where('closed_at', '>=', $run->started_at ?? $run->created_at)->orderBy('id')->get()->map(fn (WorkItem $blocker) => $blocker->key);
         if ($closed->isEmpty() || AgentFlow::blockers($item) !== []) {
             return null;
         }
@@ -370,7 +368,7 @@ final class HandleRunResult
         $asked = $run->wokeBy('comment');
         $item = $item->fresh(['state', 'project']) ?? $item;
         $text = self::report($run) ?? ($asked ? (string) __('agents.comment.no_answer', [], AgentFlow::locale()) : null);
-        if ($wrote || $text === null || ! ($asked || $item->state->category->isClosed() || self::on($item, AgentStep::Blocked))) {
+        if ($wrote || $text === null || ! ($asked || $item->state->category->isClosed() || AgentFlow::on($item, AgentStep::Blocked))) {
             return false;
         }
         AgentFlow::comment($run->bot, $item, $text, $run->id);
@@ -378,20 +376,12 @@ final class HandleRunResult
         return true;
     }
 
-    /** Whether an item stands on the state of one of the steps of its workflow. */
-    private static function on(WorkItem $item, AgentStep ...$steps): bool
-    {
-        $workflow = Workflow::query()->find($item->project->workflow_id);
-
-        return $workflow !== null && in_array($item->state_id, array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps), true);
-    }
-
     /** Whether the agent put its item on a state other than its steps that it may set (spec Agenten 5.3). */
     private static function onPurpose(WorkItem $item): bool
     {
         $workflow = Workflow::query()->find($item->project->workflow_id);
 
-        return ! self::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review)
+        return ! AgentFlow::on($item, AgentStep::Working, AgentStep::Ready, AgentStep::Review)
             && in_array($item->state_id, [...($workflow?->agentExtraStates() ?? []), $workflow?->initial_state_id], true);
     }
 
@@ -402,10 +392,10 @@ final class HandleRunResult
      */
     private static function planning(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $epic, bool $wrote): string
     {
-        if (self::on($epic, AgentStep::Review)) {
+        if (AgentFlow::on($epic, AgentStep::Review)) {
             return 'waiting';
         }
-        if ((self::on($epic, AgentStep::Working) && self::settled($thread, $epic)) || self::onPurpose($epic)) {
+        if ((AgentFlow::on($epic, AgentStep::Working) && self::settled($thread, $epic)) || self::onPurpose($epic)) {
             return 'planning';
         }
 
@@ -441,6 +431,6 @@ final class HandleRunResult
     {
         $commit = $run->result['commit'] ?? null;
 
-        return is_string($commit) && $commit !== '' && $commit !== ($run->context['start_head'] ?? null) ? $commit : null;
+        return is_string($commit) && $commit !== '' && $commit !== $run->flow->startHead ? $commit : null;
     }
 }

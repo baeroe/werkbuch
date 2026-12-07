@@ -32,11 +32,13 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/toast';
 import { useProperties } from '@/hooks/properties';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
+import { whenRendered } from '@/lib/focusOrigin';
 import { t } from '@/lib/i18n';
 import { useIsWide } from '@/lib/media';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
+import { FILL_WINDOW, fillHeight } from '../fillWindow';
 import type { LayoutProps } from '../layouts';
 import { GroupHeader } from '../list/GroupHeader';
 import { listRows, rowKey, type ListRow } from '../list/rows';
@@ -181,17 +183,15 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
       }
       pending.current = selector;
       virtualizer.scrollToIndex(index, { align: 'auto' });
-      let attempts = 0;
-      const tryFocus = () => {
-        if (pending.current !== selector) return;
-        const element = find();
+      whenRendered(
+        find,
         // focus() scrolls the cell into view; the box's scroll padding keeps it clear of the sticky header and column
-        if (element) {
+        (element) => {
           pending.current = null;
           element.focus();
-        } else if (attempts++ < 10) requestAnimationFrame(tryFocus);
-      };
-      requestAnimationFrame(tryFocus);
+        },
+        () => pending.current === selector,
+      );
     },
     [virtualizer],
   );
@@ -495,8 +495,8 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
       ref={scroller}
       data-table-scroller=""
       // focus moving between cells scrolls them clear of the sticky header and first column
-      className="relative overflow-auto overscroll-contain rounded-card border border-line bg-surface shadow-elev-1 scroll-pt-11 scroll-pl-56 md:scroll-pl-88"
-      style={{ maxHeight: `calc(100dvh - ${top}px - 1rem)` }}
+      className={cx('relative overflow-auto overscroll-contain rounded-card border border-line bg-surface shadow-elev-1 scroll-pt-11 scroll-pl-56 md:scroll-pl-88', FILL_WINDOW)}
+      style={{ maxHeight: fillHeight(top, '16rem') }}
     >
       <table
         role="grid"

@@ -99,7 +99,7 @@ Manche Items sind erst in Monaten wieder dran, etwa wenn ein Kunde interessiert 
 - **Solange es zurückgestellt ist,** bekommt das Item keine [Due-Erinnerungen](/de/concepts/notifications#erinnerungen), und [Auto-Close](/de/concepts/automations#auto-close) übergeht es. Das Ende der Zurückstellung zählt als Aktivität, Auto-Close schließt das Item also nicht gleich in der nächsten Nacht.
 - **Schließen und Archivieren** beenden die Zurückstellung ohne Nachricht. Andere Statuswechsel ändern sie nicht.
 
-Das Feld heißt `deferred_until` (ein Tag oder `null`). `PATCH /api/v1/work-items/{item}` setzt es (`422` an `deferred_until` für heute oder einen Tag davor), `null` hebt es auf; das Filterfeld `deferred_until` findet die zurückgestellten Items (`is_not_empty`) und die, die noch fehlen (`after today`). Listen über die API ohne View zeigen Zurückgestellte; mit einer View entscheidet ihre Anzeige, und `show_deferred` im Body von `POST /work-items/query` und `/groups` sagt es für die eine Anfrage.
+Das Feld heißt `deferred_until` (ein Tag oder `null`). `PATCH /api/v1/work-items/{item}` setzt es (`422` an `deferred_until` für heute oder einen Tag davor), `null` hebt es auf; `comment` (Markdown) oder `comment_json` im selben Body schreibt einen Kommentar dazu, und scheitert der Kommentar, bleibt das Item, wie es war; das Filterfeld `deferred_until` findet die zurückgestellten Items (`is_not_empty`) und die, die noch fehlen (`after today`). Listen über die API ohne View zeigen Zurückgestellte; mit einer View entscheidet ihre Anzeige, und `show_deferred` im Body von `POST /work-items/query` und `/groups` sagt es für die eine Anfrage.
 
 ## Mehrfachbearbeitung
 

@@ -64,3 +64,22 @@ export function focusWhenLost(next: () => HTMLElement | null | undefined, watch 
   };
   requestAnimationFrame(look);
 }
+
+/** How many frames `whenRendered` waits at most for its element after the first look. */
+const FRAMES = 12;
+
+/**
+ * Hands the element `find` names to `take` once it is rendered (a virtual list or the board draws a row or card a frame
+ * or two after it scrolled there): looks in the next frame and then once a frame, at most FRAMES more times, while
+ * `still()` holds (a newer request or a view that went ends it). `find` hears on its last look, to name a fallback.
+ */
+export function whenRendered(find: (last: boolean) => HTMLElement | null | undefined, take: (element: HTMLElement) => void, still: () => boolean): void {
+  let frames = 0;
+  const look = () => {
+    if (!still()) return;
+    const element = find(frames === FRAMES);
+    if (element) take(element);
+    else if (frames++ < FRAMES) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}

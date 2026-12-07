@@ -89,7 +89,7 @@ final class HandleCheckResult
                 AgentRun::query()->where('thread_id', $locked->id)->where('head_sha', $locked->head_sha)
                     ->whereIn('status', [RunStatus::Succeeded->value, RunStatus::Failed->value, RunStatus::TimedOut->value, RunStatus::Lost->value])->orderBy('id')->get()
                     ->filter(fn (AgentRun $run) => $run->type === RunType::Review || $run->wokeBy('pull_request', ...WakeAgent::SOURCES))
-                    ->each(fn (AgentRun $run) => $run->forceFill(['context' => [...($run->context ?? []), 'superseded' => true]])->save());
+                    ->each(fn (AgentRun $run) => $run->forceFill(['flow' => $run->flow->withSuperseded()])->save());
             }
 
             return $locked->head_sha;

@@ -4,12 +4,9 @@ namespace App\Actions\Notifications;
 
 use App\Access\Visibility;
 use App\Actions\WorkItems\UpdateWorkItem;
-use App\Domain\Notifications\Channel;
 use App\Domain\Notifications\NotificationKind;
-use App\Domain\Notifications\Preferences;
 use App\Domain\Notifications\Reminders;
 use App\Exceptions\Problem;
-use App\Live\NotificationsChanged;
 use App\Models\Notification;
 use App\Models\NotificationPreference;
 use App\Models\Organization;
@@ -17,7 +14,6 @@ use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\ItemLock;
-use App\Support\MailSetup;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Collection;
@@ -66,11 +62,12 @@ final class EndDeferrals
                     /** @var WorkItem $item */
                     $day = (string) $item->deferred_until?->format('Y-m-d');
                     $recipient = self::recipient($item);
-                    if (! Reminders::deferralOver($day, $hour->toDateTimeImmutable(), new DateTimeZone($recipient->timezone ?? $organization))) {
+                    $zone = new DateTimeZone($recipient->timezone ?? $organization);
+                    if (! Reminders::deferralOver($day, $hour->toDateTimeImmutable(), $zone)) {
                         continue;
                     }
                     try {
-                        $ended += self::end($actor, $item, $day, $recipient, $hour) ? 1 : 0;
+                        $ended += self::end($actor, $item, $day, $recipient, Reminders::localDay($hour->toDateTimeImmutable(), $zone)) ? 1 : 0;
                     } catch (Throwable $failure) {
                         report($failure);
                     }
@@ -93,9 +90,9 @@ final class EndDeferrals
     }
 
     /** Ends the deferral of the item until `$day`, unless it changed meanwhile; whether it did. */
-    private static function end(Actor $actor, WorkItem $item, string $day, ?User $recipient, CarbonImmutable $hour): bool
+    private static function end(Actor $actor, WorkItem $item, string $day, ?User $recipient, string $today): bool
     {
-        return DB::transaction(function () use ($actor, $item, $day, $recipient, $hour): bool {
+        return DB::transaction(function () use ($actor, $item, $day, $recipient, $today): bool {
             try {
                 $locked = ItemLock::take($item);
             } catch (Problem $gone) {
@@ -108,24 +105,23 @@ final class EndDeferrals
 
             UpdateWorkItem::apply($actor, $locked, ['deferred_until' => null], self::REASON);
             if ($recipient !== null && $locked->project->archived_at === null && Visibility::roleIn($recipient, $locked->project) !== null) {
-                self::notify($recipient, $locked, $day, Reminders::localDay($hour->toDateTimeImmutable(), new DateTimeZone($recipient->effectiveTimezone())));
+                self::notify($recipient, $locked, $day, $today);
             }
 
             return true;
         }, 3);
     }
 
-    /** The notification of the end, as the preferences of the person say; mail counts as off without a mail server. */
+    /** The notification of the end, as the preferences of the person say; a mail joins the reminders of their day. */
     private static function notify(User $person, WorkItem $item, string $day, string $today): void
     {
-        $stored = NotificationPreference::storedFor([$person->id])[$person->id] ?? [];
-        $inbox = Preferences::enabled(NotificationKind::DeferralEnded, Channel::Inbox, $stored);
-        $mail = MailSetup::configured() && Preferences::enabled(NotificationKind::DeferralEnded, Channel::Mail, $stored);
+        [$inbox, $mail] = NotifyRecipients::channels(NotificationKind::DeferralEnded, NotificationPreference::storedFor([$person->id])[$person->id] ?? []);
         if (! $inbox && ! $mail) {
             return;
         }
 
-        Notification::query()->insertOrIgnore([
+        $now = now()->format('Y-m-d H:i:s.u');
+        NotifyRecipients::deliver([[
             'id' => (new Notification)->newUniqueId(),
             'user_id' => $person->id,
             'kind' => NotificationKind::DeferralEnded->value,
@@ -136,12 +132,8 @@ final class EndDeferrals
             'data' => json_encode(['deferred_until' => $day], JSON_THROW_ON_ERROR),
             'inbox' => $inbox,
             'dedupe_key' => "deferral:{$item->id}:{$day}",
-            'mail_id' => $mail ? NotifyRecipients::collect([$person->id], "due:{$today}")[$person->id] : null,
-            'created_at' => now()->format('Y-m-d H:i:s.u'),
-            'updated_at' => now()->format('Y-m-d H:i:s.u'),
-        ]);
-        if ($inbox) {
-            NotificationsChanged::dispatchFor([$person->id], null);
-        }
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]], $mail ? [$person->id] : [], $inbox ? [$person->id] : [], "due:{$today}");
     }
 }

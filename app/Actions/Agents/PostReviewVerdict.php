@@ -36,7 +36,7 @@ final class PostReviewVerdict
             return 'stale';
         }
 
-        $person = ($run->context['person'] ?? false) === true;
+        $person = $run->flow->person;
         // a PR of a person that moved on gets no approve of the commit it left (A596)
         if ($person && WorkItemLink::query()->where('repository_github_id', $run->repository_github_id)->where('number', $run->pr_number)->where('head_sha', '!=', $run->head_sha)->exists()) {
             return 'stale';

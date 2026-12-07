@@ -9,6 +9,7 @@ use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Agents\RunStatus;
+use App\Domain\Agents\WokeBy;
 use App\Domain\Workflow\StateCategory;
 use App\Domain\Workflow\StateIcon;
 use App\Events\EventType;
@@ -273,13 +274,13 @@ it('gives a waiting question the strand once the ticket is the agent’s, and st
     $run = $run->fresh();
     expect(AgentRun::query()->count())->toBe(1)
         ->and($run->light)->toBeFalse()->and($run->thread?->work_item_id)->toBe($ticket->id)
-        ->and(array_key_exists('start_head', $run->context))->toBeTrue()
+        ->and($run->flow->headNoted)->toBeTrue()
         ->and(array_column($run->causes, 'kind'))->toBe(['comment', 'assigned']);
 
     // an epic in the Backlog waits for Todo
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Backlog'], 'assignee_id' => $this->kira->id]);
     WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    expect(WakeAgent::run($this->system, $epic, $this->kira, ['kind' => 'assigned'], [], 'person'))->toBeNull()
+    expect(WakeAgent::run($this->system, $epic, $this->kira, ['kind' => 'assigned'], [], WokeBy::Person))->toBeNull()
         ->and(AgentThread::query()->where('work_item_id', $epic->id)->exists())->toBeFalse();
 });
 
@@ -304,7 +305,7 @@ it('lets a second question and an assignment wait for the light run that works a
     UpdateWorkItem::run(actor($this->mara), $ticket, ['assignee_id' => $this->kira->id]);
     $thread = AgentThread::query()->sole();
     expect(AgentRun::query()->count())->toBe(1)
-        ->and($answer->fresh()->context['pending_causes'])->toHaveCount(2)
+        ->and($answer->fresh()->flow->pendingCauses)->toHaveCount(2)
         ->and(array_column(array_column($thread->pending_causes, 'cause'), 'kind'))->toBe(['assigned']);
 
     // its end wakes with them: one run at the new strand with all three causes

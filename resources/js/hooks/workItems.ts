@@ -11,7 +11,6 @@
 import { hashKey, useMutation, useQueries, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Page } from '@/api/client';
-import { addComment } from '@/api/comments';
 import { textDoc } from '@/lib/richtext';
 import {
   archiveWorkItem,
@@ -661,16 +660,14 @@ export function useUpdateWorkItem() {
 }
 
 /**
- * Defers an item until a day, or ends the deferral (`until` null); a reason becomes a comment of the person (WEBU-141).
+ * Defers an item until a day, or ends the deferral (`until` null); a reason becomes a comment of the person in the same change (WEBU-141, WEBU-153).
  * Waits for the server, so a refusal stays with the dialog that asked. Variables: `{ id, until, reason? }`.
  */
 export function useDeferWorkItem() {
   return useApiMutation(
-    async ({ id, until, reason = '' }: { id: string; until: string | null; reason?: string }) => {
-      const item = await updateWorkItem(id, { deferred_until: until });
-      if (reason.trim() !== '') await addComment(item.id, textDoc(reason.trim()));
-      return item;
-    },
+    ({ id, until, reason = '' }: { id: string; until: string | null; reason?: string }) =>
+      // one request: a comment the server refuses leaves the item as it was (WEBU-153)
+      updateWorkItem(id, { deferred_until: until, ...(reason.trim() === '' ? {} : { comment_json: textDoc(reason.trim()) }) }),
     [qk.workItems.all, qk.activity.all, qk.comments.all, qk.stateUsage.all],
   );
 }

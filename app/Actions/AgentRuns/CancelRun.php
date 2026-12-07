@@ -4,6 +4,7 @@ namespace App\Actions\AgentRuns;
 
 use App\Access\Authorize;
 use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Events\EventRecorder;
 use App\Events\EventType;
@@ -52,7 +53,7 @@ final class CancelRun
             self::stop($actor, $locked);
             $thread = $locked->thread;
             if ($thread !== null && $thread->work_item_id === $item?->id) {
-                PauseThread::run($actor, $thread, 'stopped');
+                PauseThread::run($actor, $thread, Pause::Stopped);
             }
 
             return $locked;

@@ -29,17 +29,6 @@ final class AgentStates
     }
 
     /**
-     * Whether an agent may set the state.
-     *
-     * @param  array<string, ?string>  $steps
-     * @param  list<string>  $extra
-     */
-    public static function allows(array $steps, ?string $initial, array $extra, string $state): bool
-    {
-        return in_array($state, self::allowed($steps, $initial, $extra), true);
-    }
-
-    /**
      * The ticked states as stored: the texts of a list, each once (anything else falls away).
      *
      * @return list<string>

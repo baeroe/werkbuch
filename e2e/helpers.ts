@@ -406,6 +406,16 @@ export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1440) < 768;
 }
 
+/**
+ * The page ends at most 1rem below `last`, the last box of a layout that scrolls in itself (board, table, timeline): only
+ * the layout scrolls (WEBU-106, WEBU-154). With `still` the page is no higher than the window, so it has nowhere to scroll.
+ */
+export async function expectPageEndsWith(page: Page, last: Locator, { still }: { still: boolean }): Promise<void> {
+  await expect.poll(() => last.evaluate((element) => document.documentElement.scrollHeight - Math.round(element.getBoundingClientRect().bottom + window.scrollY))).toBeLessThanOrEqual(16);
+  if (!still) return;
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
+}
+
 /** Opens the profile menu of `name` with the keyboard (on the phone through the drawer). */
 export async function openProfileMenu(page: Page, locale: Locale, name: string): Promise<Locator> {
   if (isPhone(page)) {
@@ -888,11 +898,14 @@ export async function redeemRunnerCode(page: Page, code: string, name: string): 
   return (await pairRunner(page, code, name)).runner;
 }
 
+/** The runner protocol the false runners speak: the one of the server, `RunnerProtocolPinTest` holds it equal. */
+const RUNNER_PROTOCOL = 3;
+
 /** Redeems a code like `redeemRunnerCode` and keeps the token of the runner, for a false runner of a spec. */
 async function pairRunner(page: Page, code: string, name: string): Promise<{ runner: { id: string; name: string }; token: string }> {
   const response = await page.request.post(new URL('/api/runner/pair', test.info().project.use.baseURL!).toString(), {
     data: { code, name: `E2E ${variant()} ${runId()} ${name}`.slice(0, 60), os: 'linux', arch: 'arm64', version: '0.4.0' },
-    headers: { Accept: 'application/json', 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': '3' },
+    headers: { Accept: 'application/json', 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': String(RUNNER_PROTOCOL) },
   });
   expect(response.status(), await response.text()).toBe(201);
   return (await response.json()) as { runner: { id: string; name: string }; token: string };
@@ -914,7 +927,7 @@ export async function createE2eFakeRunner(page: Page, name: string) {
   const { data } = (await pairing.json()) as { data: { code: string } };
   const { runner, token } = await pairRunner(page, data.code, name);
   const base = test.info().project.use.baseURL!;
-  const headers = { Accept: 'application/json', Authorization: `Bearer ${token}`, 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': '3' };
+  const headers = { Accept: 'application/json', Authorization: `Bearer ${token}`, 'X-Werkbuch-Runner-Version': '0.4.0', 'X-Werkbuch-Protocol': String(RUNNER_PROTOCOL) };
   const call = async (path: string, body: unknown) => {
     const response = await page.request.post(new URL(`/api/runner/${path}`, base).toString(), { data: body, headers });
     expect(response.status(), await response.text()).toBe(200);
@@ -982,7 +995,7 @@ export function createE2eRunnerRow(name: string, { online = true, runs = [] }: {
       "$kira = App\\Models\\User::query()->where('handle', 'kira')->value('id');",
       '$runner = App\\Models\\Runner::query()->create([',
       "  'name' => $p['name'], 'token_hash' => App\\Models\\Runner::hashToken(App\\Models\\Runner::newToken()),",
-      "  'os' => 'darwin', 'arch' => 'arm64', 'version' => '0.4.0', 'protocol' => 3, 'slots_total' => 2, 'slots_per_repo' => 1, 'slots_light' => 2,",
+      `  'os' => 'darwin', 'arch' => 'arm64', 'version' => '0.4.0', 'protocol' => ${RUNNER_PROTOCOL}, 'slots_total' => 2, 'slots_per_repo' => 1, 'slots_light' => 2,`,
       "  'load' => ['cpu' => 42, 'gpu' => 95, 'ram_used' => 12.5, 'ram_total' => 16, 'disk_free' => 200, 'disk_total' => 500],",
       "  'clis' => [['cli' => 'claude', 'installed' => true, 'version' => '2.4.1', 'logged_in' => true, 'path' => '/usr/local/bin/claude'], ['cli' => 'codex', 'installed' => true, 'version' => null, 'logged_in' => false, 'path' => '/usr/local/bin/codex']],",
       "  'equipment' => ['mcp_servers' => ['context7'], 'skills' => ['tdd', 'review'], 'plugins' => ['superpowers'], 'werkbuch_access' => ['werkbuch-prod']],",

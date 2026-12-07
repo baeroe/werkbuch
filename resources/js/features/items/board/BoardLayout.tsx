@@ -38,6 +38,7 @@ import { Ban, Eye, EyeOff } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { archivedReason } from '@/components/fields/itemData';
 import { ItemCard } from '@/components/items/ItemCard';
+import { cx } from '@/components/ui/cx';
 import { priorityName } from '@/components/ui/PriorityIcon';
 import { currentToasts, dismissToast, toast, type ToastOptions } from '@/components/ui/toast';
 import { assignBlocker, boardLockReason, checkMove, nearestAllowed, quickAddFields, rankForSlot, type BoardReason, type BoardRules, type MoveCheck } from '@/domain/boardRules';
@@ -49,11 +50,13 @@ import { useWorkflows } from '@/hooks/workflows';
 import { useRedistributeRanks, useTransitionWorkItem, useUpdateWorkItem } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { notifyError } from '@/lib/errors';
+import { whenRendered } from '@/lib/focusOrigin';
 import { intlLocale, t, tn } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem, Project, WorkItem } from '@/types';
 import { GroupIcon } from '../display/GroupIcon';
+import { FILL_WINDOW, fillHeight } from '../fillWindow';
 import type { GroupData, LayoutProps } from '../layouts';
 import { focusIsNeutral, revealBelowToolbar, useSelection } from '../selection/useSelection';
 import { BoardCard } from './BoardCard';
@@ -232,17 +235,14 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const focusCard = useCallback(
     (id: string, column: string) => {
       pendingFocus.current = id;
-      let attempts = 0;
-      const attempt = () => {
-        if (pendingFocus.current !== id) return;
-        const element = findCard(id, column);
-        if (element) {
-          pendingFocus.current = null;
-          element.focus({ preventScroll: true });
-          reveal(element);
-        } else if (attempts++ < 12) requestAnimationFrame(attempt);
+      const take = (element: HTMLElement) => {
+        pendingFocus.current = null;
+        element.focus({ preventScroll: true });
+        reveal(element);
       };
-      attempt();
+      const rendered = findCard(id, column);
+      if (rendered) take(rendered);
+      else whenRendered(() => findCard(id, column), take, () => pendingFocus.current === id);
     },
     [findCard, reveal],
   );
@@ -702,16 +702,12 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   /* ------------------------------------------------------------------ hidden columns */
 
   /** Focuses the first element of `selector` once it is rendered, else the first of `fallback` (WEBU-140). */
-  const focusLater = (selector: string, fallback: string) => {
-    let attempts = 0;
-    const attempt = () => {
-      if (!alive.current) return;
-      const element = board.current?.querySelector<HTMLElement>(selector) ?? (attempts >= 12 ? board.current?.querySelector<HTMLElement>(fallback) : null);
-      if (element) element.focus({ preventScroll: true });
-      else if (attempts++ < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  };
+  const focusLater = (selector: string, fallback: string) =>
+    whenRendered(
+      (last) => board.current?.querySelector<HTMLElement>(selector) ?? (last ? board.current?.querySelector<HTMLElement>(fallback) : null),
+      (element) => element.focus({ preventScroll: true }),
+      () => alive.current,
+    );
   const hideButton = (key: string) => `[data-column-key="${CSS.escape(key)}"] [data-hide-column]`;
   const showButton = (key: string) => `[data-show-column="${CSS.escape(key)}"]`;
   const tabStop = '[data-nav-target][tabindex="0"], [data-hide-column], [data-show-column]';
@@ -754,9 +750,8 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const hint = locked ? reasonText(locked) : t(manual ? 'items.board.hint_manual' : 'items.board.hint');
 
   return (
-    // -mb-20 takes back the pb-24 of `main` (Shell) but the 1rem below: the page is no higher than the window and only
-    // the columns scroll (WEBU-106); the bulk bar stands in the sticky toolbar, the toasts float, nothing needs the room
-    <div className="relative -mx-4 -mb-20" style={{ height: `max(22rem, calc(100dvh - ${top}px - 1rem))` }}>
+    // only the columns scroll; the bulk bar stands in the sticky toolbar, the toasts float, nothing needs the room below
+    <div className={cx('relative -mx-4', FILL_WINDOW)} style={{ height: fillHeight(top, '22rem') }}>
       <div
         ref={board}
         role="group"
