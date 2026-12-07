@@ -25,7 +25,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * offline, none once a runner could take them.
  *
  * werkbuch down (WEBU-97): a lease counts as lost only once a round of the reaper before saw it run out. The reaper
- * notes when it ran (cache, `ALIVE_KEY`); a lease that ran out since (or without a round before: the first round after an
+ * notes when it ran (cache store `database`, `ALIVE_KEY`); a lease that ran out since (or without a round before: the first round after an
  * update to this version) lapsed, maybe because werkbuch itself was down: the runner gets this round to beat again (its
  * heartbeat moves time limit and run token by the time without one, RecordHeartbeat). However short the pause
  * was, the first round after a start loses no run; a runner that stays quiet is reaped one round later than before.
@@ -46,8 +46,10 @@ final class ReapLostRuns
     public function handle(Actor $actor): array
     {
         $counts = ['timed_out' => 0, 'canceled' => 0, 'requeued' => 0, 'lost' => 0, 'waiting' => 0, 'lapsed' => 0];
-        $last = Cache::get(self::ALIVE_KEY);
-        Cache::forever(self::ALIVE_KEY, now()->getTimestamp());
+        // the store database, whatever CACHE_STORE says: without the last round every lease would lapse in every round (WEBU-152)
+        $cache = Cache::store('database');
+        $last = $cache->get(self::ALIVE_KEY);
+        $cache->forever(self::ALIVE_KEY, now()->getTimestamp());
         $since = is_int($last) ? CarbonImmutable::createFromTimestamp($last) : null;
 
         $suspects = AgentRun::query()->whereIn('status', [RunStatus::Running->value, RunStatus::Canceling->value])

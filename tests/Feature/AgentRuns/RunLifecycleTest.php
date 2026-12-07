@@ -23,6 +23,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -180,6 +181,20 @@ it('marks a run lost after its lease and queues it once more, then fails it', fu
         ->and($run->fresh()->status)->toBe(RunStatus::Lost)
         ->and(PersonalAccessToken::query()->where('agent_run_id', $run->id)->exists())->toBeFalse()
         ->and(eventsOf(EventType::AgentRunFinished, $run)->sole()->changes['status']['new'])->toBe('lost');
+});
+
+it('reaps a lost run although the default cache keeps nothing between two rounds (WEBU-152)', function () use ($claimed, $system) {
+    [$run] = $claimed();
+    ReapLostRuns::run($system());
+
+    // a cache that keeps nothing (CACHE_STORE=array: every round of the scheduler is a new process)
+    $this->travel(Protocol::LEASE_SECONDS + 1)->seconds();
+    Cache::flush();
+    expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 1, 'requeued' => 0]);
+    $this->travel(1)->minutes();
+    Cache::flush();
+    expect(ReapLostRuns::run($system()))->toMatchArray(['lapsed' => 0, 'requeued' => 1])
+        ->and($run->fresh()->status)->toBe(RunStatus::Queued);
 });
 
 it('loses no run when werkbuch itself was down and moves its limit by the time without a heartbeat', function (bool $reaperFirst) use ($claimed, $beat, $system) {

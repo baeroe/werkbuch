@@ -120,6 +120,8 @@ Einstellungen in der `.env` (oder in der Standalone-Datei) ändern und `docker c
 
 Nie `php artisan config:clear` oder `php artisan optimize:clear` per `docker compose exec` ausführen. Die Schlüssel `APP_KEY`, `REVERB_APP_KEY` und `REVERB_APP_SECRET` stehen nur im Config-Cache jedes Containers, den der Start aus dem Daten-Volume baut. Ohne den Cache verliert der Container sie bis zum nächsten Start: Anmeldung, die Geheimnisse der Webhooks und die Live-Updates gehen dann nicht mehr. Braucht ein Container einen frischen Cache, ihn mit `docker compose restart <dienst>` neu starten.
 
+Der Cache der Anwendung liegt in der Datenbank (`CACHE_STORE=database`, im Image gesetzt). Nur diesen Store unterstützt werkbuch: die Drosseln, der Schutz der Anmeldung und das Verbinden der GitHub-App brauchen einen Cache, den alle Container teilen und der seine Schlüssel behält. Das Aufräumen verlorener Aufträge merkt sich seine letzte Runde immer in der Datenbank, gleich welchen Store der Cache nimmt.
+
 ## Leere Variablen
 
 Nie eine Variable, die mit `PHP_`, `NGINX_`, `SSL_`, `LOG_`, `APACHE_`, `HEALTHCHECK_PATH` oder `TRUSTED_PROXY` beginnt, in einem `environment`-Block (in der `docker-compose.override.yml` oder in der Standalone-Datei) auf einen leeren Wert setzen: Das Startskript des Basis-Images stoppt dann den Web-Dienst (`LOG_LEVEL: ""` genügt). Eine Variable weglassen, um ihren Standard zu behalten. Über die `.env` passiert das nicht: `docker-compose.yml` reicht nur die Variablen aus `.env.docker.example` weiter, die einzige davon mit einem solchen Präfix ist `TRUSTED_PROXIES`, und ein leeres `TRUSTED_PROXIES=` fällt auf seinen Standard zurück.
