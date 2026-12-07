@@ -28,13 +28,14 @@ use Tests\Support\Mcp\TwinServer;
  * The tools of the MCP server (phase 13, task 3a; K2, K17): registered, named and annotated alike, and offered only to
  * a personal access token with their ability. The test server (`mcp/_t`) has a read and a write tool. Task 3b: each
  * action has the ability of its REST twin (K9), and `tools/list` stays within a budget in the context of a model (K8):
- * MCP_TOOL_BYTES of JSON a tool, MCP_LIST_BYTES the whole list. A tool over it gets smaller (its description, its
- * actions), the budget does not grow.
+ * MCP_TOOL_BYTES of JSON a tool, MCP_LIST_BYTES the whole list. A tool over its limit gets smaller (its description,
+ * its actions), that limit does not grow. The list limit was raised once (A845): clients load schemas on demand, so an
+ * agent pays for the single tool; a new area gets its own tools instead of shortening the descriptions of others.
  */
 
 const MCP_TOOL_BYTES = 12_288;
 
-const MCP_LIST_BYTES = 122_880;
+const MCP_LIST_BYTES = 163_840;
 
 beforeEach(function () {
     TestServer::serve();
