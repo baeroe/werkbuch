@@ -14,8 +14,8 @@ use App\Support\Actor;
 use Tests\Support\AgentWorld;
 
 /*
- * The MCP servers of a project (WEBU-130, spec MCP-Server 5 and 7): none by default; only org admins switch them on,
- * only from the session, never an admin of the project alone (not even in the project they created); its admins read
+ * The MCP servers of a project (WEBU-130, WEBU-145, spec MCP-Server 5 and 7): none by default; only org admins switch
+ * them on, also with a personal token, never an admin of the project alone (not even in the project they created); its admins read
  * name, host or command and whether a server is active; one event per server switched on or off; deleting a server or a
  * project removes the rows.
  */
@@ -79,13 +79,14 @@ it('lets a member of the project read nothing', function () {
         ->assertJsonPath('detail', __('problem.detail.project_mcp_servers_admins_only'));
 });
 
-it('switches on only from the session, and keeps run tokens away', function () {
+it('switches on with a personal token too, and keeps run tokens away', function () {
     $project = Project::factory()->create(['identifier' => 'WEB']);
     $server = McpServer::factory()->create();
     $admin = User::factory()->admin()->create();
 
     $this->withToken(apiToken($admin, ['read', 'write']))->putJson('/api/v1/projects/WEB/mcp-servers', ['mcp_server_ids' => [$server->id]])
-        ->assertForbidden()->assertJsonPath('reason', 'session_required');
+        ->assertOk()->assertJsonPath('data.0.enabled', true);
+    expect(eventsOf(EventType::ProjectMcpServerEnabled, $project))->toHaveCount(1);
     $this->getJson('/api/v1/projects/WEB/mcp-servers')->assertOk();
     forgetApiAuth();
 

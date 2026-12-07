@@ -262,12 +262,16 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::put('agent-rules/{kind}', [AgentRulesController::class, 'update']);
     Route::get('projects/{project}/agents', [ProjectAgentsController::class, 'show']);
     Route::put('projects/{project}/agents', [ProjectAgentsController::class, 'update']);
-    // the MCP servers of the organization (WEBU-129, spec MCP-Server 7, org admins): reading also with a token, without
-    // address and arguments; writing only from the session (below)
+    // the MCP servers of the organization (WEBU-129, WEBU-145, spec MCP-Server 7, org admins): also with a token, then
+    // without address and arguments; never a run token
     Route::get('mcp-servers', [McpServersController::class, 'index']);
+    Route::post('mcp-servers', [McpServersController::class, 'store']);
     Route::get('mcp-servers/{mcpServer}', [McpServersController::class, 'show']);
-    // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read; switching on only from the session (below)
+    Route::put('mcp-servers/{mcpServer}', [McpServersController::class, 'update']);
+    Route::delete('mcp-servers/{mcpServer}', [McpServersController::class, 'destroy']);
+    // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read, org admins switch them on
     Route::get('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'index']);
+    Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
     Route::get('runs', [RunsController::class, 'index']);
     Route::get('runs/{run}', [RunsController::class, 'show']);
     Route::get('runs/{run}/events', [RunsController::class, 'events']);
@@ -293,12 +297,6 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
         // an app holds the key to every repo it is installed on (A397)
         Route::post('github/manifest', [GitHubController::class, 'manifest']);
         Route::delete('github/apps/{githubApp}', [GitHubController::class, 'destroy']);
-        // an MCP server holds the keys an agent gets (spec MCP-Server 7)
-        Route::post('mcp-servers', [McpServersController::class, 'store']);
-        Route::put('mcp-servers/{mcpServer}', [McpServersController::class, 'update']);
-        Route::delete('mcp-servers/{mcpServer}', [McpServersController::class, 'destroy']);
-        // only org admins switch a server on in a project (spec MCP-Server 5, 7)
-        Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
     });
     Route::middleware(EnsureSession::class)->prefix('me')->group(function () {
         Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:password-change');

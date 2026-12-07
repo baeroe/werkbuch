@@ -238,9 +238,9 @@ it('says once that an empty filter is no condition and that the short form of a 
     $json = (string) json_encode($tool);
     $query = collect($tool['inputSchema']['properties']['input']['anyOf'])->firstWhere('title', 'query');
 
-    // on the object `filter`, not on each of its keys; the document says it in the description of GET work-items
-    expect(substr_count(strtolower($json), 'an empty value is no condition'))->toBe(1)
-        ->and($tool['inputSchema']['properties']['filter']['description'])->toContain('an empty value is no condition')
+    // once in the instructions, not in each tool or key (WEBU-145); the document says it in the description of GET work-items
+    expect(substr_count(strtolower($json), 'an empty value is no condition'))->toBe(0)
+        ->and(McpClient::for($this, apiToken(User::factory()->create(), ['read', 'mcp']))->discover()['instructions'])->toContain('an empty value is no condition')
         ->and(Document::operation('GET', 'work-items')['description'])->toContain('an empty value of a filter is no condition')
         // `filter.state` of `list` is a list, `input.shorthand.state` of `query` a text
         ->and($tool['inputSchema']['properties']['filter']['properties']['state']['type'])->toBe('array')

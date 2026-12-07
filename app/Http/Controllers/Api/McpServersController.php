@@ -19,9 +19,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * The MCP servers of the organization (WEBU-129, spec MCP-Server 7): org admins. Reading also with a token, then without
- * the address and the arguments; creating, replacing and deleting only from the session (no value passes through the
- * context of an agent). `{mcpServer}` is bound by ULID only (any case).
+ * The MCP servers of the organization (WEBU-129, WEBU-145, spec MCP-Server 7): org admins, also with a personal token
+ * (then answers have no address and no arguments; a value never comes back), never with the token of a run.
+ * `{mcpServer}` is bound by ULID only (any case).
  */
 final class McpServersController extends Controller
 {
@@ -39,7 +39,7 @@ final class McpServersController extends Controller
     /**
      * Create an MCP server.
      *
-     * Only from the session.
+     * Its values pass through whatever sends them (the context of the script or agent with the token).
      */
     #[Body(AgentSchemas::class, 'mcpServer')]
     public function store(Request $request): JsonResponse
@@ -58,7 +58,7 @@ final class McpServersController extends Controller
     /**
      * Replace an MCP server.
      *
-     * The server as a whole; only from the session.
+     * The server as a whole.
      */
     #[Body(AgentSchemas::class, 'mcpServer')]
     public function update(Request $request, McpServer $mcpServer): McpServerResource
@@ -69,7 +69,7 @@ final class McpServersController extends Controller
     /**
      * Delete an MCP server.
      *
-     * Only from the session; the next run no longer gets it.
+     * The next run no longer gets it.
      */
     public function destroy(Request $request, McpServer $mcpServer): Response
     {

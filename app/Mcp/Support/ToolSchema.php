@@ -64,7 +64,8 @@ final class ToolSchema
 
         $bodies = self::bodies($actions);
         if ($bodies !== []) {
-            $properties['input'] = ['type' => 'object', 'description' => 'The JSON body of the REST twin.', 'anyOf' => $bodies];
+            // what `input` is the instructions say once (WerkbuchServer), not every tool (WEBU-145)
+            $properties['input'] = ['type' => 'object', 'anyOf' => $bodies];
         }
 
         $schema = ['type' => 'object', 'properties' => $properties === [] ? new stdClass : $properties];
@@ -139,7 +140,8 @@ final class ToolSchema
         $arguments['per_page']['default'] = McpAction::PER_PAGE;
 
         return $filters === [] ? $arguments : [
-            'filter' => ['type' => 'object', 'description' => 'Rows matching every filter; a list is any of its values, an empty value is no condition.', 'properties' => $filters],
+            // how a filter reads the instructions say once (WerkbuchServer), not every list (WEBU-145)
+            'filter' => ['type' => 'object', 'properties' => $filters],
             ...$arguments,
         ];
     }
