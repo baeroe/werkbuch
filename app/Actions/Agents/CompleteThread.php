@@ -41,8 +41,8 @@ final class CompleteThread
             }
 
             $locked->forceFill(['status' => $outcome === 'merged' ? AgentThread::MERGED : AgentThread::CLOSED, 'awaiting_pr_since' => null])->save();
-            // a child merged into the branch of its epic (WEBU-71): the epic goes on
-            if ($outcome === 'merged' && $locked->parent_thread_id !== null) {
+            // a child of an epic ended, merged into its branch (WEBU-71) or not (WEBU-150): the epic goes on
+            if ($locked->parent_thread_id !== null) {
                 AdvanceAgentEpic::dispatch($locked->parent_thread_id)->afterCommit();
             }
             $bot = User::query()->findOrFail($locked->bot_id);
