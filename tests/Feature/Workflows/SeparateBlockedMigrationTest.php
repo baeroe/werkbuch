@@ -19,6 +19,6 @@ it('drops the step blocked where it lies on the state of review and leaves every
         ->and($own->refresh()->agentStates())->toMatchArray(['review' => 'b', 'blocked' => 'c'])
         ->and($none->refresh()->agent_states)->toBeNull();
 
-    $migration()->down();
+    expect(fn () => $migration()->down())->toThrow(RuntimeException::class, 'has no way back');
     expect($shared->refresh()->agentStates())->toMatchArray(['blocked' => null]);
 });

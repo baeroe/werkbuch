@@ -18,6 +18,6 @@ it('drops the step correction from every workflow and keeps the others complete 
         ->and($old->refresh()->agentStepsComplete())->toBeTrue()
         ->and($none->refresh()->agent_states)->toBeNull();
 
-    $migration()->down();
+    expect(fn () => $migration()->down())->toThrow(RuntimeException::class, 'has no way back');
     expect($old->refresh()->agentStates())->not->toHaveKey('correction');
 });

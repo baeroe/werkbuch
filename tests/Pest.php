@@ -18,7 +18,6 @@ use App\Support\Actor;
 use App\Webhooks\Resolver;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
@@ -32,6 +31,7 @@ use Symfony\Component\Finder\Finder;
 use Tests\Load\LoadTestCase;
 use Tests\Support\ArraySearchEngine;
 use Tests\Support\FakeResolver;
+use Tests\Support\FreshMigrations;
 use Tests\Support\RecordingBroadcaster;
 use Tests\TestCase;
 
@@ -42,7 +42,7 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)->beforeEach(functio
     Http::preventStrayRequests();
     resolver([]);
 })->in('Feature');
-pest()->extend(TestCase::class)->use(DatabaseMigrations::class)->in('Integration');
+pest()->extend(TestCase::class)->use(FreshMigrations::class)->in('Integration');
 // the load suite (phpunit.load.xml) against the database `load`, which keeps its data between runs (LoadWorld)
 pest()->extend(LoadTestCase::class)->in('Load');
 

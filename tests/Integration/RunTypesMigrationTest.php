@@ -44,8 +44,7 @@ it('turns old runs, own rules, models and efforts into work and review, and take
     $settings = AgentProjectSettings::factory()->create(['project_id' => $project->id]);
     DB::table('agent_project_settings')->where('id', $settings->id)->update(['models' => json_encode(['conflict' => 'claude:haiku']), 'efforts' => null]);
 
-    $this->artisan('migrate:rollback', ['--path' => RUN_TYPES_MIGRATION])->assertSuccessful();
-    $this->artisan('migrate')->assertSuccessful();
+    (require base_path(RUN_TYPES_MIGRATION))->up();
 
     expect(DB::table('agent_runs')->whereIn('id', [$running, $waiting, $answer])->pluck('type')->unique()->all())->toBe(['work'])
         ->and(AgentRun::query()->findOrFail($review)->type)->toBe(RunType::Review)
@@ -66,14 +65,13 @@ it('turns old runs, own rules, models and efforts into work and review, and take
 
 it('leaves the rules alone when nobody changed one of the merged kinds, and gives the new standard under own texts of the others', function () {
     $admin = User::factory()->admin()->create();
-    $this->artisan('migrate:rollback', ['--path' => RUN_TYPES_MIGRATION])->assertSuccessful();
-    $this->artisan('migrate')->assertSuccessful();
+    (require base_path(RUN_TYPES_MIGRATION))->up();
     expect(AgentRule::query()->count())->toBe(0);
 
     DB::table('organization')->update(['locale' => 'de']);
     DB::table('agent_rules')->insert(['id' => strtolower((string) Str::ulid()), 'type' => 'correction', 'body' => 'Meine Befunde.', 'updated_by' => $admin->id, 'created_at' => now(), 'updated_at' => now()]);
-    $this->artisan('migrate:rollback', ['--path' => RUN_TYPES_MIGRATION])->assertSuccessful();
-    $this->artisan('migrate')->assertSuccessful();
+    (require base_path(RUN_TYPES_MIGRATION))->up();
 
-    expect(AgentRule::query()->sole()->body)->toBe(trim((string) file_get_contents(resource_path('agents/rules/de/work.md')))."\n\n## Befunde abarbeiten\n\nMeine Befunde.");
+    // the standard of 0.6.0, fixed in the migration: a later change of work.md does not reach it
+    expect(AgentRule::query()->sole()->body)->toStartWith("## Ein Ticket umsetzen\n\n1. Ticket, Kommentare")->toEndWith("\n\n## Befunde abarbeiten\n\nMeine Befunde.");
 });
