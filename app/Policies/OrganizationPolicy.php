@@ -60,6 +60,14 @@ final class OrganizationPolicy
             : Response::deny(__('problem.detail.mcp_servers_admins_only'));
     }
 
+    /** The skills of the organization (WEBU-166, spec Skills 4): like MCP servers, accounts with `org.manage`. */
+    public function manageSkills(User $user): Response
+    {
+        return Visibility::can($user, Permission::OrgManage)
+            ? Response::allow()
+            : Response::deny(__('problem.detail.skills_admins_only'));
+    }
+
     /** The working rules of the agents per kind of run (spec 7.3, 10.5): accounts with `org.manage_catalog`. */
     public function manageAgentRules(User $user): Response
     {

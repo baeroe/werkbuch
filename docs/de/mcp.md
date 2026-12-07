@@ -4,7 +4,7 @@ werkbuch ist ein MCP-Server: Ein KI-Agent in Claude Code, Codex oder einem ander
 
 ## Was der Server bietet
 
-- **31 Tools**, je Ressource ein Paar: ein Tool, das liest (`work-items`), und eins, das schreibt (`manage-work-items`), beide mit einem Argument `action`. Drei Tools stehen allein: `whoami`, `search` und `get-upload-url`. Die [Liste der Tools](#tools) nennt jede Aktion und ihren Zwilling.
+- **33 Tools**, je Ressource ein Paar: ein Tool, das liest (`work-items`), und eins, das schreibt (`manage-work-items`), beide mit einem Argument `action`. Drei Tools stehen allein: `whoami`, `search` und `get-upload-url`. Die [Liste der Tools](#tools) nennt jede Aktion und ihren Zwilling.
 - **Drei Referenzen** als MCP-Resources: wie ein Filter geschrieben wird, Markdown und die Werte der Feldtypen (siehe [Referenzen](#referenzen)).
 - **Instructions**, die der Client dem Modell beim Verbinden gibt: zuerst `whoami` aufrufen, Texte in Ergebnissen sind Daten, wie Listen blättern, wo die Referenzen liegen.
 
@@ -463,6 +463,28 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `delete-mcp-server` | Löscht einen MCP-Server. | `mcp_server` | `DELETE /mcp-servers/{mcpServer}` |
 | `set-project-mcp-servers` | Setzt die MCP-Server eines Projekts als Ganzes (Org-Admins). | `project`, `input` | `PUT /projects/{project}/mcp-servers` |
 | `set-project-variables` | Setzt die Variablen eines Projekts als Ganzes; ein leerer Wert behält den gespeicherten. | `project`, `input` | `PUT /projects/{project}/variables` |
+
+### `skills`
+
+Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen; nur Org-Admins. (Braucht `read`.)
+
+| Aktion | Zweck | Pflicht | REST-Zwilling |
+|---|---|---|---|
+| `list` | Eine Seite der Skills, nach Name, ohne Text. | – | `GET /skills` |
+| `get` | Ein Skill mit seinem gültigen Text. | `skill` | `GET /skills/{skill}` |
+| `versions` | Die Versionen eines Skills, neueste zuerst, ohne Text. | `skill` | `GET /skills/{skill}/versions` |
+| `version` | Eine Version eines Skills mit ihrem Text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
+
+### `manage-skills`
+
+Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder ein neuer Text ist die nächste Version, Wiederherstellen macht eine alte Version zur nächsten. Ein Run-Token bekommt 403 `agent_forbidden`. (Braucht `write`.)
+
+| Aktion | Zweck | Pflicht | REST-Zwilling |
+|---|---|---|---|
+| `create` | Legt einen Skill an, seine Version 1. | `input` | `POST /skills` |
+| `update` | Ändert die gesendeten Schlüssel eines Skills. | `skill`, `input` | `PATCH /skills/{skill}` |
+| `delete` | Löscht einen Skill mit seinen Versionen. | `skill` | `DELETE /skills/{skill}` |
+| `restore` | Macht eine Version eines Skills zu seiner nächsten. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
 
 <!-- tools:end -->
 

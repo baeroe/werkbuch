@@ -24,6 +24,7 @@ use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Runner;
+use App\Models\Skill;
 use App\Models\Template;
 use App\Models\User;
 use App\Models\View;
@@ -137,6 +138,7 @@ class AppServiceProvider extends ServiceProvider
             'agent_config' => AgentConfig::class,
             'agent_run' => AgentRun::class,
             'mcp_server' => McpServer::class,
+            'skill' => Skill::class,
         ]);
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);

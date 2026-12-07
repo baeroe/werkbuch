@@ -52,6 +52,8 @@ it('knows the events of this phase that have no webhook', function () {
         'mcp_server.created', 'mcp_server.updated', 'mcp_server.deleted',
         // an MCP server switched on or off in a project (WEBU-130)
         'project.mcp_server_enabled', 'project.mcp_server_disabled',
+        // the skills of the organization (WEBU-166)
+        'skill.created', 'skill.updated', 'skill.deleted',
         // the variables of a project (WEBU-176)
         'project.variables_updated',
     ])->sort()->values()->all());

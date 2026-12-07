@@ -16,6 +16,7 @@ use App\Models\AgentRun;
 use App\Models\AgentRunEvent;
 use App\Models\McpServer;
 use App\Models\Runner;
+use App\Models\Skill;
 use App\Support\CatalogInput;
 use App\Support\McpServerInput;
 
@@ -99,6 +100,42 @@ final class AgentSchemas
             'args' => ['type' => ['array', 'null'], 'maxItems' => McpServerInput::MAX_ARGS, 'items' => ['type' => 'string', 'maxLength' => McpServerInput::ARG_MAX], 'description' => 'Each passed as it is, no shell.'],
             'env' => [...$values('environment variables (POSIX names)'), 'type' => ['array', 'null']],
         ], ['name', 'slug', 'kind', 'active']);
+    }
+
+    /**
+     * `POST /skills` (WEBU-166, spec Skills 4).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skill(): array
+    {
+        return self::object('A new skill, its version 1. Every error in one 422.', [
+            'name' => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,'.Skill::NAME_MAX.'}$', 'description' => 'Unique; how a prompt names it. Fixed once created.'],
+            ...self::skillFields(),
+        ], ['name', 'description', 'body']);
+    }
+
+    /**
+     * `PATCH /skills/{skill}` (WEBU-166).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillPatch(): array
+    {
+        return self::object('Only the keys sent change; a new `description` or `body` is the next version, `active` alone none. Every error in one 422.', [
+            'name' => ['type' => 'string', 'description' => 'Fixed: only the name it has.'],
+            ...self::skillFields(),
+        ]);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private static function skillFields(): array
+    {
+        return [
+            'description' => ['type' => 'string', 'minLength' => 1, 'maxLength' => Skill::DESCRIPTION_MAX, 'description' => 'When an agent needs it.'],
+            'body' => ['type' => 'string', 'minLength' => 1, 'maxLength' => Skill::BODY_MAX, 'description' => 'The text in Markdown.'],
+            'active' => ['type' => 'boolean', 'description' => 'By default `true`; counts from the next run.'],
+        ];
     }
 
     /**

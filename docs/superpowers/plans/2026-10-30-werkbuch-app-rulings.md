@@ -835,6 +835,12 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fortlaufende Nummern mit einem Test auf Eindeutigkeit; er hätte die Kollision erst nach dem Merge gemeldet, und ein PR hätte weiter umnummerieren müssen.
   Falls falsch: zurück zu `A<nummer>` ab A847, der Test lässt dann beide Formen zu.
 
+- **WEBU-166 · Skills: gültiger Stand am Skill, Ändern per `PATCH`** (2026-12-07):
+  Der gültige Stand steht am Skill und zugleich als neueste Zeile in `skill_versions`; Liste und später der Prompt lesen ihn ohne Join, und jede Version ist lesbar und wiederherstellbar, die gültige eingeschlossen.
+  Alternative: wie im Wiki nur die ersetzten Stände als Versionen; dann wäre die gültige Version keine Zeile, und „drei Änderungen, drei Versionen“ bräuchte einen Sonderfall.
+  `PATCH` statt `PUT` als Ganzes wie bei den MCP-Servern: Abschalten soll nicht 20 000 Zeichen Text mitschicken müssen, und ein Skill hat keine Werte, die beim Ersetzen verloren gehen könnten.
+  Falls falsch: `PUT` daneben anbieten; `SaveSkill` prüft heute schon jeden Schlüssel einzeln.
+
 - **WEBU-161 · Schalter des Ablaufs in `agent_runs.flow` als `RunFlow`** (2026-12-07):
   `start_head`, `superseded`, `person` und `pending_causes` stehen nicht mehr im Kontext des Prompts, sondern in einer JSON-Spalte, die das Model als unveränderliches `RunFlow` mit benannten Feldern liest und schreibt.
   Alternative: je Schalter eine Spalte, wie das Review von PR #177 vorschlug; `start_head` braucht aber drei Zustände (nie notiert, ohne Head notiert, mit Head), und PHPStan prüft das Schreiben über `forceFill` am Model nicht.
