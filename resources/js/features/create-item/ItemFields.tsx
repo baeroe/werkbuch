@@ -203,6 +203,8 @@ export function ItemFields({ draft, update, errors, clearError, workflow }: Item
         <Picker
           multiple
           label={t('items.fields.labels.label')}
+          // the chips wrap: the field grows with them, as in the detail panel (LabelsPicker)
+          className="flex-wrap py-0.5"
           display={
             chosenLabels.length > 0 ? (
               <span className="flex min-w-0 flex-wrap items-center gap-1">

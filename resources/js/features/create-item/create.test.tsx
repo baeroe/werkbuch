@@ -543,7 +543,11 @@ describe('CreateItemDialog', () => {
 
     await choose(user, within(dialog).getByRole('combobox', { name: 'Priorität: None' }), 'High');
     await choose(user, within(dialog).getByRole('combobox', { name: 'Assignee: Nicht zugewiesen' }), 'Ida Brenner');
-    await choose(user, within(dialog).getByRole('combobox', { name: 'Labels: keine' }), 'UX');
+    const labelsField = within(dialog).getByRole('combobox', { name: 'Labels: keine' });
+    // chips that wrap make the field grow, single-line fields keep their height
+    expect(labelsField.className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-7', 'flex-wrap']));
+    expect(within(dialog).getByRole('combobox', { name: 'Priorität: High' }).className.split(' ')).not.toContain('flex-wrap');
+    await choose(user, labelsField, 'UX');
     await user.keyboard('{Escape}');
     await choose(user, within(dialog).getByRole('combobox', { name: /^Umgebung/ }), 'Produktion');
     await user.type(within(dialog).getByRole('textbox', { name: 'Aufwand (h)' }), '2,5');

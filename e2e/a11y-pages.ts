@@ -647,6 +647,28 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'template editor with several labels',
+    page: 'Templates/Index',
+    path: (ids) => `/projects/WEB/templates/${ids.template}`,
+    // the chips wrap onto more lines and the field grows with them (WEBU-146); nothing is saved
+    state: async (page) => {
+      const labels = page.getByRole('combobox', { name: new RegExp(`^${en('items.fields.labels.label')}`) });
+      await expect(labels).not.toHaveAttribute('aria-disabled', 'true');
+      await press(page, labels);
+      await expect(page.getByRole('combobox', { name: en('items.fields.labels.placeholder') })).toBeFocused();
+      for (const name of ['Barrierefreiheit', 'Formulare', 'Performance']) {
+        await page.keyboard.type(name);
+        await expect(page.getByRole('option', { name, exact: true })).toBeVisible();
+        await page.keyboard.press('Enter');
+        await pressMod(page, 'a');
+        await page.keyboard.press('Backspace');
+      }
+      await page.keyboard.press('Escape');
+      await expect(labels).toContainText('Performance');
+      expect((await labels.boundingBox())?.height).toBeGreaterThan(44);
+    },
+  }),
+  state({
     name: 'token dialog with the plain text',
     page: 'Settings/Personal',
     path: () => '/me/api',

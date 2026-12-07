@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { ariaKeyshortcuts } from '@/components/ui/Kbd';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
-import { fieldClass, fieldSize, keptSide, optionClass, popupFocus, popupSurface } from '@/components/ui/styles';
+import { fieldClass, fieldMinSize, keptSide, optionClass, popupFocus, popupSurface } from '@/components/ui/styles';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { intlLocale, t } from '@/lib/i18n';
 
@@ -48,8 +48,8 @@ export interface PickerLoad {
 }
 
 const LOOKS: Record<Exclude<PickerLook, 'form'>, string> = {
-  // the ghost button of the moodboard's panel; 44 px tall on phones
-  field: '-mx-2 h-11 max-w-[calc(100%+1rem)] gap-1.5 rounded-ctl px-2 text-ui md:h-7',
+  // the ghost button of the moodboard's panel; 44 px tall on phones, taller when its chips wrap
+  field: '-mx-2 min-h-11 max-w-[calc(100%+1rem)] gap-1.5 rounded-ctl px-2 text-ui md:min-h-7',
   chip: 'h-6 max-w-full gap-1 rounded-chip border border-line bg-surface px-1.5 text-sm',
   avatar: 'size-6 justify-center rounded-full',
   bare: 'min-h-6 max-w-full flex-wrap gap-1 rounded-chip',
@@ -71,7 +71,7 @@ export function triggerClass(
   return cx(
     'inline-flex min-w-0 shrink-0 items-center text-ink transition-colors duration-120 select-none',
     // read-only form fields sit in the sunken colour without the writing line: a value, not a field to fill in
-    look === 'form' ? cx(readOnly ? 'rounded-ctl border border-line bg-sunken' : fieldClass(invalid), fieldSize, 'w-full gap-2 text-left') : LOOKS[look],
+    look === 'form' ? cx(readOnly ? 'rounded-ctl border border-line bg-sunken' : fieldClass(invalid), fieldMinSize, 'w-full gap-2 text-left') : LOOKS[look],
     readOnly ? 'cursor-default' : cx('cursor-pointer', HOVER[look]),
     className,
   );
