@@ -104,3 +104,7 @@ Rafael prüft nach dem Release mit dem Admin-MCP von krimischmaus und PostHog, m
 ## 10. Dem Umsetzenden überlassen
 
 Tabellen und Namen, Problem-Codes, Texte der Oberfläche, Schnitt der Tickets.
+
+## Änderungen vom 2026-12-07
+
+- **REST mit Token und MCP schreiben (WEBU-145, A844):** Abschnitt 7 galt „Anlegen, Ändern, Löschen und der Haken im Projekt nur in der Sitzung“. Das ist gekippt: Org-Admins (`org.manage`) legen MCP-Server auch mit einem persönlichen Token an (Fähigkeit `write`), ändern, löschen sie und setzen die Server eines Projekts; über MCP `manage-agents:create-mcp-server`, `update-mcp-server`, `delete-mcp-server`, `set-project-mcp-servers`, dazu `agents:list-project-mcp-servers`. Die Werte laufen dann durch den Kontext des Aufrufers (Skript oder Agent); die Doku empfiehlt einen eigenen, nur lesenden Schlüssel je Server. Run-Tokens bleiben draußen (403 `agent_forbidden`), Werte kommen nie zurück, `url` und `args` mit Token weiter `null`.

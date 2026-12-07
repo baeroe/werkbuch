@@ -423,7 +423,7 @@ Writes webhooks; org admins only. `create` and `rotate-secret` answer the secret
 
 ### `agents`
 
-Reads runners and the agent configuration of bots (org admins), the runs of agents with their logs (who sees the project), the GitHub app, the repo and the agent settings of a project and the working rules of the agents. (Needs `read`.)
+Reads runners and the agent configuration of bots (org admins), the runs of agents with their logs (who sees the project), the GitHub app, the repo, the MCP servers and the agent settings of a project, the MCP servers of the organization (org admins) and the working rules of the agents. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -434,6 +434,7 @@ Reads runners and the agent configuration of bots (org admins), the runs of agen
 | `run-events` | The log of a run in the order it came. | `run` | `GET /runs/{run}/events` |
 | `get-config` | The agent configuration of a bot. | `bot` | `GET /bots/{user}/agent` |
 | `list-mcp-servers` | A page of the MCP servers, without address, arguments or values. | – | `GET /mcp-servers` |
+| `list-project-mcp-servers` | The MCP servers of a project with `enabled`. | `project` | `GET /projects/{project}/mcp-servers` |
 | `get-github` | The GitHub apps (one per account), installations and repos with their project; never a key. | – | `GET /github` |
 | `get-repository` | The repo of a project with base branch, ruleset hint and merge guard; `data` null without one. | `project` | `GET /projects/{project}/repository` |
 | `list-rules` | The working rules of the organization per kind of run, each with the contract of the kind. | – | `GET /agent-rules` |
@@ -441,7 +442,7 @@ Reads runners and the agent configuration of bots (org admins), the runs of agen
 
 ### `manage-agents`
 
-Changes runners and the agent configuration of bots (org admins), steers runs and resumes the strand of an item after GitHub was disconnected (who may change the item), syncs the GitHub app, sets the repo and the agent settings of a project and changes the working rules of the agents (org admins). Pairing a runner and connecting or disconnecting GitHub work only in the web app. An agent never steers runs with the token of its own run (403 `agent_forbidden`). (Needs `write`.)
+Changes runners and the agent configuration of bots (org admins), steers runs and resumes the strand of an item after GitHub was disconnected (who may change the item), syncs the GitHub app, sets the repo and the agent settings of a project, changes the working rules of the agents and keeps the MCP servers of the organization and their switch per project (org admins; the values of headers and variables then run through the context of the agent, see [agents](/en/concepts/agents#rest-and-mcp)). Pairing a runner and connecting or disconnecting GitHub work only in the web app. An agent never steers runs with the token of its own run (403 `agent_forbidden`). (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -456,6 +457,10 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 | `confirm-merge-guard` | Confirms an unauthorized merge: the guard goes, the paused strands of the project open again; project admins. | `project` | `POST /projects/{project}/repository/confirm-guard` |
 | `save-rule` | Sets the working rules of a kind of run; `null` restores the standard (org admins). | `kind`, `input` | `PUT /agent-rules/{kind}` |
 | `save-project-agents` | Sets the agent settings of a project as a whole (admins of the project). | `project`, `input` | `PUT /projects/{project}/agents` |
+| `create-mcp-server` | Creates an MCP server (org admins). | `input` | `POST /mcp-servers` |
+| `update-mcp-server` | Replaces an MCP server. | `mcp_server`, `input` | `PUT /mcp-servers/{mcpServer}` |
+| `delete-mcp-server` | Deletes an MCP server. | `mcp_server` | `DELETE /mcp-servers/{mcpServer}` |
+| `set-project-mcp-servers` | Sets the MCP servers of a project as a whole (org admins). | `project`, `input` | `PUT /projects/{project}/mcp-servers` |
 
 <!-- tools:end -->
 

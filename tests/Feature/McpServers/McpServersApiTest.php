@@ -2,6 +2,7 @@
 
 use App\Access\OrgRole;
 use App\Access\RoleAssignments;
+use App\Events\EventType;
 use App\Models\McpServer;
 use App\Models\Project;
 use App\Models\User;
@@ -11,8 +12,8 @@ use Tests\Support\AgentWorld;
 use Tests\Support\Mcp\McpClient;
 
 /*
- * The MCP servers over REST and MCP (WEBU-129, spec MCP-Server 7): org admins read with a token too, write only from the
- * session; the whole address and the arguments only in the session, every other answer names host or command; a value
+ * The MCP servers over REST and MCP (WEBU-129, WEBU-145, spec MCP-Server 7): org admins read and write with a personal
+ * token too; the whole address and the arguments only in the session, every other answer names host or command; a value
  * of a header or variable never comes back, only its name; run tokens reach none of it.
  */
 
@@ -86,14 +87,32 @@ it('finds no value in any answer, but address and arguments in the form of the o
     expect(implode('', $form))->toContain(MCP_FORM_ONLY['url'])->toContain(MCP_FORM_ONLY['args']);
 });
 
-it('writes only from the session, and lets only org admins read', function () use ($http) {
+it('writes with a personal token of an org admin too, without address, arguments or values in the answer', function () use ($http) {
     $admin = User::factory()->admin()->create();
-    $server = McpServer::factory()->create();
     $token = apiToken($admin, ['read', 'write']);
 
-    $this->withToken($token)->postJson('/api/v1/mcp-servers', $http())->assertForbidden()->assertJsonPath('reason', 'session_required');
-    $this->withToken($token)->deleteJson("/api/v1/mcp-servers/{$server->id}")->assertForbidden()->assertJsonPath('reason', 'session_required');
+    $created = $this->withToken($token)->postJson('/api/v1/mcp-servers', $http())->assertCreated()
+        ->assertJsonPath('data.host', 'mcp.analytics.example.com')->assertJsonPath('data.url', null)->assertJsonPath('data.value_names', ['Authorization']);
+    $id = $created->json('data.id');
+    $this->withToken($token)->putJson("/api/v1/mcp-servers/{$id}", [...$http([['name' => 'Authorization', 'value' => null]]), 'active' => false])->assertOk()
+        ->assertJsonPath('data.active', false)->assertJsonPath('data.url', null);
+    $server = McpServer::query()->findOrFail($id);
+    expect($server->headers)->toBe([['name' => 'Authorization', 'value' => 'Bearer header-secret-2222']])
+        ->and($created->getContent())->not->toContain(MCP_SECRETS['header'])->not->toContain(MCP_FORM_ONLY['url'])
+        ->and(eventsOf(EventType::McpServerCreated, $server))->toHaveCount(1)
+        ->and(eventsOf(EventType::McpServerUpdated, $server))->toHaveCount(1);
+    $this->withToken($token)->deleteJson("/api/v1/mcp-servers/{$id}")->assertNoContent();
+    expect(eventsOf(EventType::McpServerDeleted, $server))->toHaveCount(1);
     forgetApiAuth();
+
+    // a member's token: the right, not the token, decides
+    $this->withToken(apiToken(User::factory()->create(), ['read', 'write']))->postJson('/api/v1/mcp-servers', $http())->assertForbidden()->assertJsonPath('reason', 'forbidden');
+    expect(McpServer::query()->count())->toBe(0);
+});
+
+it('lets only org admins read and write', function () use ($http) {
+    $admin = User::factory()->admin()->create();
+    $server = McpServer::factory()->create();
 
     $this->actingAs(User::factory()->create());
     $this->getJson('/api/v1/mcp-servers')->assertForbidden();
@@ -118,6 +137,68 @@ it('keeps run tokens away from the servers, even of an org admin bot', function 
     $mcp = McpClient::for($this, $token)->call('agents', ['action' => 'list-mcp-servers']);
     expect($mcp['isError'])->toBeTrue()
         ->and($mcp['structuredContent']['reason'])->toBe('agent_forbidden');
+});
+
+it('refuses every write of a run token, even of an org admin bot, over REST and MCP (WEBU-145)', function () use ($http) {
+    $server = McpServer::factory()->create();
+    $project = Project::factory()->create(['identifier' => 'WEB']);
+    $agent = AgentWorld::agent([$project]);
+    app(RoleAssignments::class)->setOrgRole($agent, OrgRole::Admin);
+    $token = AgentWorld::token(AgentWorld::run($agent, WorkItem::factory()->create(['project_id' => $project->id])));
+
+    $this->withToken($token)->postJson('/api/v1/mcp-servers', $http())->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+    $this->withToken($token)->putJson("/api/v1/mcp-servers/{$server->id}", $http())->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+    $this->withToken($token)->deleteJson("/api/v1/mcp-servers/{$server->id}")->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+    $this->withToken($token)->putJson('/api/v1/projects/WEB/mcp-servers', ['mcp_server_ids' => [$server->id]])->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+
+    $mcp = McpClient::for($this, $token);
+    foreach ([
+        ['action' => 'create-mcp-server', 'input' => $http()],
+        ['action' => 'update-mcp-server', 'mcp_server' => $server->id, 'input' => $http()],
+        ['action' => 'delete-mcp-server', 'mcp_server' => $server->id],
+        ['action' => 'set-project-mcp-servers', 'project' => 'WEB', 'input' => ['mcp_server_ids' => [$server->id]]],
+    ] as $arguments) {
+        $answer = $mcp->call('manage-agents', $arguments);
+        expect($answer['isError'])->toBeTrue($arguments['action'])
+            ->and($answer['structuredContent']['reason'])->toBe('agent_forbidden', $arguments['action']);
+    }
+
+    expect(McpServer::query()->count())->toBe(1)
+        ->and(McpServer::query()->sole()->updated_at?->eq($server->updated_at))->toBeTrue()
+        ->and(DB::table('project_mcp_servers')->count())->toBe(0);
+});
+
+it('creates a server with a header over MCP, switches it on in a project, changes and deletes it (WEBU-145)', function () {
+    $admin = User::factory()->admin()->create();
+    $project = Project::factory()->create(['identifier' => 'KRIM']);
+    $mcp = McpClient::for($this, apiToken($admin, ['read', 'write', 'mcp']));
+    $body = ['name' => 'Krimi', 'slug' => 'krimi', 'kind' => 'http', 'active' => true,
+        'url' => 'https://mcp.krimi.example.com/mcp', 'headers' => [['name' => 'X-Api-Key', 'value' => 'header-secret-2222']]];
+
+    $created = $mcp->call('manage-agents', ['action' => 'create-mcp-server', 'input' => $body]);
+    expect($created['isError'] ?? false)->toBeFalse((string) json_encode($created));
+    $id = $created['structuredContent']['data']['id'];
+    $on = $mcp->call('manage-agents', ['action' => 'set-project-mcp-servers', 'project' => 'KRIM', 'input' => ['mcp_server_ids' => [$id]]]);
+    $read = $mcp->call('agents', ['action' => 'list-project-mcp-servers', 'project' => 'KRIM']);
+    $changed = $mcp->call('manage-agents', ['action' => 'update-mcp-server', 'mcp_server' => $id, 'input' => [...$body, 'name' => 'Krimi-Archiv', 'headers' => [['name' => 'X-Api-Key', 'value' => null]]]]);
+
+    expect($created['structuredContent']['data'])->toMatchArray(['slug' => 'krimi', 'host' => 'mcp.krimi.example.com', 'url' => null, 'value_names' => ['X-Api-Key']])
+        ->and($on['structuredContent']['data'])->toBe([['id' => $id, 'name' => 'Krimi', 'slug' => 'krimi', 'kind' => 'http', 'host' => 'mcp.krimi.example.com', 'command' => null, 'active' => true, 'enabled' => true]])
+        ->and($read['structuredContent']['data'])->toBe($on['structuredContent']['data'])
+        ->and($changed['structuredContent']['data']['name'])->toBe('Krimi-Archiv')
+        ->and(McpServer::query()->findOrFail($id)->headers)->toBe([['name' => 'X-Api-Key', 'value' => 'header-secret-2222']])
+        ->and(eventsOf(EventType::ProjectMcpServerEnabled, $project))->toHaveCount(1);
+    // what the interface reads: the same server, switched on in KRIM
+    $this->actingAs($admin)->getJson('/api/v1/projects/KRIM/mcp-servers')->assertOk()
+        ->assertJsonPath('data.0.name', 'Krimi-Archiv')->assertJsonPath('data.0.enabled', true);
+
+    $deleted = $mcp->call('manage-agents', ['action' => 'delete-mcp-server', 'mcp_server' => $id]);
+    expect($deleted['structuredContent'])->toBe(['done' => true])
+        ->and(McpServer::query()->count())->toBe(0)
+        ->and(DB::table('project_mcp_servers')->count())->toBe(0);
+    foreach ([$created, $on, $read, $changed] as $answer) {
+        expect((string) json_encode($answer))->not->toContain('header-secret-2222');
+    }
 });
 
 it('answers no address or arguments a new APP_KEY cannot decrypt', function () {

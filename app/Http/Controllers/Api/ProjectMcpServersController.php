@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 
 /**
  * The MCP servers of a project (WEBU-130, spec MCP-Server 5 and 7): its admins read them, also with a token; only org
- * admins switch them on, and only from the session.
+ * admins switch them on, also with a personal token (WEBU-145).
  */
 final class ProjectMcpServersController extends Controller
 {
@@ -35,7 +35,7 @@ final class ProjectMcpServersController extends Controller
     /**
      * Set the MCP servers of a project.
      *
-     * Which servers the project switches on, as a whole; org admins only, from the session. Every run of the project
+     * Which servers the project switches on, as a whole; org admins only. Every run of the project
      * gets the active ones.
      */
     #[Body(AgentSchemas::class, 'projectMcpServersBody')]

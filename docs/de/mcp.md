@@ -423,7 +423,7 @@ Schreibt Webhooks; nur Org-Admins. `create` und `rotate-secret` nennen das Gehei
 
 ### `agents`
 
-Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo und die Agenten-Einstellungen eines Projekts und die Arbeitsregeln der Agenten. (Braucht `read`.)
+Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die MCP-Server und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -434,6 +434,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `run-events` | Das Protokoll eines Auftrags in seiner Reihenfolge. | `run` | `GET /runs/{run}/events` |
 | `get-config` | Die Agenten-Konfiguration eines Bots. | `bot` | `GET /bots/{user}/agent` |
 | `list-mcp-servers` | Eine Seite der MCP-Server, ohne Adresse, Argumente oder Werte. | – | `GET /mcp-servers` |
+| `list-project-mcp-servers` | Die MCP-Server eines Projekts mit `enabled`. | `project` | `GET /projects/{project}/mcp-servers` |
 | `get-github` | Die GitHub-Apps (eine je Konto), ihre Installationen und Repos mit ihrem Projekt; nie ein Schlüssel. | – | `GET /github` |
 | `get-repository` | Das Repo eines Projekts mit Basis-Branch, Ruleset-Hinweis und dem Wächter gegen einen eigenmächtigen Merge; `data` null ohne Repo. | `project` | `GET /projects/{project}/repository` |
 | `list-rules` | Die Arbeitsregeln der Organisation je Auftragstyp, jeweils mit dem Vertrag des Typs. | – | `GET /agent-rules` |
@@ -441,7 +442,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 
 ### `manage-agents`
 
-Ändert Runner und die Agenten-Konfiguration von Bots (Org-Admins), steuert Aufträge und setzt den Strang eines Items nach dem Trennen von GitHub fort (wer das Item ändern darf), liest die GitHub-App neu, setzt das Repo und die Agenten-Einstellungen eines Projekts und ändert die Arbeitsregeln der Agenten (Org-Admins). Einen Runner verbinden und GitHub verbinden oder trennen geht nur in der Oberfläche. Ein Agent steuert Aufträge nie mit dem Token seines eigenen Auftrags (403 `agent_forbidden`). (Braucht `write`.)
+Ändert Runner und die Agenten-Konfiguration von Bots (Org-Admins), steuert Aufträge und setzt den Strang eines Items nach dem Trennen von GitHub fort (wer das Item ändern darf), liest die GitHub-App neu, setzt das Repo und die Agenten-Einstellungen eines Projekts, ändert die Arbeitsregeln der Agenten und pflegt die MCP-Server der Organisation und ihren Haken je Projekt (Org-Admins; die Werte der Header und Variablen laufen dann durch den Kontext des Agenten, siehe [Agenten](/de/concepts/agents#rest-und-mcp)). Einen Runner verbinden und GitHub verbinden oder trennen geht nur in der Oberfläche. Ein Agent steuert Aufträge nie mit dem Token seines eigenen Auftrags (403 `agent_forbidden`). (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -456,6 +457,10 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `confirm-merge-guard` | Bestätigt einen eigenmächtigen Merge: der Wächter geht, die pausierten Stränge des Projekts sind wieder offen; Admins des Projekts. | `project` | `POST /projects/{project}/repository/confirm-guard` |
 | `save-rule` | Setzt die Arbeitsregeln eines Auftragstyps; `null` stellt den Standard wieder her (Org-Admins). | `kind`, `input` | `PUT /agent-rules/{kind}` |
 | `save-project-agents` | Setzt die Agenten-Einstellungen eines Projekts als Ganzes (Admins des Projekts). | `project`, `input` | `PUT /projects/{project}/agents` |
+| `create-mcp-server` | Legt einen MCP-Server an (Org-Admins). | `input` | `POST /mcp-servers` |
+| `update-mcp-server` | Ersetzt einen MCP-Server. | `mcp_server`, `input` | `PUT /mcp-servers/{mcpServer}` |
+| `delete-mcp-server` | Löscht einen MCP-Server. | `mcp_server` | `DELETE /mcp-servers/{mcpServer}` |
+| `set-project-mcp-servers` | Setzt die MCP-Server eines Projekts als Ganzes (Org-Admins). | `project`, `input` | `PUT /projects/{project}/mcp-servers` |
 
 <!-- tools:end -->
 

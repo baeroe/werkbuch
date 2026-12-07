@@ -78,9 +78,10 @@ final class WerkbuchServer extends Server
         - Errors are problem details with a `reason`; the `detail` says what to change.
         MARKDOWN
         // the size of a page from the code that pages (McpAction), never a number of its own
-        ."\n- Lists page through `meta.next_cursor`, ".McpAction::PER_PAGE.' to a page by default. Item lists are lean: pass `lean: false` to get descriptions.'."\n"
+        ."\n- Lists page through `meta.next_cursor`, ".McpAction::PER_PAGE.' to a page by default. Item lists are lean: pass `lean: false` to get descriptions. The argument `filter` of a list keeps the rows matching every key; a list is any of its values, an empty value is no condition.'."\n"
         .<<<'MARKDOWN'
         - Rich text goes in and out as Markdown, see `werkbuch://reference/markdown`. Filters are JSON, see `werkbuch://reference/filters`; the value of a property depends on its field type, see `werkbuch://reference/field-types`.
+        - The argument `input` of an action is the JSON body of its REST twin.
         - Files are uploaded with the signed URL of `get-upload-url`, never through a tool argument.
         - Before you create an item, read its project with `projects` and `include: ["types"]`: it names the types switched on in the project (name, `is_epic` for an epic; only one with `archived_at: null` takes new items) and `default_type_id`, and which property IDs a type requires; the tool `organization` lists every type and the properties with the keys for `values`.
         MARKDOWN;

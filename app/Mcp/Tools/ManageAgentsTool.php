@@ -11,6 +11,9 @@ use App\Actions\Agents\SaveProjectAgents;
 use App\Actions\GitHub\ConfirmMergeGuard;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\GitHub\SyncGitHub;
+use App\Actions\McpServers\DeleteMcpServer;
+use App\Actions\McpServers\SaveMcpServer;
+use App\Actions\McpServers\SetProjectMcpServers;
 use App\Actions\Runners\RevokeRunner;
 use App\Actions\Runners\UpdateRunner;
 use App\Http\Resources\AgentConfigResource;
@@ -18,6 +21,7 @@ use App\Http\Resources\AgentProjectSettingsResource;
 use App\Http\Resources\AgentRuleResource;
 use App\Http\Resources\AgentRunResource;
 use App\Http\Resources\GitHubResource;
+use App\Http\Resources\McpServerResource;
 use App\Http\Resources\RunnerResource;
 use App\Mcp\Support\McpAction;
 use App\Mcp\Support\McpArguments;
@@ -47,12 +51,13 @@ final class ManageAgentsTool extends WriteTool
 
     protected string $title = 'Manage agents';
 
-    protected string $description = 'Changes runners (name, places, usage limit, revoke; org admins), the agent configuration of a bot (org admins), runs (cancel, retry; who may change the item), GitHub apps (sync), repo and agent settings of a project, working rules of the agents.';
+    protected string $description = 'Changes runners, agent configurations, MCP servers (org admins), runs (cancel, retry; who may change the item), GitHub (sync), repo, MCP servers and agent settings of a project, working rules.';
 
     protected function actions(): array
     {
         $runner = ['runner' => ToolSchema::reference('runner')];
         $run = ['run' => ToolSchema::reference('run')];
+        $server = ['mcp_server' => ToolSchema::reference('mcpServer')];
 
         return [
             new McpAction(
@@ -146,6 +151,46 @@ final class ManageAgentsTool extends WriteTool
                 input: AgentSchemas::projectAgents(),
                 required: ['project', 'input'],
                 twin: 'PUT projects/{project}/agents',
+            ),
+            new McpAction(
+                name: 'create-mcp-server',
+                summary: 'Creates an MCP server (org admins).',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new McpServerResource(SaveMcpServer::run($actor, $args->input()))),
+                input: AgentSchemas::mcpServer(),
+                required: ['input'],
+                twin: 'POST mcp-servers',
+            ),
+            new McpAction(
+                name: 'update-mcp-server',
+                summary: 'Replaces an MCP server.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new McpServerResource(SaveMcpServer::run($actor, $args->input(), AgentsTool::mcpServer($args)))),
+                parameters: $server,
+                input: AgentSchemas::mcpServer(),
+                required: ['mcp_server', 'input'],
+                twin: 'PUT mcp-servers/{mcpServer}',
+                path: ['mcpServer' => 'mcp_server'],
+            ),
+            new McpAction(
+                name: 'delete-mcp-server',
+                summary: 'Deletes an MCP server.',
+                run: function (Actor $actor, McpArguments $args): McpResult {
+                    DeleteMcpServer::run($actor, AgentsTool::mcpServer($args));
+
+                    return McpResult::done();
+                },
+                parameters: $server,
+                required: ['mcp_server'],
+                twin: 'DELETE mcp-servers/{mcpServer}',
+                path: ['mcpServer' => 'mcp_server'],
+            ),
+            new McpAction(
+                name: 'set-project-mcp-servers',
+                summary: 'Sets the MCP servers of a project as a whole (org admins).',
+                run: fn (Actor $actor, McpArguments $args): McpResult => AgentsTool::projectMcpServers(SetProjectMcpServers::run($actor, References::project($args->reference('project')), $args->input())),
+                parameters: ['project' => ToolSchema::reference('project')],
+                input: AgentSchemas::projectMcpServersBody(),
+                required: ['project', 'input'],
+                twin: 'PUT projects/{project}/mcp-servers',
             ),
         ];
     }

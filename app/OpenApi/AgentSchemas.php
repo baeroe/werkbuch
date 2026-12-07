@@ -84,10 +84,10 @@ final class AgentSchemas
      */
     public static function mcpServer(): array
     {
-        $values = fn (string $what) => ['type' => 'array', 'maxItems' => McpServerInput::MAX_VALUES, 'description' => "The {$what}, names unique. A value left empty (`null`, `''`) keeps the stored one of that name while the target stays; a changed target asks for every value anew (422).",
+        $values = fn (string $what) => ['type' => 'array', 'maxItems' => McpServerInput::MAX_VALUES, 'description' => "The {$what}, names unique.",
             'items' => self::object('', ['name' => ['type' => 'string', 'maxLength' => 100], 'value' => ['type' => ['string', 'null'], 'maxLength' => McpServerInput::VALUE_MAX]], ['name'], false)];
 
-        return self::object('The server as a whole: `name`, `slug`, `kind`, `active` and the keys of its kind (`http`: `url`, `headers`; `local`: `command`, `args`, `env`); a key of the other kind is refused. Every error in one 422.', [
+        return self::object('The server as a whole: `name`, `slug`, `kind`, `active` and the keys of its kind (`http`: `url`, `headers`; `local`: `command`, `args`, `env`); a key of the other kind is refused. A value left empty (`null`, `\'\'`) keeps the stored one of its name while `url` or `command` stays. Every error in one 422.', [
             'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => CatalogInput::NAME_MAX],
             'slug' => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,'.McpServerInput::SLUG_MAX.'}$', 'description' => 'Unique; the name of the server for the agent. Not `werkbuch` or `werkbuch-…`.'],
             'kind' => ['type' => 'string', 'enum' => [McpServer::HTTP, McpServer::LOCAL], 'description' => 'Fixed once created.'],
