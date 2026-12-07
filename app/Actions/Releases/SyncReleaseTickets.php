@@ -2,6 +2,7 @@
 
 namespace App\Actions\Releases;
 
+use App\Access\Assignable;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\AddRelation;
 use App\Actions\WorkItems\CreateWorkItem;
@@ -26,6 +27,7 @@ use App\Models\ProjectRepository;
 use App\Models\RelationType;
 use App\Models\ReleaseRelation;
 use App\Models\ReleaseTicket;
+use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
@@ -250,12 +252,13 @@ final class SyncReleaseTickets
         return $item === null || $item->archived_at !== null || $item->state->category->isClosed() ? null : $item;
     }
 
-    /** A new ticket „Nächstes Release“: the default type of the project, the label, nobody assigned. */
+    /** A new ticket „Nächstes Release“: the default type of the project, the label, the lead (nobody if they can take no work). */
     private static function create(Actor $actor, Project $project, ProjectRepository $repo): WorkItem
     {
         // no text to read: prepare() is cheap under the locks
         $prepared = CreateWorkItem::prepare($actor, ['project_id' => $project->id, 'type_id' => $project->default_type_id,
-            'title' => __('releases.title.next', [], Locale::default()->value), 'label_ids' => $repo->release_label_id === null ? [] : [$repo->release_label_id]]);
+            'title' => __('releases.title.next', [], Locale::default()->value), 'label_ids' => $repo->release_label_id === null ? [] : [$repo->release_label_id],
+            'assignee_id' => Assignable::check(User::query()->findOrFail($project->lead_id), $project) ? $project->lead_id : null]);
         $item = CreateWorkItem::insert($actor, $project, $prepared);
         ReleaseTicket::query()->create(['project_id' => $project->id, 'work_item_id' => $item->id]);
 

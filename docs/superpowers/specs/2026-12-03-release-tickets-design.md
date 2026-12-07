@@ -54,13 +54,13 @@ relates:  WEBU-94  Aufträge ohne Code    Done
 
 ### 4.3 Lebenslauf
 
-- **Anlegen:** sobald es etwas Unveröffentlichtes gibt und kein offenes Ticket existiert. Titel „Nächstes Release“ in der Sprache der Organisation, Status der erste der Kategorie Started, sonst der Startstatus, ohne Assignee.
+- **Anlegen:** sobald es etwas Unveröffentlichtes gibt und kein offenes Ticket existiert. Titel „Nächstes Release“ in der Sprache der Organisation, Status der erste der Kategorie Started, sonst der Startstatus, zugewiesen der Lead-Person des Projekts (kann sie keine Arbeit nehmen, etwa weil ihr Konto deaktiviert ist: niemandem). Das gilt für jedes Ticket, das werkbuch anlegt, auch das für den Rest und eins, das gleich abgeschlossen wird *(Rafael, 2026-12-07, WEBU-172)*.
 - **Release:** das offene Ticket enthält danach genau, was released wurde, heißt „Release v0.5.0“ (Tag-Modus) oder „Release 2026-12-03“ (Branch-Modus, Datum der Organisation) und geht in den Status des Agenten-Schritts `merged`, sonst den ersten der Kategorie Completed. Bleibt etwas übrig, entsteht dafür sofort ein neues Ticket.
 - **Release ohne offenes Ticket** (verpasste Zustellung): ein Ticket wird angelegt und gleich abgeschlossen, wenn das Release Tickets enthält.
 - **Release ohne Tickets:** kein Ticket, nur der Stand rückt weiter.
 - **PR am offenen Release-Ticket** (etwa Version und Notizen vorbereiten, auch von einem Agenten): sein Merge setzt dieses Ticket nicht auf den Schritt `merged`. Es schließt erst mit dem Release *(Claude)*.
 - **Von Hand geschlossen, archiviert oder gelöscht:** werkbuch lässt es so. Die nächste Aktualisierung legt ein neues an, falls noch etwas offen ist.
-- Umbenennen, Beschreibung, Kommentare und Assignee sind frei. Beim Release setzt werkbuch den Titel neu.
+- Umbenennen, Beschreibung, Kommentare und Assignee sind frei: zugewiesen wird nur beim Anlegen, ein geänderter oder entfernter Assignee bleibt, ein Wechsel der Lead-Person trifft erst das nächste neue Ticket. Beim Release setzt werkbuch den Titel neu.
 - Statuswechsel gelten wie bei der PR-Verknüpfung mit Übergangsprüfung. Verbietet der Workflow den Wechsel, bleibt der Status, und der Standard-Bot kommentiert den Grund. Das Ticket gilt trotzdem als abgeschlossen: der Verweis am Projekt-Repo wird frei.
 
 ## 5. Was released ist
