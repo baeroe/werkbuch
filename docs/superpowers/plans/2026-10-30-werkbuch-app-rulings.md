@@ -835,6 +835,12 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fortlaufende Nummern mit einem Test auf Eindeutigkeit; er hätte die Kollision erst nach dem Merge gemeldet, und ein PR hätte weiter umnummerieren müssen.
   Falls falsch: zurück zu `A<nummer>` ab A847, der Test lässt dann beide Formen zu.
 
+- **WEBU-167 · Skills: Lesen über das Projekt, der Prompt nennt die ULID** (2026-12-08):
+  Ein Agent liest einen Skill über `GET /projects/{project}/skills/{skill}` (MCP `skills:read`); die Route prüft Haken und Aktiv, ein Run-Token nur im Projekt seines Auftrags, sonst 404.
+  Alternative: `GET /skills/{skill}` für Run-Tokens öffnen; dann müsste die Route das Projekt aus dem Token erraten, und Personen ohne Org-Admin-Recht, die laut Spec eingeschaltete Skills lesen, hätten keinen Weg.
+  Der Aufruf im Prompt nennt die ULID statt des Namens, weil `{skill}` überall per ULID bindet; der Name steht daneben.
+  Falls falsch: die Bindung von `{skill}` um den Namen erweitern, der Prompt baut den Aufruf an einer Stelle (`RunPrompts::skills`).
+
 - **WEBU-166 · Skills: gültiger Stand am Skill, Ändern per `PATCH`** (2026-12-07):
   Der gültige Stand steht am Skill und zugleich als neueste Zeile in `skill_versions`; Liste und später der Prompt lesen ihn ohne Join, und jede Version ist lesbar und wiederherstellbar, die gültige eingeschlossen.
   Alternative: wie im Wiki nur die ersetzten Stände als Versionen; dann wäre die gültige Version keine Zeile, und „drei Änderungen, drei Versionen“ bräuchte einen Sonderfall.

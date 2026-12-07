@@ -4,9 +4,11 @@ namespace App\Models;
 
 use Database\Factories\SkillFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -21,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string $body
  * @property bool $active
  * @property int $version
+ * @property bool|null $enabled only where read with `withExists` (ListProjectSkills)
  * @property string $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -46,6 +49,28 @@ final class Skill extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(SkillVersion::class);
+    }
+
+    /**
+     * The projects that switched it on (WEBU-167).
+     *
+     * @return BelongsToMany<Project, $this>
+     */
+    public function projects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_skills');
+    }
+
+    /**
+     * The skills a run of the project gets (spec Skills 7): active and switched on there, by name.
+     *
+     * @return Builder<self>
+     */
+    public static function ofRunsIn(string $projectId): Builder
+    {
+        return self::query()->where('active', true)
+            ->whereHas('projects', fn (Builder $query) => $query->where('projects.id', $projectId))
+            ->orderBy('name');
     }
 
     /**

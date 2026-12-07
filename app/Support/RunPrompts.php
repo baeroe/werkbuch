@@ -15,6 +15,7 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
+use App\Models\Skill;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
@@ -46,10 +47,30 @@ final class RunPrompts
             Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light, mcpServers: $mcpServers, variables: $variables),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
+            self::skills($run, $locale),
             $item?->type->agent_guidance,
             $settings->instructions,
             self::job($run, $item, $workflow, $locale),
         );
+    }
+
+    /**
+     * The skills of the project, work and review alike (WEBU-167, spec Skills 7): name and description of each active one
+     * switched on there and the call that reads its text; never the text. Null without any (the layer is left out).
+     */
+    private static function skills(AgentRun $run, string $locale): ?string
+    {
+        $project = $run->project->identifier;
+        $skills = Skill::ofRunsIn($run->project_id)->get(['id', 'name', 'description'])
+            ->map(fn (Skill $skill) => "- `{$skill->name}`: ".preg_replace('/\s+/', ' ', trim($skill->description))."\n  "
+                .self::t($locale, 'Read: ', 'Lesen: ').'`'.Protocol::MCP_SERVER.'` → `skills` `{"action": "read", "project": '.json_encode($project).', "skill": "'.$skill->id.'"}`');
+        if ($skills->isEmpty()) {
+            return null;
+        }
+
+        return self::t($locale, 'Skills are procedures of the organization for agents. If the description of a skill fits what you are about to do, read the skill first and follow it. The contract and the working rules come first.',
+            'Skills sind Vorgehen der Organisation für Agenten. Passt die Beschreibung eines Skills auf das, was du gleich tust, lies den Skill vorher und folge ihm. Vertrag und Arbeitsregeln gehen vor.')
+            ."\n\n".$skills->implode("\n");
     }
 
     /** English or German text of the job, by the language of the organization (A790). */

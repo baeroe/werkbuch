@@ -166,10 +166,13 @@ use App\Actions\Search\QuerySearch;
 use App\Actions\Skills\DeleteSkill;
 use App\Actions\Skills\GetSkill;
 use App\Actions\Skills\GetSkillVersion;
+use App\Actions\Skills\ListProjectSkills;
 use App\Actions\Skills\ListSkills;
 use App\Actions\Skills\ListSkillVersions;
+use App\Actions\Skills\ReadProjectSkill;
 use App\Actions\Skills\RestoreSkillVersion;
 use App\Actions\Skills\SaveSkill;
+use App\Actions\Skills\SetProjectSkills;
 use App\Actions\System\GetSystemStatus;
 use App\Actions\System\RetryFailedJobs;
 use App\Actions\System\SendTestMail;
@@ -263,6 +266,7 @@ use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\NotificationMail;
 use App\Models\PageVersion;
+use App\Models\ProjectSkill;
 use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
@@ -1613,6 +1617,32 @@ return [
         'allowed' => ['org_admin', 'default_bot'],
         'hidden' => ['outsider_private'],
         'event' => EventType::ProjectMcpServerEnabled,
+    ],
+    // the skills of a project (WEBU-167, spec Skills 6 and 7): its admins switch them on; whoever sees the project, the
+    // token of a run in the project of its run too, reads one switched on there
+    'ListProjectSkills' => [
+        'action' => ListProjectSkills::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListProjectSkills::run($a, $w->project($column)),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+    ],
+    'SetProjectSkills' => [
+        'action' => SetProjectSkills::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SetProjectSkills::run($a, $w->project($column), ['skill_ids' => [Skill::factory()->create()->id]]),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+        'event' => EventType::ProjectSkillEnabled,
+    ],
+    'ReadProjectSkill' => [
+        'action' => ReadProjectSkill::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $skill = Skill::factory()->create();
+            ProjectSkill::query()->create(['project_id' => $w->project($column)->id, 'skill_id' => $skill->id]);
+
+            return ReadProjectSkill::run($a, $w->project($column), $skill);
+        },
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
     ],
     'CreatePairingCode' => [
         'action' => CreatePairingCode::class,

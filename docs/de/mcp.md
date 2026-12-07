@@ -466,7 +466,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 
 ### `skills`
 
-Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen; nur Org-Admins. (Braucht `read`.)
+Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) und den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags). (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -474,10 +474,12 @@ Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen; nu
 | `get` | Ein Skill mit seinem gültigen Text. | `skill` | `GET /skills/{skill}` |
 | `versions` | Die Versionen eines Skills, neueste zuerst, ohne Text. | `skill` | `GET /skills/{skill}/versions` |
 | `version` | Eine Version eines Skills mit ihrem Text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
+| `project` | Die Skills eines Projekts mit `enabled`, ohne Text. | `project` | `GET /projects/{project}/skills` |
+| `read` | Der gültige Text eines im Projekt eingeschalteten Skills. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
 
 ### `manage-skills`
 
-Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder ein neuer Text ist die nächste Version, Wiederherstellen macht eine alte Version zur nächsten. Ein Run-Token bekommt 403 `agent_forbidden`. (Braucht `write`.)
+Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder ein neuer Text ist die nächste Version, Wiederherstellen macht eine alte Version zur nächsten. Org-Admins und die Admins eines Projekts schalten Skills im Projekt ein. Ein Run-Token bekommt 403 `agent_forbidden`. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -485,6 +487,7 @@ Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder 
 | `update` | Ändert die gesendeten Schlüssel eines Skills. | `skill`, `input` | `PATCH /skills/{skill}` |
 | `delete` | Löscht einen Skill mit seinen Versionen. | `skill` | `DELETE /skills/{skill}` |
 | `restore` | Macht eine Version eines Skills zu seiner nächsten. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
+| `set-project` | Setzt die Skills, die ein Projekt einschaltet, als Ganzes. | `project`, `input` | `PUT /projects/{project}/skills` |
 
 <!-- tools:end -->
 

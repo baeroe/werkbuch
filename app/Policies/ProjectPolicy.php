@@ -60,6 +60,15 @@ final class ProjectPolicy
         return $this->view($user, $project);
     }
 
+    /**
+     * Reading a skill switched on in the project (WEBU-167, spec Skills 4 and 7): whoever sees the project, a run token
+     * too (RunTokenGuard), only in the project of its run (ReadProjectSkill).
+     */
+    public function viewSkills(User $user, Project $project): Response
+    {
+        return $this->view($user, $project);
+    }
+
     /** The MCP servers of the project (WEBU-130, spec MCP-Server 5): its admins read which are switched on. */
     public function viewMcpServers(User $user, Project $project): Response
     {

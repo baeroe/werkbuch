@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Actions\Skills\DeleteSkill;
 use App\Actions\Skills\RestoreSkillVersion;
 use App\Actions\Skills\SaveSkill;
+use App\Actions\Skills\SetProjectSkills;
 use App\Http\Resources\SkillResource;
 use App\Mcp\Support\McpAction;
 use App\Mcp\Support\McpArguments;
@@ -13,12 +14,14 @@ use App\Mcp\Support\ToolSchema;
 use App\Mcp\Support\WriteTool;
 use App\OpenApi\AgentSchemas;
 use App\Support\Actor;
+use App\Support\References;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
- * `manage-skills` (WEBU-166, spec Skills 8), the pair of `skills`: org admins create, change, delete and restore skills.
+ * `manage-skills` (WEBU-166, spec Skills 8), the pair of `skills`: org admins create, change, delete and restore skills;
+ * the admins of a project switch skills on there (WEBU-167).
  */
 #[IsDestructive]
 #[IsReadOnly(false)]
@@ -29,7 +32,7 @@ final class ManageSkillsTool extends WriteTool
 
     protected string $title = 'Manage skills';
 
-    protected string $description = 'Writes the skills of the organization (org admins). A new description or text is the next version; `restore` makes an old version the next one.';
+    protected string $description = 'Writes the skills of the organization (org admins). A new description or text is the next version; `restore` makes an old version the next one. `set-project` switches skills on in a project (its admins).';
 
     protected function actions(): array
     {
@@ -72,6 +75,15 @@ final class ManageSkillsTool extends WriteTool
                 parameters: [...$skill, 'skill_version' => ToolSchema::reference('skillVersion')],
                 required: ['skill', 'skill_version'],
                 twin: 'POST skills/{skill}/versions/{skillVersion}/restore',
+            ),
+            new McpAction(
+                name: 'set-project',
+                summary: 'Sets the skills a project switches on, as a whole.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => SkillsTool::projectSkills(SetProjectSkills::run($actor, References::project($args->reference('project')), $args->input())),
+                parameters: ['project' => ToolSchema::reference('project')],
+                input: AgentSchemas::projectSkillsBody(),
+                required: ['project', 'input'],
+                twin: 'PUT projects/{project}/skills',
             ),
         ];
     }

@@ -9,6 +9,7 @@ use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\Page;
 use App\Models\PageVersion;
+use App\Models\ProjectSkill;
 use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
@@ -351,6 +352,14 @@ return [
 
         return ['skill' => $skill->id, 'skill_version' => $skill->versions()->sole()->id];
     }],
+    'skills:project' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB']],
+    'skills:read' => ['arguments' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+        ProjectSkill::query()->create(['project_id' => $w->web->id, 'skill_id' => $skill->id]);
+
+        return ['project' => 'WEB', 'skill' => $skill->id];
+    }],
+    'manage-skills:set-project' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['skill_ids' => [Skill::factory()->create()->id]]]],
     'agents:list-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB']],
     'manage-agents:set-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['variables' => [['name' => 'STRIPE_KEY', 'value' => 'sk_test_mcp']]]]],
     'manage-agents:save-rule' => ['arguments' => fn (MatrixWorld $w) => ['kind' => 'work', 'input' => ['body' => 'Answer in one sentence.']]],

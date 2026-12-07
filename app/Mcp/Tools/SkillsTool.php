@@ -4,8 +4,11 @@ namespace App\Mcp\Tools;
 
 use App\Actions\Skills\GetSkill;
 use App\Actions\Skills\GetSkillVersion;
+use App\Actions\Skills\ListProjectSkills;
 use App\Actions\Skills\ListSkills;
 use App\Actions\Skills\ListSkillVersions;
+use App\Actions\Skills\ReadProjectSkill;
+use App\Http\Resources\ProjectSkillResource;
 use App\Http\Resources\SkillResource;
 use App\Http\Resources\SkillVersionResource;
 use App\Mcp\Support\McpAction;
@@ -21,7 +24,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
- * `skills` (WEBU-166, spec Skills 8): org admins read the skills of the organization and their versions.
+ * `skills` (WEBU-166, spec Skills 8): org admins read the skills of the organization and their versions; the admins of a
+ * project which it switched on (WEBU-167); whoever sees a project, an agent in its run too, the text of one switched on there.
  */
 #[IsReadOnly]
 #[IsOpenWorld(false)]
@@ -31,7 +35,7 @@ final class SkillsTool extends ReadTool
 
     protected string $title = 'Skills';
 
-    protected string $description = 'Reads the skills of the organization (procedures for agents) and their versions. Org admins only.';
+    protected string $description = 'Reads the skills of the organization (procedures for agents) and their versions (org admins), the skills of a project (its admins) and the text of one switched on in a project (whoever sees it, an agent in its run too).';
 
     protected function actions(): array
     {
@@ -71,7 +75,33 @@ final class SkillsTool extends ReadTool
                 required: ['skill', 'skill_version'],
                 twin: 'GET skills/{skill}/versions/{skillVersion}',
             ),
+            new McpAction(
+                name: 'project',
+                summary: 'The skills of a project with `enabled`, without text.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => self::projectSkills(ListProjectSkills::run($actor, References::project($args->reference('project')))),
+                parameters: ['project' => ToolSchema::reference('project')],
+                required: ['project'],
+                twin: 'GET projects/{project}/skills',
+            ),
+            new McpAction(
+                name: 'read',
+                summary: 'The valid text of a skill switched on in a project.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new SkillResource(ReadProjectSkill::run($actor, References::project($args->reference('project')), self::skill($args)))),
+                parameters: ['project' => ToolSchema::reference('project'), ...$skill],
+                required: ['project', 'skill'],
+                twin: 'GET projects/{project}/skills/{skill}',
+            ),
         ];
+    }
+
+    /**
+     * The skills of a project as REST answers them: `{data}` with `enabled`.
+     *
+     * @param  iterable<Skill>  $skills
+     */
+    public static function projectSkills(iterable $skills): McpResult
+    {
+        return McpResult::body(['data' => ProjectSkillResource::collection($skills)->resolve(request())]);
     }
 
     public static function skill(McpArguments $args): Skill
