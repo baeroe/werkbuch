@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Pause;
 use App\Models\AgentThread;
 use App\Models\WorkItem;
 use App\Support\Actor;
@@ -40,7 +41,7 @@ final class GiveUpOnThread
             }
 
             $locked->forceFill($what === 'merge' ? ['merge_sha' => null] : ['ready_requested_at' => null])->save();
-            PauseThread::run($actor, $locked, 'person', __('agents.comment.gave_up.'.$what, ['pr' => '#'.$locked->pr_number], AgentFlow::locale()));
+            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.gave_up.'.$what, ['pr' => '#'.$locked->pr_number], AgentFlow::locale()));
 
             return 'gave_up';
         }, 3);

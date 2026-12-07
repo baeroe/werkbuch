@@ -20,8 +20,10 @@ use App\Actions\Agents\WakeAgent;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\Agents\WokeBy;
 use App\Domain\Workflow\AgentStep;
 use App\Events\EventType;
 use App\GitHub\GitHubApi;
@@ -125,12 +127,12 @@ it('ends the strand of an item of a project without a repo that the agent closed
 it('leads an epic without a repo the same way, only without a branch and PR', function () {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo'], 'assignee_id' => $this->kira->id]);
     $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo'], 'assignee_id' => $this->kira->id]);
-    $plan = WakeAgent::run($this->system, $epic, $this->kira, ['kind' => 'assigned'], [], 'person');
+    $plan = WakeAgent::run($this->system, $epic, $this->kira, ['kind' => 'assigned'], [], WokeBy::Person);
     expect($plan->work_item_id)->toBe($epic->id)->and($plan->light)->toBeTrue()
         ->and($plan->thread->only(['per_child', 'repository_github_id']))->toBe(['per_child' => true, 'repository_github_id' => null]);
 
     // the child the agent starts works at a strand of its own under the one of the epic, without a branch to merge into
-    $task = WakeAgent::run($this->system, $child, $this->kira, ['kind' => 'assigned'], [], 'agent');
+    $task = WakeAgent::run($this->system, $child, $this->kira, ['kind' => 'assigned'], [], WokeBy::Agent);
     expect($task->light)->toBeFalse()->and($task->thread->only(['parent_thread_id', 'base_branch']))->toBe(['parent_thread_id' => $plan->thread_id, 'base_branch' => null]);
 
     // every child done, the epic on review: done without a PR
@@ -142,7 +144,7 @@ it('leads an epic without a repo the same way, only without a branch and PR', fu
 
     // an epic without children is a task of its own
     $alone = WorkItem::factory()->for($this->project)->epic()->create(['assignee_id' => $this->kira->id]);
-    expect(WakeAgent::run($this->system, $alone, $this->kira, ['kind' => 'assigned'], [], 'person')->work_item_id)->toBe($alone->id);
+    expect(WakeAgent::run($this->system, $alone, $this->kira, ['kind' => 'assigned'], [], WokeBy::Person)->work_item_id)->toBe($alone->id);
 });
 
 it('says why a run failed and holds its strand, in a workflow without the step blocked the state stays (spec Agenten 7.3)', function () use ($strand, $ended) {
@@ -280,7 +282,7 @@ it('pauses the strand of another bot and starts afresh', function () use ($stran
     $item = WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]);
     $old = $strand(['bot_id' => $otto->id], $item);
 
-    $run = WakeAgent::run($this->system, $item, $this->kira, ['kind' => 'assigned'], [], 'person');
+    $run = WakeAgent::run($this->system, $item, $this->kira, ['kind' => 'assigned'], [], WokeBy::Person);
     expect($old->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and($run->thread_id)->not->toBe($old->id)
         ->and([$run->causes, $run->light])->toBe([[['kind' => 'assigned']], false]);
@@ -288,9 +290,9 @@ it('pauses the strand of another bot and starts afresh', function () use ($stran
     // a strand of the bot pausing for the guard stays as it is; a bot that is no agent any more starts nothing
     $held = WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]);
     $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'guard'], $held);
-    expect(WakeAgent::run($this->system, $held, $this->kira, ['kind' => 'assigned'], [], 'person'))->toBeNull();
+    expect(WakeAgent::run($this->system, $held, $this->kira, ['kind' => 'assigned'], [], WokeBy::Person))->toBeNull();
     AgentConfig::query()->where('bot_id', $this->kira->id)->delete();
-    expect(WakeAgent::run($this->system, WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]), $this->kira, ['kind' => 'assigned'], [], 'person'))->toBeNull();
+    expect(WakeAgent::run($this->system, WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]), $this->kira, ['kind' => 'assigned'], [], WokeBy::Person))->toBeNull();
 });
 
 it('reviews with the review agent of the project and falls back to the bot of the strand', function () use ($strand) {
@@ -326,7 +328,7 @@ it('asks nothing of an agent that cannot answer in the project', function () {
     $comment = Comment::factory()->for($item, 'workItem')->create();
     $this->project->forceFill(['archived_at' => now()])->save();
 
-    $ask = fn () => WakeAgent::run($this->system, $item->fresh(), $this->kira, ['kind' => 'comment', 'comment_ids' => [$comment->id]], [], 'person');
+    $ask = fn () => WakeAgent::run($this->system, $item->fresh(), $this->kira, ['kind' => 'comment', 'comment_ids' => [$comment->id]], [], WokeBy::Person);
     expect($ask())->toBeNull();
 
     // switched off it answers later: the run waits (spec Agenten 4.2)
@@ -416,7 +418,7 @@ it('reads only the comments of people since the last run as findings', function 
 
 it('pauses a strand only once and leaves one that ended', function () use ($strand) {
     $thread = $strand(['status' => AgentThread::CLOSED]);
-    expect(PauseThread::run($this->system, $thread, 'left')->status)->toBe(AgentThread::CLOSED)
+    expect(PauseThread::run($this->system, $thread, Pause::Left)->status)->toBe(AgentThread::CLOSED)
         ->and(CompleteThread::run($this->system, $thread, 'merged')->status)->toBe(AgentThread::CLOSED);
 
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Agents\WakeAgent;
+use App\Domain\Agents\WokeBy;
 use App\Models\AgentRun;
 use App\Models\Project;
 use App\Models\User;
@@ -28,7 +29,7 @@ it('makes one run with both causes when two causes come at once', function () {
     ]])->save();
     $agent = AgentWorld::agent([$project]);
     $item = WorkItem::factory()->for($project)->create(['state_id' => $states['Todo'], 'assignee_id' => $agent->id]);
-    $wake = fn (array $cause) => fn () => WakeAgent::run(Actor::system(User::defaultBot(), 'test'), WorkItem::query()->findOrFail($item->id), User::query()->findOrFail($agent->id), $cause, [], 'person');
+    $wake = fn (array $cause) => fn () => WakeAgent::run(Actor::system(User::defaultBot(), 'test'), WorkItem::query()->findOrFail($item->id), User::query()->findOrFail($agent->id), $cause, [], WokeBy::Person);
 
     RaceConnections::hold($wake(['kind' => 'assigned']));
     RaceConnections::expectLockWait(RaceConnections::second($wake(['kind' => 'comment', 'comment_ids' => ['c1']])), 'work_items');

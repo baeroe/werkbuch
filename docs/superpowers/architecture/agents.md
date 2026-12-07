@@ -169,7 +169,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Tests: `tests/Feature/Agents/AgentFlowTest.php` (Abnahme über den falschen Runner unter `/api/runner/*` und `FakeGitHub`; die Zuordnung von Spec Agenten 15 zu Tests steht im Nachweis von WEBU-123), `AgentFlowGatesTest`, `AgentFlowEdgesTest`, `WakeAgentTest`, `EpicLeadTest`, `FailureTest`, `AgentRulesTest`, `ProjectAgentsTest`, `tests/Unit/Domain/Agents/FlowDomainTest.php`,
   `tests/Integration/{MergeDecisionRaceTest,AgentLockOrderRaceTest,WakeRaceTest,EpicChangeRaceTest}.php`.
   Aufträge benennen Tests mit `AgentWorld::step($run)` (`task`, `correction`, `conflict`, `comment`, `review` aus Typ und `causes`), angelegt über `AgentRunFactory::step()` bzw. `AgentWorld::run(…, $step)`.
-- **Eine Tür** (WEBU-120, A832, Spec Agenten 4): `WakeAgent::handle($actor, $item, $bot, $cause, $context, $by)` (Kurzform `WakeAgent::run`) ist der einzige Weg zu einem Auftrag Arbeit; `$by` ist `person` (auch Vorlage), `agent` (Run-Token an einem anderen Ticket) oder `werkbuch`.
+- **Eine Tür** (WEBU-120, A832, Spec Agenten 4): `WakeAgent::handle($actor, $item, $bot, $cause, $context, $by)` (Kurzform `WakeAgent::run`) ist der einzige Weg zu einem Auftrag Arbeit; `$by` ist ein `WokeBy`: `Person` (auch Vorlage), `Agent` (Run-Token an einem anderen Ticket) oder `Werkbuch`; `PauseThread` nimmt ebenso ein `Pause` (`Person`, `Stopped`, `Left`).
   Sperrt Item → offene Aufträge des Bots am Item → Strang.
   `AgentFlow::refusal(…, off: false)`: ein ausgeschalteter Agent bekommt den Auftrag, er wartet mit `agent_off`; die übrigen Gründe machen keinen Auftrag.
   Strang: der offene oder gehaltene des Bots, solange das Item ihm gehört; neu bei `assigned` (bereit, ohne Blocker) oder auf `working`/`review`/`blocked`; sonst keiner (`light`).
@@ -183,6 +183,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `HandleRunResult::handOver`: hat eine Session ihr Ticket nach `ready` gestellt oder zugewiesen und hatte sie keinen Strang oder gehört es jetzt einem anderen Bot, prüft die Tür `assigned`.
   `SaveAgentConfig` bricht beim Ausschalten laufende Aufträge per `CancelRun` ab.
   Tests: `WakeAgentTest`, `tests/Integration/WakeRaceTest.php`.
+- **Schritt und Blocker** (WEBU-160): ob ein Item auf dem Status eines Schritts steht, sagt nur `AgentFlow::on`, die Status der Schritte `AgentFlow::steps`; Blocker eines Items liest nur `AgentFlow::blockersOf`, was es blockiert nur `AgentFlow::blockedBy`.
 - **Ende der Session** (WEBU-119, WEBU-90, WEBU-105, Spec Agenten 7.2, A604–A610, A804, A814, A829): `HandleRunResult` liest keine Zeile der Antwort außer `Verdict:` des Reviews; ein `outcome` eines älteren Runners wird übergangen.
   Arbeit ohne Strang: Schlusstext, `wakeWaiting`, `handOver`.
   Am Item des Strangs (`own`) in dieser Reihenfolge: ein Epic auf `review` ohne offenes Kind → `ReadyEpic`; Kommentare, die die Session nicht erreichten (`steer_run_id` ohne `steered_at`), und `pending_causes` wecken durch die Tür (`kept`; ein `pull_request` eines überholten Heads entfällt); gehaltener Strang → nichts; Item nicht beim Bot → `taken`/`handOver`; Schlusstext als Kommentar (`closing`:

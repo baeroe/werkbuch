@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Pause;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\MarkPullRequestReady;
 use App\Models\AgentThread;
@@ -49,7 +50,7 @@ final class ReadyEpic
                 if (self::merged($locked)->whereNotNull('pr_number')->exists()) {
                     return 'waiting'; // AdvanceEpic opens it, then asks again
                 }
-                PauseThread::run($actor, $locked, 'person', __('agents.comment.no_pr', [], AgentFlow::locale()));
+                PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.no_pr', [], AgentFlow::locale()));
 
                 return 'no_pr';
             }

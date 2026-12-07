@@ -3,6 +3,7 @@
 namespace App\Actions\Agents;
 
 use App\Actions\Links\LoadChecks;
+use App\Domain\Agents\Pause;
 use App\Domain\GitHub\CiState;
 use App\Domain\GitHub\RepoPermissions;
 use App\GitHub\GitHubApi;
@@ -174,7 +175,7 @@ final class MergeThread
         }
 
         // spec Agenten 7.3: `blocked`, to the responsible person of the bot, with the reason
-        PauseThread::run($actor, $thread, 'person', __('agents.comment.merge_refused', ['status' => (string) $e->status], AgentFlow::locale()));
+        PauseThread::run($actor, $thread, Pause::Person, __('agents.comment.merge_refused', ['status' => (string) $e->status], AgentFlow::locale()));
 
         return 'refused';
     }

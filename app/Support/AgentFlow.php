@@ -97,11 +97,39 @@ final class AgentFlow
     /** @return Builder<WorkItem> */
     private static function blockersQuery(string $itemId)
     {
-        return WorkItem::query()
-            ->whereIn('id', fn ($q) => $q->select('blocks.source_id')->from('work_item_relations as blocks')
-                ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
-                ->where('block_types.built_in', 'blocks')->where('blocks.target_id', $itemId))
-            ->whereHas('state', fn ($q) => $q->whereNotIn('category', ['completed', 'canceled']));
+        return self::blockersOf($itemId)->whereHas('state', fn ($q) => $q->whereNotIn('category', ['completed', 'canceled']));
+    }
+
+    /**
+     * The items that block this one (relation `blocks`, a hidden one counts too), open or closed.
+     *
+     * @return Builder<WorkItem>
+     */
+    public static function blockersOf(string $itemId): Builder
+    {
+        return self::blocks('source_id', 'target_id', $itemId);
+    }
+
+    /**
+     * The items this one blocks (relation `blocks`, a hidden one counts too).
+     *
+     * @return Builder<WorkItem>
+     */
+    public static function blockedBy(string $itemId): Builder
+    {
+        return self::blocks('target_id', 'source_id', $itemId);
+    }
+
+    /**
+     * @param  'source_id'|'target_id'  $end  the end of the relations whose items it answers
+     * @param  'source_id'|'target_id'  $at  the end that is the item
+     * @return Builder<WorkItem>
+     */
+    private static function blocks(string $end, string $at, string $itemId): Builder
+    {
+        return WorkItem::query()->whereIn('id', fn ($q) => $q->select('blocks.'.$end)->from('work_item_relations as blocks')
+            ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
+            ->where('block_types.built_in', 'blocks')->where('blocks.'.$at, $itemId));
     }
 
     /** The open or paused strand of an item (or epic), when it has one: not locked, lock it with `lockStrand`. */
@@ -151,8 +179,25 @@ final class AgentFlow
      */
     public static function onReview(AgentThread $thread, WorkItem $item): bool
     {
-        return $thread->status === AgentThread::OPEN && $item->assignee_id === $thread->bot_id
-            && $item->state_id === Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Review);
+        return $thread->status === AgentThread::OPEN && $item->assignee_id === $thread->bot_id && self::on($item, AgentStep::Review);
+    }
+
+    /** Whether an item stands on the state of one of the steps of its workflow. */
+    public static function on(WorkItem $item, AgentStep ...$steps): bool
+    {
+        return in_array($item->state_id, self::steps($item, ...$steps), true);
+    }
+
+    /**
+     * The states of steps of the workflow of an item; a step the workflow names no state for falls away.
+     *
+     * @return list<string>
+     */
+    public static function steps(WorkItem $item, AgentStep ...$steps): array
+    {
+        $workflow = Workflow::query()->find($item->project->workflow_id);
+
+        return $workflow === null ? [] : array_values(array_filter(array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps)));
     }
 
     /** Whether the guard against an unauthorized merge holds the project (spec 11.3): nothing merges then. */
