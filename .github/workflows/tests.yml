@@ -49,6 +49,14 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # storage/ holds what the running app writes; the repo keeps only its folders (WEBU-156)
+      - name: Nothing tracked under storage/
+        run: |
+          if git ls-files storage | grep -v '/\.gitignore$'; then
+            echo '::error::the files above under storage/ do not belong in the repository'
+            exit 1
+          fi
+
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
