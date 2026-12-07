@@ -120,6 +120,8 @@ Change settings in `.env` (or in the standalone file) and run `docker compose up
 
 Never run `php artisan config:clear` or `php artisan optimize:clear` through `docker compose exec`. The keys `APP_KEY`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` only live in the configuration cache of each container, which the start builds from the data volume. Without the cache the container loses them until it is started again: sign-in, the secrets of webhooks and the live updates stop working. If a container needs a fresh cache, restart it with `docker compose restart <service>`.
 
+The application cache lives in the database (`CACHE_STORE=database`, set in the image). That is the only store werkbuch supports: the rate limits, the sign-in protection and the connection of the GitHub app need a cache that every container shares and that keeps its keys. The reaper of agent runs always notes its last round in the database, whatever store the cache uses.
+
 ## Empty variables
 
 Never set a variable that starts with `PHP_`, `NGINX_`, `SSL_`, `LOG_`, `APACHE_`, `HEALTHCHECK_PATH` or `TRUSTED_PROXY` to an empty value in an `environment` block (in `docker-compose.override.yml` or in the standalone file): the start script of the base image stops the web service then (`LOG_LEVEL: ""` is enough). Leave a variable out to keep its default. `.env` cannot do this: `docker-compose.yml` passes on only the variables of `.env.docker.example`, the only one of them with such a prefix is `TRUSTED_PROXIES`, and an empty `TRUSTED_PROXIES=` falls back to its default.
