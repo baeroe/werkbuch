@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { cx } from '@/components/ui/cx';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
+import { whenRendered } from '@/lib/focusOrigin';
 import { t } from '@/lib/i18n';
 import { useIsWide } from '@/lib/media';
 import { useUiStore } from '@/store/ui';
@@ -114,17 +115,15 @@ export function ListLayout({ groups, groupBy, display, selection, onSelect, onSe
       pending.current = selector;
       const find = () => container.current?.querySelector<HTMLElement>(selector);
       if (!find()) virtualizer.scrollToIndex(index, { align: 'center' });
-      let attempts = 0;
-      const tryFocus = () => {
-        if (pending.current !== selector) return;
-        const element = find();
-        if (element) {
+      whenRendered(
+        find,
+        (element) => {
           pending.current = null;
           element.focus({ preventScroll: true });
           revealBelowToolbar(element);
-        } else if (attempts++ < 10) requestAnimationFrame(tryFocus);
-      };
-      requestAnimationFrame(tryFocus);
+        },
+        () => pending.current === selector,
+      );
     },
     [virtualizer],
   );

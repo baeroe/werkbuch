@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useUiStore } from '@/store/ui';
-import { createReturnFocus, focusBackTo, focusOriginNow } from './focusOrigin';
+import { createReturnFocus, focusBackTo, focusOriginNow, whenRendered } from './focusOrigin';
 
 /** A button on the page, focused. */
 function focused(name: string): HTMLButtonElement {
@@ -56,5 +56,46 @@ describe('focusOrigin', () => {
     const button = focused('Neues Item');
     useUiStore.getState().openCreate();
     expect(createReturnFocus.current).toBe(button);
+  });
+});
+
+describe('whenRendered', () => {
+  const frames = () => {
+    const queue: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => queue.push(callback));
+    return () => queue.shift()?.(0);
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('hands over the element once it is there, looking once a frame, and names the last look', () => {
+    const next = frames();
+    const looks: boolean[] = [];
+    const take = vi.fn();
+    const element = document.createElement('button');
+    whenRendered((last) => (looks.push(last), looks.length === 3 ? element : null), take, () => true);
+    expect(looks).toEqual([]);
+    next();
+    next();
+    next();
+    expect(take).toHaveBeenCalledWith(element);
+    expect(looks).toEqual([false, false, false]);
+  });
+
+  it('gives up after twelve more frames, the last look told so, and stops once it no longer holds', () => {
+    const next = frames();
+    const looks: boolean[] = [];
+    whenRendered((last) => (looks.push(last), null), vi.fn(), () => true);
+    for (let frame = 0; frame < 20; frame++) next();
+    expect(looks).toHaveLength(13);
+    expect(looks.at(-1)).toBe(true);
+
+    let still = true;
+    const find = vi.fn(() => null);
+    whenRendered(find, vi.fn(), () => still);
+    next();
+    still = false;
+    next();
+    expect(find).toHaveBeenCalledTimes(1);
   });
 });

@@ -50,6 +50,7 @@ import { useWorkflows } from '@/hooks/workflows';
 import { useRedistributeRanks, useTransitionWorkItem, useUpdateWorkItem } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { notifyError } from '@/lib/errors';
+import { whenRendered } from '@/lib/focusOrigin';
 import { intlLocale, t, tn } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
@@ -234,17 +235,14 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const focusCard = useCallback(
     (id: string, column: string) => {
       pendingFocus.current = id;
-      let attempts = 0;
-      const attempt = () => {
-        if (pendingFocus.current !== id) return;
-        const element = findCard(id, column);
-        if (element) {
-          pendingFocus.current = null;
-          element.focus({ preventScroll: true });
-          reveal(element);
-        } else if (attempts++ < 12) requestAnimationFrame(attempt);
+      const take = (element: HTMLElement) => {
+        pendingFocus.current = null;
+        element.focus({ preventScroll: true });
+        reveal(element);
       };
-      attempt();
+      const rendered = findCard(id, column);
+      if (rendered) take(rendered);
+      else whenRendered(() => findCard(id, column), take, () => pendingFocus.current === id);
     },
     [findCard, reveal],
   );
@@ -704,16 +702,12 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   /* ------------------------------------------------------------------ hidden columns */
 
   /** Focuses the first element of `selector` once it is rendered, else the first of `fallback` (WEBU-140). */
-  const focusLater = (selector: string, fallback: string) => {
-    let attempts = 0;
-    const attempt = () => {
-      if (!alive.current) return;
-      const element = board.current?.querySelector<HTMLElement>(selector) ?? (attempts >= 12 ? board.current?.querySelector<HTMLElement>(fallback) : null);
-      if (element) element.focus({ preventScroll: true });
-      else if (attempts++ < 12) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  };
+  const focusLater = (selector: string, fallback: string) =>
+    whenRendered(
+      (last) => board.current?.querySelector<HTMLElement>(selector) ?? (last ? board.current?.querySelector<HTMLElement>(fallback) : null),
+      (element) => element.focus({ preventScroll: true }),
+      () => alive.current,
+    );
   const hideButton = (key: string) => `[data-column-key="${CSS.escape(key)}"] [data-hide-column]`;
   const showButton = (key: string) => `[data-show-column="${CSS.escape(key)}"]`;
   const tabStop = '[data-nav-target][tabindex="0"], [data-hide-column], [data-show-column]';
