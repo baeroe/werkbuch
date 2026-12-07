@@ -219,6 +219,8 @@ return [
         'review_bot_id' => null, 'instructions' => null, 'models' => [], 'max_corrections' => 3, 'max_conflicts' => 2,
         'review_person_prs' => true, 'comment_on_pr' => true, 'merge_method' => 'squash', 'setup_command' => null, 'stop_command' => null, 'teardown_command' => null,
     ]],
+    'list the variables of a project' => ['GET', '/api/v1/projects/{project}/variables', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
+    'set the variables of a project' => ['PUT', '/api/v1/projects/{project}/variables', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB'], 'body' => ['variables' => [['name' => 'STRIPE_KEY', 'value' => 'sk_test_route']]]],
     'list runs' => ['GET', '/api/v1/runs'],
     'show a run' => ['GET', '/api/v1/runs/{run}', 'params' => fn (MatrixWorld $w) => ['run' => $w->run('org_admin')->id]],
     'show the log of a run' => ['GET', '/api/v1/runs/{run}/events', 'params' => fn (MatrixWorld $w) => ['run' => $w->run('org_admin')->id]],

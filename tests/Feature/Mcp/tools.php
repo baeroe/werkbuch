@@ -328,6 +328,8 @@ return [
     ]]],
     'manage-agents:delete-mcp-server' => ['arguments' => fn (MatrixWorld $w) => ['mcp_server' => McpServer::factory()->create()->id]],
     'manage-agents:set-project-mcp-servers' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['mcp_server_ids' => [McpServer::factory()->create()->id]]]],
+    'agents:list-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB']],
+    'manage-agents:set-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['variables' => [['name' => 'STRIPE_KEY', 'value' => 'sk_test_mcp']]]]],
     'manage-agents:save-rule' => ['arguments' => fn (MatrixWorld $w) => ['kind' => 'work', 'input' => ['body' => 'Answer in one sentence.']]],
     'manage-agents:save-project-agents' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => [
         'review_bot_id' => null, 'instructions' => 'Tests run with pest.', 'models' => ['work' => 'claude:haiku'], 'max_corrections' => 3, 'max_conflicts' => 2,
