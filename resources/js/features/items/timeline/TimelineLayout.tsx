@@ -41,6 +41,7 @@ import { addDays } from '@/domain/tz';
 import { useProjects } from '@/hooks/projects';
 import { useUpdateWorkItem } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
+import { whenRendered } from '@/lib/focusOrigin';
 import { intlLocale, t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
@@ -242,15 +243,17 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
       if (index >= 0 && !rows.current.get(id)?.isConnected) virtualizer.scrollToIndex(index, { align: 'auto' });
       // a card of "Ohne Datum" scrolls into its box (its own scroll, not the axis's)
       if (index < 0) revealUnplanned.current?.(id);
-      let attempts = 0;
-      const attempt = () => {
+      const find = () => {
         const element = rows.current.get(id);
-        if (element?.isConnected) {
-          element.focus({ preventScroll: true });
-          reveal(element, id);
-        } else if (attempts++ < 12) requestAnimationFrame(attempt);
+        return element?.isConnected ? element : null;
       };
-      attempt();
+      const take = (element: HTMLElement) => {
+        element.focus({ preventScroll: true });
+        reveal(element, id);
+      };
+      const rendered = find();
+      if (rendered) take(rendered);
+      else whenRendered(find, take, () => true);
     },
     [indexOf, virtualizer, reveal],
   );
