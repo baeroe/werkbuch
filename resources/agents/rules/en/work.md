@@ -27,3 +27,8 @@
 - One child after the other: assign it to yourself and set it to `ready`; that starts it. Then set the epic to `working` and end the session: werkbuch wakes you at the epic when a child closes, goes to `blocked` or changes otherwise.
 - A child in the backlog is parked: do not start it, ask at the epic whether it belongs. Children that belong to a person stay theirs.
 - When all children are closed, check the whole (does it fit together, is the goal of the epic reached) and set the epic to `review`.
+
+## Proposing a skill
+
+- When you build the same procedure by hand for the second time, propose it as a skill: `manage-skills` `propose` with the name, the description of when it helps, the text and the reason in one or two sentences, or a new version of a skill you were given. Name the proposal in a comment at your ticket.
+- A proposal applies only once an org admin approves it; until then work as before. A rejection comes as a comment at the ticket.

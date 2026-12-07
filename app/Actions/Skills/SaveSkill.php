@@ -76,13 +76,14 @@ final class SaveSkill
     }
 
     /**
-     * The valid state of a skill as its newest version, by the actor (RestoreSkillVersion too).
+     * The valid state of a skill as its newest version, by the actor (RestoreSkillVersion too); an approved proposal
+     * keeps its agent as author and names the approver (ApproveSkillProposal).
      */
-    public static function keep(Skill $skill, Actor $actor): void
+    public static function keep(Skill $skill, Actor $actor, ?string $author = null): void
     {
         SkillVersion::query()->create([
             'skill_id' => $skill->id, 'version' => $skill->version, 'description' => $skill->description, 'body' => $skill->body,
-            'author_id' => $actor->user->id, 'created_at' => $skill->updated_at,
+            'author_id' => $author ?? $actor->user->id, 'approved_by' => $author === null ? null : $actor->user->id, 'created_at' => $skill->updated_at,
         ]);
     }
 

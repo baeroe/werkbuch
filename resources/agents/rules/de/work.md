@@ -27,3 +27,8 @@
 - Ein Kind nach dem anderen: es dir zuweisen und auf `ready` setzen, das startet es. Dann das Epic auf `working` setzen und die Session beenden: werkbuch weckt dich am Epic, wenn ein Kind zugeht, auf `blocked` geht oder sich sonst ändert.
 - Ein Kind im Backlog ist geparkt: nicht starten, am Epic fragen, ob es dazugehört. Kinder, die einer Person gehören, bleiben ihre.
 - Sind alle Kinder zu, das Ganze prüfen (passt alles zusammen, ist das Ziel des Epics erreicht) und das Epic auf `review` setzen.
+
+## Einen Skill vorschlagen
+
+- Baust du dasselbe Vorgehen zum zweiten Mal von Hand, schlag es als Skill vor: `manage-skills` `propose` mit Name, Beschreibung (wann es hilft), Text und dem Anlass in ein bis zwei Sätzen, oder eine neue Fassung eines Skills, den du bekommen hast. Nenne den Vorschlag in einem Kommentar an deinem Ticket.
+- Ein Vorschlag gilt erst, wenn ein Org-Admin ihn freigibt; bis dahin arbeitest du wie bisher. Eine Ablehnung kommt als Kommentar an das Ticket.

@@ -178,3 +178,12 @@ it('names the MCP servers of the project in one sentence, data and no keys, and 
         ->and(Contract::for($type, 'en', 'Kira', ...$flags))->not->toContain('MCP servers `')
         ->and(Contract::for($type, 'de', 'Kira', ...$flags))->not->toContain('Weitere MCP-Server');
 })->with($variants);
+
+it('lets every work contract propose a skill that applies only once approved, never a review (WEBU-168)', function () {
+    foreach ([[], ['repo' => false], ['blocked' => false], ['light' => true]] as $flags) {
+        expect(Contract::for(RunType::Work, 'en', ...$flags))->toContain('you can propose as a skill (`manage-skills` `propose`); it applies only once an org admin approves it.')
+            ->and(Contract::for(RunType::Work, 'de', ...$flags))->toContain('kannst du als Skill vorschlagen (`manage-skills` `propose`); es gilt erst, wenn ein Org-Admin es freigibt.');
+    }
+    expect(Contract::for(RunType::Review))->not->toContain('propose')
+        ->and(Contract::for(RunType::Review, 'de'))->not->toContain('vorschlagen');
+});

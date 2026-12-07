@@ -155,6 +155,11 @@ enum EventType: string
     case SkillCreated = 'skill.created';
     case SkillUpdated = 'skill.updated';
     case SkillDeleted = 'skill.deleted';
+    // a skill proposed by an agent and the rejection of a proposal (WEBU-168, spec Skills 5): subject the proposal, `meta`
+    // `name`, `skill_id` (null for a new one) and for a proposal the IDs it `replaced`, never description, text or reason;
+    // an approval is `skill.created` or `skill.updated` with `meta.proposal_id`; no webhook
+    case SkillProposed = 'skill.proposed';
+    case SkillProposalRejected = 'skill.proposal_rejected';
     // a skill switched on or off in a project (WEBU-167, spec Skills 6): subject the project, `meta` names the skill
     // (`skill_id`, `name`), never its text; no webhook
     case ProjectSkillEnabled = 'project.skill_enabled';

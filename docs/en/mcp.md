@@ -466,7 +466,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 
 ### `skills`
 
-Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) and the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run). (Needs `read`.)
+Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run) and the proposals of agents (org admins; never an agent, their text is not approved). (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -476,10 +476,12 @@ Reads the skills of the organization, procedures for agents, and their versions 
 | `version` | One version of a skill with its text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
 | `project` | The skills of a project with `enabled`, without text. | `project` | `GET /projects/{project}/skills` |
 | `read` | The valid text of a skill switched on in a project. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
+| `proposals` | A page of the proposals of agents, newest first, without text. | – | `GET /skill-proposals` |
+| `proposal` | One proposal with its text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
 
 ### `manage-skills`
 
-Writes the skills of the organization; org admins only. A new description or text is the next version, and restoring makes an old version the next one. Org admins and the admins of a project switch skills on in the project. A run token gets 403 `agent_forbidden`. (Needs `write`.)
+Writes the skills of the organization; org admins only. A new description or text is the next version, and restoring makes an old version the next one. Org admins and the admins of a project switch skills on in the project. An agent proposes a skill or a new version through the token of a run of the kind work (org admins may too); nothing changes for runs until an org admin approves it, a rejection goes as a comment to the item of the proposal. Anything else a run token does here, and a proposal of a review, gets 403 `agent_forbidden`. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -488,6 +490,9 @@ Writes the skills of the organization; org admins only. A new description or tex
 | `delete` | Deletes a skill with its versions. | `skill` | `DELETE /skills/{skill}` |
 | `restore` | Makes a version of a skill its next one. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
 | `set-project` | Sets the skills a project switches on, as a whole. | `project`, `input` | `PUT /projects/{project}/skills` |
+| `propose` | Proposes a skill or a new version of one (an agent in a run of the kind work). | `input` | `POST /skill-proposals` |
+| `approve` | Approves a proposal, with changes in `input`. | `skill_proposal` | `POST /skill-proposals/{skillProposal}/approve` |
+| `reject` | Rejects a proposal; the reason goes to its item. | `skill_proposal`, `input` | `POST /skill-proposals/{skillProposal}/reject` |
 
 <!-- tools:end -->
 
