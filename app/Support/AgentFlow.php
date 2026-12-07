@@ -195,7 +195,7 @@ final class AgentFlow
      */
     public static function steps(WorkItem $item, AgentStep ...$steps): array
     {
-        $workflow = Workflow::query()->find($item->project->workflow_id);
+        $workflow = $item->project->workflow;
 
         return $workflow === null ? [] : array_values(array_filter(array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps)));
     }
