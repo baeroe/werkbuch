@@ -185,6 +185,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Neue Actions, die mehrere Item-Zeilen sperren (`ItemLock::pair`, Eltern-Sperre, mehrere Items), tun das ebenso.
   Tests: `tests/Feature/WorkItems/{ArchiveWorkItemTest,DeleteWorkItemTest,SubscriptionTest}.php`, `tests/Feature/Api/{WorkItemsApiTest,DeleteProjectTest}.php`.
 - **Zurückstellen** (WEBU-141, A817): Spalte `work_items.deferred_until` (Tag, nullable, Index, Migration `…_2026_12_03_000300_add_deferred_until_to_work_items`), Cast `date:Y-m-d`, in `WorkItemResource`.
+  `UpdateWorkItem` nimmt `comment`/`comment_json` (WEBU-153): gelesen wie in `AddComment` vor den Sperren, geschrieben mit `AddComment::write` in derselben Transaktion; der Dialog stellt mit Grund in einer Anfrage zurück.
   `ItemInput::patch` prüft einen neuen Tag gegen `Calendar::current()->today()` (`field.deferred_until.past`), `UpdateWorkItem::apply` schreibt ihn mit `changes.deferred_until`.
   `TransitionWorkItem::move` in Completed/Canceled und `ArchiveWorkItem::apply` leeren ihn im selben Event.
   `ItemQuery::for` lässt ohne `ItemQueryInput::$showDeferred` alles mit `deferred_until > today` weg; `show_deferred` im Body von query und groups (`GroupWorkItems::KEYS`), sonst die View, sonst `true`; `GET /work-items` nur über die View.

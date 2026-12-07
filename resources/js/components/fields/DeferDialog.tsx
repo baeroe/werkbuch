@@ -56,7 +56,7 @@ export function DeferDialog({ item, open, onOpenChange, finalFocus }: Props) {
       description={t('items.defer.description')}
       submitLabel={t('items.defer.submit')}
       pending={defer.isPending}
-      notice={noticeOf(defer.error, ['deferred_until'])}
+      notice={noticeOf(defer.error, ['deferred_until', 'comment_json'])}
       onSubmit={submit}
       finalFocus={finalFocus}
     >
@@ -73,7 +73,7 @@ export function DeferDialog({ item, open, onOpenChange, finalFocus }: Props) {
           setMissing(false);
         }}
       />
-      <Textarea label={t('items.defer.reason')} hint={t('items.defer.reason_hint')} name="reason" value={reason} onChange={(event) => setReason(event.target.value)} />
+      <Textarea label={t('items.defer.reason')} hint={t('items.defer.reason_hint')} name="reason" value={reason} error={fieldMessage(defer.error, 'comment_json')} onChange={(event) => setReason(event.target.value)} />
     </FormDialog>
   );
 }

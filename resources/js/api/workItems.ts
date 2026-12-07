@@ -185,6 +185,8 @@ export interface WorkItemPatch {
   values?: Record<string, PropertyValue>;
   /** The manual order (a fractional-indexing key). */
   rank?: string;
+  /** A comment saved with the change, or neither (WEBU-153). */
+  comment_json?: RichText;
 }
 
 /** The description goes as a Tiptap document (`description_json`); `description` on the server is Markdown. */

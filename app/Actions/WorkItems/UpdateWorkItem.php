@@ -4,15 +4,18 @@ namespace App\Actions\WorkItems;
 
 use App\Access\Authorize;
 use App\Access\RunTokenGuard;
+use App\Actions\Comments\AddComment;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Http\Resources\WorkItemResource;
+use App\Models\Comment;
 use App\Models\Event;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemSubscriber;
 use App\RichText\Document;
+use App\RichText\RichTextInput;
 use App\Support\Actor;
 use App\Support\AttachmentLinks;
 use App\Support\BotIds;
@@ -21,6 +24,7 @@ use App\Support\ItemLock;
 use App\Support\ItemReferences;
 use App\Support\ItemValues;
 use App\Support\Mentions;
+use App\Support\RichTextRules;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -49,10 +53,10 @@ final class UpdateWorkItem
     public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values', 'state_id', 'resolution_id', 'assignee_id', 'parent_id'];
 
     /** The keys of the body (the OpenAPI document names them, K15); others are passed over. */
-    public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id'];
+    public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id', 'comment', 'comment_json'];
 
     /**
-     * @param  array<array-key, mixed>  $input  `title`, `description` or `description_json`, `base_description_version`, `priority`, `label_ids`, `start_date`, `due_date`, `deferred_until` (a day after today, or `null`; WEBU-141), `parent_id` (ULID or key), `values` (property key → value; only the keys sent), `rank`, `assignee_id`, `state_id` and `resolution_id` (a move, TransitionWorkItem)
+     * @param  array<array-key, mixed>  $input  `title`, `description` or `description_json`, `base_description_version`, `priority`, `label_ids`, `start_date`, `due_date`, `deferred_until` (a day after today, or `null`; WEBU-141), `parent_id` (ULID or key), `values` (property key → value; only the keys sent), `rank`, `assignee_id`, `state_id` and `resolution_id` (a move, TransitionWorkItem), `comment` or `comment_json` (a comment written with the change, all or nothing, WEBU-153)
      *
      * @throws ValidationException
      * @throws Problem
@@ -67,9 +71,10 @@ final class UpdateWorkItem
         Authorize::check($actor, 'update', $item);
 
         // reading Markdown is the expensive step: never under a lock
+        $comment = self::comment($actor, $item, $input);
         [$input, $refused, $texts] = ItemInput::documents($input, $item->project, $actor, $item);
 
-        $item = DB::transaction(function () use ($actor, $item, $input, $refused, $texts): WorkItem {
+        $item = DB::transaction(function () use ($actor, $item, $input, $refused, $texts, $comment): WorkItem {
             $locked = ItemLock::take($item);
 
             if ($locked->project->archived_at !== null) {
@@ -80,6 +85,9 @@ final class UpdateWorkItem
             }
 
             self::apply($actor, $locked, $input, refused: $refused, texts: $texts);
+            if ($comment !== null) {
+                AddComment::write($actor, $locked, $comment[0], $comment[1], null);
+            }
 
             return $locked;
         }, 3);
@@ -87,6 +95,28 @@ final class UpdateWorkItem
         WorkItem::loadForResource($item, $actor->user);
 
         return $item;
+    }
+
+    /**
+     * The comment sent with a change, read like AddComment reads one (its right, the rules of saving) before any lock;
+     * `null` when none is sent or it is empty.
+     *
+     * @param  array<array-key, mixed>  $input
+     * @return array{0: Document, 1: string}|null the text and the key that sent it
+     *
+     * @throws ValidationException
+     * @throws Problem
+     */
+    private static function comment(Actor $actor, WorkItem $item, array $input): ?array
+    {
+        if (! array_key_exists('comment', $input) && ! array_key_exists('comment_json', $input)) {
+            return null;
+        }
+        Authorize::check($actor, 'create', Comment::class, $item);
+        /** @var array<string, mixed> $input */
+        $body = RichTextInput::from($input, 'comment', RichTextRules::context($item->project, $actor->user, null));
+
+        return $body === null ? null : [$body, array_key_exists('comment', $input) ? 'comment' : 'comment_json'];
     }
 
     /**

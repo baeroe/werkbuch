@@ -306,9 +306,9 @@ it('lets a client send every key the document names', function () use ($bodies, 
     $this->patchJson("/api/v1/work-items/{$item['id']}", [
         'title' => 'Fuller', 'description' => 'Other.', 'base_description_version' => $item['description_version'], 'priority' => 'low',
         'label_ids' => null, 'start_date' => null, 'due_date' => '2026-12-01', 'deferred_until' => '2099-01-01', 'assignee_id' => null, 'parent_id' => null,
-        'values' => ['notes_x' => null], 'rank' => 'a5', 'state_id' => $started->id, 'resolution_id' => null,
+        'values' => ['notes_x' => null], 'rank' => 'a5', 'state_id' => $started->id, 'resolution_id' => null, 'comment' => 'Why.',
     ])->assertOk();
-    $this->patchJson("/api/v1/work-items/{$item['id']}", ['description_json' => null])->assertOk();
+    $this->patchJson("/api/v1/work-items/{$item['id']}", ['description_json' => null, 'comment_json' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'y']]]]]])->assertOk();
     $this->postJson("/api/v1/work-items/{$item['id']}/transition", ['to_state_id' => $done->id, 'resolution_id' => null])->assertOk();
     $other = $this->postJson('/api/v1/work-items', ['project_id' => $web->id, 'title' => 'Other'])->assertCreated()->json('data');
     $this->putJson("/api/v1/work-items/{$other['id']}/type", ['type_id' => $bug->id, 'values' => []])->assertOk();

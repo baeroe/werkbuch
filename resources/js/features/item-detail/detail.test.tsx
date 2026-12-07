@@ -1046,7 +1046,6 @@ describe('deferring an item (WEBU-141)', () => {
     items = items.map((entry) => (entry.id === web47.id ? next : entry));
     return { body: { data: next } };
   };
-  const comment = (body: unknown) => ({ body: { data: { id: 'c_1', work_item_id: 'wi_web_47', author_id: 'u_lene', body_json: (body as { body_json: RichText }).body_json } } });
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -1060,7 +1059,7 @@ describe('deferring an item (WEBU-141)', () => {
         <ItemPage itemKey="WEB-47" />
         <ItemDialogsHost />
       </>,
-      { routes: { 'PATCH /api/v1/work-items/wi_web_47': patch, 'POST /api/v1/work-items/wi_web_47/comments': comment } },
+      { routes: { 'PATCH /api/v1/work-items/wi_web_47': patch } },
     );
     await heading();
 
@@ -1077,9 +1076,9 @@ describe('deferring an item (WEBU-141)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Zurückstellen' }));
 
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-47 zurückgestellt bis 01.12.2026'));
-    expect(sent('PATCH', '/api/v1/work-items/wi_web_47')).toEqual([{ deferred_until: '2026-12-01' }]);
-    expect(sent('POST', '/api/v1/work-items/wi_web_47/comments')).toEqual([
-      { body_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Kunde hat erst im Dezember Budget' }] }] } },
+    // the reason goes with the day, in one change: the server saves both or neither (WEBU-153)
+    expect(sent('PATCH', '/api/v1/work-items/wi_web_47')).toEqual([
+      { deferred_until: '2026-12-01', comment_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Kunde hat erst im Dezember Budget' }] }] } },
     ]);
     const note = (await screen.findByText('Zurückgestellt bis 01.12.2026')).closest<HTMLElement>('[data-deferred-note]')!;
     expect(note.textContent).toContain('Bleibt in seinem Status und ist an dem Tag wieder in den Listen.');
@@ -1099,6 +1098,39 @@ describe('deferring an item (WEBU-141)', () => {
     await waitFor(() => expect(lastToast()).toMatchObject({ title: 'WEB-47 ist wieder in den Listen', tone: 'success' }));
     expect(sent('PATCH', '/api/v1/work-items/wi_web_47').at(-1)).toEqual({ deferred_until: null });
     await waitFor(() => expect(screen.queryByText('Zurückgestellt bis 01.12.2026')).toBeNull());
+  });
+
+  it('keeps the item and the reason when the server refuses the comment (WEBU-153)', async () => {
+    const refused = (field: string) => ({ status: 422, body: { type: 'about:blank', title: 'x', status: 422, reason: 'validation_failed', errors: { [field]: ['Der Text ist zu lang.'] } } });
+    const user = userEvent.setup();
+    renderWith(
+      <>
+        <ItemPage itemKey="WEB-47" />
+        <ItemDialogsHost />
+      </>,
+      {
+        routes: {
+          // the server takes the day alone and refuses the text, wherever it comes
+          'PATCH /api/v1/work-items/wi_web_47': (body: unknown) => ('comment_json' in (body as object) ? refused('comment_json') : patch(body)),
+          'POST /api/v1/work-items/wi_web_47/comments': () => refused('body_json'),
+        },
+      },
+    );
+    await heading();
+
+    await user.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Zurückstellen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'WEB-47 zurückstellen' });
+    fireEvent.change(within(dialog).getByLabelText('Bis'), { target: { value: '2026-12-01' } });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Grund (optional)' }), 'Kunde hat erst im Dezember Budget');
+    await user.click(within(dialog).getByRole('button', { name: 'Zurückstellen' }));
+
+    expect(await within(dialog).findByText('Der Text ist zu lang.')).toBeTruthy();
+    expect((within(dialog).getByRole('textbox', { name: 'Grund (optional)' }) as HTMLTextAreaElement).value).toBe('Kunde hat erst im Dezember Budget');
+    // the server holds the item as it was: not deferred
+    expect(items.find((entry) => entry.id === web47.id)!.deferred_until).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('offers to defer and to lift in the palette, for one open item', async () => {

@@ -18,6 +18,7 @@ use App\Domain\Notifications\NotificationKind;
 use App\Events\EventType;
 use App\Jobs\SendDueRemindersJob;
 use App\Jobs\SendNotificationMailJob;
+use App\Models\Comment;
 use App\Models\Notification;
 use App\Models\NotificationMail;
 use App\Models\Organization;
@@ -28,6 +29,7 @@ use App\Models\WorkItem;
 use App\Support\Actor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -104,6 +106,32 @@ it('lets only who may change the item defer it', function () use ($world) {
     $this->actingAs($w['vera'])->patchJson("/api/v1/work-items/{$item->key}", ['deferred_until' => '2026-12-01'])->assertForbidden();
 
     expect($item->fresh()->deferred_until)->toBeNull();
+});
+
+it('defers with a reason as a comment in the same change, or not at all when the comment fails (WEBU-153)', function () use ($world) {
+    withoutReferenceLinks(); // no references here, but the events of the item are counted
+    $w = $world();
+    $item = WorkItem::factory()->for($w['web'])->create();
+    $this->actingAs($w['mara']);
+
+    // a comment the rules refuse: nothing changes, the error stands at the comment
+    $this->patchJson("/api/v1/work-items/{$item->key}", ['deferred_until' => '2026-12-01', 'comment_json' => 'Budget'])
+        ->assertUnprocessable()->assertJsonPath('errors', ['comment_json' => [__('field.rich_text.invalid')]]);
+    // a comment that fails while it is written takes the deferral back with it
+    Event::listen('eloquent.creating: '.Comment::class, fn () => throw new RuntimeException('comments down'));
+    $this->patchJson("/api/v1/work-items/{$item->key}", ['deferred_until' => '2026-12-01', 'comment' => 'Budget'])->assertServerError();
+    expect($item->fresh()->deferred_until)->toBeNull()->and(Comment::query()->count())->toBe(0)->and(eventsOf(EventType::WorkItemUpdated, $item))->toHaveCount(0);
+    Event::forget('eloquent.creating: '.Comment::class);
+
+    // an empty comment is none
+    $this->patchJson("/api/v1/work-items/{$item->key}", ['deferred_until' => '2026-12-01', 'comment' => '  '])->assertOk();
+    $this->patchJson("/api/v1/work-items/{$item->key}", ['deferred_until' => '2026-12-02', 'comment' => 'Kunde hat erst im Dezember **Budget**'])
+        ->assertOk()->assertJsonPath('data.deferred_until', '2026-12-02');
+
+    $comment = Comment::query()->sole();
+    expect($comment->author_id)->toBe($w['mara']->id)->and($comment->body_text)->toBe('Kunde hat erst im Dezember Budget')
+        ->and(eventsOf(EventType::CommentCreated, $item)->sole()->meta['comment_id'])->toBe($comment->id)
+        ->and($this->getJson("/api/v1/work-items/{$item->key}/comments")->assertOk()->json('data.0.body'))->toBe('Kunde hat erst im Dezember **Budget**');
 });
 
 it('keeps a deferred item out of the lists that hide them until its day, and counts it nowhere there', function () use ($world, $keys) {
