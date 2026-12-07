@@ -384,6 +384,11 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		defer x.Git.Remove(context.WithoutCancel(ctx), ws.Dir, x.Teardown)
 	}
 	s.add(protocol.Event{Kind: protocol.KindSystem, Text: "working in " + ws.Dir, At: time.Now().UTC()})
+	// the variables of the project reach the setup and stop commands only, never the CLI or the teardown (spec Projekt-Variablen 5)
+	commandEnv := slices.Clone(ws.Env)
+	for _, v := range run.Variables {
+		commandEnv = append(commandEnv, v.Name+"="+v.Value)
+	}
 	// after every code run (also a failed, canceled or timed-out one) the app of the worktree stops, so idle strands cost
 	// nothing; the folder is ours alone until `release` (one run per folder), the next setup starts the app again (WEBU-61)
 	if !run.Light && run.StopCommand != nil && *run.StopCommand != "" {
@@ -391,7 +396,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 			// not canceled with the run (a canceled run must still stop its app), but short: the result waits for it
 			stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), StopTimeout)
 			defer cancel()
-			out, err := hooks.Run(stopCtx, ws.Dir, *run.StopCommand, ws.Env)
+			out, err := hooks.Run(stopCtx, ws.Dir, *run.StopCommand, commandEnv)
 			text := "stop: " + out
 			if err != nil {
 				text = "stop failed (limit " + StopTimeout.String() + "): " + err.Error()
@@ -401,7 +406,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	// every code run sets up its folder again (also an existing worktree): the command has to be repeatable
 	if !run.Light && run.SetupCommand != nil && *run.SetupCommand != "" {
-		out, err := hooks.Run(ctx, ws.Dir, *run.SetupCommand, ws.Env)
+		out, err := hooks.Run(ctx, ws.Dir, *run.SetupCommand, commandEnv)
 		if out != "" {
 			s.add(protocol.Event{Kind: protocol.KindSystem, Text: adapters.Cut("setup: "+out, protocol.EventTextMax), At: time.Now().UTC()})
 		}

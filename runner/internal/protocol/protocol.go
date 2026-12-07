@@ -203,6 +203,9 @@ type Run struct {
 	// MCPServers are the servers of the organization switched on in the project (spec MCP-Server 6); a runner before
 	// them ignored the field.
 	MCPServers []MCPServer `json:"mcp_servers"`
+	// Variables of the project reach the setup and stop commands of a run with a place to write, nothing else (spec
+	// Projekt-Variablen 5); a runner before them ignored the field.
+	Variables []NameValue `json:"variables"`
 }
 
 // MCPServer is one server of the claim: `url` and `headers` (kind `http`) or `command`, `args` and `env` (kind
@@ -217,16 +220,20 @@ type MCPServer struct {
 	Env     []NameValue `json:"env"`
 }
 
-// NameValue is a header or an environment variable of an MCP server.
+// NameValue is a header or an environment variable of an MCP server, or a variable of the project.
 type NameValue struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
 
 // Secrets are what a run holds besides its tokens: every header and variable value of its MCP servers, also without
-// `Bearer ` or `Basic ` before it, and an address with a query and its values (some servers take the key there).
+// `Bearer ` or `Basic ` before it, an address with a query and its values (some servers take the key there), and the
+// values of the variables of the project.
 func (r Run) Secrets() []string {
 	var out []string
+	for _, v := range r.Variables {
+		out = append(out, v.Value)
+	}
 	for _, s := range r.MCPServers {
 		for _, v := range append(append([]NameValue{}, s.Headers...), s.Env...) {
 			out = append(out, v.Value)
