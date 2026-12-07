@@ -374,6 +374,33 @@ it('lints without coverage', function () use ($stepUsing, $runs) {
         ->and($runs($lint))->toContain('pnpm build');
 });
 
+it('fails lint when a commit tracks a file under storage/ besides its .gitignore files', function () {
+    $steps = RepoFiles::yaml('.github/workflows/tests.yml')['jobs']['lint']['steps'];
+    $script = array_column($steps, 'run', 'name')['Nothing tracked under storage/'];
+    $repo = sys_get_temp_dir().'/storage-check-'.bin2hex(random_bytes(4));
+    $git = fn (string ...$args) => (new Process(['git', ...$args], $repo))->mustRun();
+    $check = function () use ($script, $repo): Process {
+        $process = new Process(['bash', '-e', '-c', $script], $repo);
+        $process->run();
+
+        return $process;
+    };
+
+    mkdir("{$repo}/storage/logs", recursive: true);
+    file_put_contents("{$repo}/storage/logs/.gitignore", "*\n!.gitignore\n");
+    $git('init', '-q');
+    $git('add', '.');
+    expect($check()->getExitCode())->toBe(0);
+
+    file_put_contents("{$repo}/storage/tools.json", '{}');
+    $git('add', '.');
+    $failed = $check();
+    expect($failed->getExitCode())->toBe(1)
+        ->and($failed->getOutput())->toContain('storage/tools.json');
+
+    (new Process(['rm', '-rf', $repo]))->run();
+});
+
 /** @return array<string, string> what scripts/ci-changes.sh writes for the paths on stdin (or its arguments) */
 $changes = function (array $paths, array $arguments = []): array {
     $process = new Process(['bash', repo_path('scripts/ci-changes.sh'), ...$arguments]);
