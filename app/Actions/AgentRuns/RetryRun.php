@@ -61,7 +61,7 @@ final class RetryRun
                 'head_sha' => $locked->head_sha,
                 'trigger_event_id' => $locked->trigger_event_id,
                 'retry_of' => $locked->id,
-            ], [...array_values(array_filter($locked->causes, fn (array $cause) => $cause['kind'] !== 'retry')), ['kind' => 'retry', 'run_id' => $locked->id]], $locked->light);
+            ], [...array_values(array_filter($locked->causes, fn (array $cause) => $cause['kind'] !== 'retry')), ['kind' => 'retry', 'run_id' => $locked->id]], $locked->light, $locked->flow);
 
             if ($item !== null && $locked->thread?->work_item_id === $item->id) {
                 self::restore($locked->thread, $item, $locked->type);

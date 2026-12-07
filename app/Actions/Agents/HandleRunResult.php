@@ -195,10 +195,9 @@ final class HandleRunResult
     {
         // a new commit in this session: the commit the runner reports, or the head the strand knew at the start moved
         $fresh = $thread->fresh() ?? $thread;
-        $context = $run->context ?? [];
-        $start = $context['start_head'] ?? null;
+        $start = $run->flow->startHead;
         $commit = self::commit($run);
-        $pushed = $commit !== null || (array_key_exists('start_head', $context) && $fresh->head_sha !== $start);
+        $pushed = $commit !== null || ($run->flow->headNoted && $fresh->head_sha !== $start);
         $unarrived = $commit !== null && $fresh->pr_number !== null && $fresh->head_sha === $start;
         $pending = $fresh->pending_causes ?? [];
         $fresh->forceFill(['pending_causes' => null] + ($pushed ? ['pushed_sha' => $unarrived ? $commit : null, 'pushed_at' => $unarrived ? now() : null] : []))->save();
@@ -222,7 +221,7 @@ final class HandleRunResult
             if ($entry['cause']['kind'] === 'pull_request' && $head !== null && ($pushed || $head !== $fresh->head_sha)) {
                 continue;
             }
-            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'] + ['kept' => true], WokeBy::from($entry['by'])) ?? $woke;
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], WokeBy::from($entry['by']), true) ?? $woke;
         }
         if ($woke !== null) {
             return 'woke';
@@ -300,7 +299,7 @@ final class HandleRunResult
      */
     private static function wakeWaiting(Actor $actor, AgentRun $run, WorkItem $item): bool
     {
-        $pending = $run->context['pending_causes'] ?? [];
+        $pending = $run->flow->pendingCauses;
         $strand = AgentThread::query()->where('work_item_id', $item->id)->where('bot_id', $run->bot_id)->where('status', AgentThread::OPEN)->whereNotNull('pending_causes')->first();
         if ($strand !== null) {
             $pending = [...$pending, ...($strand->pending_causes ?? [])];
@@ -309,7 +308,7 @@ final class HandleRunResult
 
         $woke = false;
         foreach ($pending as $entry) {
-            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], WokeBy::from($entry['by'])) !== null || $woke;
+            $woke = WakeAgent::run($actor, $item, $run->bot, $entry['cause'], $entry['context'], WokeBy::from($entry['by']), $entry['kept'] ?? false) !== null || $woke;
         }
 
         return $woke;
@@ -432,6 +431,6 @@ final class HandleRunResult
     {
         $commit = $run->result['commit'] ?? null;
 
-        return is_string($commit) && $commit !== '' && $commit !== ($run->context['start_head'] ?? null) ? $commit : null;
+        return is_string($commit) && $commit !== '' && $commit !== $run->flow->startHead ? $commit : null;
     }
 }

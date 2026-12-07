@@ -832,3 +832,9 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Ihre Absätze stehen mit einem Satz je Zeile (höchstens 400 Zeichen), damit ein Diff zeigt, welcher Satz sich änderte.
   Alternative: fortlaufende Nummern mit einem Test auf Eindeutigkeit; er hätte die Kollision erst nach dem Merge gemeldet, und ein PR hätte weiter umnummerieren müssen.
   Falls falsch: zurück zu `A<nummer>` ab A845, der Test lässt dann beide Formen zu.
+
+- **WEBU-161 · Schalter des Ablaufs in `agent_runs.flow` als `RunFlow`** (2026-12-07):
+  `start_head`, `superseded`, `person` und `pending_causes` stehen nicht mehr im Kontext des Prompts, sondern in einer JSON-Spalte, die das Model als unveränderliches `RunFlow` mit benannten Feldern liest und schreibt.
+  Alternative: je Schalter eine Spalte, wie das Review von PR #177 vorschlug; `start_head` braucht aber drei Zustände (nie notiert, ohne Head notiert, mit Head), und PHPStan prüft das Schreiben über `forceFill` am Model nicht.
+  Alternative: ein Array-Shape am `@property`; PHPStan fängt damit nur einen falschen Schlüssel beim Lesen, nicht beim Schreiben (geprobt).
+  Falls falsch: die Felder von `RunFlow` in Spalten aufteilen, die Migration `…_move_run_flow_out_of_context` zeigt, wo die alten Werte lagen.

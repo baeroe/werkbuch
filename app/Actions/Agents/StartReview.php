@@ -4,6 +4,7 @@ namespace App\Actions\Agents;
 
 use App\Actions\AgentRuns\CancelRun;
 use App\Actions\AgentRuns\EnqueueRun;
+use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Models\AgentProjectSettings;
@@ -47,7 +48,7 @@ final class StartReview
 
             $reviews = AgentRun::query()->lockForUpdate()->where('repository_github_id', $pr['repository_github_id'])->where('pr_number', $pr['number'])
                 ->where('type', RunType::Review->value)->whereNot('status', RunStatus::Canceled->value)->orderBy('id')->get();
-            if ($reviews->contains(fn (AgentRun $run) => $run->head_sha === $pr['head_sha'] && ! ($run->context['superseded'] ?? false))) {
+            if ($reviews->contains(fn (AgentRun $run) => $run->head_sha === $pr['head_sha'] && ! $run->flow->superseded)) {
                 return null;
             }
 
@@ -58,8 +59,8 @@ final class StartReview
             // the reviewer can work in the project (AgentFlow::refusal): EnqueueRun never refuses it as switched off
             return EnqueueRun::run($actor, $reviewer, $project, $item, RunType::Review->value, $thread, [
                 'head_sha' => $pr['head_sha'], 'repository_github_id' => $pr['repository_github_id'], 'pr_number' => $pr['number'],
-                'repository' => $pr['repository'], 'base_branch' => $pr['base_branch'], 'person' => $thread === null,
-            ], light: true);
+                'repository' => $pr['repository'], 'base_branch' => $pr['base_branch'],
+            ], light: true, flow: new RunFlow(person: $thread === null));
         }, 3);
     }
 

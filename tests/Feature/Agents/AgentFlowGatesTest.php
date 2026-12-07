@@ -12,6 +12,7 @@ use App\Actions\Agents\WakeAgent;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventType;
@@ -119,7 +120,7 @@ it('decides nothing on the CI of a strand while its run that changes code is at 
     // the correction ends without a commit (A606) and without a state that says how it goes on: the approve of before
     // merges nothing, the agent is woken once more (spec Agenten 7.2), its final text answers Mara
     $correction = $claim($this);
-    expect(AgentRun::query()->findOrFail($correction['id'])->wokeBy('pull_request', 'ci'))->toBeTrue()->and(AgentRun::query()->findOrFail($correction['id'])->context['start_head'])->toBe($b);
+    expect(AgentRun::query()->findOrFail($correction['id'])->wokeBy('pull_request', 'ci'))->toBeTrue()->and(AgentRun::query()->findOrFail($correction['id'])->flow->startHead)->toBe($b);
     $finish($this, $correction, ['summary' => 'Nothing to change here.', 'text' => 'Nothing to change here.']);
     $thread = AgentThread::query()->sole();
     expect($this->github->merges)->toBe([])->and($thread->merge_sha)->toBeNull()->and($thread->status)->toBe('open')
@@ -570,7 +571,7 @@ it('wakes the agent once more after a conflict run that reports the head it star
         'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x']);
     // the door canceled the review of the head and makes one conflict per head: a recheck would hang in review
     $run = AgentRun::factory()->step('conflict')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
-        'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'context' => ['start_head' => $sha], 'result' => ['commit' => $sha]]);
+        'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'flow' => (new RunFlow)->withStartHead($sha), 'result' => ['commit' => $sha]]);
 
     expect(HandleRunResult::run($this->system, $run))->toBe('unfinished')
         ->and($thread->fresh()->only(['status', 'pushed_sha']))->toBe(['status' => 'open', 'pushed_sha' => null])
@@ -591,7 +592,7 @@ it('leaves a strand that a person paused meanwhile to her when a run of it ends 
         'pause_reason' => 'needs_person', 'repository_github_id' => 700_000_001, 'pr_number' => 12, 'head_sha' => $sha, 'branch' => 'agent/x',
         'pending_causes' => [['cause' => ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 12, 'head_sha' => $sha], 'context' => ['head_sha' => $sha, 'source' => 'ci', 'findings' => 'red'], 'by' => 'werkbuch']]]);
     $run = AgentRun::factory()->step('correction')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $item->id,
-        'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'context' => ['start_head' => $sha], 'result' => []]);
+        'thread_id' => $thread->id, 'status' => RunStatus::Succeeded, 'finished_at' => now(), 'flow' => (new RunFlow)->withStartHead($sha), 'result' => []]);
 
     expect(HandleRunResult::run($this->system, $run))->toBe('nothing')
         ->and($thread->fresh()->only(['status', 'pause_reason', 'pending_causes']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person', 'pending_causes' => null])

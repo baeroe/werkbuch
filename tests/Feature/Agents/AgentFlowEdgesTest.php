@@ -21,6 +21,7 @@ use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Agents\Pause;
+use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Agents\WokeBy;
@@ -596,7 +597,7 @@ it('posts nothing and marks nothing ready for what is gone, and only a draft', f
     expect($github->ready)->toBe(['PR_fake12']);
 
     $run = AgentRun::factory()->step('review')->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'pr_number' => 12, 'head_sha' => str_repeat('a', 40),
-        'status' => RunStatus::Succeeded, 'result' => ['verdict' => 'changes', 'text' => 'Important: x'], 'context' => ['person' => false]]);
+        'status' => RunStatus::Succeeded, 'result' => ['verdict' => 'changes', 'text' => 'Important: x'], 'flow' => new RunFlow(person: false)]);
     (new PostReviewVerdictJob($run->id))->handle();
     expect($github->comments[0]['body'])->toContain('Important: x');
 });
