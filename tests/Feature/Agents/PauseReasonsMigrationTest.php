@@ -18,6 +18,6 @@ it('folds the old pause reasons into needs_person, the strands stay paused and n
         ->and($open->fresh()->only(['status', 'pause_reason']))->toBe(['status' => 'open', 'pause_reason' => null])
         ->and(AgentRun::query()->count())->toBe(0);
 
-    $migration()->down();
+    expect(fn () => $migration()->down())->toThrow(RuntimeException::class, 'has no way back');
     expect($old->first()->fresh()->pause_reason)->toBe('needs_person');
 });
