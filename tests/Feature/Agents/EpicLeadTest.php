@@ -2,6 +2,7 @@
 
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\CompleteThread;
+use App\Actions\Agents\EndClosedThread;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\ReadyEpic;
@@ -307,18 +308,18 @@ it('merges an epic on review once a child added after it got ready closes or lea
     expect($this->github->merges)->toBe([])->and($strand->fresh()->merge_sha)->toBeNull();
 
     // it closes or leaves the epic without a commit: the epic merges
-    if ($how === 'agent') {
-        // Kira closes it at work, its strand ends after that without a PR
+    if ($how !== 'closes' && $how !== 'leaves') {
+        // Kira closes it at work (done or canceled), its strand ends after that without a PR
         $child = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $late->id, 'parent_thread_id' => $strand->id]);
-        UpdateWorkItem::run(actor($this->kira), $late->fresh(), ['state_id' => $this->states['Done']]);
+        UpdateWorkItem::run(actor($this->kira), $late->fresh(), ['state_id' => $this->states[$how === 'agent cancels' ? 'Cancelled' : 'Done']]);
         expect($this->github->merges)->toBe([]);
-        CompleteThread::run($this->system, $child, 'merged');
+        $how === 'agent cancels' ? EndClosedThread::run($this->system, $child) : CompleteThread::run($this->system, $child, 'merged');
     } else {
         UpdateWorkItem::run(actor($this->mara), $late->fresh(), $how === 'closes' ? ['state_id' => $this->states['Done']] : ['parent_id' => null]);
     }
     expect(collect($this->github->merges)->pluck('number')->all())->toBe([100])
         ->and($strand->fresh()->status)->toBe(AgentThread::MERGED);
-})->with(['closes', 'leaves', 'agent']);
+})->with(['closes', 'leaves', 'agent', 'agent cancels']);
 
 it('opens the PR of the epic before it gets ready when its first merged child closed it on review', function () {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Review'], 'assignee_id' => $this->kira->id]);

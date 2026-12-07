@@ -3,6 +3,7 @@
 namespace App\Actions\Agents;
 
 use App\Actions\AgentRuns\CancelRun;
+use App\Jobs\AdvanceAgentEpic;
 use App\Models\AgentThread;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
@@ -15,8 +16,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * The end of a strand whose item a person closed (WEBU-90, A804): an open or paused strand of an item in Completed or
  * Canceled, or archived, ends (`closed`) when it has no open PR; what of it waits or runs is canceled, the item stays as
- * the person set it. A strand with an open PR stays (A595). Everything is read again under the locks. Answers whether
- * it ended the strand.
+ * the person set it; the epic of a child goes on (AdvanceEpic). A strand with an open PR stays (A595). Everything is
+ * read again under the locks. Answers whether it ended the strand.
  */
 final class EndClosedThread
 {
@@ -39,6 +40,10 @@ final class EndClosedThread
                 CancelRun::stop($actor, $run);
             }
             $locked->forceFill(['status' => AgentThread::CLOSED, 'awaiting_pr_since' => null])->save();
+            // a child of an epic ended: the epic goes on (WEBU-150)
+            if ($locked->parent_thread_id !== null) {
+                AdvanceAgentEpic::dispatch($locked->parent_thread_id)->afterCommit();
+            }
 
             return true;
         }, 3);

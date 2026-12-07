@@ -14,7 +14,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
 /**
- * The technique of an epic on its own branch (WEBU-71, spec Agenten 8), after a child merged into it and every minute
+ * The technique of an epic on its own branch (WEBU-71, spec Agenten 8), after a strand of a child ended and every minute
  * (the sweep): its draft PR into the base of the project, once a child merged into the branch of the epic (GitHub takes
  * no PR without a difference); werkbuch opens it with a token of its own (no HTTP under a lock). Then an epic that
  * waits on `review` gets ready (ReadyEpic); a ready one decides the merge it held again. Which child comes next the agent
