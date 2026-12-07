@@ -32,9 +32,10 @@ final class RunPrompts
 {
     /**
      * @param  list<string>  $mcpServers  the short names of the MCP servers the run gets (ClaimRun)
+     * @param  list<string>  $variables  the names of the variables of the project the run gets (ClaimRun)
      * @return array{system_prompt: string, prompt: string}
      */
-    public static function for(AgentRun $run, array $mcpServers = []): array
+    public static function for(AgentRun $run, array $mcpServers = [], array $variables = []): array
     {
         $item = $run->workItem;
         $settings = AgentProjectSettings::of($run->project_id);
@@ -42,7 +43,7 @@ final class RunPrompts
         $workflow = Workflow::query()->with('states')->find($run->project->workflow_id);
 
         return RunPrompt::build(
-            Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light, mcpServers: $mcpServers),
+            Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light, mcpServers: $mcpServers, variables: $variables),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
             $item?->type->agent_guidance,
