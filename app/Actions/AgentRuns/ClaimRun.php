@@ -19,6 +19,7 @@ use App\Models\AgentThread;
 use App\Models\McpServer;
 use App\Models\Project;
 use App\Models\ProjectRepository;
+use App\Models\ProjectVariable;
 use App\Models\Runner;
 use App\Support\Actor;
 use App\Support\RunnerProtocol;
@@ -304,7 +305,8 @@ final class ClaimRun
     /**
      * What the runner needs to run it (spec 6.3): `git` is the repo of the project and an installation token for it
      * with the permissions of the kind (spec 11.3, null for a project without a repo), the setup and teardown commands of
-     * the project (spec 8.4) and the prompts built from their layers (spec 7.3, RunPrompts).
+     * the project (spec 8.4), the variables of the project for them (only this answer carries their values) and the
+     * prompts built from their layers (spec 7.3, RunPrompts).
      *
      * @param  array{repo_url: string, token: string, expires_at: string}|null  $git
      * @return array<string, mixed>
@@ -317,6 +319,7 @@ final class ClaimRun
         $host = parse_url((string) config('app.url'), PHP_URL_HOST);
         $settings = AgentProjectSettings::of($run->project_id);
         $servers = self::mcpServers($run);
+        $variables = self::variables($run);
 
         return [
             'id' => $run->id,
@@ -343,11 +346,36 @@ final class ClaimRun
             'stop_command' => $settings->stop_command,
             'teardown_command' => $settings->teardown_command,
             'commit_identity' => ['name' => $bot->name, 'email' => $bot->handle.'@users.noreply.'.(is_string($host) ? $host : 'localhost')],
-            ...RunPrompts::for($run, array_column($servers, 'name')),
+            ...RunPrompts::for($run, array_column($servers, 'name'), array_column($variables, 'name')),
             'werkbuch' => ['mcp_url' => url('/mcp'), 'server_name' => Protocol::MCP_SERVER, 'token' => $token],
             'git' => $git,
             'mcp_servers' => $servers,
+            'variables' => $variables,
         ];
+    }
+
+    /**
+     * The variables of the project for the setup and stop commands (spec Projekt-Variablen 5), by name: only a run with a
+     * place to write runs them. A variable that does not decrypt (a new APP_KEY) is left out and reported without its
+     * value; the run goes on.
+     *
+     * @return list<array{name: string, value: string}>
+     */
+    private static function variables(AgentRun $run): array
+    {
+        $out = [];
+        $variables = $run->light ? [] : ProjectVariable::query()->where('project_id', $run->project_id)->orderBy('name')->get();
+
+        foreach ($variables as $variable) {
+            $value = $variable->storedValue();
+            if ($value === null) {
+                report(new RuntimeException("The variable {$variable->id} ({$variable->name}) does not decrypt with this APP_KEY: run {$run->id} goes without it."));
+            } else {
+                $out[] = ['name' => $variable->name, 'value' => $value];
+            }
+        }
+
+        return $out;
     }
 
     /**
