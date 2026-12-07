@@ -125,6 +125,34 @@ func TestReusedWorktreeCatchesUpWithItsBranch(t *testing.T) {
 	}
 }
 
+// A change left in the worktree that git will not fast-forward over keeps the run on its head, never stops it.
+func TestReusedWorktreeWithAChangeInTheWayStaysOnItsHead(t *testing.T) {
+	ctx := context.Background()
+	origin := Origin(t)
+	m := &Manager{Data: t.TempDir()}
+	spec := Spec{Name: "s", Repo: origin, Branch: "b"}
+	ws, err := m.Prepare(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh(t, ws.Dir, "push", "--quiet", "origin", "b")
+	other := filepath.Join(t.TempDir(), "other")
+	sh(t, "", "clone", "--quiet", "--branch", "b", origin, other)
+	os.WriteFile(filepath.Join(other, "README.md"), []byte("pushed\n"), 0o644)
+	sh(t, other, "commit", "--quiet", "-am", "pushed elsewhere")
+	sh(t, other, "push", "--quiet")
+	before := m.Head(ctx, ws)
+	os.WriteFile(filepath.Join(ws.Dir, "README.md"), []byte("left by a canceled run\n"), 0o644)
+
+	again, err := m.Prepare(ctx, spec)
+	if err != nil || again.StartHead != before {
+		t.Fatalf("%+v %v", again, err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(ws.Dir, "README.md")); string(data) != "left by a canceled run\n" {
+		t.Fatal("the change went")
+	}
+}
+
 func TestReviewWorktreeAndSweep(t *testing.T) {
 	ctx := context.Background()
 	origin := Origin(t)

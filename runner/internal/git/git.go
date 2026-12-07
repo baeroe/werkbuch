@@ -235,12 +235,10 @@ func (m *Manager) Prepare(ctx context.Context, s Spec) (*Workspace, error) {
 		}
 		ws.Created = true
 	} else if remote := "origin/" + s.Branch; s.Branch != "" && m.exists(ctx, mirror, remote) {
-		// the branch may have moved on GitHub since the last run (WEBU-155): fast-forward only when the worktree is behind,
-		// a local commit that was not pushed stays and the agent merges
+		// the branch may have moved on GitHub since the last run (WEBU-155): fast-forward only when the worktree is behind;
+		// a commit not pushed, or a change in the way (git then leaves the worktree as it was), stays and the agent merges
 		if _, err := m.run(ctx, nil, dir, "merge-base", "--is-ancestor", "HEAD", remote); err == nil {
-			if _, err := m.run(ctx, nil, dir, "merge", "--ff-only", "--quiet", remote); err != nil {
-				return nil, err
-			}
+			m.run(ctx, nil, dir, "merge", "--ff-only", "--quiet", remote)
 		}
 	}
 	ws.StartHead = m.Head(ctx, ws)
