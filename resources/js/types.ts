@@ -1094,6 +1094,11 @@ export interface ProjectAgentBot {
   models: Partial<Record<RunType, string>>;
 }
 
+/** A variable of a project for its setup and stop commands (WEBU-176): only its name, werkbuch never answers a value. */
+export interface ProjectVariable {
+  name: string;
+}
+
 /** How agents work in a project (spec 10.3); the defaults while none are saved (`updated_at` null). */
 export interface ProjectAgents {
   project_id: string;

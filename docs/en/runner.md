@@ -149,6 +149,24 @@ For a Laravel app without Reverb the same without the line `REVERB_HOST` and wit
 cd "$WERKBUCH_WORKTREE" && ddev delete -Oy
 ```
 
+### Variables
+
+The setup and stop commands also see the [variables of the project](/en/concepts/agents#variables), from runner 0.7.0 on (an older runner leaves them out and updates itself to the version of the instance). The runner keeps them only in memory and writes them into no file; whether they land in the worktree is up to the setup command. This one writes two of them into the `.env` of the app, a line each, and leaves the rest of the file as it is:
+
+```sh
+set -e
+cd "$WERKBUCH_WORKTREE"
+[ -f .env ] || cp .env.example .env
+for name in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do
+  value=$(printenv "$name") || continue   # not kept in the project: the line stays as it is
+  grep -v "^$name=" .env > .env.next || true
+  printf '%s="%s"\n' "$name" "$value" >> .env.next
+  mv .env.next .env
+done
+```
+
+It suits values without line breaks and double quotes. The setup runs again before every run that changes code, so a changed value reaches the `.env` with the next run; restart what has read the old one (with DDEV `ddev restart`).
+
 ## A run on the machine
 
 1. Without work the runner asks every 3 seconds, after a minute without work every 10 seconds. It sends its load, CLIs, equipment and the usage of the Claude subscription and gets its places and the version werkbuch expects.
