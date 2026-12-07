@@ -51,6 +51,15 @@ final class ProjectPolicy
         return self::inProject($user, $project, Permission::ProjectManage, __('problem.detail.project_agents_admins_only'));
     }
 
+    /**
+     * The names of the variables of the project (WEBU-176): whoever sees the project, as its agent settings. A separate
+     * ability, so a run token reads them neither (RunTokenGuard); changing them is `manageAgentSettings`.
+     */
+    public function viewVariables(User $user, Project $project): Response
+    {
+        return $this->view($user, $project);
+    }
+
     /** The MCP servers of the project (WEBU-130, spec MCP-Server 5): its admins read which are switched on. */
     public function viewMcpServers(User $user, Project $project): Response
     {

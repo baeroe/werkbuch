@@ -34,6 +34,7 @@ use App\Actions\Agents\HandleAgentPullRequest;
 use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\ListAgentRules;
+use App\Actions\Agents\ListProjectVariables;
 use App\Actions\Agents\MarkThreadReady;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\NoteMentionRefusal;
@@ -45,6 +46,7 @@ use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SaveAgentConfig;
 use App\Actions\Agents\SaveAgentRule;
 use App\Actions\Agents\SaveProjectAgents;
+use App\Actions\Agents\SetProjectVariables;
 use App\Actions\Agents\StartReview;
 use App\Actions\Agents\SteerRun;
 use App\Actions\Agents\SweepAgentThreads;
@@ -1775,6 +1777,20 @@ return [
         'allowed' => $projectAdmins,
         'hidden' => ['outsider_private'],
         'event' => EventType::ProjectAgentSettingsUpdated,
+    ],
+    // the variables of a project (WEBU-176): who sees the project reads the names, its admins set them; never a run token
+    'ListProjectVariables' => [
+        'action' => ListProjectVariables::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListProjectVariables::run($a, $w->project($column)),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private', 'run_token'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'SetProjectVariables' => [
+        'action' => SetProjectVariables::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SetProjectVariables::run($a, $w->project($column), ['variables' => [['name' => 'STRIPE_KEY', 'value' => "sk_test_{$column}"]]]),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+        'event' => EventType::ProjectVariablesUpdated,
     ],
     // the flow of the agents (WEBU-26, spec 7): the work of the consumer and of jobs, as the system; the feature tests
     // of tests/Feature/Agents play the paths that move items and queue runs

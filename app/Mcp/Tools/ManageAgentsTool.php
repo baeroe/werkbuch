@@ -8,6 +8,7 @@ use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SaveAgentConfig;
 use App\Actions\Agents\SaveAgentRule;
 use App\Actions\Agents\SaveProjectAgents;
+use App\Actions\Agents\SetProjectVariables;
 use App\Actions\GitHub\ConfirmMergeGuard;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\GitHub\SyncGitHub;
@@ -51,7 +52,7 @@ final class ManageAgentsTool extends WriteTool
 
     protected string $title = 'Manage agents';
 
-    protected string $description = 'Changes runners, agent configurations, MCP servers (org admins), runs (cancel, retry; who may change the item), GitHub (sync), repo, MCP servers and agent settings of a project, working rules.';
+    protected string $description = 'Changes runners, agent configurations, MCP servers (org admins), runs (cancel, retry; who may change the item), GitHub (sync), repo, MCP servers, variables and agent settings of a project, working rules.';
 
     protected function actions(): array
     {
@@ -191,6 +192,15 @@ final class ManageAgentsTool extends WriteTool
                 input: AgentSchemas::projectMcpServersBody(),
                 required: ['project', 'input'],
                 twin: 'PUT projects/{project}/mcp-servers',
+            ),
+            new McpAction(
+                name: 'set-project-variables',
+                summary: 'Sets the variables of a project as a whole; an empty value keeps the stored one.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => AgentsTool::projectVariables(SetProjectVariables::run($actor, References::project($args->reference('project')), $args->input())),
+                parameters: ['project' => ToolSchema::reference('project')],
+                input: AgentSchemas::projectVariablesBody(),
+                required: ['project', 'input'],
+                twin: 'PUT projects/{project}/variables',
             ),
         ];
     }

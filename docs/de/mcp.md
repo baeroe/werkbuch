@@ -423,7 +423,7 @@ Schreibt Webhooks; nur Org-Admins. `create` und `rotate-secret` nennen das Gehei
 
 ### `agents`
 
-Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die MCP-Server und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
+Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die MCP-Server, die Namen der Variablen und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -435,6 +435,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `get-config` | Die Agenten-Konfiguration eines Bots. | `bot` | `GET /bots/{user}/agent` |
 | `list-mcp-servers` | Eine Seite der MCP-Server, ohne Adresse, Argumente oder Werte. | – | `GET /mcp-servers` |
 | `list-project-mcp-servers` | Die MCP-Server eines Projekts mit `enabled`. | `project` | `GET /projects/{project}/mcp-servers` |
+| `list-project-variables` | Die Namen der Variablen eines Projekts, nie ein Wert. | `project` | `GET /projects/{project}/variables` |
 | `get-github` | Die GitHub-Apps (eine je Konto), ihre Installationen und Repos mit ihrem Projekt; nie ein Schlüssel. | – | `GET /github` |
 | `get-repository` | Das Repo eines Projekts mit Basis-Branch, Ruleset-Hinweis und dem Wächter gegen einen eigenmächtigen Merge; `data` null ohne Repo. | `project` | `GET /projects/{project}/repository` |
 | `list-rules` | Die Arbeitsregeln der Organisation je Auftragstyp, jeweils mit dem Vertrag des Typs. | – | `GET /agent-rules` |
@@ -442,7 +443,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 
 ### `manage-agents`
 
-Ändert Runner und die Agenten-Konfiguration von Bots (Org-Admins), steuert Aufträge und setzt den Strang eines Items nach dem Trennen von GitHub fort (wer das Item ändern darf), liest die GitHub-App neu, setzt das Repo und die Agenten-Einstellungen eines Projekts, ändert die Arbeitsregeln der Agenten und pflegt die MCP-Server der Organisation und ihren Haken je Projekt (Org-Admins; die Werte der Header und Variablen laufen dann durch den Kontext des Agenten, siehe [Agenten](/de/concepts/agents#rest-und-mcp)). Einen Runner verbinden und GitHub verbinden oder trennen geht nur in der Oberfläche. Ein Agent steuert Aufträge nie mit dem Token seines eigenen Auftrags (403 `agent_forbidden`). (Braucht `write`.)
+Ändert Runner und die Agenten-Konfiguration von Bots (Org-Admins), steuert Aufträge und setzt den Strang eines Items nach dem Trennen von GitHub fort (wer das Item ändern darf), liest die GitHub-App neu, setzt das Repo, die Variablen (Admins des Projekts) und die Agenten-Einstellungen eines Projekts, ändert die Arbeitsregeln der Agenten und pflegt die MCP-Server der Organisation und ihren Haken je Projekt (Org-Admins; die Werte der Header und Variablen laufen dann durch den Kontext des Agenten, siehe [Agenten](/de/concepts/agents#rest-und-mcp)). Einen Runner verbinden und GitHub verbinden oder trennen geht nur in der Oberfläche. Ein Agent steuert Aufträge nie mit dem Token seines eigenen Auftrags (403 `agent_forbidden`). (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -461,6 +462,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `update-mcp-server` | Ersetzt einen MCP-Server. | `mcp_server`, `input` | `PUT /mcp-servers/{mcpServer}` |
 | `delete-mcp-server` | Löscht einen MCP-Server. | `mcp_server` | `DELETE /mcp-servers/{mcpServer}` |
 | `set-project-mcp-servers` | Setzt die MCP-Server eines Projekts als Ganzes (Org-Admins). | `project`, `input` | `PUT /projects/{project}/mcp-servers` |
+| `set-project-variables` | Setzt die Variablen eines Projekts als Ganzes; ein leerer Wert behält den gespeicherten. | `project`, `input` | `PUT /projects/{project}/variables` |
 
 <!-- tools:end -->
 
