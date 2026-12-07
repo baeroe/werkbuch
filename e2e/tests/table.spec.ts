@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, createE2eProject, createItem, isPhone, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, createE2eProject, createItem, expectPageEndsWith, isPhone, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 
 // The table of a project with the keyboard only, signed in as the e2e person (playwright.config.ts), in English. Each
 // test works in a project of its own (`E2E …`, removed after it) with two items over the API.
@@ -177,6 +177,25 @@ test('scrolls a long table freely while the cell of the cursor stays rendered', 
       .toEqual({ cell: true, stays: true });
     await expect(cell(page, items[29]!.id, 0)).toBeInViewport();
     await expect(cell(page, items[0]!.id, 0)).toBeFocused();
+  } finally {
+    await removeE2eProject(page, project.identifier);
+  }
+});
+
+test('scrolls only the table, not the page (WEBU-154)', async ({ page }) => {
+  await page.goto('/my-items');
+  const project = await createE2eProject(page, name('page'), { types: ['Task'] });
+  try {
+    for (let number = 1; number <= 30; number += 1) await createItem(page, { project_id: project.id, title: `Item ${number}` });
+    await page.goto(`/projects/${project.identifier}?layout=table&fields=key,priority`);
+    const box = page.locator('[data-table-scroller]');
+    await expect(box.locator('[data-cell]').first()).toBeVisible();
+    await expectPageEndsWith(page, box, { still: true });
+    // the wheel over the rows scrolls the box
+    const rect = (await box.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => box.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   } finally {
     await removeE2eProject(page, project.identifier);
   }

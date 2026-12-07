@@ -45,6 +45,7 @@ import { intlLocale, t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
+import { FILL_WINDOW, fillHeight } from '../fillWindow';
 import type { LayoutProps } from '../layouts';
 import { ListSkeleton } from '../ListStates';
 import { focusIsNeutral, revealBelowToolbar, useSelection } from '../selection/useSelection';
@@ -504,7 +505,7 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
   const monthOf = (day: string) => monthYear.format(new Date(`${day}T00:00:00Z`));
 
   return (
-    <div ref={root} className="flex flex-col gap-4 lg:flex-row lg:items-start">
+    <div ref={root} className={cx('flex flex-col gap-4 lg:flex-row lg:items-start', FILL_WINDOW)}>
       <div role="status" aria-label={t('items.timeline.announcements')} className="sr-only">
         {announcement}
       </div>
@@ -533,7 +534,8 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
           ref={scroller}
           data-timeline-scroller=""
           className="relative overflow-auto overscroll-contain [--label-w:8.5rem] sm:[--label-w:14.5rem]"
-          style={{ maxHeight: `max(16rem, calc(100dvh - ${top}px - 1rem))` }}
+          // + 1: the border of the section below the box
+          style={{ maxHeight: fillHeight(top + 1, '16rem') }}
         >
           <div className="relative w-max min-w-full">
             <TimelineAxis scale={scale} width={width} ticks={ticks} today={today} drafts={draftList} planningDay={drag.planning?.day ?? null} />

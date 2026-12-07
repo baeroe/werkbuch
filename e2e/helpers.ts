@@ -406,6 +406,22 @@ export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1440) < 768;
 }
 
+/**
+ * The page ends at most 1rem below `last`, the last box of a layout that scrolls in itself (board, table, timeline): only
+ * the layout scrolls (WEBU-106, WEBU-154). With `still` the page is no higher than the window, and the wheel over the
+ * toolbar leaves it where it is.
+ */
+export async function expectPageEndsWith(page: Page, last: Locator, { still }: { still: boolean }): Promise<void> {
+  await expect.poll(() => last.evaluate((element) => document.documentElement.scrollHeight - Math.round(element.getBoundingClientRect().bottom + window.scrollY))).toBeLessThanOrEqual(16);
+  if (!still) return;
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
+  const toolbar = (await page.locator('[data-items-toolbar]').boundingBox())!;
+  await page.mouse.move(toolbar.x + toolbar.width / 2, toolbar.y + toolbar.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+}
+
 /** Opens the profile menu of `name` with the keyboard (on the phone through the drawer). */
 export async function openProfileMenu(page: Page, locale: Locale, name: string): Promise<Locator> {
   if (isPhone(page)) {

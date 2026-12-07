@@ -910,10 +910,10 @@ describe('TableLayout', () => {
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 200, 1024, 0));
     renderTable({ groups: [group('all', [web1])] });
     const box = document.querySelector<HTMLElement>('[data-table-scroller]')!;
-    expect(box.style.maxHeight).toMatch(/^calc\(100dvh - 200px/);
+    expect(box.style.maxHeight).toMatch(/100dvh - 200px/);
     rect.mockReturnValue(new DOMRect(0, 260, 1024, 0));
     act(() => window.dispatchEvent(new Event('resize')));
-    expect(box.style.maxHeight).toMatch(/^calc\(100dvh - 260px/);
+    expect(box.style.maxHeight).toMatch(/100dvh - 260px/);
     rect.mockRestore();
   });
 
