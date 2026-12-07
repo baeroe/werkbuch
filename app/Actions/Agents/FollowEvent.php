@@ -34,7 +34,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - `epic`: a change at a child of an epic with a strand (spec Agenten 8, 3), whoever made it but the session at the
  *   epic: at once when the child closed or went to `blocked`, any other change (new, moved, assigned, a blocker gone)
  *   only while no child is with an agent; an epic on `review` gets ready with its last child, an epic of nobody whose
- *   children are all closed goes to the bot of its strand;
+ *   children are all closed goes to the bot of its strand; a ready epic that lost its last open child decides its
+ *   merge again;
  * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses;
  * - `work_item.state_changed` of a person to Canceled pauses the strand (A595), to Completed or Canceled a strand
  *   without an open PR ends (A804);
@@ -71,7 +72,8 @@ final class FollowEvent
     private const EPIC_EVENTS = [EventType::WorkItemCreated, EventType::WorkItemUpdated, EventType::WorkItemStateChanged, EventType::WorkItemAssigned, EventType::WorkItemRelationRemoved];
 
     /**
-     * A change at a child of an epic with a strand before its PR is ready (spec Agenten 8, 3); null for any other event.
+     * A change at a child of an epic with a strand (spec Agenten 8, 3); null for any other event. After its PR got ready
+     * only the last open child that closes or leaves counts: the merge it held is decided again.
      * Each epic the change reaches once: the parent of the item (also the one it left), and of the items a closed
      * blocker frees.
      */
@@ -99,9 +101,16 @@ final class FollowEvent
         $run = is_string($event->meta['run_id'] ?? null) ? AgentRun::query()->find($event->meta['run_id']) : null;
         $woke = null;
         foreach ($epics as $epicId => $child) {
-            $thread = AgentThread::query()->where('work_item_id', $epicId)->where('per_child', true)->where('status', AgentThread::OPEN)->whereNull('ready_requested_at')->first();
+            $thread = AgentThread::query()->where('work_item_id', $epicId)->where('per_child', true)->where('status', AgentThread::OPEN)->first();
             // the session at the epic made it itself: its end looks (spec Agenten 8, 3)
             if ($thread === null || $run?->work_item_id === $epicId) {
+                continue;
+            }
+            // a ready epic lost an open child (it closed or left): the merge it held decides again (WEBU-150)
+            if ($thread->ready_requested_at !== null) {
+                $left = $child->is($item) && ($to?->category->isClosed() || ($changes['parent_id']['old'] ?? null) === $epicId);
+                $woke = ($left ? ReadyEpic::decideAgain($actor, $thread) : null) ?? $woke;
+
                 continue;
             }
             $now = $child->is($item) && $to !== null && ($to->category->isClosed() || self::on($item, AgentStep::Blocked));

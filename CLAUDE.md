@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**Diese Datei ist ein Index und bleibt klein (unter 60 KB).** Sie wird bei jeder Session ganz geladen. Wer Stack, Ablauf, Kommandos oder Konventionen ändert, passt sie im selben Commit an. Details zu einem Bereich (Klassen, Abläufe, Rulings, Tests) stehen in seiner Datei unter `docs/superpowers/architecture/` und werden dort gepflegt. Hier kommt höchstens eine Zeile oder ein Verweis dazu, nie ein ganzer Absatz. Veraltete Angaben sind schlimmer als keine.
+**Diese Datei ist ein Index und bleibt klein (unter 60 KB).** Sie wird bei jeder Session ganz geladen. Wer Stack, Ablauf, Kommandos oder Konventionen ändert, passt sie im selben Commit an. Was man vor der Arbeit an einem Bereich wissen muss, steht in seiner Datei unter `docs/superpowers/architecture/` und wird dort gepflegt. Hier kommt höchstens eine Zeile oder ein Verweis dazu, nie ein ganzer Absatz. Veraltete Angaben sind schlimmer als keine.
 
 ## Was werkbuch ist
 
@@ -18,7 +18,7 @@ Ablauf laut Spec, Abschnitt 11:
 
 1. Drei Moodboards in `prototypes/moodboards/`. Erledigt: Am 2026-10-28 ist die Richtung **Werkbuch („Arbeitsheft“)** gewählt. Gestaltungsgrundlage ist `prototypes/clickdummy/DESIGN.md`; vor jeder UI-Arbeit lesen.
 2. Klickdummy in `prototypes/clickdummy/`: steht und bleibt fachlich eingefroren (erste Korrekturrunde 2026-10-29 umgesetzt, Entscheidungen in der Spec unter „Änderungen vom 2026-10-29“ und im README des Klickdummys; Umsetzungsentscheidungen in `docs/superpowers/plans/2026-10-28-werkbuch-clickdummy-rulings.md`). Abgeglichen mit der App am 2026-11-29 (WEBU-87: Listen, Item, Vorschau als Modal, Automatisierungen der Organisation); die Agenten-Oberfläche steht auf WEBU-18 (2026-11-23), was nicht nachgezogen ist, nennt sein README unter „Abgleich mit der App“. Er ist Paket `werkbuch-clickdummy` im Root-Workspace (ein Lockfile für alles, Root-`package.json` und `pnpm-workspace.yaml` gehören der App). Dev-Server: `ddev exec pnpm clickdummy` (https://werkbuch.ddev.site:5176); andere Skripte: `ddev exec pnpm --filter werkbuch-clickdummy <script>`. Seine Playwright-Flows laufen nur in der CI (Job `clickdummy`). Kommandos, Abweichungen von der Spec und offene Fragen: dessen `README.md`; Aufräumliste (13b/13c): `docs/superpowers/plans/2026-10-28-werkbuch-clickdummy-deferred.md`.
-3. Umsetzung in 15 Phasen. Der Master-Plan `docs/superpowers/plans/2026-10-30-werkbuch-app.md` legt Phasen, Verträge und Abnahme fest (dort die Liste „Fortschritt“), je Phase gibt es einen Phasenplan daneben (`<datum>-phase-NN-<name>.md`, etwa `2026-10-31-phase-03-catalog.md`). Entscheidungen während der Umsetzung stehen als `A1`, `A2`, … in `docs/superpowers/plans/2026-10-30-werkbuch-app-rulings.md` (mit Grund und „Falls falsch“); neue Entscheidungen dort nachtragen, fachliche zusätzlich als „Änderungen vom …“ in die Spec.
+3. Umsetzung in 15 Phasen. Der Master-Plan `docs/superpowers/plans/2026-10-30-werkbuch-app.md` legt Phasen, Verträge und Abnahme fest (dort die Liste „Fortschritt“), je Phase gibt es einen Phasenplan daneben (`<datum>-phase-NN-<name>.md`, etwa `2026-10-31-phase-03-catalog.md`). Ein Ruling in `docs/superpowers/plans/2026-10-30-werkbuch-app-rulings.md` gibt es nur für eine Entscheidung mit echter Alternative (mit Grund, Alternative und „Falls falsch“), nicht für das, was der Code zeigt. Die alten heißen `A1` bis `A844`, ein neues heißt nach seinem Ticket (`WEBU-163`, ein zweites `WEBU-163.2`) und steht unter „Ab WEBU-163: Rulings je Ticket“; fachliche Entscheidungen zusätzlich als „Änderungen vom …“ in die Spec.
 4. Manuelle Tests nach der Checkliste `docs/superpowers/plans/2026-10-30-werkbuch-manual-tests.md` (Phase 15, Task 26).
 5. Release v0.1.0, nur nach Freigabe durch Rafael.
 
@@ -99,7 +99,7 @@ Ports: App `https://werkbuch.ddev.site`, Vite 5173, Doku 5174, Klickdummy 5176, 
 
 ## Architektur
 
-Die Verträge zwischen den Phasen stehen im Master-Plan (`docs/superpowers/plans/2026-10-30-werkbuch-app.md`, Abschnitt „Verträge zwischen den Phasen“). Was es gibt, beschreibt je Bereich eine Datei unter `docs/superpowers/architecture/`. **Vor der Arbeit an einem Bereich dessen Datei lesen** (bei UI-Arbeit dazu `prototypes/clickdummy/DESIGN.md`). Einen Absatz findet man über seinen Titel: `grep -n '^- \*\*Titel' docs/superpowers/architecture/*.md`. Die Dateien mit ihren Absätzen:
+Die Verträge zwischen den Phasen stehen im Master-Plan (`docs/superpowers/plans/2026-10-30-werkbuch-app.md`, Abschnitt „Verträge zwischen den Phasen“). Je Bereich beschreibt eine Datei unter `docs/superpowers/architecture/` die Verträge zu anderen Bereichen und was man vor der Arbeit wissen muss; sie erzählt den Code nicht nach. Ein Satz je Zeile, höchstens 400 Zeichen, damit ein Diff den geänderten Satz zeigt (`InternalDocsTest`, gilt auch für neue Rulings). **Vor der Arbeit an einem Bereich dessen Datei lesen** (bei UI-Arbeit dazu `prototypes/clickdummy/DESIGN.md`). Einen Absatz findet man über seinen Titel: `grep -n '^- \*\*Titel' docs/superpowers/architecture/*.md`. Die Dateien mit ihren Absätzen:
 
 - `agents.md`: Runner und Aufträge, Runner (Go), Runner: Installation, GitHub-App, PR-Verknüpfung, Schritte und erlaubte Status, Rechte des Run-Tokens, Ablauf der Agenten, Eine Tür, Ende der Session, Review und Merge nur auf `review`, Scheitern, Abbruch, „Erneut starten“, Vorübergehende Fehler, Der Agent leitet das Epic, Basisvertrag, Anlass und Lage, Laufenden Auftrag steuern, Verbrauch der Aufträge, Release-Tickets: Einstellung, Release-Tickets: Abgleich, MCP-Server: Katalog, MCP-Server: Haken im Projekt, Einstellungen: Runner, GitHub, Agenten, Einstellungen der Agenten, Agenten am Item, Aufträge und Pull Requests am Item im Browser
 - `mcp.md`: MCP: Tür, MCP: Tools (Rahmen), MCP: Schemas, Matrix, Parität, Budget, MCP: Suche, MCP: Organisation und Kataloge, MCP: Personen, MCP: Projekte und Automatisierungen, MCP: Work Items, MCP: Relationen und Views, MCP: Upload-URL, MCP: Kommentare und Anhänge, MCP: Wiki und Vorlagen, MCP: Inbox und Webhooks, MCP: Referenzen und Instructions, MCP: Doku, MCP: Abnahme
@@ -122,7 +122,6 @@ Die Verträge zwischen den Phasen stehen im Master-Plan (`docs/superpowers/plans
 - `core.md`: `Problem`, Pakete mit ULID, Actor, Events und Outbox, `config/werkbuch.php`, Rechte- und Routen-Matrix
 - `seeders.md`: Seeder
 - `load.md`: Last
-175 bullets; 130 pitfalls; 5 rules moved
 - `rules.md`: die langen Regeln im Detail (CI-Jobs, Tastatur-Manifest, Barrierefreiheit, Screenshots, Veröffentlichung der Doku)
 - `pitfalls.md`: alle Fallstricke (unten nur die, die fast jede Arbeit trifft)
 - `status.md`: Verlauf der Phasen und Epics mit PRs und Rulings
