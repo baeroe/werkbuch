@@ -45,8 +45,8 @@ it('names new rulings by their ticket, so parallel pull requests cannot take the
     [$numbered, $byTicket] = $parts;
 
     preg_match_all('/^- \*\*A(\d+) · /m', $numbered, $numbers);
-    // the numbers end with A844; A800 was taken twice before this rule and keeps both
-    expect(max([0, ...array_map(intval(...), $numbers[1])]))->toBe(844)
+    // the numbers end with A846 (A845, A846 were taken on main while this rule was written); A800 was taken twice and keeps both
+    expect(max([0, ...array_map(intval(...), $numbers[1])]))->toBe(846)
         ->and(array_keys(array_filter(array_count_values($numbers[1]), fn (int $count): bool => $count > 1)))->toBe([800])
         ->and(preg_match('/^- \*\*A\d+ · /m', $byTicket))->toBe(0, 'a new ruling is named by its ticket, not A<number>');
 

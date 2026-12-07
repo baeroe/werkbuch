@@ -147,6 +147,7 @@ const FLOWS = [
   'give a type guidance for agents', // 7.3, 10.5, WEBU-32
   'give a label a model for agents', // 7.7, 10.5, WEBU-32
   'set the agents of a project', // 10.3, WEBU-32
+  'set the variables of a project', // WEBU-178
   'choose the models of an agent per kind of run', // 7.7, 10.4, WEBU-32
   'follow the log of a run at an item', // 6.4, 10.6, WEBU-28
   'cancel a run at an item', // 6.4, 10.6, WEBU-28

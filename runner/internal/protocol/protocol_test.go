@@ -40,6 +40,9 @@ func TestSecretsOfTheMCPServers(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
 	}
+	if got := (Run{Variables: []NameValue{{"SHOP_KEY", "shop-demo-key-4711"}}}).Secrets(); !slices.Equal(got, []string{"shop-demo-key-4711"}) {
+		t.Fatalf("variables: got %v", got)
+	}
 	if (Run{}).Secrets() != nil {
 		t.Fatal("no servers, no secrets")
 	}

@@ -149,6 +149,24 @@ Für eine Laravel-App ohne Reverb dasselbe ohne die Zeile `REVERB_HOST` und ohne
 cd "$WERKBUCH_WORKTREE" && ddev delete -Oy
 ```
 
+### Variablen
+
+Setup- und Stop-Befehl sehen außerdem die [Variablen des Projekts](/de/concepts/agents#variablen), ab Runner 0.7.0 (ein älterer Runner lässt sie weg und aktualisiert sich selbst auf die Version der Instanz). Der Runner hält sie nur im Speicher und schreibt sie in keine Datei; ob sie im Worktree landen, entscheidet der Setup-Befehl. Dieser schreibt zwei davon in die `.env` der App, je eine Zeile, und lässt den Rest der Datei, wie er ist:
+
+```sh
+set -e
+cd "$WERKBUCH_WORKTREE"
+[ -f .env ] || cp .env.example .env
+for name in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do
+  value=$(printenv "$name") || continue   # im Projekt nicht gepflegt: die Zeile bleibt, wie sie ist
+  grep -v "^$name=" .env > .env.next || true
+  printf '%s="%s"\n' "$name" "$value" >> .env.next
+  mv .env.next .env
+done
+```
+
+Das passt für Werte ohne Zeilenumbruch und doppelte Anführungszeichen. Das Setup läuft vor jedem Auftrag, der Code ändert, neu; ein geänderter Wert kommt also mit dem nächsten Auftrag in die `.env`. Was den alten gelesen hat, neu starten (bei DDEV `ddev restart`).
+
 ## Ein Auftrag auf der Maschine
 
 1. Ohne Arbeit fragt der Runner alle 3 Sekunden, nach einer Minute ohne Arbeit alle 10 Sekunden. Er schickt Auslastung, CLIs, Ausstattung und die Nutzung des Claude-Abos und bekommt seine Plätze und die Version, die werkbuch erwartet.

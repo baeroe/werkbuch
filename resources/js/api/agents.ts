@@ -2,10 +2,11 @@
  * A bot as an agent (spec 10.4, org admins): on or off, the runner pool, the CLI and its models. Saving replaces the
  * configuration as a whole (all five keys). The working rules of the organization per kind of run (spec 7.3, 10.5: every
  * account reads, org admins change one kind at a time) and the agent settings of a project (spec 10.3: whoever sees the
- * project reads, its admins replace them as a whole).
+ * project reads, its admins replace them as a whole), and the variables of a project for its setup and stop commands
+ * (WEBU-176: the names to whoever sees the project, its admins set them as a whole; never a value).
  */
 
-import type { AgentConfig, AgentRule, ProjectAgents, RunType } from '@/types';
+import type { AgentConfig, AgentRule, ProjectAgents, ProjectVariable, RunType } from '@/types';
 import { get, one, put } from './http';
 
 const path = (botId: string) => `/bots/${encodeURIComponent(botId)}/agent`;
@@ -43,4 +44,15 @@ export type ProjectAgentsInput = Pick<
 
 export function saveProjectAgents(projectId: string, input: ProjectAgentsInput): Promise<ProjectAgents> {
   return one(put<{ data: ProjectAgents }>(`/projects/${encodeURIComponent(projectId)}/agents`, input));
+}
+
+export async function listProjectVariables(projectId: string): Promise<ProjectVariable[]> {
+  return (await get<{ data: ProjectVariable[] }>(`/projects/${encodeURIComponent(projectId)}/variables`)).data;
+}
+
+/** A value `null` keeps the stored one of that name. */
+export type ProjectVariableInput = { name: string; value: string | null };
+
+export async function saveProjectVariables(projectId: string, variables: ProjectVariableInput[]): Promise<ProjectVariable[]> {
+  return (await put<{ data: ProjectVariable[] }>(`/projects/${encodeURIComponent(projectId)}/variables`, { variables })).data;
 }

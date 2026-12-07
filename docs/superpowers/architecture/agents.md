@@ -165,7 +165,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Stränge geschlossener Items, kein PR, kein Push, Epics, Checks laden), `SteerRun`, `NoteMentionRefusal` (A711), `ResumeThread`, `ResumeAfterGuard`, `App\Actions\Links\LoadChecks` (Check-Runs, Workflow-Läufe, Commit-Status, A608).
   Jobs nach dem Commit mit nur IDs: `MergeAgentPullRequest` (`WithoutOverlapping` je Strang), `CheckPullRequestMergeability`, `PostReviewVerdict`, `MarkPullRequestReady`, `AdvanceAgentEpic`.
   **REST** `/api/v1`: `GET /agent-rules` (mit `contract`), `PUT /agent-rules/{kind}` (`work`, `review`; `body` `null` = Standard), `GET|PUT /projects/{project}/agents`, `runs` (Filter `type` nur `work`/`review`, `causes` und `light` in der Antwort); Schemas in `App\OpenApi\AgentSchemas`.
-  **MCP**: `agents:list-rules`, `agents:get-project-agents`, `manage-agents:save-rule`, `manage-agents:save-project-agents` (A576); das Budget der Tools (122 880 Bytes) ist fast voll, gekürzt wird bei den Agenten-Tools.
+  **MCP**: `agents:list-rules`, `agents:get-project-agents`, `manage-agents:save-rule`, `manage-agents:save-project-agents` (A576); Budget von `tools/list` 163 840 Bytes, je Tool 12 288 (A845); ein neuer Bereich bekommt eigene Tools, fremde Beschreibungen werden dafür nicht gekürzt.
   Pull Requests von Personen: nur Review (Schalter „Review PRs of people“), nie Korrektur oder Merge.
   Tests: `tests/Feature/Agents/AgentFlowTest.php` (Abnahme über den falschen Runner unter `/api/runner/*` und `FakeGitHub`; die Zuordnung von Spec Agenten 15 zu Tests steht im Nachweis von WEBU-123), `AgentFlowGatesTest`, `AgentFlowEdgesTest`, `WakeAgentTest`, `EpicLeadTest`, `FailureTest`, `AgentRulesTest`, `ProjectAgentsTest`, `tests/Unit/Domain/Agents/FlowDomainTest.php`,
   `tests/Integration/{MergeDecisionRaceTest,AgentLockOrderRaceTest,WakeRaceTest,EpicChangeRaceTest}.php`.
@@ -252,7 +252,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
 - **Release-Tickets: Abgleich** (WEBU-102, A816): `SyncReleaseTicketsJob` (je Projekt einer, `WithoutOverlapping`, Versuche über `retryUntil`) ruft `App\Actions\Releases\SyncReleaseTickets`; ausgelöst von einem zählenden Push (`SyncReleaseTickets::counts`, in `HandleGitHubDelivery::push`) und jedem Speichern der eingeschalteten Einstellung (`LinkRepository`).
   GitHub vor den Sperren (`GitHubApi::tags`, `branchSha`, `compare` vollständig über alle Seiten), dann Organisation geteilt, Projekt und Repo-Zeile `for update`; anderer Stand als gelesen: `stale`.
   Arten `take`, `release`, `retag`, `none`; Commit → Item über `LinkKeywords`, `CommitMessages::pullNumber`, `work_item_links` und gemergte Kinder-Stränge.
-  Tickets über `CreateWorkItem`, `TransitionWorkItem::move`, `AddRelation`/`RemoveRelation` als `Actor::automation('release')->quietly()`; eigene Relationen in `release_relations`.
+  Tickets über `CreateWorkItem` (zugewiesen der Lead-Person, wenn sie nach `Assignable` Arbeit nehmen kann; nur beim Anlegen, WEBU-172), `TransitionWorkItem::move`, `AddRelation`/`RemoveRelation` als `Actor::automation('release')->quietly()`; eigene Relationen in `release_relations`.
   Fehler setzen `release_error` und werfen weiter.
   `ProjectRepository::isOpenRelease` hält `merged` von `SyncPullRequest` und `AgentFlow` fern.
   Tests: `tests/Feature/GitHub/ReleaseTicketsTest.php` (Abnahme 1–8), `tests/Integration/ReleaseTicketRaceTest.php`; `FakeGitHub` kennt `tags`, `commits` (`commit()`, `mergeBranch()`) und `compare`.
@@ -280,6 +280,25 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Run-Tokens: 403 `agent_forbidden` (keine Fähigkeit in `RunTokenGuard::ALLOWED`).
   Kein MCP (Budget, A837).
   Test `tests/Feature/McpServers/ProjectMcpServersTest.php`.
+- **Variablen eines Projekts** (WEBU-176, Epic WEBU-175, Spec `docs/superpowers/specs/2026-12-07-projekt-variablen-design.md`, A846): Tabelle `project_variables` (Migration `…_2026_12_07_000100`, ULID, `name` `ascii_bin` eindeutig je Projekt, `value` `encrypted`, `project_id` `cascadeOnDelete`), Modell `ProjectVariable` (`value` hidden, `storedValue()` `null` bei neuem APP_KEY).
+  `ListProjectVariables` (`ProjectPolicy::viewVariables`: wer das Projekt sieht, kein Run-Token) nach Name;
+  `SetProjectVariables` (`manageAgentSettings`, `ProjectLock`) setzt `variables` als Ganzes: Name POSIX bis 64 Zeichen, nicht `WERKBUCH_`/`GIT_` (beliebige Schreibung), eindeutig;
+  Wert 1–8000 Zeichen ohne NUL; leerer Wert behält den gespeicherten, sonst 422 `field.variable.value_required`; höchstens 30 (`field.variables.invalid`).
+  Ersetzte Werte als Löschen und Neuanlegen (das Update verglichen mit dem alten Wert, der nicht entschlüsseln muss).
+  Event `project.variables_updated` (`meta.added|replaced|removed`, ohne Webhook).
+  REST `ProjectVariablesController` `GET|PUT /projects/{project}/variables` (auch mit persönlichem Token), Antwort `{data: [{name}]}` (`ProjectVariableResource`, `AgentSchemas::projectVariables()`/`projectVariablesBody()`), MCP `agents:list-project-variables`, `manage-agents:set-project-variables` (Helfer `AgentsTool::projectVariables`).
+  Test `tests/Feature/Agents/ProjectVariablesTest.php`.
+  Oberfläche (WEBU-178): Liste „Variablen“ in der Karte Worktree von `features/settings/project/Agents.tsx`, Teil des Formulars (Feld `variables` im Entwurf; gespeicherte Zeilen mit Schlüssel `stored:<name>`, Name fest, leerer Wert behält); gespeichert nach Repo und Einstellungen über `PUT …/variables`, eine 422 `variables.<i>.<feld>` wird auf den Schlüssel der gesendeten Zeile umgeschrieben;
+  Leser ohne `project.manage` sehen nur die Namen.
+  Query `qk.projectAgents.variables(id)` (fällt mit `qk.projectAgents.all`).
+  Doku `docs/{en,de}/concepts/agents.md#variables`, `runner.md#variables`, Screenshot `project-variables`.
+- **Variablen: Claim und Runner** (WEBU-177, Spec Projekt-Variablen 5): `ClaimRun::variables()` gibt nur einem Auftrag mit Schreibplatz (`light` false; Reviews sind `light`)
+  die Variablen seines Projekts als `run.variables` (`{name, value}`, nach Name); eine, die nicht entschlüsselt, fehlt, `report()` ohne Wert, der Auftrag läuft.
+  `RunPrompts::for($run, $slugs, $names)` reicht die Namen an `Contract::for(..., variables:)`: Teil `variables` hinter `code`, ohne Variablen und bei `light` und Review keiner.
+  Protokollversion unverändert, ein älterer Runner übergeht das Feld.
+  Runner: `protocol.Run.Variables`, die Werte in `Run.Secrets()` (gehalten per `redact.Hold`); der Executor gibt sie als `commandEnv` nur Setup- und Stop-Befehl, nie dem CLI, den MCP-Servern oder dem Teardown, und schreibt sie in keine Datei (auch nicht in `<worktree>.json`).
+  `hooks.Run` schwärzt die Ausgabe, bevor es sie auf 2000 Zeichen kürzt (ein Schnitt durch einen Wert ließ sonst sein Ende stehen).
+  Tests: `ClaimRunTest` (drei Fälle), `FlowDomainTest`, `TestTheVariablesOfTheProjectReachOnlySetupAndStopAndAreBlanked`, `TestAFailedSetupShowsAVariableBlanked`, `TestTheOutputIsBlankedBeforeItIsCut`.
 - **MCP-Server im Projekt in der Oberfläche** (WEBU-136, Spec MCP-Server 5, A843): Karte „MCP-Server“ unter dem Formular von Projekt → Agenten (`features/settings/project/McpServers.tsx`, nur bei `canManage`), je Server Name, Art, Host bzw. Befehl und ein `Switch`, der sofort speichert (`useSetProjectMcpServers`, `PUT /projects/{id}/mcp-servers` mit der ganzen Liste); nur Org-Admins schalten,
   Projekt-Admins sehen ihn gesperrt mit dem Satz, wer ihn setzt; leerer Zustand mit Link zum Katalog für Org-Admins.
   API `listProjectMcpServers`/`setProjectMcpServers` in `api/mcpServers.ts`, Hook `useProjectMcpServers` unter `qk.mcpServers` (ändert sich der Katalog, lädt sie neu).
@@ -339,7 +358,8 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Ein Kommentar des Bots, der einen Auftrag beantwortet (Antwort, Urteil, Zusammenfassung ohne Repo, Fehlschlag, Pause), nennt ihn: `comments.run_id` (`nullOnDelete`, `AgentFlow::comment(…, $runId)` → `AddComment::handle(…, $runId)`, nie aus der Eingabe), `meta.run_id` am `comment.created`, `CommentResource.run_id` (A643).
   Seit WEBU-111 (A822) auch jeder Kommentar über ein Run-Token (`AddComment` nimmt die `agent_run_id` des Tokens), und jedes Event aus einem Run-Token trägt `meta.run_id` (`Actor::meta()`).
   Checks ohne Event (A648): ändern `SyncChecks` (je Zustellung) oder `LoadChecks` (je Laden, `SyncChecks::store` schreibt still) eine Zeile der Checks, sendet `App\Live\ChecksChanged::tell` nach dem Commit je Item einmal `LiveMessage::checksChanged` (`work_item.checks_changed`, `item_id`, `event_id` `null`) auf `private-project.{id}`.
-  MCP gemessen nach WEBU-45 (`attachments:content` mit Standard-Aktion `get`, A771): alle zusammen 122 585 Bytes (295 Luft), `attachments` 735; davor nach WEBU-28 (`json_encode` je Tool): alle zusammen 122 378 Bytes (nur 502 Luft bis 122 880, nach dem Kürzen von `resume-thread`: ein weiteres Tool oder Argument braucht erst Platz, gekürzt nur bei den Agenten-Tools), `manage-organization` 12 083,
+  MCP gemessen vor A845 (Grenze der Liste damals 122 880) nach WEBU-45 (`attachments:content` mit Standard-Aktion `get`, A771): alle zusammen 122 585 Bytes (295 Luft), `attachments` 735;
+  davor nach WEBU-28 (`json_encode` je Tool): alle zusammen 122 378 Bytes (nur 502 Luft bis 122 880, nach dem Kürzen von `resume-thread`: ein weiteres Tool oder Argument braucht erst Platz, gekürzt nur bei den Agenten-Tools), `manage-organization` 12 083,
   `work-items` 11 479, `manage-agents` 9 052, `agents` 3 929.
   Tests: `tests/Feature/Agents/{ItemAgentStateTest,ResumeThreadTest,RunCommentsTest}.php`, `tests/Feature/Live/ChecksChangedTest.php`, `tests/Feature/AgentRuns/RunLogTest.php`.
 - **Aufträge und Pull Requests am Item im Browser** (WEBU-28, Port des Klickdummys `features/item-detail/{RunLine,AgentNotice,PullRequests,runFocus}.tsx`, Rulings A643–A646): `getWorkItem` fragt `include=…,links,agent`, `WorkItemDetail.links`/`agent` (`WorkItemLink`, `ItemAgentState` in `types.ts`, fehlend `[]`/`null`).

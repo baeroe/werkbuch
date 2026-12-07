@@ -4,6 +4,7 @@ namespace App\OpenApi;
 
 use App\Actions\Agents\SaveAgentRule;
 use App\Actions\Agents\SaveProjectAgents;
+use App\Actions\Agents\SetProjectVariables;
 use App\Actions\Runners\UpdateRunner;
 use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\AgentModel;
@@ -129,6 +130,34 @@ final class AgentSchemas
         return self::object('The servers the project switches on, as a whole; org admins only.', [
             'mcp_server_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'Every server switched on, each once; empty for none.'],
         ], ['mcp_server_ids']);
+    }
+
+    /**
+     * The variables of a project by name (`GET|PUT /projects/{project}/variables`, WEBU-176): never a value.
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectVariables(): array
+    {
+        return self::object('The variables of the project by name; never a value.', ['data' => ['type' => 'array', 'items' => self::object('A variable of the project.', [
+            'name' => ['type' => 'string'],
+        ], ['name'], false)]], ['data'], false);
+    }
+
+    /**
+     * `PUT /projects/{project}/variables` (the body, WEBU-176).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectVariablesBody(): array
+    {
+        return self::object('The variables of the project as a whole; the setup and stop commands of a worktree get them. A value left empty (`null`, `\'\'`) keeps the stored one of its name; a name without a stored value needs one. Every error in one 422.', [
+            'variables' => ['type' => 'array', 'maxItems' => SetProjectVariables::MAX, 'description' => 'Every variable, names unique; empty for none.',
+                'items' => self::object('', [
+                    'name' => ['type' => 'string', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]*$', 'maxLength' => SetProjectVariables::NAME_MAX, 'description' => 'Not `WERKBUCH_…` or `GIT_…`.'],
+                    'value' => ['type' => ['string', 'null'], 'maxLength' => SetProjectVariables::VALUE_MAX],
+                ], ['name'], false)],
+        ], ['variables']);
     }
 
     /**

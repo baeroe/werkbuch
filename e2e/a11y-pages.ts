@@ -39,8 +39,8 @@ export type A11yEntry = {
   before?: (page: Page) => Promise<void>;
   /** Without a session. */
   guest?: boolean;
-  /** The status the page answers with when it is no 200 (the browser reports it as a console error). */
-  status?: 403 | 404;
+  /** The status the page, or a call its state makes, answers with when it is no 200 (the browser reports it as a console error). */
+  status?: 403 | 404 | 422;
   /** Only in these Playwright projects; all four without. */
   projects?: readonly string[];
   /** Signed in as this person of the demo instead of Erik Ende (`signedInContext`). */
@@ -98,6 +98,23 @@ async function a11yDeferred(page: Page): Promise<{ identifier: string; key: stri
 async function removeA11yDeferred(page: Page): Promise<void> {
   if (deferredProject !== null) await removeE2eProject(page, deferredProject);
   deferredProject = null;
+}
+
+/** The project of the variables state (WEBU-178). */
+let variablesProject: string | null = null;
+
+/** A project of the state with one stored variable; its agent settings are open. */
+async function a11yVariables(page: Page): Promise<void> {
+  const project = await createE2eProject(page, e2eName());
+  variablesProject = project.identifier;
+  const stored = await api(page, 'PUT', `/api/v1/projects/${project.id}/variables`, { variables: [{ name: 'STRIPE_TEST_KEY', value: 'sk_test_a11y_1234' }] });
+  expect(stored.status(), await stored.text()).toBe(200);
+  await page.goto(`/projects/${project.identifier}/settings/agents`);
+}
+
+async function removeA11yVariables(page: Page): Promise<void> {
+  if (variablesProject !== null) await removeE2eProject(page, variablesProject);
+  variablesProject = null;
 }
 
 /** A runner of a state (`E2E <variant> <run> a11y <what>`), written into the database; the list is read anew. */
@@ -768,6 +785,24 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
         expect((await api(page, 'DELETE', `/api/v1/mcp-servers/${server.id}`)).status()).toBe(204);
       }
     },
+  }),
+  // the variables of the worktree commands (WEBU-178): a stored one, a new row the server refused at its name
+  state({
+    name: 'project agents with variables',
+    page: 'Projects/Settings',
+    path: () => '/projects/WEB/settings/agents',
+    status: 422,
+    state: async (page) => {
+      await a11yVariables(page);
+      await press(page, page.getByRole('button', { name: en('settings.project.agents.variables.add') }));
+      await page.keyboard.type('GIT_TOKEN');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('a11y-value');
+      await pressMod(page, 'Enter');
+      await expect(page.getByText(en('field.variable.name_reserved'))).toBeVisible();
+      await expect(page.getByRole('textbox', { name: en('settings.project.agents.variables.name', { n: 1 }) })).toHaveValue('STRIPE_TEST_KEY');
+    },
+    cleanup: (page) => removeA11yVariables(page),
   }),
   state({
     name: 'runners with a runner',

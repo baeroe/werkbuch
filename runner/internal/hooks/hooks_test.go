@@ -4,7 +4,10 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/baeroe/werkbuch/runner/internal/redact"
 )
 
 func TestRun(t *testing.T) {
@@ -16,6 +19,16 @@ func TestRun(t *testing.T) {
 	}
 	if _, err := Run(context.Background(), dir, "echo broken; exit 3", nil); err == nil {
 		t.Fatal("exit 3 is an error")
+	}
+}
+
+func TestTheOutputIsBlankedBeforeItIsCut(t *testing.T) {
+	redact.Hold("shop-demo-key-4711")
+	defer redact.Release("shop-demo-key-4711")
+	// the end of the output only: without blanking first, the cut would leave the tail of the value
+	out, err := Run(context.Background(), t.TempDir(), `printf 'shop-demo-key-4711%01995d' 0; exit 3`, nil)
+	if strings.Contains(out, "4711") || err == nil || strings.Contains(err.Error(), "4711") {
+		t.Fatalf("%q %v", out[:40], err)
 	}
 }
 

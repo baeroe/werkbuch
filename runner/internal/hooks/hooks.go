@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/baeroe/werkbuch/runner/internal/redact"
 )
 
 // Timeout bounds one command.
@@ -41,7 +43,7 @@ func Vars(dir string) []string {
 	return []string{"WERKBUCH_WORKTREE=" + abs, "WERKBUCH_STRAND=" + Strand(dir)}
 }
 
-// Run runs command in dir with env (and the variables of the worktree) and returns the end of its output.
+// Run runs command in dir with env (and the variables of the worktree) and returns the end of its output, blanked.
 func Run(ctx context.Context, dir, command string, env []string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
@@ -55,7 +57,8 @@ func Run(ctx context.Context, dir, command string, env []string) (string, error)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
-	text := strings.TrimSpace(out.String())
+	// blanked before the cut: a cut through a held value would leave its tail readable
+	text := redact.String(strings.TrimSpace(out.String()))
 	if len(text) > 2000 {
 		text = "…" + text[len(text)-2000:]
 	}
