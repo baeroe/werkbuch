@@ -14,6 +14,7 @@ use App\Mcp\Support\WriteTool;
 use App\OpenApi\AgentSchemas;
 use App\Support\Actor;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
@@ -21,6 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsDestructive]
 #[IsReadOnly(false)]
+#[IsOpenWorld(false)]
 final class ManageSkillsTool extends WriteTool
 {
     protected string $name = 'manage-skills';
