@@ -904,11 +904,11 @@ describe('where the timeline starts', () => {
   it('fills the window below a bar above it that grows', async () => {
     renderTimeline();
     await findRow('WEB-30');
-    expect(scroller().style.maxHeight).toContain(`- ${BOX.top}px`);
+    expect(scroller().style.maxHeight).toContain(`- ${BOX.top + 1}px`);
 
     // the bulk bar pushes the box down: the page grows, the box keeps to the window
     BOX.top += 40;
     act(() => observers.filter((entry) => entry.targets.includes(document.body)).forEach((entry) => entry.callback([], {} as ResizeObserver)));
-    expect(scroller().style.maxHeight).toContain(`- ${BOX.top}px`);
+    expect(scroller().style.maxHeight).toContain(`- ${BOX.top + 1}px`);
   });
 });

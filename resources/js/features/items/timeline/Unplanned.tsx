@@ -11,12 +11,14 @@
 
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import { CalendarPlus } from 'lucide-react';
-import { useCallback, useId, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { ItemCard } from '@/components/items/ItemCard';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { t } from '@/lib/i18n';
 import type { ListedItem } from '@/types';
+import { fillHeight } from '../fillWindow';
+import { useDocumentTop } from '../useDocumentTop';
 import type { NavProps } from './TimelineLayout';
 
 /** What a card with its button takes until it is measured. */
@@ -45,7 +47,9 @@ interface UnplannedProps {
 
 export function Unplanned({ items, stop, selection, planningId, navProps, lookOf, nameParts, editReason, busy, onPlan, onPlanPointerDown, onOpen, onPeek, revealRef }: UnplannedProps) {
   const headingId = useId();
+  const aside = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const top = useDocumentTop(aside, [items.length]);
   // the card of the cursor (or the tab stop) stays rendered while it scrolls away, so it keeps the focus
   const keepIndex = items.findIndex((item) => item.id === stop);
   const rangeExtractor = useCallback(
@@ -72,7 +76,14 @@ export function Unplanned({ items, stop, selection, planningId, navProps, lookOf
   });
 
   return (
-    <aside aria-labelledby={headingId} className="flex shrink-0 flex-col rounded-card border border-line bg-surface p-3 shadow-elev-1 lg:w-72">
+    // beside the timeline (lg) the list ends where the timeline may end, 1rem above the bottom of the window; below it, it
+    // stands under the timeline and keeps its own height
+    <aside
+      ref={aside}
+      aria-labelledby={headingId}
+      className="flex shrink-0 flex-col rounded-card border border-line bg-surface p-3 shadow-elev-1 lg:max-h-(--unplanned-h) lg:w-72"
+      style={{ '--unplanned-h': fillHeight(top, '16rem') } as CSSProperties}
+    >
       <div className="flex items-baseline gap-2 px-1">
         <h2 id={headingId} className="font-display text-md font-bold tracking-title text-ink">
           {t('items.timeline.unplanned.title')}
@@ -81,7 +92,7 @@ export function Unplanned({ items, stop, selection, planningId, navProps, lookOf
       </div>
       <p className="mt-0.5 px-1 text-sm text-pretty text-muted">{t(items.length > 0 ? 'items.timeline.unplanned.hint' : 'items.timeline.unplanned.all_dated')}</p>
       {items.length > 0 && (
-        <div ref={box} data-unplanned-list="" className="-mx-1 mt-0.5 max-h-[max(16rem,calc(100dvh-14rem))] overflow-x-hidden overflow-y-auto overscroll-y-contain px-1 pt-0.5">
+        <div ref={box} data-unplanned-list="" className="-mx-1 mt-0.5 max-h-[max(16rem,calc(100dvh-14rem))] overflow-x-hidden overflow-y-auto overscroll-y-contain px-1 pt-0.5 lg:max-h-none lg:min-h-0">
           {/* `role`: Safari drops the list of a ul without list style, and with it the counts of its entries */}
           <ul role="list" className="relative" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((entry) => {

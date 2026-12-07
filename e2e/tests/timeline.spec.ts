@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { createE2eProject, createItem, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { createE2eProject, createItem, expectPageEndsWith, isPhone, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 import { plus, range, shown, stateId, today, typeId } from '../timelineHelpers';
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -144,6 +144,27 @@ test('shows the progress of an epic with a done child', async ({ page }) => {
     await expect(epicRow.locator('[data-progress]')).toHaveAttribute('style', /width: 50%/);
     // the children are no epics: they do not stand on the timeline
     await expect(page.getByText('Header')).toHaveCount(0);
+  } finally {
+    await removeE2eProject(page, project.identifier);
+  }
+});
+
+test('scrolls only the timeline and the side list, not the page (WEBU-154)', async ({ page }) => {
+  await page.goto('/my-items');
+  const project = await createE2eProject(page, name('page'), { types: ['Task', 'Epic'] });
+  try {
+    const epicType = await typeId(page, 'Epic');
+    const day = await today(page);
+    for (let number = 1; number <= 25; number += 1) {
+      await createItem(page, { project_id: project.id, type_id: epicType, title: `Dated ${number}`, start_date: day, due_date: plus(day, number) });
+      await createItem(page, { project_id: project.id, type_id: epicType, title: `Undated ${number}` });
+    }
+    await page.goto(`/projects/${project.identifier}?layout=timeline`);
+    await expect(page.getByRole('group', { name: / Dated 1, / })).toBeVisible();
+    const side = page.getByRole('complementary', { name: tr('en', 'items.timeline.unplanned.title') });
+    await expect(side.getByText('Undated 1', { exact: true })).toBeVisible();
+    // on a phone the side list stands below the timeline: the page scrolls to it, and no further
+    await expectPageEndsWith(page, isPhone(page) ? side : page.getByRole('region', { name: tr('en', 'items.timeline.title'), exact: true }), { still: !isPhone(page) });
   } finally {
     await removeE2eProject(page, project.identifier);
   }

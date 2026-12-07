@@ -65,7 +65,7 @@ export function Shell({ children }: { children: ReactNode }) {
         id="main"
         tabIndex={-1}
         data-focus-ring="none"
-        className={cx('min-w-0 px-4 pt-3 pb-24 outline-none', collapsed ? 'md:pl-20' : 'md:pl-[calc(var(--side-w)+2rem)]')}
+        className={cx('min-w-0 px-4 pt-3 pb-(--main-pb) outline-none [--main-pb:6rem]', collapsed ? 'md:pl-20' : 'md:pl-[calc(var(--side-w)+2rem)]')}
       >
         <LiveIndicator />
         {children}

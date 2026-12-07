@@ -38,6 +38,7 @@ import { Ban, Eye, EyeOff } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { archivedReason } from '@/components/fields/itemData';
 import { ItemCard } from '@/components/items/ItemCard';
+import { cx } from '@/components/ui/cx';
 import { priorityName } from '@/components/ui/PriorityIcon';
 import { currentToasts, dismissToast, toast, type ToastOptions } from '@/components/ui/toast';
 import { assignBlocker, boardLockReason, checkMove, nearestAllowed, quickAddFields, rankForSlot, type BoardReason, type BoardRules, type MoveCheck } from '@/domain/boardRules';
@@ -54,6 +55,7 @@ import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem, Project, WorkItem } from '@/types';
 import { GroupIcon } from '../display/GroupIcon';
+import { FILL_WINDOW, fillHeight } from '../fillWindow';
 import type { GroupData, LayoutProps } from '../layouts';
 import { focusIsNeutral, revealBelowToolbar, useSelection } from '../selection/useSelection';
 import { BoardCard } from './BoardCard';
@@ -754,9 +756,8 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
   const hint = locked ? reasonText(locked) : t(manual ? 'items.board.hint_manual' : 'items.board.hint');
 
   return (
-    // -mb-20 takes back the pb-24 of `main` (Shell) but the 1rem below: the page is no higher than the window and only
-    // the columns scroll (WEBU-106); the bulk bar stands in the sticky toolbar, the toasts float, nothing needs the room
-    <div className="relative -mx-4 -mb-20" style={{ height: `max(22rem, calc(100dvh - ${top}px - 1rem))` }}>
+    // only the columns scroll; the bulk bar stands in the sticky toolbar, the toasts float, nothing needs the room below
+    <div className={cx('relative -mx-4', FILL_WINDOW)} style={{ height: fillHeight(top, '22rem') }}>
       <div
         ref={board}
         role="group"

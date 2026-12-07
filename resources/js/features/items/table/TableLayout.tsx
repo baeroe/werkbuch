@@ -37,6 +37,7 @@ import { useIsWide } from '@/lib/media';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
+import { FILL_WINDOW, fillHeight } from '../fillWindow';
 import type { LayoutProps } from '../layouts';
 import { GroupHeader } from '../list/GroupHeader';
 import { listRows, rowKey, type ListRow } from '../list/rows';
@@ -495,8 +496,8 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
       ref={scroller}
       data-table-scroller=""
       // focus moving between cells scrolls them clear of the sticky header and first column
-      className="relative overflow-auto overscroll-contain rounded-card border border-line bg-surface shadow-elev-1 scroll-pt-11 scroll-pl-56 md:scroll-pl-88"
-      style={{ maxHeight: `calc(100dvh - ${top}px - 1rem)` }}
+      className={cx('relative overflow-auto overscroll-contain rounded-card border border-line bg-surface shadow-elev-1 scroll-pt-11 scroll-pl-56 md:scroll-pl-88', FILL_WINDOW)}
+      style={{ maxHeight: fillHeight(top, '16rem') }}
     >
       <table
         role="grid"
