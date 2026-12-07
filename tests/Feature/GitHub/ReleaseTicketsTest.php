@@ -1,13 +1,18 @@
 <?php
 
+use App\Access\ProjectRole;
+use App\Access\RoleAssignments;
 use App\Actions\GitHub\LinkRepository;
+use App\Actions\Projects\UpdateProject;
 use App\Actions\Releases\SyncReleaseTickets;
+use App\Actions\Users\DeactivateUser;
 use App\Actions\Workflows\SaveWorkflow;
 use App\Actions\WorkItems\AddRelation;
 use App\Actions\WorkItems\ArchiveWorkItem;
 use App\Actions\WorkItems\DeleteWorkItem;
 use App\Actions\WorkItems\RemoveRelation;
 use App\Actions\WorkItems\TransitionWorkItem;
+use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Enums\Locale;
@@ -42,7 +47,9 @@ use Tests\Support\WorkflowFixtures;
 
 beforeEach(function () {
     $this->github = FakeGitHub::connected();
-    $this->project = Project::factory()->identifier('WEB')->create();
+    // the lead releases, every new ticket is theirs (WEBU-172)
+    $this->lead = User::factory()->create();
+    $this->project = Project::factory()->identifier('WEB')->member($this->lead, ProjectRole::Member)->create(['lead_id' => $this->lead->id]);
     $this->link = FakeGitHub::link($this->project);
     $this->admin = User::factory()->admin()->create();
     $this->item = fn (string $title) => WorkItem::factory()->create(['project_id' => $this->project->id, 'title' => $title]);
@@ -79,7 +86,7 @@ it('lists two merged items in one ticket and closes the first with its tag (acce
     $ticket = ($this->open)();
     expect($ticket->title)->toBe($this->next)
         ->and($ticket->state->name)->toBe('In Progress')
-        ->and($ticket->assignee_id)->toBeNull()
+        ->and($ticket->assignee_id)->toBe($this->lead->id)
         ->and($ticket->labels->pluck('name')->all())->toBe(['Release'])
         ->and(($this->contents)($ticket))->toBe([$login->key, $export->key]);
 
@@ -92,6 +99,7 @@ it('lists two merged items in one ticket and closes the first with its tag (acce
         ->and(($this->contents)($released))->toBe([$login->key])
         ->and($open->id)->not->toBe($ticket->id)
         ->and(($this->contents)($open))->toBe([$export->key])
+        ->and($open->assignee_id)->toBe($this->lead->id)
         ->and(($this->last)()->id)->toBe($ticket->id)
         ->and(ProjectRepository::query()->sole()->only(['released_sha', 'released_name', 'release_error']))->toBe(['released_sha' => $first, 'released_name' => 'v0.5.0', 'release_error' => null]);
 });
@@ -123,7 +131,8 @@ it('releases a branch by merge and a hotfix on the release branch only with itse
     expect(($this->contents)(($this->last)()))->toBe([$hotfix->key])
         ->and(($this->last)()->id)->not->toBe($first->id)
         ->and(($this->contents)(($this->open)()))->toBe([$export->key])
-        ->and(ReleaseTicket::query()->count())->toBe(3);
+        ->and(ReleaseTicket::query()->count())->toBe(3)
+        ->and(WorkItem::query()->whereKey(ReleaseTicket::query()->pluck('work_item_id'))->pluck('assignee_id')->unique()->all())->toBe([$this->lead->id]);
 });
 
 it('releases a pre-release, the final release with the rest, and keeps one ticket when the tag moves (acceptance 3)', function () {
@@ -312,6 +321,7 @@ it('makes a new ticket once the open one was closed or deleted by hand', functio
     expect(($this->last)()->id)->not->toBe($second->id)
         ->and(($this->contents)(($this->last)()))->toBe([$a->key, $b->key])
         ->and(($this->last)()->title)->toBe('Release v1.0.0')
+        ->and(($this->last)()->assignee_id)->toBe($this->lead->id)
         ->and(($this->open)())->toBeNull()
         ->and(ReleaseTicket::query()->count())->toBe(2);
 });
@@ -430,4 +440,39 @@ it('keeps the open ticket open for a release without items before its items', fu
         ->and(($this->contents)($open))->toBe([$x->key])
         ->and(ReleaseTicket::query()->count())->toBe(1)
         ->and(ProjectRepository::query()->sole()->only(['released_name', 'release_last_item_id']))->toBe(['released_name' => 'v1.0.0', 'release_last_item_id' => null]);
+});
+
+it('assigns only on creation: an assignee taken off stays off, a new lead gets the next ticket (WEBU-172)', function () {
+    [$a, $b] = [($this->item)('A'), ($this->item)('B')];
+    ($this->enable)(['mode' => 'tags']);
+    $this->github->commit("feat: {$a->key}");
+    ($this->push)('refs/heads/main');
+    $open = ($this->open)();
+    UpdateWorkItem::run(Actor::system($this->admin, 'test'), $open, ['assignee_id' => null]);
+
+    $this->github->commit("feat: {$b->key}");
+    ($this->push)('refs/heads/main');
+    expect(($this->open)()->id)->toBe($open->id)
+        ->and(($this->contents)($open))->toBe([$a->key, $b->key])
+        ->and($open->fresh()->assignee_id)->toBeNull();
+
+    $next = User::factory()->create();
+    app(RoleAssignments::class)->setProjectRole($next, $this->project, ProjectRole::Member);
+    UpdateProject::run(Actor::system($this->admin, 'test'), $this->project, ['lead_id' => $next->id]);
+    ($this->tag)('v1.0.0', $this->github->branches['main']);
+    $this->github->commit("feat: {$a->key} again");
+    ($this->push)('refs/heads/main');
+    expect(($this->last)()->assignee_id)->toBeNull()
+        ->and(($this->open)()->assignee_id)->toBe($next->id);
+});
+
+it('makes the ticket without an assignee when the lead can take no work', function () {
+    DeactivateUser::run(Actor::system($this->admin, 'test'), $this->lead);
+    $a = ($this->item)('A');
+    ($this->enable)(['mode' => 'tags']);
+    $this->github->commit("feat: {$a->key}");
+    ($this->push)('refs/heads/main');
+
+    expect(($this->open)()->assignee_id)->toBeNull()
+        ->and(ProjectRepository::query()->sole()->release_error)->toBeNull();
 });
