@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Pause;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\LoadPullRequestChecks;
 use App\Models\AgentThread;
@@ -114,7 +115,7 @@ final class SweepAgentThreads
 
             $sha = $locked->pushed_sha;
             $locked->forceFill(['pushed_sha' => null, 'pushed_at' => null])->save();
-            PauseThread::run($actor, $locked, 'person', __('agents.comment.no_push', ['sha' => substr($sha, 0, 7)], AgentFlow::locale()));
+            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.no_push', ['sha' => substr($sha, 0, 7)], AgentFlow::locale()));
 
             return 1;
         }, 3);

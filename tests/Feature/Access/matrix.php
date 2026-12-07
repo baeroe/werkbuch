@@ -235,6 +235,7 @@ use App\Actions\WorkItemTypes\DeleteWorkItemType;
 use App\Actions\WorkItemTypes\GetWorkItemType;
 use App\Actions\WorkItemTypes\ListWorkItemTypes;
 use App\Actions\WorkItemTypes\SaveWorkItemType;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Automations\AutomationKey;
@@ -1815,7 +1816,7 @@ return [
     ],
     'PauseThread' => [
         'action' => PauseThread::class,
-        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), 'left'),
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), Pause::Left),
         'system' => true,
     ],
     'HandleRunResult' => [

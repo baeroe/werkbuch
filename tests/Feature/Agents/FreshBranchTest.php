@@ -3,6 +3,7 @@
 use App\Actions\Agents\WakeAgent;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\WokeBy;
 use App\Models\AgentThread;
 use App\Models\Project;
 use App\Models\User;
@@ -42,7 +43,7 @@ it('starts a second strand on the -2 branch after the first was closed', functio
     UpdateWorkItem::run(actor($mara), $item, ['assignee_id' => $bot->id]);
     $first = AgentThread::query()->sole();
     $first->forceFill(['status' => AgentThread::CLOSED])->save();
-    WakeAgent::run(actor($mara), $item->fresh(), $bot, ['kind' => 'assigned'], [], 'person');
+    WakeAgent::run(actor($mara), $item->fresh(), $bot, ['kind' => 'assigned'], [], WokeBy::Person);
 
     expect(AgentThread::query()->where('status', AgentThread::OPEN)->sole()->branch)->toBe($first->branch.'-2');
 });

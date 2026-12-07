@@ -4,6 +4,8 @@ namespace App\Actions\Agents;
 
 use App\Access\Permission;
 use App\Access\Visibility;
+use App\Domain\Agents\Pause;
+use App\Domain\Agents\WokeBy;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
@@ -14,7 +16,6 @@ use App\Models\Comment;
 use App\Models\Event;
 use App\Models\RelationType;
 use App\Models\User;
-use App\Models\Workflow;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Support\Actor;
@@ -91,9 +92,7 @@ final class FollowEvent
         $epics = array_filter([(string) $item->parent_id => $item, (string) ($changes['parent_id']['old'] ?? '') => $item], fn ($key) => $key !== '', ARRAY_FILTER_USE_KEY);
         if ($to?->category->isClosed()) {
             // a blocker that closed frees the children it blocks: a change at their epics too
-            foreach (WorkItem::query()->whereNotNull('parent_id')->whereIn('id', fn ($q) => $q->select('blocks.target_id')->from('work_item_relations as blocks')
-                ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
-                ->where('block_types.built_in', 'blocks')->where('blocks.source_id', $item->id))->orderBy('id')->get() as $freed) {
+            foreach (AgentFlow::blockedBy($item->id)->whereNotNull('parent_id')->orderBy('id')->get() as $freed) {
                 $epics[(string) $freed->parent_id] ??= $freed;
             }
         }
@@ -113,7 +112,7 @@ final class FollowEvent
 
                 continue;
             }
-            $now = $child->is($item) && $to !== null && ($to->category->isClosed() || self::on($item, AgentStep::Blocked));
+            $now = $child->is($item) && $to !== null && ($to->category->isClosed() || AgentFlow::on($item, AgentStep::Blocked));
             $woke = self::wakeEpic($actor, $event, $thread, $child, $now) ?? $woke;
         }
 
@@ -168,9 +167,7 @@ final class FollowEvent
             }
             $freed = collect([$item]);
         } elseif ($event->type === EventType::WorkItemStateChanged && WorkflowState::query()->whereKey($event->changes['state_id']['new'] ?? null)->first()?->category->isClosed()) {
-            $freed = WorkItem::query()->whereIn('id', fn ($q) => $q->select('blocks.target_id')->from('work_item_relations as blocks')
-                ->join('relation_types as block_types', 'block_types.id', '=', 'blocks.type_id')
-                ->where('block_types.built_in', 'blocks')->where('blocks.source_id', $item->id))->get();
+            $freed = AgentFlow::blockedBy($item->id)->get();
         } else {
             return null;
         }
@@ -186,11 +183,11 @@ final class FollowEvent
     private static function freed(Actor $actor, Event $event, WorkItem $item, ?WorkItem $blocker): ?string
     {
         $bot = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
-        if ($bot !== null && $bot->isBot() && self::on($item, AgentStep::Blocked)) {
+        if ($bot !== null && $bot->isBot() && AgentFlow::on($item, AgentStep::Blocked)) {
             return WakeAgent::run($actor, $item, $bot, ['kind' => 'unblocked', 'keys' => $blocker === null ? [] : [$blocker->key]], ['trigger_event_id' => $event->id]) === null ? null : 'unblocked';
         }
 
-        return self::begin($actor, $event, $item, 'werkbuch') === 'task' ? 'task' : null;
+        return self::begin($actor, $event, $item, WokeBy::Werkbuch) === 'task' ? 'task' : null;
     }
 
     /**
@@ -228,9 +225,9 @@ final class FollowEvent
         }
         // a bot wakes only from a template, or as an agent in a run at another ticket: assignments and Todo (spec Agenten 4.3)
         $who = match (true) {
-            ! $by->isBot() => 'person',
-            $template && $event->type === EventType::BotAssigned => 'person',
-            self::elsewhere($event, $item) && in_array($event->type, [EventType::BotAssigned, EventType::WorkItemStateChanged], true) => 'agent',
+            ! $by->isBot() => WokeBy::Person,
+            $template && $event->type === EventType::BotAssigned => WokeBy::Person,
+            self::elsewhere($event, $item) && in_array($event->type, [EventType::BotAssigned, EventType::WorkItemStateChanged], true) => WokeBy::Agent,
             default => null,
         };
         if ($who === null) {
@@ -298,7 +295,7 @@ final class FollowEvent
         }
 
         $bot = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
-        if ($bot === null || ! $bot->isBot() || ! self::on($item, AgentStep::Blocked) || ! Visibility::can($comment->author, Permission::ItemEdit, $item->project)) {
+        if ($bot === null || ! $bot->isBot() || ! AgentFlow::on($item, AgentStep::Blocked) || ! Visibility::can($comment->author, Permission::ItemEdit, $item->project)) {
             return 'ignored';
         }
 
@@ -309,15 +306,7 @@ final class FollowEvent
     private static function asked(Actor $actor, WorkItem $item, User $bot, Comment $comment): string
     {
         return WakeAgent::run($actor, $item, $bot, ['kind' => 'comment', 'comment_ids' => [$comment->id]],
-            ['comment_id' => $comment->id, 'author' => $comment->author->name, 'question' => $comment->body_text], 'person') === null ? 'ignored' : 'comment';
-    }
-
-    /** Whether an item stands on the state of a step of its workflow. */
-    private static function on(WorkItem $item, AgentStep $step): bool
-    {
-        $state = Workflow::query()->find($item->project->workflow_id)?->agentState($step);
-
-        return $state !== null && $item->state_id === $state;
+            ['comment_id' => $comment->id, 'author' => $comment->author->name, 'question' => $comment->body_text], WokeBy::Person) === null ? 'ignored' : 'comment';
     }
 
     private static function reassigned(Actor $actor, Event $event, WorkItem $item): string
@@ -329,17 +318,17 @@ final class FollowEvent
             return 'ignored';
         }
 
-        PauseThread::run($actor, $thread, 'left');
+        PauseThread::run($actor, $thread, Pause::Left);
 
         return 'paused';
     }
 
-    private static function setBack(Actor $actor, Event $event, WorkItem $item, string $who): string
+    private static function setBack(Actor $actor, Event $event, WorkItem $item, WokeBy $who): string
     {
         $new = $event->changes['state_id']['new'] ?? null;
         $to = is_string($new) ? WorkflowState::query()->find($new) : null;
 
-        if ($to !== null && $to->category->isClosed() && $who === 'person') {
+        if ($to !== null && $to->category->isClosed() && $who === WokeBy::Person) {
             // a person closed an item of an agent: its strand without an open PR ends (WEBU-90, A804); one with an open PR
             // pauses at Canceled, its PR merged later leaves it canceled (A595)
             $own = AgentFlow::threadAt($item->id);
@@ -347,7 +336,7 @@ final class FollowEvent
                 return 'closed';
             }
             if ($own !== null && $own->status === AgentThread::OPEN && $to->category === StateCategory::Canceled) {
-                PauseThread::run($actor, $own, 'left');
+                PauseThread::run($actor, $own, Pause::Left);
 
                 return 'paused';
             }
@@ -356,21 +345,13 @@ final class FollowEvent
         }
 
         // to Todo: the bot it is assigned to begins it, or goes on with it (a person moving it back resolves a hold)
-        return $to !== null && self::isReady($item, $to) ? self::begin($actor, $event, $item, $who) : 'ignored';
-    }
-
-    /** Whether a state is the step `ready` of the workflow of the item (WEBU-44, A772). */
-    private static function isReady(WorkItem $item, WorkflowState $to): bool
-    {
-        $steps = Workflow::query()->find($item->project->workflow_id)?->agentStates();
-
-        return $steps !== null && $steps['ready'] === $to->id;
+        return $to !== null && in_array($to->id, AgentFlow::steps($item, AgentStep::Ready), true) ? self::begin($actor, $event, $item, $who) : 'ignored';
     }
 
     /**
      * An item came to Todo (`ready`) or its last blocker went: the bot it is assigned to begins it or goes on (`assigned`).
      */
-    private static function begin(Actor $actor, Event $event, WorkItem $item, string $who): string
+    private static function begin(Actor $actor, Event $event, WorkItem $item, WokeBy $who): string
     {
         $bot = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
 

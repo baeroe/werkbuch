@@ -31,7 +31,7 @@ final class CheckThreadMergeability
         $thread = AgentThread::query()->find($threadId);
         $link = $thread === null ? null : ProjectRepository::query()->with('repository.installation.app')->where('project_id', $thread->project_id)->first();
         // only an item on `review` with the bot of an open strand (Agenten 7.1; a move back looks again); an epic on its
-        // own branch meets a new base only at its end (WEBU-71); an epic of rule A keeps its conflict runs
+        // own branch meets a new base only at its end (WEBU-71)
         if ($thread === null || $link === null || $thread->pr_number === null || ($thread->per_child && AgentFlow::epicPending($thread))
             || ! AgentFlow::onReview($thread, WorkItem::query()->findOrFail($thread->work_item_id))) {
             return 'stale';

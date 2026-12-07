@@ -9,7 +9,6 @@ use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\ProjectRepository;
 use App\Models\User;
-use App\Models\Workflow;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 
@@ -42,7 +41,7 @@ final class ItemAgentState
         $assignee = $item->assignee_id === null ? null : User::query()->find($item->assignee_id);
         $settings = AgentProjectSettings::of($item->project_id);
         $repository = ProjectRepository::query()->where('project_id', $item->project_id)->first();
-        $workflow = Workflow::query()->find($item->project->workflow_id);
+        $workflow = $item->project->workflow;
 
         $refusal = $assignee !== null && $assignee->isBot() ? AgentFlow::refusal($assignee, $item->project) : null;
         // the hints of a bot that waits (Todo, blockers) only before the start: done, canceled or at work it waits for nothing (WEBU-91)
@@ -69,7 +68,7 @@ final class ItemAgentState
             'blocked_by' => $waits ? AgentFlow::blockers($item) : [],
             // the agent put its ticket on `blocked` and waits: for its open blockers, else for an answer (spec Agenten 7.2, 10)
             'waits_for' => $thread?->status === AgentThread::OPEN && $item->assignee_id === $thread->bot_id
-                && $item->state_id === $workflow?->agentState(AgentStep::Blocked) ? AgentFlow::blockers($item) : null,
+                && AgentFlow::on($item, AgentStep::Blocked) ? AgentFlow::blockers($item) : null,
             'brakes' => ['max_corrections' => $settings->max_corrections, 'max_conflicts' => $settings->max_conflicts],
             'repository' => $repository !== null,
             'guard' => $repository === null || ! $repository->guarded() ? null : [

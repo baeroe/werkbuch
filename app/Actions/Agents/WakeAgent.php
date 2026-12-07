@@ -6,15 +6,16 @@ use App\Actions\AgentRuns\CancelRun;
 use App\Actions\AgentRuns\EnqueueRun;
 use App\Actions\GitHub\DetectUnauthorizedPush;
 use App\Domain\Agents\Brakes;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\Agents\WokeBy;
 use App\Domain\Workflow\AgentStep;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\ProjectRepository;
 use App\Models\User;
-use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -31,7 +32,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   is `assigned` (in Todo and not blocked) or it stands on `working`, `review` or `blocked`; else none (a question at
  *   someone else's ticket: a light run). A strand of another bot pauses, the item went to this one; the strand of an
  *   epic goes with the epic.
- * - A held strand (`needs_person`) goes on only for a person (`$by` `person`), who sets the brakes back to zero, as does
+ * - A held strand (`needs_person`) goes on only for a person (`$by` WokeBy::Person), who sets the brakes back to zero, as does
  *   any assignment by a person; the guard and GitHub disconnected wait for the admins.
  * - A run that waits takes the cause (strand and `light` anew); while one runs at the strand the cause waits there
  *   (`pending_causes`), the end of the run wakes with it (HandleRunResult).
@@ -47,9 +48,6 @@ final class WakeAgent
 {
     use AsAction;
 
-    /** Who woke the agent: a person (a template too), an agent in a run at another ticket, werkbuch itself. */
-    public const BY = ['person', 'agent', 'werkbuch'];
-
     /** Where the findings of a `pull_request` that counts against `max_corrections` come from: CI, the review, people, a merge GitHub refused, the guard (a `conflict` counts apart). */
     public const SOURCES = ['ci', 'review', 'comments', 'merge', 'guard'];
 
@@ -60,7 +58,7 @@ final class WakeAgent
      * @param  array<string, mixed>  $cause  `{kind, …facts}` (AgentRun::CAUSES)
      * @param  array<string, mixed>  $context  what the prompt keeps (`findings`, `source`, `question`, `author`, `head_sha`, `trigger_event_id`)
      */
-    public function handle(Actor $actor, WorkItem $item, User $bot, array $cause, array $context = [], string $by = 'werkbuch'): ?AgentRun
+    public function handle(Actor $actor, WorkItem $item, User $bot, array $cause, array $context = [], WokeBy $by = WokeBy::Werkbuch): ?AgentRun
     {
         return DB::transaction(function () use ($actor, $item, $bot, $cause, $context, $by): ?AgentRun {
             $locked = ItemLock::take($item);
@@ -86,7 +84,7 @@ final class WakeAgent
             }
 
             // a person who gives the strand back or moves it to Todo: what people wrote since its last run (spec 7.2)
-            if ($thread !== null && $by === 'person' && $kind === 'assigned' && ! $thread->wasRecentlyCreated) {
+            if ($thread !== null && $by === WokeBy::Person && $kind === 'assigned' && ! $thread->wasRecentlyCreated) {
                 $context += ['source' => 'comments', 'findings' => AgentFlow::commentsSince($thread, $locked)];
             }
 
@@ -98,7 +96,7 @@ final class WakeAgent
             // light run itself (spec Agenten 4.2); one being canceled goes, the cause gets a run of its own
             $running = $runs->first(fn (AgentRun $run) => $run->status === RunStatus::Running && in_array($run->thread_id, [null, $thread?->id], true));
             if ($running !== null) {
-                self::remember($thread ?? $running, ['cause' => $cause, 'context' => $context, 'by' => $by]);
+                self::remember($thread ?? $running, ['cause' => $cause, 'context' => $context, 'by' => $by->value]);
 
                 return null;
             }
@@ -149,7 +147,7 @@ final class WakeAgent
      * The strand the run takes (locked, after the runs), null for none, false when nothing may wake: a held strand and no
      * person, an assignment that cannot begin yet (Backlog, a blocker), a strand that ended.
      */
-    private static function strand(Actor $actor, WorkItem $item, User $bot, string $kind, string $by): AgentThread|false|null
+    private static function strand(Actor $actor, WorkItem $item, User $bot, string $kind, WokeBy $by): AgentThread|false|null
     {
         $thread = $previous = AgentFlow::threadAt($item->id);
         $own = $item->assignee_id === $bot->id;
@@ -159,7 +157,7 @@ final class WakeAgent
                 [, $thread] = AgentFlow::lockStrand($thread);
                 $thread->forceFill(['bot_id' => $bot->id])->save();
             } else {
-                PauseThread::run($actor, $thread, 'left'); // the item went to this bot: the strand of the other one holds
+                PauseThread::run($actor, $thread, Pause::Left); // the item went to this bot: the strand of the other one holds
                 $thread = null;
             }
         }
@@ -167,7 +165,7 @@ final class WakeAgent
 
         if ($thread !== null && $thread->bot_id === $bot->id && $own) {
             [, $thread] = AgentFlow::lockStrand($thread);
-            $person = $by === 'person';
+            $person = $by === WokeBy::Person;
             if (in_array($thread->pause_reason, self::HELD, true) || ($thread->status === AgentThread::PAUSED && ! $person) || ($kind === 'assigned' && ! $person && ! $begins)) {
                 return false;
             }
@@ -183,7 +181,7 @@ final class WakeAgent
         }
 
         // a pull request and an unclear end belong to a strand that is there; any other cause opens one where the item stands
-        $working = ! in_array($kind, ['pull_request', 'unfinished'], true) && in_array($item->state_id, self::steps($item, AgentStep::Working, AgentStep::Review, AgentStep::Blocked), true);
+        $working = ! in_array($kind, ['pull_request', 'unfinished'], true) && in_array($item->state_id, AgentFlow::steps($item, AgentStep::Working, AgentStep::Review, AgentStep::Blocked), true);
         if ($own && ($kind === 'assigned' ? $begins : $working)) {
             return self::open($item, $bot, AgentFlow::repositoryOf($item->project_id), $by, previous: $previous);
         }
@@ -196,9 +194,9 @@ final class WakeAgent
      * (`per_child`), a child works into the branch of its epic (WEBU-71). Woken by an agent at an item a strand worked on
      * before, it keeps the brake where that one stood (spec Agenten 4.4).
      */
-    private static function open(WorkItem $item, User $bot, ?ProjectRepository $repo, string $by, ?AgentThread $previous = null): AgentThread
+    private static function open(WorkItem $item, User $bot, ?ProjectRepository $repo, WokeBy $by, ?AgentThread $previous = null): AgentThread
     {
-        $before = $by === 'agent' ? $previous ?? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('updated_at')->orderByDesc('id')->first() : null;
+        $before = $by === WokeBy::Agent ? $previous ?? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('updated_at')->orderByDesc('id')->first() : null;
         $epic = $item->parent_id === null ? null : self::epicStrand($bot, $item->parent_id, $repo);
 
         return AgentThread::query()->create([
@@ -222,7 +220,7 @@ final class WakeAgent
             return AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
         }
 
-        return $repo === null ? null : self::open($epic, $bot, $repo, 'werkbuch');
+        return $repo === null ? null : self::open($epic, $bot, $repo, WokeBy::Werkbuch);
     }
 
     /** Whether work at a strand runs light (spec Agenten 6.3): without a strand, or at an epic while its PR is missing or a draft (8). */
@@ -265,12 +263,12 @@ final class WakeAgent
      * @param  array<string, mixed>  $cause
      * @param  array<string, mixed>  $context
      */
-    private static function enqueue(Actor $actor, WorkItem $item, User $bot, ?AgentThread $thread, array $cause, array $context, string $by): ?AgentRun
+    private static function enqueue(Actor $actor, WorkItem $item, User $bot, ?AgentThread $thread, array $cause, array $context, WokeBy $by): ?AgentRun
     {
         $reason = $cause['kind'] === 'pull_request' ? (string) $cause['reason'] : null;
         // findings that waited at the strand for a run that pushed nothing were never worked on: no second look at the head
         $head = ($context['kept'] ?? false) === true ? null : ($cause['head_sha'] ?? null);
-        $counts = $thread !== null && ($reason !== null || ($by === 'agent' && AgentRun::query()->where('work_item_id', $item->id)->whereNotNull('thread_id')->exists()));
+        $counts = $thread !== null && ($reason !== null || ($by === WokeBy::Agent && AgentRun::query()->where('work_item_id', $item->id)->whereNotNull('thread_id')->exists()));
 
         if ($thread !== null && $reason !== null && ! self::fresh($thread, $item, $reason, $head)) {
             return null;
@@ -280,7 +278,7 @@ final class WakeAgent
             $settings = AgentProjectSettings::of($thread->project_id);
             if (! Brakes::allows($reason ?? 'comments', $thread->corrections, $thread->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
                 $findings = is_string($context['findings'] ?? null) ? "\n\n".$context['findings'] : '';
-                PauseThread::run($actor, $thread, 'person', __('agents.comment.brake', [], AgentFlow::locale()).$findings);
+                PauseThread::run($actor, $thread, Pause::Person, __('agents.comment.brake', [], AgentFlow::locale()).$findings);
 
                 return null;
             }
@@ -319,17 +317,5 @@ final class WakeAgent
 
         return ! AgentRun::query()->where('thread_id', $thread->id)->wokeBy('pull_request', ...$sources)->where('head_sha', $head)
             ->whereNot('status', RunStatus::Canceled->value)->get()->contains(fn (AgentRun $run) => ! ($run->context['superseded'] ?? false));
-    }
-
-    /**
-     * The states of steps of the workflow of an item.
-     *
-     * @return list<string>
-     */
-    private static function steps(WorkItem $item, AgentStep ...$steps): array
-    {
-        $workflow = Workflow::query()->find($item->project->workflow_id);
-
-        return $workflow === null ? [] : array_values(array_filter(array_map(fn (AgentStep $step) => $workflow->agentState($step), $steps)));
     }
 }

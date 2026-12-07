@@ -99,7 +99,7 @@ final class HandleAgentPullRequest
             // the PR a session that ended with commits left awaited: the agent only forgot `review` when the item is still
             // on `working` or `ready` (spec Agenten 7.2); a push while a run is at work moves nothing (A593)
             if ($awaited && ! $draft && $locked->status === AgentThread::OPEN && ! $item->type->is_epic && ! AgentFlow::coding($locked)
-                && in_array($item->state_id, [$item->project->workflow?->agentState(AgentStep::Working), $item->project->workflow?->agentState(AgentStep::Ready)], true)) {
+                && AgentFlow::on($item, AgentStep::Working, AgentStep::Ready)) {
                 AgentFlow::move(User::query()->findOrFail($locked->bot_id), $item, AgentStep::Review);
             }
 
