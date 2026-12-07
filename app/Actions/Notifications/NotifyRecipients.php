@@ -61,7 +61,6 @@ final class NotifyRecipients
 
         $people = $this->reachable($facts->projectId, array_map(fn ($recipient) => $recipient->userId, $recipients));
         $stored = NotificationPreference::storedFor(array_values($people->keys()->all()));
-        $mail = MailSetup::configured();
         $described = null;
         $created = $event->occurred_at->format('Y-m-d H:i:s.u');
         $now = now()->format('Y-m-d H:i:s.u');
@@ -74,8 +73,8 @@ final class NotifyRecipients
             $theirs = $stored[$recipient->userId] ?? [];
 
             foreach ($recipient->kinds as $kind) {
-                $inbox = Preferences::enabled($kind, Channel::Inbox, $theirs);
-                if (! $inbox && ! ($mail && Preferences::enabled($kind, Channel::Mail, $theirs))) {
+                [$inbox, $mail] = self::channels($kind, $theirs);
+                if (! $inbox && ! $mail) {
                     continue;
                 }
 
@@ -100,7 +99,7 @@ final class NotifyRecipients
                     'created_at' => $created,
                     'updated_at' => $now,
                 ];
-                if ($mail && Preferences::enabled($kind, Channel::Mail, $theirs)) {
+                if ($mail) {
                     $mailing[] = $recipient->userId;
                 }
                 break;
@@ -108,14 +107,42 @@ final class NotifyRecipients
         }
 
         $fresh = $this->unwritten($event, array_column($rows, 'user_id'));
-        $mails = self::collect(array_values(array_intersect($mailing, $fresh)), self::scopeOf($event, $facts->itemId));
-        $rows = array_map(fn (array $row) => [...$row, 'mail_id' => $mails[$row['user_id']] ?? null], $rows);
         $inboxes = array_column(array_filter($rows, fn (array $row) => $row['inbox']), 'user_id');
-        NotificationsChanged::dispatchFor(array_values(array_intersect($inboxes, $fresh)), null);
+
+        return self::deliver($rows, array_values(array_intersect($mailing, $fresh)), array_values(array_intersect($inboxes, $fresh)), self::scopeOf($event, $facts->itemId));
+    }
+
+    /**
+     * Whether a notification of the kind goes to the inbox and by mail, as the stored choices of the person say; mail
+     * counts as off while no mail server is set (K9, A274). Shared with SendDueReminders and EndDeferrals.
+     *
+     * @param  array<string, bool>  $stored
+     * @return array{bool, bool} inbox, mail
+     */
+    public static function channels(NotificationKind $kind, array $stored): array
+    {
+        return [Preferences::enabled($kind, Channel::Inbox, $stored), MailSetup::configured() && Preferences::enabled($kind, Channel::Mail, $stored)];
+    }
+
+    /**
+     * Writes the rows (without `mail_id`) per BLOCK, unless one with the same `dedupe_key` is there: each row of a
+     * person in `$mailing` joins their open mail collection of the scope (collect), and the people in `$inboxing` hear
+     * `notifications.changed` after the commit. Who counts as new decides the caller. Shared with SendDueReminders and
+     * EndDeferrals; runs inside the caller's transaction.
+     *
+     * @param  array<array-key, array<string, mixed>>  $rows
+     * @param  list<string>  $mailing
+     * @param  list<string>  $inboxing
+     * @return int how many rows it wrote
+     */
+    public static function deliver(array $rows, array $mailing, array $inboxing, string $scope): int
+    {
+        $mails = self::collect($mailing, $scope);
+        NotificationsChanged::dispatchFor($inboxing, null);
 
         $written = 0;
         foreach (array_chunk($rows, self::BLOCK) as $block) {
-            $written += Notification::query()->insertOrIgnore($block);
+            $written += Notification::query()->insertOrIgnore(array_map(fn (array $row) => [...$row, 'mail_id' => $mails[$row['user_id']] ?? null], $block));
         }
 
         return $written;

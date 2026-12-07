@@ -32,6 +32,7 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/toast';
 import { useProperties } from '@/hooks/properties';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
+import { whenRendered } from '@/lib/focusOrigin';
 import { t } from '@/lib/i18n';
 import { useIsWide } from '@/lib/media';
 import { usePermissions } from '@/lib/permissions';
@@ -182,17 +183,15 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
       }
       pending.current = selector;
       virtualizer.scrollToIndex(index, { align: 'auto' });
-      let attempts = 0;
-      const tryFocus = () => {
-        if (pending.current !== selector) return;
-        const element = find();
+      whenRendered(
+        find,
         // focus() scrolls the cell into view; the box's scroll padding keeps it clear of the sticky header and column
-        if (element) {
+        (element) => {
           pending.current = null;
           element.focus();
-        } else if (attempts++ < 10) requestAnimationFrame(tryFocus);
-      };
-      requestAnimationFrame(tryFocus);
+        },
+        () => pending.current === selector,
+      );
     },
     [virtualizer],
   );
