@@ -3,13 +3,10 @@
 namespace App\Actions\Notifications;
 
 use App\Access\Visibility;
-use App\Domain\Notifications\Channel;
 use App\Domain\Notifications\NotificationKind;
-use App\Domain\Notifications\Preferences;
 use App\Domain\Notifications\Reminders;
 use App\Domain\Workflow\StateCategory;
 use App\Enums\AccountType;
-use App\Live\NotificationsChanged;
 use App\Models\Notification;
 use App\Models\NotificationPreference;
 use App\Models\Organization;
@@ -18,7 +15,6 @@ use App\Models\User;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Support\Actor;
-use App\Support\MailSetup;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
@@ -91,15 +87,12 @@ final class SendDueReminders
             array_push($items, ...$this->dueItems($block, $day));
         }
         $stored = NotificationPreference::storedFor(array_values($people->keys()->all()));
-        $mail = MailSetup::configured();
         $now = now()->format('Y-m-d H:i:s.u');
 
         $rows = $mailing = $inboxing = [];
         foreach ($items as $item) {
-            $theirs = $stored[$item->assignee_id] ?? [];
-            $inbox = Preferences::enabled(NotificationKind::Due, Channel::Inbox, $theirs);
-            $mailOn = $mail && Preferences::enabled(NotificationKind::Due, Channel::Mail, $theirs);
-            if (! $inbox && ! $mailOn) {
+            [$inbox, $mail] = NotifyRecipients::channels(NotificationKind::Due, $stored[$item->assignee_id] ?? []);
+            if (! $inbox && ! $mail) {
                 continue;
             }
 
@@ -118,7 +111,7 @@ final class SendDueReminders
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
-            if ($mailOn) {
+            if ($mail) {
                 $mailing["{$item->assignee_id}:due:{$item->id}:{$day}"] = (string) $item->assignee_id;
             }
             if ($inbox) {
@@ -136,17 +129,7 @@ final class SendDueReminders
         $mailing = array_values(array_unique(array_intersect_key($mailing, $rows)));
         $inboxing = array_values(array_unique(array_intersect_key($inboxing, $rows)));
 
-        return DB::transaction(function () use ($rows, $mailing, $inboxing, $day): int {
-            $mails = NotifyRecipients::collect($mailing, "due:{$day}");
-            NotificationsChanged::dispatchFor($inboxing, null);
-
-            $written = 0;
-            foreach (array_chunk($rows, NotifyRecipients::BLOCK) as $block) {
-                $written += Notification::query()->insertOrIgnore(array_map(fn (array $row) => [...$row, 'mail_id' => $mails[$row['user_id']] ?? null], $block));
-            }
-
-            return $written;
-        }, 3);
+        return DB::transaction(fn (): int => NotifyRecipients::deliver($rows, $mailing, $inboxing, "due:{$day}"), 3);
     }
 
     /**
