@@ -12,6 +12,7 @@ import { qk } from '@/hooks/keys';
 import { textDoc } from '@/lib/richtext';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
 import { ida, list, makeAttachment, makePage, mara, pageSummary, person, project, searchResults, types, web47 } from '@/test/fixtures';
+import { expectLabelInName } from '@/test/a11y';
 import { useUiStore } from '@/store/ui';
 import type { RichText, User } from '@/types';
 import { PRESETS, type EditorPreset } from './presets';
@@ -822,6 +823,13 @@ describe('the menus of the editor', () => {
     await waitFor(() => expect(editor.querySelector('.rt-ref')?.textContent).toBe('WEB-47 Kontaktformular sendet doppelt'));
     expect(editor.querySelector('.rt-ref svg')).not.toBeNull();
     expect(editor.querySelector('a.rt-ref')?.getAttribute('href')).toBe('/items/WEB-47');
+    // the title shows after the key and wraps like text, the key stays one piece; named once, no hidden copy (WEBU-147)
+    const link = editor.querySelector<HTMLElement>('a.rt-ref')!;
+    expect(link.classList.contains('rt-ref-flow')).toBe(true);
+    expect(link.querySelector('[translate="no"]')?.textContent).toBe('WEB-47');
+    expect(link.querySelector('.rt-ref-title')?.textContent).toBe('Kontaktformular sendet doppelt');
+    expect(link.querySelector('.sr-only')).toBeNull();
+    expectLabelInName(link);
     expect(editor.querySelector('a.rt-ref')?.getAttribute('tabindex')).toBe('-1');
     expect(api!.calls.filter((call) => call.url.startsWith('/api/v1/references'))).toEqual([]);
   });

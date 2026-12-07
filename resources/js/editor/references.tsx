@@ -3,7 +3,7 @@
  * and stores a `reference` node with the id and the kind only (`{id, kind: 'item' | 'page'}`): no key, no title, so a
  * text never names an item or a page to a reader who may not see it (A229). A reference is resolved when it shows
  * (`useItemRef` and `usePageRef`, one `GET /references` for every reference of a tick): an item with the type and the
- * key it has now, its title for screen readers, a link to the item; a page with its emoji and the title it has now, a
+ * key it has now and its title (WEBU-147), a link to the item; a page with its emoji and the title it has now, a
  * link into the wiki of its project; "verborgen" for what the reader does not see (or what is gone), "…" while it loads.
  * Without a project there is no `#`.
  *
@@ -149,15 +149,12 @@ function Shown({
   href,
   editable,
   label,
-  wraps = false,
   onOpen,
   children,
 }: {
   href: string;
   editable: boolean;
   label?: string;
-  /** A title wraps like text (WEBU-14); a key stays in one piece. */
-  wraps?: boolean;
   onOpen?: () => void;
   children: ReactNode;
 }) {
@@ -171,7 +168,8 @@ function Shown({
     <Link
       ref={link}
       href={href}
-      className={wraps ? 'rt-ref rt-ref-flow' : 'rt-ref'}
+      // a title wraps like text (WEBU-14, WEBU-147); a key stays in one piece
+      className="rt-ref rt-ref-flow"
       aria-label={label}
       // in an editor the arrows select the reference and Enter opens it: a tab stop per reference would only stand
       // between the text and the next control
@@ -196,7 +194,7 @@ function Shown({
   );
 }
 
-/** An item as the reader sees it now: its type and key, its title for screen readers. */
+/** An item as the reader sees it now: its type and key in one piece, then its title, wrapping like text (WEBU-147). */
 function ItemReference({ id, editable }: { id: string; editable: boolean }) {
   const reference = useItemRef(id);
   const types = useWorkItemTypes().data?.items;
@@ -206,8 +204,11 @@ function ItemReference({ id, editable }: { id: string; editable: boolean }) {
   const type = types?.find((entry) => entry.id === item.type_id);
   return (
     <Shown href={paths.item(item.key)} editable={editable} onOpen={() => useUiStore.getState().openPeek(item.id)}>
-      {type && <TypeGlyph type={type} className="size-3" />}
-      <span translate="no">{item.key}</span> <span className="sr-only">{item.title}</span>
+      <span className="rt-glued" translate="no">
+        {type && <TypeGlyph type={type} className="size-3" />}
+        {item.key}
+      </span>{' '}
+      <span className="rt-ref-title">{item.title}</span>
     </Shown>
   );
 }
@@ -225,7 +226,7 @@ function PageReference({ id, editable }: { id: string; editable: boolean }) {
   // which wiki, for screen readers: a page reads apart from a link of the same name (T18-M2)
   const label = known ? `${page.title}, ${t('wiki.place', { identifier: known })}` : undefined;
   return (
-    <Shown href={paths.wiki(identifier, page.id)} editable={editable} label={label} wraps>
+    <Shown href={paths.wiki(identifier, page.id)} editable={editable} label={label}>
       <Glued glyph={<PageGlyph emoji={page.emoji} className="" />} text={page.title} />
     </Shown>
   );
