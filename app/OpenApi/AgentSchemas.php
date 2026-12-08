@@ -16,6 +16,8 @@ use App\Models\AgentRun;
 use App\Models\AgentRunEvent;
 use App\Models\McpServer;
 use App\Models\Runner;
+use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Support\CatalogInput;
 use App\Support\McpServerInput;
 
@@ -102,6 +104,87 @@ final class AgentSchemas
     }
 
     /**
+     * `POST /skills` (WEBU-166, spec Skills 4).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skill(): array
+    {
+        return self::object('A new skill, its version 1. Every error in one 422.', [
+            'name' => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,'.Skill::NAME_MAX.'}$', 'description' => 'Unique; how a prompt names it. Fixed once created.'],
+            ...self::skillFields(),
+        ], ['name', 'description', 'body']);
+    }
+
+    /**
+     * `PATCH /skills/{skill}` (WEBU-166).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillPatch(): array
+    {
+        return self::object('Only the keys sent change; a new `description` or `body` is the next version, `active` alone none. Every error in one 422.', [
+            'name' => ['type' => 'string', 'description' => 'Fixed: only the name it has.'],
+            ...self::skillFields(),
+        ]);
+    }
+
+    /**
+     * `POST /skill-proposals` (WEBU-168, spec Skills 5): an agent in a run of the kind work, or an org admin.
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillProposal(): array
+    {
+        $fields = self::skillFields();
+
+        return self::object('A new skill (`name`) or a new description and text of one switched on in the project of the run (`skill_id`), with the reason. Every error in one 422.', [
+            'skill_id' => ['type' => 'string', 'pattern' => self::ULID, 'description' => 'The skill it changes; not together with `name`.'],
+            'name' => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,'.Skill::NAME_MAX.'}$', 'description' => 'The name of a new skill; not together with `skill_id`.'],
+            'description' => $fields['description'],
+            'body' => $fields['body'],
+            'reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => SkillProposal::REASON_MAX, 'description' => 'Why, in one or two sentences.'],
+        ], ['description', 'body', 'reason']);
+    }
+
+    /**
+     * `POST /skill-proposals/{skillProposal}/approve` (WEBU-168).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillProposalApproval(): array
+    {
+        $fields = self::skillFields();
+
+        return self::object('Without a key the proposal becomes the version as it is; `description` or `body` take it over with changes of the admin.', [
+            'description' => $fields['description'],
+            'body' => $fields['body'],
+        ]);
+    }
+
+    /**
+     * `POST /skill-proposals/{skillProposal}/reject` (WEBU-168).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillProposalRejection(): array
+    {
+        return self::object('The reason, which goes as a comment to the item the proposal came from.', [
+            'reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => SkillProposal::REASON_MAX, 'description' => 'Why not.'],
+        ], ['reason']);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private static function skillFields(): array
+    {
+        return [
+            'description' => ['type' => 'string', 'minLength' => 1, 'maxLength' => Skill::DESCRIPTION_MAX, 'description' => 'When an agent needs it.'],
+            'body' => ['type' => 'string', 'minLength' => 1, 'maxLength' => Skill::BODY_MAX, 'description' => 'The text in Markdown.'],
+            'active' => ['type' => 'boolean', 'description' => 'By default `true`; counts from the next run.'],
+        ];
+    }
+
+    /**
      * `GET`, `PUT /projects/{project}/mcp-servers` (the answer, WEBU-130).
      *
      * @return array<string, mixed>
@@ -130,6 +213,35 @@ final class AgentSchemas
         return self::object('The servers the project switches on, as a whole; org admins only.', [
             'mcp_server_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'Every server switched on, each once; empty for none.'],
         ], ['mcp_server_ids']);
+    }
+
+    /**
+     * `GET`, `PUT /projects/{project}/skills` (the answer, WEBU-167).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectSkills(): array
+    {
+        return self::object('Every active skill and every one switched on in the project, by name, without the text.', ['data' => ['type' => 'array', 'items' => self::object('A skill as the admins of a project see it.', [
+            'id' => ['type' => 'string', 'pattern' => self::ULID],
+            'name' => ['type' => 'string', 'description' => 'How a prompt names it.'],
+            'description' => ['type' => 'string', 'description' => 'When an agent needs it; every run of the project reads it.'],
+            'version' => ['type' => 'integer', 'description' => 'The valid version.'],
+            'active' => ['type' => 'boolean', 'description' => 'Switched on in the organization; runs get only active skills.'],
+            'enabled' => ['type' => 'boolean', 'description' => 'Switched on in this project.'],
+        ], ['id', 'name', 'description', 'version', 'active', 'enabled'], false)]], ['data'], false);
+    }
+
+    /**
+     * `PUT /projects/{project}/skills` (the body, WEBU-167).
+     *
+     * @return array<string, mixed>
+     */
+    public static function projectSkillsBody(): array
+    {
+        return self::object('The skills the project switches on, as a whole; org admins and the admins of the project.', [
+            'skill_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'Every skill switched on, each once; empty for none.'],
+        ], ['skill_ids']);
     }
 
     /**

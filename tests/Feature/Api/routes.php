@@ -9,9 +9,12 @@ use App\Models\Label;
 use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\PageVersion;
+use App\Models\ProjectSkill;
 use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
+use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Models\WebhookDelivery;
 use App\Models\Workflow;
 use App\Models\WorkItemRelation;
@@ -201,6 +204,35 @@ return [
     'list the MCP servers of a project' => ['GET', '/api/v1/projects/{project}/mcp-servers', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
     'set the MCP servers of a project' => ['PUT', '/api/v1/projects/{project}/mcp-servers', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB'], 'body' => ['mcp_server_ids' => []]],
     'delete an MCP server' => ['DELETE', '/api/v1/mcp-servers/{mcpServer}', 'params' => fn (MatrixWorld $w) => ['mcpServer' => McpServer::factory()->create()->id]],
+    'list the skills' => ['GET', '/api/v1/skills'],
+    'show a skill' => ['GET', '/api/v1/skills/{skill}', 'params' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id]],
+    'create a skill' => ['POST', '/api/v1/skills'],
+    'change a skill' => ['PATCH', '/api/v1/skills/{skill}', 'params' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id]],
+    'delete a skill' => ['DELETE', '/api/v1/skills/{skill}', 'params' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id]],
+    'list the versions of a skill' => ['GET', '/api/v1/skills/{skill}/versions', 'params' => fn (MatrixWorld $w) => ['skill' => Skill::factory()->create()->id]],
+    'show a version of a skill' => ['GET', '/api/v1/skills/{skill}/versions/{skillVersion}', 'params' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+
+        return ['skill' => $skill->id, 'skillVersion' => $skill->versions()->sole()->id];
+    }],
+    'restore a version of a skill' => ['POST', '/api/v1/skills/{skill}/versions/{skillVersion}/restore', 'params' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+
+        return ['skill' => $skill->id, 'skillVersion' => $skill->versions()->sole()->id];
+    }],
+    'list the proposals of skills' => ['GET', '/api/v1/skill-proposals'],
+    'propose a skill' => ['POST', '/api/v1/skill-proposals', 'body' => ['name' => 'route-proposal', 'description' => 'When routes change.', 'body' => 'Check them.', 'reason' => 'Twice by hand.']],
+    'read a proposal of a skill' => ['GET', '/api/v1/skill-proposals/{skillProposal}', 'params' => fn (MatrixWorld $w) => ['skillProposal' => SkillProposal::factory()->create()->id]],
+    'approve a proposal of a skill' => ['POST', '/api/v1/skill-proposals/{skillProposal}/approve', 'params' => fn (MatrixWorld $w) => ['skillProposal' => SkillProposal::factory()->create()->id]],
+    'reject a proposal of a skill' => ['POST', '/api/v1/skill-proposals/{skillProposal}/reject', 'params' => fn (MatrixWorld $w) => ['skillProposal' => SkillProposal::factory()->create()->id], 'body' => ['reason' => 'Too narrow.']],
+    'list the skills of a project' => ['GET', '/api/v1/projects/{project}/skills', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
+    'set the skills of a project' => ['PUT', '/api/v1/projects/{project}/skills', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB'], 'body' => ['skill_ids' => []]],
+    'read a skill of a project' => ['GET', '/api/v1/projects/{project}/skills/{skill}', 'params' => function (MatrixWorld $w) {
+        $skill = Skill::factory()->create();
+        ProjectSkill::query()->create(['project_id' => $w->web->id, 'skill_id' => $skill->id]);
+
+        return ['project' => 'WEB', 'skill' => $skill->id];
+    }],
     'make a pairing code' => ['POST', '/api/v1/runner-pairings', 'session' => true],
     'show a pairing code' => ['GET', '/api/v1/runner-pairings/{pairing}', 'session' => true, 'params' => fn (MatrixWorld $w) => ['pairing' => CreatePairingCode::run(actor($w->account('org_admin')))['pairing']->id]],
     'show the agent of a bot' => ['GET', '/api/v1/bots/{user}/agent', 'params' => fn (MatrixWorld $w) => ['user' => $w->bot->id]],

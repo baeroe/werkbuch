@@ -84,6 +84,35 @@ async function onList(page: Page, ...keys: string[]): Promise<void> {
   for (const key of keys) await page.keyboard.press(key);
 }
 
+/** The name of a skill of the a11y states: `a11y-<variant>-<run>-<what>`. */
+const a11ySkill = (what: string) => `a11y-${variant()}-${runId()}-${what}`.toLowerCase();
+
+/** An active skill in version 2 with an open proposal, one switched off, and a proposed new one (by the org admin). */
+async function a11ySkills(page: Page): Promise<void> {
+  const create = async (what: string, active: boolean) => {
+    const response = await api(page, 'POST', '/api/v1/skills', { name: a11ySkill(what), description: 'When you write release notes.', body: '# Release notes\n\nNewest first.', active });
+    expect(response.status(), await response.text()).toBe(201);
+    return ((await response.json()) as { data: { id: string } }).data.id;
+  };
+  const notes = await create('notes', true);
+  await create('off', false);
+  expect((await api(page, 'PATCH', `/api/v1/skills/${notes}`, { body: '# Release notes\n\nNewest first, with the date.' })).status()).toBe(200);
+  const proposal = { description: 'When you write release notes or a changelog.', body: 'Newest first, with the date and the version.', reason: 'Built it twice by hand.' };
+  expect((await api(page, 'POST', '/api/v1/skill-proposals', { ...proposal, skill_id: notes })).status()).toBe(201);
+  expect((await api(page, 'POST', '/api/v1/skill-proposals', { ...proposal, name: a11ySkill('new') })).status()).toBe(201);
+}
+
+async function removeA11ySkills(page: Page): Promise<void> {
+  const proposals = await api(page, 'GET', '/api/v1/skill-proposals?filter[status]=open&per_page=100');
+  for (const entry of ((await proposals.json()) as { data: { id: string; name: string }[] }).data.filter((one) => one.name.startsWith(a11ySkill('')))) {
+    await api(page, 'POST', `/api/v1/skill-proposals/${entry.id}/reject`, { reason: 'a11y' });
+  }
+  const skills = await api(page, 'GET', '/api/v1/skills?per_page=100');
+  for (const entry of ((await skills.json()) as { data: { id: string; name: string }[] }).data.filter((one) => one.name.startsWith(a11ySkill('')))) {
+    expect((await api(page, 'DELETE', `/api/v1/skills/${entry.id}`)).status()).toBe(204);
+  }
+}
+
 /** The project of the deferred states (WEBU-141): one item deferred until a day far ahead. */
 let deferredProject: string | null = null;
 
@@ -786,6 +815,70 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       }
     },
   }),
+  // the skills (WEBU-169): a skill of each state with an open proposal, a proposed new one, and every dialog
+  state({
+    name: 'skills with a proposal of each kind',
+    page: 'Settings/Organization',
+    path: () => '/settings/skills',
+    state: async (page) => {
+      await a11ySkills(page);
+      await page.reload();
+      await expect(page.getByRole('article', { name: a11ySkill('new') })).toBeVisible();
+    },
+    cleanup: (page) => removeA11ySkills(page),
+  }),
+  state({
+    name: 'skill dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/skills',
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: en('settings.skills.create') }).first());
+      const dialog = page.getByRole('dialog', { name: en('settings.skills.dialog.new_title') });
+      // sent empty: every field says what it misses
+      await pressMod(page, 'Enter');
+      await expect(dialog.getByText(en('settings.skills.dialog.name_required'))).toBeVisible();
+    },
+  }),
+  state({
+    name: 'skill versions dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/skills',
+    state: async (page) => {
+      await a11ySkills(page);
+      await page.reload();
+      await press(page, page.getByRole('button', { name: en('settings.skills.versions_named', { name: a11ySkill('notes') }) }));
+      await expect(page.getByRole('dialog', { name: en('settings.skills.versions_dialog.title', { name: a11ySkill('notes') }) }).getByRole('radio').nth(1)).toBeVisible();
+    },
+    cleanup: (page) => removeA11ySkills(page),
+  }),
+  state({
+    name: 'skill proposal dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/skills',
+    state: async (page) => {
+      await a11ySkills(page);
+      await page.reload();
+      await press(page, page.getByRole('button', { name: en('settings.skills.review_named', { name: a11ySkill('notes') }) }));
+      const dialog = page.getByRole('dialog', { name: en('settings.skills.proposal.title', { name: a11ySkill('notes') }) });
+      await expect(dialog.getByRole('heading', { name: en('settings.skills.proposal.valid', { number: 2 }) })).toBeVisible();
+      // asking for the reason of a rejection, sent empty
+      await press(page, dialog.getByRole('button', { name: en('settings.skills.proposal.reject') }));
+      await press(page, dialog.getByRole('button', { name: en('settings.skills.proposal.reject') }));
+      await expect(dialog.getByText(en('settings.skills.proposal.reason_required'))).toBeVisible();
+    },
+    cleanup: (page) => removeA11ySkills(page),
+  }),
+  state({
+    name: 'project agents with a skill',
+    page: 'Projects/Settings',
+    path: () => '/projects/WEB/settings/agents',
+    state: async (page) => {
+      await a11ySkills(page);
+      await page.reload();
+      await expect(page.getByRole('switch', { name: a11ySkill('notes') })).toBeVisible();
+    },
+    cleanup: (page) => removeA11ySkills(page),
+  }),
   // the variables of the worktree commands (WEBU-178): a stored one, a new row the server refused at its name
   state({
     name: 'project agents with variables',
@@ -911,6 +1004,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   settings('organization', 'github'),
   settings('organization', 'agents'),
   settings('organization', 'mcp-servers'),
+  settings('organization', 'skills'),
   settings('organization', 'system', 'system page'),
   settings('personal', 'security'),
   settings('personal', 'notifications'),

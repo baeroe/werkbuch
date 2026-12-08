@@ -41,6 +41,9 @@ const DEMO = {
     workflow: 'Agentur-Freigabe',
     mcpHttp: 'Shop-Verwaltung',
     mcpLocal: 'Analytics',
+    skillNotes: { description: 'Wenn du die Release-Notizen eines Projekts schreibst.', body: '# Release-Notizen\n\n1. Neueste Version oben.\n2. Je Punkt ein Satz, was sich für Kundinnen ändert.', proposed: '# Release-Notizen\n\n1. Neueste Version oben, mit Datum.\n2. Je Punkt ein Satz, was sich für Kundinnen ändert.\n3. Den Key des Items in Klammern.', reason: 'Ich habe die Notizen für WEB zweimal von Hand mit Datum und Key gebaut.' },
+    skillCheck: 'Bevor du eine Migration anlegst, die Daten ändert.',
+    skillNew: { description: 'Bevor du einen Pull Request öffnest.', body: '# Checkliste\n\n- Tests grün\n- Diff gelesen', reason: 'Zweimal kam ein Pull Request mit Debug-Resten.' },
   },
   en: {
     item: 'Contact form sends twice',
@@ -52,8 +55,11 @@ const DEMO = {
     workflow: 'Agency approval',
     mcpHttp: 'Shop admin',
     mcpLocal: 'Analytics',
+    skillNotes: { description: 'When you write the release notes of a project.', body: '# Release notes\n\n1. Newest version first.\n2. One sentence per point on what changes for customers.', proposed: '# Release notes\n\n1. Newest version first, with the date.\n2. One sentence per point on what changes for customers.\n3. The key of the item in brackets.', reason: 'I built the notes for WEB twice by hand with date and key.' },
+    skillCheck: 'Before you add a migration that changes data.',
+    skillNew: { description: 'Before you open a pull request.', body: '# Checklist\n\n- Tests green\n- Diff read', reason: 'Twice a pull request came with debug leftovers.' },
   },
-} satisfies Record<DocsLocale, Record<string, string>>;
+} satisfies Record<DocsLocale, Record<string, string | Record<string, string>>>;
 
 type Shot = {
   name: string;
@@ -115,6 +121,39 @@ async function answerPreviewOnTheDayOfTheSeed(page: Page, locale: DocsLocale): P
     const title = typeof body.title === 'string' ? body.title.replace(/\{([a-z_]+)\}/g, (match, name: string) => filled[name] ?? match) : null;
     return route.fulfill({ json: { data: { runs, title } } });
   });
+}
+
+/**
+ * The skills of the shots (WEBU-169); the demo has none, so the shots add them: `release-notes` in version 2 with an
+ * open proposal, `migration-check` switched off, and a proposed new `pr-checklist`. An agent proposes only in a run, so
+ * the shot proposes as the org admin and the answers name the demo bot and WEB-47 as where the proposals came from.
+ */
+async function demoSkills(page: Page, locale: DocsLocale): Promise<string> {
+  const texts = DEMO[locale];
+  const skills = (await allEntries(page, 'skills')) as { id: string; name: string }[];
+  let notes = skills.find((entry) => entry.name === 'release-notes')?.id;
+  if (!notes) {
+    const created = await api(page, 'POST', '/api/v1/skills', { name: 'release-notes', description: texts.skillNotes.description, body: '# Release notes' });
+    expect(created.status(), await created.text()).toBe(201);
+    notes = ((await created.json()) as { data: { id: string } }).data.id;
+    expect((await api(page, 'PATCH', `/api/v1/skills/${notes}`, { body: texts.skillNotes.body })).status()).toBe(200);
+    const check = await api(page, 'POST', '/api/v1/skills', { name: 'migration-check', description: texts.skillCheck, body: '# Migration', active: false });
+    expect(check.status(), await check.text()).toBe(201);
+    const change = await api(page, 'POST', '/api/v1/skill-proposals', { skill_id: notes, description: texts.skillNotes.description, body: texts.skillNotes.proposed, reason: texts.skillNotes.reason });
+    expect(change.status(), await change.text()).toBe(201);
+    const fresh = await api(page, 'POST', '/api/v1/skill-proposals', { name: 'pr-checklist', ...texts.skillNew });
+    expect(fresh.status(), await fresh.text()).toBe(201);
+  }
+  const bot = ((await allEntries(page, 'users')) as { id: string; type: string; is_default_bot: boolean }[]).find((entry) => entry.type === 'bot' && !entry.is_default_bot);
+  expect(bot, 'the demo has a bot').toBeTruthy();
+  const item = ((await (await api(page, 'GET', '/api/v1/work-items/WEB-47')).json()) as { data: { id: string } }).data.id;
+  const fromTheBot = (entry: Record<string, unknown>) => ({ ...entry, proposed_by: bot!.id, work_item_id: item, created_at: '2026-10-27T14:20:00.000000Z' });
+  await page.route((url) => url.pathname.startsWith('/api/v1/skill-proposals'), async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<string, unknown> | Record<string, unknown>[] };
+    return route.fulfill({ response, json: { ...body, data: Array.isArray(body.data) ? body.data.map(fromTheBot) : fromTheBot(body.data) } });
+  });
+  return notes;
 }
 
 const SHOTS: Shot[] = [
@@ -286,6 +325,43 @@ const SHOTS: Shot[] = [
       });
       await page.goto('/settings/mcp-servers');
       await expect(page.getByText(DEMO[locale].mcpLocal, { exact: true })).toBeVisible();
+    },
+  },
+  {
+    // the skills of the organisation: a proposed new one, one with an open proposal, one switched off (WEBU-169)
+    name: 'skills',
+    open: async (page, locale) => {
+      await demoSkills(page, locale);
+      await page.goto('/settings/skills');
+      await expect(page.getByRole('article', { name: 'migration-check' })).toBeVisible();
+    },
+  },
+  {
+    // the open proposal for release-notes next to its valid version
+    name: 'skill-proposal',
+    open: async (page, locale) => {
+      await demoSkills(page, locale);
+      await page.goto('/settings/skills');
+      // the rail instead of the sidebar: its grain and the dialog's would carry the image over 400 KB
+      await page.getByRole('button', { name: tr(locale, 'shell.sidebar.collapse') }).click();
+      await expect(page.getByRole('button', { name: tr(locale, 'shell.sidebar.expand') })).toBeVisible();
+      await page.getByRole('button', { name: tr(locale, 'settings.skills.review_named', { name: 'release-notes' }) }).click();
+      const dialog = page.getByRole('dialog', { name: tr(locale, 'settings.skills.proposal.title', { name: 'release-notes' }) });
+      await expect(dialog.getByRole('link', { name: /^WEB-47 / })).toBeVisible();
+      await expect(dialog.getByRole('heading', { name: tr(locale, 'settings.skills.proposal.valid', { number: 2 }) })).toBeVisible();
+    },
+  },
+  {
+    // the skills of WEB: release-notes switched on, migration-check is off in the organisation and not listed
+    name: 'project-skills',
+    open: async (page, locale) => {
+      const notes = await demoSkills(page, locale);
+      const on = await api(page, 'PUT', '/api/v1/projects/WEB/skills', { skill_ids: [notes] });
+      expect(on.status(), await on.text()).toBe(200);
+      await page.goto('/projects/WEB/settings/agents');
+      const card = page.getByRole('region', { name: tr(locale, 'settings.project.agents.skills.title') });
+      await expect(card.getByRole('switch', { name: 'release-notes' })).toBeChecked();
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     },
   },
   {

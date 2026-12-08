@@ -163,6 +163,21 @@ use App\Actions\Runners\ListRunners;
 use App\Actions\Runners\RevokeRunner;
 use App\Actions\Runners\UpdateRunner;
 use App\Actions\Search\QuerySearch;
+use App\Actions\Skills\ApproveSkillProposal;
+use App\Actions\Skills\DeleteSkill;
+use App\Actions\Skills\GetSkill;
+use App\Actions\Skills\GetSkillProposal;
+use App\Actions\Skills\GetSkillVersion;
+use App\Actions\Skills\ListProjectSkills;
+use App\Actions\Skills\ListSkillProposals;
+use App\Actions\Skills\ListSkills;
+use App\Actions\Skills\ListSkillVersions;
+use App\Actions\Skills\ProposeSkill;
+use App\Actions\Skills\ReadProjectSkill;
+use App\Actions\Skills\RejectSkillProposal;
+use App\Actions\Skills\RestoreSkillVersion;
+use App\Actions\Skills\SaveSkill;
+use App\Actions\Skills\SetProjectSkills;
 use App\Actions\System\GetSystemStatus;
 use App\Actions\System\RetryFailedJobs;
 use App\Actions\System\SendTestMail;
@@ -256,9 +271,12 @@ use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\NotificationMail;
 use App\Models\PageVersion;
+use App\Models\ProjectSkill;
 use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
+use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookAttempt;
@@ -1543,6 +1561,87 @@ return [
         'allowed' => ['org_admin', 'default_bot'],
         'event' => EventType::McpServerDeleted,
     ],
+    // the skills of the organization and their versions (WEBU-166): accounts with `org.manage`, like MCP servers
+    'ListSkills' => [
+        'action' => ListSkills::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkills::run($a, []),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'GetSkill' => [
+        'action' => GetSkill::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetSkill::run($a, Skill::factory()->create()),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'SaveSkill' => [
+        'action' => SaveSkill::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SaveSkill::run($a, [
+            'name' => 'matrix-'.str_replace('_', '-', $column), 'description' => 'Before a release.', 'body' => 'Check the notes.',
+        ]),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::SkillCreated,
+    ],
+    'DeleteSkill' => [
+        'action' => DeleteSkill::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => DeleteSkill::run($a, Skill::factory()->create()),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::SkillDeleted,
+    ],
+    'ListSkillVersions' => [
+        'action' => ListSkillVersions::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkillVersions::run($a, Skill::factory()->create(), []),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'GetSkillVersion' => [
+        'action' => GetSkillVersion::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $skill = Skill::factory()->create();
+
+            return GetSkillVersion::run($a, $skill, $skill->versions()->sole());
+        },
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'RestoreSkillVersion' => [
+        'action' => RestoreSkillVersion::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $skill = Skill::factory()->create();
+
+            return RestoreSkillVersion::run($a, $skill, $skill->versions()->sole());
+        },
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::SkillUpdated,
+    ],
+    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
+    // admins too; only org admins read, approve and reject
+    'ProposeSkill' => [
+        'action' => ProposeSkill::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ProposeSkill::run($a, [
+            'name' => 'matrix-proposal', 'description' => 'When a matrix runs.', 'body' => 'Run it.', 'reason' => 'Done twice by hand.',
+        ]),
+        'allowed' => ['org_admin', 'default_bot', 'run_token'],
+        'event' => EventType::SkillProposed,
+    ],
+    'ListSkillProposals' => [
+        'action' => ListSkillProposals::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkillProposals::run($a, []),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'GetSkillProposal' => [
+        'action' => GetSkillProposal::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetSkillProposal::run($a, SkillProposal::factory()->create()),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'ApproveSkillProposal' => [
+        'action' => ApproveSkillProposal::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ApproveSkillProposal::run($a, SkillProposal::factory()->create(['agent_run_id' => $w->run($column)->id])),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::SkillCreated,
+    ],
+    'RejectSkillProposal' => [
+        'action' => RejectSkillProposal::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => RejectSkillProposal::run($a, SkillProposal::factory()->create(['agent_run_id' => $w->run($column)->id]), ['reason' => 'Too narrow.']),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::SkillProposalRejected,
+    ],
     // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read, only org admins switch them on
     'ListProjectMcpServers' => [
         'action' => ListProjectMcpServers::class,
@@ -1556,6 +1655,32 @@ return [
         'allowed' => ['org_admin', 'default_bot'],
         'hidden' => ['outsider_private'],
         'event' => EventType::ProjectMcpServerEnabled,
+    ],
+    // the skills of a project (WEBU-167, spec Skills 6 and 7): its admins switch them on; whoever sees the project, the
+    // token of a run in the project of its run too, reads one switched on there
+    'ListProjectSkills' => [
+        'action' => ListProjectSkills::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListProjectSkills::run($a, $w->project($column)),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+    ],
+    'SetProjectSkills' => [
+        'action' => SetProjectSkills::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SetProjectSkills::run($a, $w->project($column), ['skill_ids' => [Skill::factory()->create()->id]]),
+        'allowed' => $projectAdmins,
+        'hidden' => ['outsider_private'],
+        'event' => EventType::ProjectSkillEnabled,
+    ],
+    'ReadProjectSkill' => [
+        'action' => ReadProjectSkill::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $skill = Skill::factory()->create();
+            ProjectSkill::query()->create(['project_id' => $w->project($column)->id, 'skill_id' => $skill->id]);
+
+            return ReadProjectSkill::run($a, $w->project($column), $skill);
+        },
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
     ],
     'CreatePairingCode' => [
         'action' => CreatePairingCode::class,

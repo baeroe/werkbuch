@@ -150,6 +150,20 @@ enum EventType: string
     // (`mcp_server_id`, name, short name, kind, host or command), never a value; no webhook
     case ProjectMcpServerEnabled = 'project.mcp_server_enabled';
     case ProjectMcpServerDisabled = 'project.mcp_server_disabled';
+    // the skills of the organization (WEBU-166, spec Skills 8): `meta` names the skill and its version (`name`, `version`,
+    // `restored_version` for a restored one), `changes` only `active` and `version`, never description or text; no webhook
+    case SkillCreated = 'skill.created';
+    case SkillUpdated = 'skill.updated';
+    case SkillDeleted = 'skill.deleted';
+    // a skill proposed by an agent and the rejection of a proposal (WEBU-168, spec Skills 5): subject the proposal, `meta`
+    // `name`, `skill_id` (null for a new one) and for a proposal the IDs it `replaced`, never description, text or reason;
+    // an approval is `skill.created` or `skill.updated` with `meta.proposal_id`; no webhook
+    case SkillProposed = 'skill.proposed';
+    case SkillProposalRejected = 'skill.proposal_rejected';
+    // a skill switched on or off in a project (WEBU-167, spec Skills 6): subject the project, `meta` names the skill
+    // (`skill_id`, `name`), never its text; no webhook
+    case ProjectSkillEnabled = 'project.skill_enabled';
+    case ProjectSkillDisabled = 'project.skill_disabled';
     // the variables of a project changed (WEBU-176, spec Projekt-Variablen 6): subject the project, `meta` names the
     // variables `added`, `replaced` (a new value) and `removed`, never a value; no webhook
     case ProjectVariablesUpdated = 'project.variables_updated';

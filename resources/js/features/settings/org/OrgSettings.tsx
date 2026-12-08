@@ -31,6 +31,7 @@ import McpServers from './mcp-servers/McpServers';
 import People from './People';
 import Properties from './properties/Properties';
 import { findSection, GROUP_NAMES, SECTIONS, sectionLabel, type SectionDef, type SectionProps, type SectionSlug } from './sections';
+import Skills from './skills/Skills';
 import System from './system/System';
 import Types from './types/Types';
 import Webhooks from './webhooks/Webhooks';
@@ -52,6 +53,7 @@ const COMPONENTS: Record<SectionSlug, ComponentType<SectionProps>> = {
   github: GitHub,
   agents: AgentRules,
   'mcp-servers': McpServers,
+  skills: Skills,
   system: System,
 };
 

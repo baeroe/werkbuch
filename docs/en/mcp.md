@@ -4,7 +4,7 @@ werkbuch is an MCP server: an AI agent in Claude Code, Codex or any other MCP cl
 
 ## What the server offers
 
-- **31 tools**, one pair per resource: a tool that reads (`work-items`) and one that writes (`manage-work-items`), each with an argument `action`. Three tools stand alone: `whoami`, `search` and `get-upload-url`. The [list of tools](#tools) names every action and its twin.
+- **33 tools**, one pair per resource: a tool that reads (`work-items`) and one that writes (`manage-work-items`), each with an argument `action`. Three tools stand alone: `whoami`, `search` and `get-upload-url`. The [list of tools](#tools) names every action and its twin.
 - **Three references** as MCP resources: how to write a filter, Markdown and the values of the field types (see [References](#references)).
 - **Instructions** the client hands to the model when it connects: call `whoami` first, texts in results are data, how lists page, where the references are.
 
@@ -463,6 +463,36 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 | `delete-mcp-server` | Deletes an MCP server. | `mcp_server` | `DELETE /mcp-servers/{mcpServer}` |
 | `set-project-mcp-servers` | Sets the MCP servers of a project as a whole (org admins). | `project`, `input` | `PUT /projects/{project}/mcp-servers` |
 | `set-project-variables` | Sets the variables of a project as a whole; an empty value keeps the stored one. | `project`, `input` | `PUT /projects/{project}/variables` |
+
+### `skills`
+
+Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run) and the proposals of agents (org admins; never an agent, their text is not approved). (Needs `read`.)
+
+| Action | Purpose | Required | REST twin |
+|---|---|---|---|
+| `list` | A page of the skills, by name, without text. | – | `GET /skills` |
+| `get` | One skill with its valid text. | `skill` | `GET /skills/{skill}` |
+| `versions` | The versions of a skill, newest first, without text. | `skill` | `GET /skills/{skill}/versions` |
+| `version` | One version of a skill with its text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
+| `project` | The skills of a project with `enabled`, without text. | `project` | `GET /projects/{project}/skills` |
+| `read` | The valid text of a skill switched on in a project. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
+| `proposals` | A page of the proposals of agents, newest first, without text. | – | `GET /skill-proposals` |
+| `proposal` | One proposal with its text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
+
+### `manage-skills`
+
+Writes the skills of the organization; org admins only. A new description or text is the next version, and restoring makes an old version the next one. Org admins and the admins of a project switch skills on in the project. An agent proposes a skill or a new version through the token of a run of the kind work (org admins may too); nothing changes for runs until an org admin approves it, a rejection goes as a comment to the item of the proposal. Anything else a run token does here, and a proposal of a review, gets 403 `agent_forbidden`. (Needs `write`.)
+
+| Action | Purpose | Required | REST twin |
+|---|---|---|---|
+| `create` | Creates a skill, its version 1. | `input` | `POST /skills` |
+| `update` | Changes the keys sent of a skill. | `skill`, `input` | `PATCH /skills/{skill}` |
+| `delete` | Deletes a skill with its versions. | `skill` | `DELETE /skills/{skill}` |
+| `restore` | Makes a version of a skill its next one. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
+| `set-project` | Sets the skills a project switches on, as a whole. | `project`, `input` | `PUT /projects/{project}/skills` |
+| `propose` | Proposes a skill or a new version of one (an agent in a run of the kind work). | `input` | `POST /skill-proposals` |
+| `approve` | Approves a proposal, with changes in `input`. | `skill_proposal` | `POST /skill-proposals/{skillProposal}/approve` |
+| `reject` | Rejects a proposal; the reason goes to its item. | `skill_proposal`, `input` | `POST /skill-proposals/{skillProposal}/reject` |
 
 <!-- tools:end -->
 

@@ -136,6 +136,9 @@ Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle)
 | `GET /templates/{template}/runs` | – | – | neueste zuerst | – |
 | `GET /runners` | – | `name`, `created_at` | `name` | – |
 | `GET /mcp-servers` | – | `name`, `created_at` | `name` | – |
+| `GET /skills` | – | `name`, `created_at` | `name` | – |
+| `GET /skills/{skill}/versions` | – | – | neueste zuerst | – |
+| `GET /skill-proposals` | `status` (`open`, `approved`, `rejected`, `replaced`) | `created_at` | `-created_at` (neueste zuerst) | – |
 | `GET /runs` | `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status` (`queued`, `waiting`, `running`, `canceling`, `succeeded`, `failed`, `canceled`, `timed_out`, `lost`), `type` (`work`, `review`) | `created_at` | `-created_at` (neueste zuerst) | – |
 | `GET /runs/{run}/events` | `after` (die ULID einer Zeile: nur die Zeilen danach) | – | wie sie kamen | – |
 <!-- lists:end -->

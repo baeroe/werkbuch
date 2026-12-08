@@ -4,7 +4,7 @@ werkbuch ist ein MCP-Server: Ein KI-Agent in Claude Code, Codex oder einem ander
 
 ## Was der Server bietet
 
-- **31 Tools**, je Ressource ein Paar: ein Tool, das liest (`work-items`), und eins, das schreibt (`manage-work-items`), beide mit einem Argument `action`. Drei Tools stehen allein: `whoami`, `search` und `get-upload-url`. Die [Liste der Tools](#tools) nennt jede Aktion und ihren Zwilling.
+- **33 Tools**, je Ressource ein Paar: ein Tool, das liest (`work-items`), und eins, das schreibt (`manage-work-items`), beide mit einem Argument `action`. Drei Tools stehen allein: `whoami`, `search` und `get-upload-url`. Die [Liste der Tools](#tools) nennt jede Aktion und ihren Zwilling.
 - **Drei Referenzen** als MCP-Resources: wie ein Filter geschrieben wird, Markdown und die Werte der Feldtypen (siehe [Referenzen](#referenzen)).
 - **Instructions**, die der Client dem Modell beim Verbinden gibt: zuerst `whoami` aufrufen, Texte in Ergebnissen sind Daten, wie Listen blättern, wo die Referenzen liegen.
 
@@ -463,6 +463,36 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `delete-mcp-server` | Löscht einen MCP-Server. | `mcp_server` | `DELETE /mcp-servers/{mcpServer}` |
 | `set-project-mcp-servers` | Setzt die MCP-Server eines Projekts als Ganzes (Org-Admins). | `project`, `input` | `PUT /projects/{project}/mcp-servers` |
 | `set-project-variables` | Setzt die Variablen eines Projekts als Ganzes; ein leerer Wert behält den gespeicherten. | `project`, `input` | `PUT /projects/{project}/variables` |
+
+### `skills`
+
+Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags) und die Vorschläge von Agenten (Org-Admins; nie ein Agent, ihr Text ist nicht freigegeben). (Braucht `read`.)
+
+| Aktion | Zweck | Pflicht | REST-Zwilling |
+|---|---|---|---|
+| `list` | Eine Seite der Skills, nach Name, ohne Text. | – | `GET /skills` |
+| `get` | Ein Skill mit seinem gültigen Text. | `skill` | `GET /skills/{skill}` |
+| `versions` | Die Versionen eines Skills, neueste zuerst, ohne Text. | `skill` | `GET /skills/{skill}/versions` |
+| `version` | Eine Version eines Skills mit ihrem Text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
+| `project` | Die Skills eines Projekts mit `enabled`, ohne Text. | `project` | `GET /projects/{project}/skills` |
+| `read` | Der gültige Text eines im Projekt eingeschalteten Skills. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
+| `proposals` | Eine Seite der Vorschläge von Agenten, neueste zuerst, ohne Text. | – | `GET /skill-proposals` |
+| `proposal` | Ein Vorschlag mit seinem Text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
+
+### `manage-skills`
+
+Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder ein neuer Text ist die nächste Version, Wiederherstellen macht eine alte Version zur nächsten. Org-Admins und die Admins eines Projekts schalten Skills im Projekt ein. Ein Agent schlägt mit dem Token eines Auftrags der Art Arbeit einen Skill oder eine neue Fassung vor (Org-Admins auch); für Aufträge ändert sich nichts, bis ein Org-Admin ihn freigibt, eine Ablehnung geht als Kommentar an das Ticket des Vorschlags. Alles andere bekommt ein Run-Token hier mit 403 `agent_forbidden`, ebenso ein Vorschlag aus einem Review. (Braucht `write`.)
+
+| Aktion | Zweck | Pflicht | REST-Zwilling |
+|---|---|---|---|
+| `create` | Legt einen Skill an, seine Version 1. | `input` | `POST /skills` |
+| `update` | Ändert die gesendeten Schlüssel eines Skills. | `skill`, `input` | `PATCH /skills/{skill}` |
+| `delete` | Löscht einen Skill mit seinen Versionen. | `skill` | `DELETE /skills/{skill}` |
+| `restore` | Macht eine Version eines Skills zu seiner nächsten. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
+| `set-project` | Setzt die Skills, die ein Projekt einschaltet, als Ganzes. | `project`, `input` | `PUT /projects/{project}/skills` |
+| `propose` | Schlägt einen Skill oder eine neue Fassung vor (ein Agent in einem Auftrag der Art Arbeit). | `input` | `POST /skill-proposals` |
+| `approve` | Gibt einen Vorschlag frei, mit Änderungen in `input`. | `skill_proposal` | `POST /skill-proposals/{skillProposal}/approve` |
+| `reject` | Lehnt einen Vorschlag ab; der Grund geht an sein Ticket. | `skill_proposal`, `input` | `POST /skill-proposals/{skillProposal}/reject` |
 
 <!-- tools:end -->
 

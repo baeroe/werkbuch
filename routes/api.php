@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\ProjectAgentsController;
 use App\Http\Controllers\Api\ProjectMcpServersController;
 use App\Http\Controllers\Api\ProjectRepositoriesController;
 use App\Http\Controllers\Api\ProjectsController;
+use App\Http\Controllers\Api\ProjectSkillsController;
 use App\Http\Controllers\Api\ProjectVariablesController;
 use App\Http\Controllers\Api\PropertiesController;
 use App\Http\Controllers\Api\RelationsController;
@@ -35,6 +36,9 @@ use App\Http\Controllers\Api\RunnerPairingsController;
 use App\Http\Controllers\Api\RunnersController;
 use App\Http\Controllers\Api\RunsController;
 use App\Http\Controllers\Api\SearchController;
+use App\Http\Controllers\Api\SkillProposalsController;
+use App\Http\Controllers\Api\SkillsController;
+use App\Http\Controllers\Api\SkillVersionsController;
 use App\Http\Controllers\Api\StateUsageController;
 use App\Http\Controllers\Api\SubscribersController;
 use App\Http\Controllers\Api\SystemController;
@@ -277,6 +281,28 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     // the MCP servers of a project (WEBU-130, spec MCP-Server 5): its admins read, org admins switch them on
     Route::get('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'index']);
     Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
+    // the skills of the organization and their versions (WEBU-166, spec Skills 4 and 8, org admins): also with a token;
+    // never a run token
+    Route::get('skills', [SkillsController::class, 'index']);
+    Route::post('skills', [SkillsController::class, 'store']);
+    Route::get('skills/{skill}', [SkillsController::class, 'show']);
+    Route::patch('skills/{skill}', [SkillsController::class, 'update']);
+    Route::delete('skills/{skill}', [SkillsController::class, 'destroy']);
+    Route::get('skills/{skill}/versions', [SkillVersionsController::class, 'index']);
+    Route::get('skills/{skill}/versions/{skillVersion}', [SkillVersionsController::class, 'show']);
+    Route::post('skills/{skill}/versions/{skillVersion}/restore', [SkillVersionsController::class, 'restore']);
+    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
+    // admins read, approve and reject
+    Route::get('skill-proposals', [SkillProposalsController::class, 'index']);
+    Route::post('skill-proposals', [SkillProposalsController::class, 'store']);
+    Route::get('skill-proposals/{skillProposal}', [SkillProposalsController::class, 'show']);
+    Route::post('skill-proposals/{skillProposal}/approve', [SkillProposalsController::class, 'approve']);
+    Route::post('skill-proposals/{skillProposal}/reject', [SkillProposalsController::class, 'reject']);
+    // the skills of a project (WEBU-167, spec Skills 6 and 7): its admins switch them on; whoever sees the project, the
+    // token of a run in its project too, reads one switched on
+    Route::get('projects/{project}/skills', [ProjectSkillsController::class, 'index']);
+    Route::put('projects/{project}/skills', [ProjectSkillsController::class, 'update']);
+    Route::get('projects/{project}/skills/{skill}', [ProjectSkillsController::class, 'show']);
     Route::get('runs', [RunsController::class, 'index']);
     Route::get('runs/{run}', [RunsController::class, 'show']);
     Route::get('runs/{run}/events', [RunsController::class, 'events']);

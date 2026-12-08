@@ -4,8 +4,8 @@ namespace App\Domain\Agents;
 
 /**
  * The prompts of a run from their layers (spec 7.3, Agenten 9.1), in this order: the contract (fixed), the description
- * of the bot (for every run of it, work and review), the working rules of the organization for the kind, the guidance
- * of the type of the item, the text of the project for agents, then the job. All but the job are the system prompt,
+ * of the bot (for every run of it, work and review), the working rules of the organization for the kind, the skills of
+ * the project (WEBU-167), the guidance of the type of the item, the text of the project for agents, then the job. All but the job are the system prompt,
  * the job is the prompt; the CLI reads the rules of the repository on its own. An empty layer leaves its heading out.
  */
 final class RunPrompt
@@ -13,12 +13,13 @@ final class RunPrompt
     /**
      * @return array{system_prompt: string, prompt: string}
      */
-    public static function build(string $contract, ?string $bot, string $rules, ?string $guidance, ?string $project, string $job): array
+    public static function build(string $contract, ?string $bot, string $rules, ?string $skills, ?string $guidance, ?string $project, string $job): array
     {
         $layers = [
             '# Contract' => $contract,
             '# Who you are' => $bot,
             '# Working rules of the organization' => $rules,
+            '# Skills' => $skills,
             '# How to work on items of this type' => $guidance,
             '# The project' => $project,
         ];

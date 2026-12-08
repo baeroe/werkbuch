@@ -789,6 +789,69 @@ export interface ProjectMcpServer {
   enabled: boolean;
 }
 
+/**
+ * A skill of the organisation (WEBU-166): a procedure with a name an agent reads when its description fits the work.
+ * `body` (Markdown) only where one skill is read, never in the list.
+ */
+export interface Skill {
+  id: string;
+  /** `[a-z0-9-]`, fixed once created; how a prompt names it. */
+  name: string;
+  description: string;
+  body?: string;
+  active: boolean;
+  /** The number of the valid version. */
+  version: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A kept version of a skill; description and text only where one version is read. */
+export interface SkillVersion {
+  id: string;
+  skill_id: string;
+  version: number;
+  author_id: string;
+  /** Who approved it, when it came from a proposal. */
+  approved_by: string | null;
+  created_at: string;
+  description?: string;
+  body?: string;
+}
+
+/** A proposal of a new skill (`skill_id` null) or a new version (WEBU-168); `body` only where one proposal is read. */
+export interface SkillProposal {
+  id: string;
+  skill_id: string | null;
+  name: string | null;
+  description: string;
+  body?: string;
+  reason: string;
+  status: 'open' | 'approved' | 'rejected' | 'replaced';
+  agent_run_id: string | null;
+  work_item_id: string | null;
+  project_id: string | null;
+  proposed_by: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A skill as the admins of a project see it (WEBU-167): never the text. */
+export interface ProjectSkill {
+  id: string;
+  name: string;
+  description: string;
+  version: number;
+  /** Active in the organisation; an inactive one is listed only while the project still has it switched on. */
+  active: boolean;
+  /** Switched on in this project. */
+  enabled: boolean;
+}
+
 /** How an attempt came about: the schedule, "send again" or the test ping. */
 export type WebhookAttemptKind = 'scheduled' | 'manual' | 'ping';
 
