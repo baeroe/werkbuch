@@ -45,6 +45,18 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.7.0
+
+- **Skills für Agenten:** Org-Admins pflegen Skills, Vorgehen mit Namen, unter **Einstellungen → Skills**, mit Versionen, und schalten sie je Projekt ein; Agenten können einen Skill oder eine neue Version vorschlagen, die erst zählt, wenn ein Org-Admin sie freigibt ([Skills](https://werkbuch.dev/de/concepts/agents#skills)).
+- **Variablen für Setup- und Stop-Befehl:** Admins eines Projekts pflegen Name und Wert unter **Projekteinstellungen → Agenten → Worktree → Variablen**; Setup- und Stop-Befehl des Worktrees bekommen sie in ihre Umgebung, der Agent nicht ([Variablen](https://werkbuch.dev/de/concepts/agents#variablen)).
+- **MCP-Server über die API:** MCP-Server für Agenten lassen sich mit einem Token über REST und über MCP anlegen, ändern, löschen und je Projekt schalten, nicht nur im Browser ([MCP-Server](https://werkbuch.dev/de/concepts/agents#mcp-server)).
+- **Verweise auf Items zeigen den Titel:** In einem Text zeigt ein Verweis auf ein Item nach dem Key den Titel.
+- **Agenten, behoben:** Ein Merge, dessen CI bei GitHub noch läuft, während werkbuch sie grün hat, wartet fünf Minuten und schaut erneut, höchstens zehnmal, dann geht das Item mit einem Kommentar an eine Person; vorher entschied werkbuch den Merge ohne Pause neu und konnte das API-Limit der GitHub-App aufbrauchen. Ein bereites Epic bleibt nicht mehr auf In Review stehen, wenn sein letztes Kind ohne Commit schließt. Ein Runner startet in einem vorhandenen Worktree auf dem Stand seines Branches.
+- **Listen, behoben:** Tabelle und Timeline füllen das Fenster, die Seite scrollt nicht mehr mit; Zurückstellen mit Grund speichert beides oder nichts.
+- **Runner:** Runner aktualisieren sich selbst auf 0.7.0; bis dahin nehmen sie Aufträge wie bisher, ohne die Variablen.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.7.0` für `linux/amd64` und `linux/arm64`.
+
 ### 0.6.0
 
 - **Agenten arbeiten wie Mitarbeiter:** werkbuch weckt einen Agenten zu wenigen Anlässen (in Todo zugewiesen, sein Pull Request braucht ihn, sein Blocker ist erledigt, eine Person kommentiert); der Agent setzt den Status seines Items selbst, legt Items an, weist zu, verknüpft und leitet die Kinder seines Epics. werkbuch mergt weiter selbst, nur nach grüner CI und einem Review desselben Commits. Es bleiben zwei Auftragstypen, Arbeit und Review; der Schritt Korrektur fällt aus den Workflows, aus fünf Arbeitsregeln werden zwei ([Agenten](https://werkbuch.dev/de/concepts/agents)). Vor dem Update die Hinweise oben lesen.
