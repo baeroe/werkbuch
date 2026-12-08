@@ -174,7 +174,7 @@ describe('Skills: the catalog', () => {
   it('shows a proposed new skill on top, then each skill with its state, version and an open proposal', async () => {
     renderSection();
     const cards = await screen.findAllByRole('article');
-    expect(cards.map((card) => card.getAttribute('aria-labelledby'))).toEqual(['skill-pr-checkliste', 'skill-release-notes', 'skill-migration-check']);
+    expect(cards.map((card) => within(card).getByRole('heading').textContent)).toEqual(['pr-checkliste', 'release-notes', 'migration-check']);
     expect(within(cards[0]).getByText('Vorgeschlagen')).toBeTruthy();
     expect(within(cards[0]).queryByRole('button', { name: /bearbeiten/ })).toBeNull();
 
@@ -247,6 +247,16 @@ describe('Skills: the form', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(toastNamed('Skill „changelog“ gespeichert')).toBeDefined();
     expect(await cardOf('changelog')).toBeTruthy();
+  });
+
+  it('keeps the fields of the form named when a skill is called like one of them', async () => {
+    const user = userEvent.setup();
+    renderSection({}, { skills: [skill({ id: 'sk_name', name: 'name' })], proposals: [] });
+    await cardOf('name');
+    await user.click(screen.getByRole('button', { name: 'Skill anlegen' }));
+    const form = await screen.findByRole('dialog', { name: 'Neuer Skill' });
+    await submit(user);
+    expect(document.activeElement).toBe(within(form).getByRole('textbox', { name: 'Name' }));
   });
 
   it('says what is missing before it sends, and puts the focus there', async () => {
@@ -415,6 +425,16 @@ describe('Skills: proposals', () => {
     answer = 'ok';
     act(() => runToastAction(toastNamed('Vorschlag nicht freigegeben')!.id));
     await waitFor(() => expect(toastNamed('Vorschlag für „release-notes“ freigegeben')).toBeDefined());
+  });
+
+  it('offers no second try when the proposal was decided or replaced meanwhile', async () => {
+    const user = userEvent.setup();
+    renderSection({ 'POST /api/v1/skill-proposals/pr_notes/approve': () => problem(409, 'skill_proposal_closed', { detail: 'Der Vorschlag ist nicht mehr offen.' }) });
+    const dialog = await openProposal(user, 'release-notes');
+    await within(dialog).findByText('Vorgeschlagener Text.');
+    await user.click(within(dialog).getByRole('button', { name: 'Freigeben' }));
+    await waitFor(() => expect(toastNamed('Vorschlag nicht freigegeben')).toBeDefined());
+    expect(toastNamed('Vorschlag nicht freigegeben')!.action).toBeUndefined();
   });
 
   it('takes a proposal over with changes: the form starts with it and saving approves it', async () => {

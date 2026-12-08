@@ -7,7 +7,7 @@
  */
 
 import { BookMarked, CircleCheck, CirclePause, Eye, History, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useDeleteSkill, useOpenSkillProposals, useSkills } from '@/hooks/skills';
@@ -29,7 +29,8 @@ type CardProps = {
 };
 
 function Card({ name, description, badges, actions }: CardProps) {
-  const titleId = `skill-${name}`;
+  // never built from the name: a skill may be called `name` or `body`, like the fields of the forms
+  const titleId = useId();
   return (
     <article aria-labelledby={titleId} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-elev-1">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -54,6 +55,8 @@ export default function Skills(_props: SectionProps) {
   const form = useDialogRound<SkillDialogTarget>();
   const versions = useDialogRound<Skill>();
   const review = useDialogRound<SkillProposal>();
+  // the round of the proposal handed over to the form: closing it must not take the focus back from the form
+  const [handedOver, setHandedOver] = useState(-1);
 
   // the button in the header stays when the list changes; the one of the empty state goes with it
   const create = useRef<HTMLButtonElement>(null);
@@ -156,8 +159,9 @@ export default function Skills(_props: SectionProps) {
           open={review.open}
           onOpenChange={review.setOpen}
           proposal={review.target}
-          finalFocus={review.returnFocus(create)}
+          finalFocus={handedOver === review.round ? false : review.returnFocus(create)}
           onTakeOver={(proposal, skill) => {
+            setHandedOver(review.round);
             review.setOpen(false);
             form.show({ skill, proposal });
           }}
