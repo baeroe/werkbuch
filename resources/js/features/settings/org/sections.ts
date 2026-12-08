@@ -2,16 +2,16 @@
  * The sections of the organisation settings (spec 5.2). The slugs are the contract with the route and the other
  * screens: `/settings/{section}`. Phase 2 brings General, People and Bots (group "Organisation"), Phase 3 the catalogs
  * (workflows, types, properties, labels, relation types and resolutions), Phase 8 the system page in the group
- * "Betrieb", Phase 11 the webhooks before it, WEBU-27 the runners and GitHub between them, WEBU-32 the working rules of the agents ("Agenten") before System, WEBU-135 the MCP servers of the agents after them: org
- * admins with the catalogs change them, members read them. WEBU-76 the automations of every project after the bots (org admins change them, members read). Members read the catalogs, admins change them.
+ * "Betrieb", Phase 11 the webhooks before it, WEBU-27 the runners and GitHub between them, WEBU-32 the working rules of the agents ("Agenten") before System, WEBU-135 the MCP servers of the agents after them and WEBU-169 the skills after those: org
+ * admins with the catalogs change the rules, members read them; servers and skills are for org admins only. WEBU-76 the automations of every project after the bots (org admins change them, members read). Members read the catalogs, admins change them.
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { BadgeCheck, BookText, Bot, Building2, Cpu, GitBranch, Link2, Plug, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow, Zap } from 'lucide-react';
+import { BadgeCheck, BookMarked, BookText, Bot, Building2, Cpu, GitBranch, Link2, Plug, Server, Shapes, SlidersHorizontal, Tags, Users, Webhook, Workflow, Zap } from 'lucide-react';
 import { t, type TranslationKey } from '@/lib/i18n';
 import type { OrgPermission } from '../frame/access';
 
-export type SectionSlug = 'general' | 'people' | 'bots' | 'automations' | 'workflows' | 'types' | 'properties' | 'labels' | 'relation-types' | 'resolutions' | 'webhooks' | 'runners' | 'github' | 'agents' | 'mcp-servers' | 'system';
+export type SectionSlug = 'general' | 'people' | 'bots' | 'automations' | 'workflows' | 'types' | 'properties' | 'labels' | 'relation-types' | 'resolutions' | 'webhooks' | 'runners' | 'github' | 'agents' | 'mcp-servers' | 'skills' | 'system';
 
 export type SectionGroup = 'organization' | 'catalogs' | 'operations';
 
@@ -49,6 +49,7 @@ export const SECTIONS: readonly SectionDef[] = [
   { slug: 'github', labelKey: 'settings.org.section.github', icon: GitBranch, group: 'operations', permission: 'org.manage', members: 'blocked' },
   { slug: 'agents', labelKey: 'settings.org.section.agents', icon: BookText, group: 'operations', permission: 'org.manage_catalog', members: 'read' },
   { slug: 'mcp-servers', labelKey: 'settings.org.section.mcp_servers', icon: Plug, group: 'operations', permission: 'org.manage', members: 'blocked' },
+  { slug: 'skills', labelKey: 'settings.org.section.skills', icon: BookMarked, group: 'operations', permission: 'org.manage', members: 'blocked' },
   { slug: 'system', labelKey: 'settings.org.section.system', icon: Server, group: 'operations', permission: 'org.manage', members: 'blocked' },
 ];
 

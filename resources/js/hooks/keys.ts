@@ -88,6 +88,8 @@ export const qk = {
   webhooks: resource('webhooks'),
   /** The MCP servers of the organisation (`qk.mcpServers.list({ pages: 'all' })`). */
   mcpServers: resource('mcp-servers'),
+  /** The skills of the organisation, their versions, the proposals and the skills of a project (WEBU-169). */
+  skills: resource('skills'),
   deliveries: resource('deliveries'),
   /** Runners (`qk.runners.list({ pages: 'all' })`) and a pairing code while its dialog waits (`qk.pairings.detail(id)`). */
   runners: resource('runners'),

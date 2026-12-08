@@ -74,6 +74,9 @@ const FLOWS = [
   'create a webhook', // 6.3, 5.2 Organisation
   'create and change an MCP server', // MCP-Server 4 (WEBU-135)
   'switch an MCP server on in a project', // MCP-Server 5 (WEBU-136)
+  'create, change and restore a skill', // Skills 4 (WEBU-169)
+  'approve, take over or reject a proposal of a skill', // Skills 5 (WEBU-169)
+  'switch a skill on in a project', // Skills 6 (WEBU-169)
   'ping a webhook', // 6.3
   'create a token', // 5.2 Persönlich, 6.1
   'set up a second factor', // 5.2 Persönlich

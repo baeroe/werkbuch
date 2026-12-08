@@ -250,6 +250,9 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'ping a webhook', file: 'webhooks.spec.ts', test: 'creates a webhook with the keyboard, copies its secret once and pings the receiver' },
   { flow: 'create and change an MCP server', file: 'mcp-servers.spec.ts', test: 'creates and changes an HTTP and a local MCP server with the keyboard' },
   { flow: 'switch an MCP server on in a project', file: 'project-mcp-servers.spec.ts', test: 'switches an MCP server on and off in a project with the keyboard' },
+  { flow: 'create, change and restore a skill', file: 'skills.spec.ts', test: 'creates, changes and restores a skill with the keyboard' },
+  { flow: 'approve, take over or reject a proposal of a skill', file: 'skills.spec.ts', test: 'approves, takes over and rejects proposals of skills with the keyboard' },
+  { flow: 'switch a skill on in a project', file: 'skills.spec.ts', test: 'switches a skill on and off in a project with the keyboard' },
 
   // settings
   { flow: 'create a token', file: 'settings-personal.spec.ts', test: 'creates a token, copies it and revokes it' },
