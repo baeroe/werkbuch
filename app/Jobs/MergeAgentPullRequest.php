@@ -9,18 +9,22 @@ use App\Support\Actor;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Merges the PR of a strand at the head commit werkbuch decided on (spec 7.2, ApproveAndMerge), with only the IDs. While
- * GitHub still computes whether the PR merges it comes back after `PENDING_DELAY` seconds; GitHub without an answer is
- * tried again with the backoff; after the last attempt werkbuch gives up on that head (GiveUpOnThread). One merge of a
- * strand at a time.
+ * GitHub still computes whether the PR merges it comes back after `PENDING_DELAY` seconds, while GitHub still runs a CI
+ * werkbuch has green after `CI_DELAY` (WEBU-184); GitHub without an answer is tried again with the backoff; after the
+ * last attempt werkbuch gives up on that head (GiveUpOnThread, for the CI with its own comment). Every attempt that does
+ * not merge is logged with its reason. One merge of a strand at a time.
  */
 final class MergeAgentPullRequest implements ShouldQueue
 {
     use Queueable;
 
     public const PENDING_DELAY = 15;
+
+    public const CI_DELAY = 300;
 
     public int $tries = 10;
 
@@ -44,8 +48,16 @@ final class MergeAgentPullRequest implements ShouldQueue
 
     public function handle(): void
     {
-        if (MergeThread::run(Actor::system(User::defaultBot(), 'agents'), $this->threadId, $this->sha) === 'pending') {
+        $actor = Actor::system(User::defaultBot(), 'agents');
+        $outcome = MergeThread::run($actor, $this->threadId, $this->sha);
+        if ($outcome !== 'merged') {
+            Log::info("Strand {$this->threadId}: no merge at {$this->sha} ({$outcome}).");
+        }
+
+        if ($outcome === 'pending') {
             $this->release(self::PENDING_DELAY);
+        } elseif ($outcome === 'ci_pending') {
+            $this->attempts() >= $this->tries ? GiveUpOnThread::run($actor, $this->threadId, 'ci', $this->sha) : $this->release(self::CI_DELAY);
         }
     }
 }

@@ -835,6 +835,12 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fortlaufende Nummern mit einem Test auf Eindeutigkeit; er hätte die Kollision erst nach dem Merge gemeldet, und ein PR hätte weiter umnummerieren müssen.
   Falls falsch: zurück zu `A<nummer>` ab A847, der Test lässt dann beide Formen zu.
 
+- **WEBU-184 · Merge wartet nur bei abweichender CI, statt neu zu entscheiden** (2026-12-08):
+  Meldet GitHub vor dem Merge die CI des Heads als laufend, während der gespeicherte Stand grün bleibt, behält der Strang `merge_sha` und derselbe Auftrag kommt alle 5 Minuten wieder, höchstens zehnmal; vorher entschied `HandleCheckResult` sofort neu und stellte einen neuen Auftrag ein, ohne Zähler.
+  Alternative: bei jeder nicht grünen CI warten; dann hielte eine CI, die auch werkbuch als laufend kennt, nach 45 Minuten den Strang für eine Person, obwohl heute ihr Ende den Merge neu entscheidet.
+  Rot bei GitHub bleibt beim neuen Entscheid: `LoadChecks` schreibt einen abgeschlossenen Check-Run immer, der gespeicherte Stand wird dann selbst rot und es folgt eine Korrektur statt eines Merges.
+  Falls falsch: die Bedingung `ci_pending` in `MergeThread` auf jede nicht grüne, nicht rote CI erweitern.
+
 - **WEBU-168 · Skills: Vorschläge in eigener Tabelle, Run-Tokens lesen keine** (2026-12-08):
   Ein Vorschlag steht in `skill_proposals`, eine Zeile in `skills` entsteht erst mit der Freigabe; so erreicht kein Weg, der Skills liest oder einschaltet, einen nicht freigegebenen Text.
   Alternative: ein Skill mit Status „vorgeschlagen“ in `skills`; dann müssten Prompt, Lesen, Haken, `active` und Wiederherstellen ihn je für sich ausschließen.

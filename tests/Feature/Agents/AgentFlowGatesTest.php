@@ -35,6 +35,9 @@ use App\Models\WorkItemLink;
 use App\Models\WorkItemType;
 use App\Support\Actor;
 use App\Support\OwnMerges;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
 use Tests\TestCase;
@@ -204,6 +207,65 @@ it('never merges on a CI that GitHub does not have green, whatever reached werkb
 
     expect($this->github->merges)->toBe([])->and(AgentThread::query()->sole()->merge_sha)->toBeNull()
         ->and($heads('correction'))->toBe([$a])->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->sole()->context['findings'])->toContain('lint: failure');
+});
+
+/** The strand of an approved PR whose CI reached werkbuch green while GitHub still lists its check as running (WEBU-184); answers the head. */
+$stuck = function (TestCase $test) use ($claim, $finish, $assign, $pr, $ci, $listed): string {
+    Queue::fake([MergeAgentPullRequest::class]);
+    $test->kira->forceFill(['owner_id' => $test->mara->id])->save();
+    $item = WorkItem::factory()->for($test->project)->create(['state_id' => $test->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($test, $item, $test->kira);
+    $task = $claim($test);
+    $pr($test, 'opened', $a);
+    $finish($test, $task, ['commit' => $a]);
+    $ci($test, $a, 'success');
+    $test->github->checkRuns[$a] = [$listed($a, 'in_progress', null, 3_000_001, 'tests')];
+    $finish($test, $claim($test), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
+    Queue::assertPushed(MergeAgentPullRequest::class, 1);
+
+    return $a;
+};
+
+/** An attempt of the merge job, the `$attempt`th of its tries. */
+$attempt = function (string $sha, int $attempt): MergeAgentPullRequest {
+    $job = (new MergeAgentPullRequest(AgentThread::query()->sole()->id, $sha))->withFakeQueueInteractions();
+    $job->job->attempts = $attempt;
+    $job->handle();
+
+    return $job;
+};
+
+it('tries the merge of a head GitHub has no green CI for with pauses and then holds the strand for a person, instead of deciding it again and again', function () use ($stuck, $attempt) {
+    Log::spy();
+    $a = $stuck($this);
+    $thread = AgentThread::query()->sole();
+    $before = count(Http::recorded());
+
+    foreach (range(1, 9) as $n) {
+        $attempt($a, $n)->assertReleased(MergeAgentPullRequest::CI_DELAY);
+    }
+    expect(AgentThread::query()->sole()->merge_sha)->toBe($a);
+    $attempt($a, 10)->assertNotReleased();
+
+    // one job for the head, no merge, and the strand waits for Mara with the reason
+    Queue::assertPushed(MergeAgentPullRequest::class, 1);
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    expect($this->github->merges)->toBe([])
+        ->and($thread->fresh()->only(['merge_sha', 'status', 'pause_reason']))->toBe(['merge_sha' => null, 'status' => 'paused', 'pause_reason' => 'needs_person'])
+        ->and($item->assignee_id)->toBe($this->mara->id)
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('#12')->toContain('aaaaaaa')
+        ->and(count(Http::recorded()) - $before)->toBeLessThanOrEqual(50);
+    Log::shouldHaveReceived('info')->with("Strand {$thread->id}: no merge at {$a} (ci_pending).")->times(10);
+});
+
+it('merges once GitHub has the CI green within the attempts', function () use ($stuck, $attempt, $listed) {
+    $a = $stuck($this);
+    $attempt($a, 1)->assertReleased(MergeAgentPullRequest::CI_DELAY);
+
+    $this->github->checkRuns[$a] = [$listed($a, 'completed', 'success', 3_000_001, 'tests')];
+    $attempt($a, 2)->assertNotReleased();
+    expect($this->github->merges)->toHaveCount(1)->and(AgentThread::query()->sole()->status)->toBe(AgentThread::MERGED);
 });
 
 it('reviews and merges the PR of an epic only once werkbuch made it ready, also when the agent opened it as no draft', function () use ($pr, $ci, $heads) {
