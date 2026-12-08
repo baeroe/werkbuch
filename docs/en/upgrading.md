@@ -45,6 +45,18 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.7.0
+
+- **Skills for agents:** org admins keep skills, procedures with a name, under **Settings → Skills**, with versions, and switch them on per project; agents may propose a skill or a new version, which counts only once an org admin approves it ([Skills](https://werkbuch.dev/en/concepts/agents#skills)).
+- **Variables for the setup and stop commands:** admins of a project keep name and value under **Project settings → Agents → Worktree → Variables**; the setup and stop commands of the worktree get them in their environment, the agent does not ([Variables](https://werkbuch.dev/en/concepts/agents#variables)).
+- **MCP servers over the API:** MCP servers for agents can be created, changed, deleted and switched per project with a token over REST and over MCP, not only in the browser ([MCP servers](https://werkbuch.dev/en/concepts/agents#mcp-servers)).
+- **References to items show the title:** in a text, a reference to an item shows the title after the key.
+- **Agents, fixed:** a merge whose CI GitHub still runs while werkbuch has it green waits five minutes and looks again, at most ten times, then the item goes to a person with a comment; before, werkbuch decided the merge again without a pause and could use up the API limit of the GitHub app. A ready epic no longer stays on In review when its last child closes without a commit. A runner starts in a worktree that exists at the state of its branch.
+- **Lists, fixed:** table and timeline fill the window and the page no longer scrolls with them; deferring an item with a reason saves both or nothing.
+- **Runners:** runners update themselves to 0.7.0; until then they take runs as before, without the variables.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.7.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.6.0
 
 - **Agents work like colleagues:** werkbuch wakes an agent at a few causes (assigned in Todo, its pull request needs it, its blocker is done, a person comments); the agent sets the state of its item itself, creates items, assigns and links them, and leads the children of its epic. werkbuch still merges, only after green CI and a review of the same commit. Two kinds of run remain, work and review; the step Correction leaves the workflows, and the five working rules become two ([Agents](https://werkbuch.dev/en/concepts/agents)). Read the notes at the top before the update.
