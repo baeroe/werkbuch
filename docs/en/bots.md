@@ -39,6 +39,12 @@ A bot can work as an agent: whoever assigns it an item starts a run on a [runner
 
 How agents work, what they may do and what a person does in between is under [Agents](/en/concepts/agents); the machine under [Runner](/en/runner), the repos under [GitHub](/en/github).
 
+## Start agents
+
+A bot with a token of its own, a script that plans the work of the team for example, starts no agent by default: what it assigns to an agent stays where it is. Org admins switch it on at the bot: **Settings → Bots → Edit → May wake agents**; the card of the bot shows **Wakes agents**. Over REST and MCP it is `wakes_agents` of `PATCH /users/{user}` (`manage-people:update-user`), only for bots and only by org admins; a bot cannot switch itself on.
+
+A bot switched on starts an agent the way a person does: it assigns an item in Todo to the agent, moves an item of the agent to Todo, or creates one in Todo with the agent as assignee. An item in the backlog or one that is blocked waits as it does for a person. The run and the history of the item name the bot. Against loops it counts like an agent: starting a ticket the first time is free, waking a ticket again that a strand worked on before counts as a round of the [brake](/en/concepts/agents#brakes), and a ticket werkbuch or a person stopped it does not start again (`409 agent_needs_person`, also for **Start again**). The switch gives no rights: what the bot may not do in the project it may not do with it either. Tokens of runs and templates do not depend on it.
+
 ## The default bot
 
 Every organization has one default bot, named "Automation". Automations and the schedules of templates act on its behalf, so their changes show up in the history under its name.

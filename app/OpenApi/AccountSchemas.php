@@ -105,6 +105,7 @@ final class AccountSchemas
                     'description' => 'Bots only; a person has none (leave it out).',
                 ],
                 'owner_id' => self::ulid('Bots only: the active person who answers for the bot. A bot keeps one (`null` is refused), except the default bot, which has none.', true),
+                'wakes_agents' => ['type' => 'boolean', 'description' => 'Bots only (org admins): the bot wakes agents with its own token like an agent at another ticket: assigning an item to an agent or moving an agent\'s item to Todo starts it, counted against the brake; a ticket that waits for a person it does not start (409 `agent_needs_person`). Off by default.'],
             ],
         ];
     }

@@ -59,6 +59,8 @@ export interface User {
   owner_id: string | null;
   /** Bots: what the bot is for (spec 4.2). */
   description?: string;
+  /** Bots: wakes agents with its own token like an agent at another ticket (WEBU-187). */
+  wakes_agents?: boolean;
   disabled_at: string | null;
   avatar_url: string | null;
   locale: Locale;

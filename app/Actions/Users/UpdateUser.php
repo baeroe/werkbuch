@@ -20,8 +20,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * Changes a profile: everybody their own, org admins anybody's. Name, handle, language, time zone and avatar; the
- * e-mail address of a person and the description and responsible person of a bot only org admins (bots have no
- * address, people neither description nor responsible person), a new e-mail address only from the session of the
+ * e-mail address of a person and the description, responsible person and `wakes_agents` (WEBU-187) of a bot only org
+ * admins (bots have no address, people none of the three), a new e-mail address only from the session of the
  * interface (P6: a token could otherwise take an account over through "forgot password"). The rights are checked only
  * for the fields that really change, so a client may send the whole object back: the inherited language and time zone
  * it shows stay inherited (A391). Only the fields the input names change; a bot keeps a responsible person (`null` is
@@ -33,7 +33,7 @@ final class UpdateUser
     use AsAction;
 
     /** The keys of the input the action reads (the document names exactly these, K15); the rest is ignored. */
-    public const FIELDS = ['name', 'handle', 'email', 'locale', 'timezone', 'avatar_url', 'description', 'owner_id'];
+    public const FIELDS = ['name', 'handle', 'email', 'locale', 'timezone', 'avatar_url', 'description', 'owner_id', 'wakes_agents'];
 
     /**
      * @param  array<string, mixed>  $input
@@ -81,6 +81,7 @@ final class UpdateUser
             'timezone' => $user->timezone,
             'description' => $user->description,
             'owner_id' => $user->owner_id,
+            'wakes_agents' => (bool) $user->wakes_agents, // a new row has the default of the column only once read again
         ];
 
         $changing = fn (string $field): bool => array_key_exists($field, $input) && $input[$field] !== $current[$field];
@@ -93,7 +94,7 @@ final class UpdateUser
             }
         }
 
-        if ($user->isBot() && ($changing('description') || $changing('owner_id'))) {
+        if ($user->isBot() && ($changing('description') || $changing('owner_id') || $changing('wakes_agents'))) {
             Authorize::check($actor, 'configureBot', $user);
         }
 
@@ -114,7 +115,12 @@ final class UpdateUser
             'owner_id' => $user->isBot()
                 ? ['sometimes', 'bail', $user->owner_id === null ? 'nullable' : 'required', 'string', 'ulid', AccountInput::owner()]
                 : ['prohibited'],
+            'wakes_agents' => $user->isBot() ? ['sometimes', 'required', 'boolean'] : ['prohibited'],
         ], [...AccountInput::messages(), ...ImageInput::messages('avatar_url')])->validate();
+
+        if (array_key_exists('wakes_agents', $valid)) {
+            $valid['wakes_agents'] = (bool) $valid['wakes_agents'];
+        }
 
         $changes = [];
 

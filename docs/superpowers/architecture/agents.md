@@ -144,8 +144,9 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Assignee und Eltern ändern (`UpdateWorkItem::AGENT_KEYS`), Relationen anlegen und entfernen, kommentieren, hochladen, Wiki-Seiten schreiben.
   `refuse` sperrt hart in `ChangeWorkItemType`, `ArchiveWorkItem`, `RestoreWorkItem`, `BulkUpdateWorkItems`, `DeleteAttachment`, `DeletePage`, `ResumeThread` und `UpdateWorkItem` außerhalb von `AGENT_KEYS`.
   `RunTokenGuard::checkMove` (aus `TransitionWorkItem::check`): 409 `agent_state_not_allowed` (`AgentStates::allowed`, der Satz nennt sie), `agent_open_pull_request` (Completed/Canceled bei offenem PR eines Strangs, Entwurf auch), `agent_open_children` (Epic auf `review` oder Completed mit offenen Kindern, der Satz nennt die Keys);
-  `checkHeld` (aus `checkMove` für `ready`/`working`/`review` und aus `UpdateWorkItem` bei Zuweisung an einen Bot): 409 `agent_needs_person`, wenn ein Strang des Items mit `needs_person` hält.
-  Personen und Tokens ohne Auftrag trifft nichts davon.
+  `checkHeld` (aus `checkMove` für `ready`/`working`/`review`, aus `UpdateWorkItem` bei Zuweisung an einen Bot und aus `RetryRun`): 409 `agent_needs_person`, wenn ein Strang des Items mit `needs_person` hält.
+  `checkHeld` gilt für jeden, der Agenten weckt (`RunTokenGuard::wakesAgents`): Run-Tokens und das eigene Token eines Bots mit `users.wakes_agents` (WEBU-187); die übrigen Regeln nur für Run-Tokens.
+  Personen und andere Tokens ohne Auftrag trifft nichts davon.
   Review bleibt lesend (`RunTokens`: `read`, `mcp`).
   Was ein Run-Token tut, trägt den Auftrag: `meta.run_id` an jedem Event (`Actor::meta()`), `comments.run_id` an jedem Kommentar (A822).
   Rechte-Matrix: Spalte `run_token` (`MatrixWorld::actor($column)`, `run($column)`, `runner()`).
@@ -171,7 +172,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Tests: `tests/Feature/Agents/AgentFlowTest.php` (Abnahme über den falschen Runner unter `/api/runner/*` und `FakeGitHub`; die Zuordnung von Spec Agenten 15 zu Tests steht im Nachweis von WEBU-123), `AgentFlowGatesTest`, `AgentFlowEdgesTest`, `WakeAgentTest`, `EpicLeadTest`, `FailureTest`, `AgentRulesTest`, `ProjectAgentsTest`, `tests/Unit/Domain/Agents/FlowDomainTest.php`,
   `tests/Integration/{MergeDecisionRaceTest,AgentLockOrderRaceTest,WakeRaceTest,EpicChangeRaceTest}.php`.
   Aufträge benennen Tests mit `AgentWorld::step($run)` (`task`, `correction`, `conflict`, `comment`, `review` aus Typ und `causes`), angelegt über `AgentRunFactory::step()` bzw. `AgentWorld::run(…, $step)`.
-- **Eine Tür** (WEBU-120, A832, Spec Agenten 4): `WakeAgent::handle($actor, $item, $bot, $cause, $context, $by)` (Kurzform `WakeAgent::run`) ist der einzige Weg zu einem Auftrag Arbeit; `$by` ist ein `WokeBy`: `Person` (auch Vorlage), `Agent` (Run-Token an einem anderen Ticket) oder `Werkbuch`; `PauseThread` nimmt ebenso ein `Pause` (`Person`, `Stopped`, `Left`).
+- **Eine Tür** (WEBU-120, A832, Spec Agenten 4): `WakeAgent::handle($actor, $item, $bot, $cause, $context, $by)` (Kurzform `WakeAgent::run`) ist der einzige Weg zu einem Auftrag Arbeit; `$by` ist ein `WokeBy`: `Person` (auch Vorlage), `Agent` (Run-Token an einem anderen Ticket, Bot mit `wakes_agents`) oder `Werkbuch`; `PauseThread` nimmt ebenso ein `Pause` (`Person`, `Stopped`, `Left`).
   Sperrt Item → offene Aufträge des Bots am Item → Strang.
   `AgentFlow::refusal(…, off: false)`: ein ausgeschalteter Agent bekommt den Auftrag, er wartet mit `agent_off`; die übrigen Gründe machen keinen Auftrag.
   Strang: der offene oder gehaltene des Bots, solange das Item ihm gehört; neu bei `assigned` (bereit, ohne Blocker) oder auf `working`/`review`/`blocked`; sonst keiner (`light`).
@@ -181,7 +182,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `WakeAgent::pullRequest($actor, $thread, $reason, $findings, $head)` für CI, Review, Konflikt (nur `AgentFlow::onReview`), `comments`, `merge`, `guard`: einmal je Head, Bremse `max_corrections` bzw. `max_conflicts` (dahinter `PauseThread` `person` mit `agents.comment.brake`).
   Weckt ein Agent ein Ticket, an dem schon ein Strang lief, zählt eine Runde `max_corrections`; ein neuer Strang übernimmt `corrections`.
   `FollowEvent`: `bot.assigned` und Zug nach `ready` → `assigned`; letzter Blocker weg → `unblocked` (auf `blocked`) bzw. `assigned` (in Todo); Erwähnung in neuem Kommentar oder Kommentar einer Person an einem Item eines Bots auf `blocked` → `comment` (vorher `SteerRun`); Änderungen an Kindern → `epic`; ein Zustandswechsel mit PR → `HandleCheckResult::recheck`.
-  Ein Bot zählt nur über eine Vorlage oder mit `meta.run_id` eines Auftrags an einem anderen Ticket (`elsewhere`); eigene Änderungen und Grund `agent` wecken nicht (A561).
+  Ein Bot zählt nur über eine Vorlage, mit `meta.run_id` eines Auftrags an einem anderen Ticket (`elsewhere`) oder mit eigenem Token (`meta.token_id` ohne `run_id`), wenn ein Org-Admin ihn freigeschaltet hat (`manager`, `users.wakes_agents`, WEBU-187); eigene Änderungen und Grund `agent` wecken nicht (A561).
   `HandleRunResult::handOver`: hat eine Session ihr Ticket nach `ready` gestellt oder zugewiesen und hatte sie keinen Strang oder gehört es jetzt einem anderen Bot, prüft die Tür `assigned`.
   `SaveAgentConfig` bricht beim Ausschalten laufende Aufträge per `CancelRun` ab.
   Tests: `WakeAgentTest`, `tests/Integration/WakeRaceTest.php`.
