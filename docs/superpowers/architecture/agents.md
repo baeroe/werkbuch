@@ -347,6 +347,12 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   REST `SkillProposalsController` `skill-proposals[/{skillProposal}[/approve|/reject]]`, Freigabe antwortet 200 mit dem Skill; MCP `skills:proposals|proposal`, `manage-skills:propose|approve|reject`.
   Der Basisvertrag der Arbeit nennt das Vorschlagen im Absatz „aside“, die Standard-Arbeitsregel `resources/agents/rules/*/work.md` sagt, wann.
   Test `tests/Feature/Skills/SkillProposalsTest.php`.
+- **Skills in der Oberfläche** (WEBU-169, Spec Skills 4 bis 6): API `api/skills.ts`, Hooks `hooks/skills.ts`, alles unter `qk.skills` (eine Änderung macht Listen, Texte, Versionen, Vorschläge und die Skills der Projekte zusammen veraltet).
+  Abschnitt `skills` der Organisation (`features/settings/org/skills/`, `org.manage`, Mitglieder `blocked`): oben die offenen Vorschläge neuer Skills, dann die Skills mit Zustand, Version und „Offener Vorschlag“ aus `GET /skill-proposals?filter[status]=open`.
+  `SkillDialog` legt an, ändert (liest erst den gültigen Text) und übernimmt einen Vorschlag mit Änderungen (Freigabe mit `description` und `body`); `ProposalDialog` zeigt Vorschlag und gültige Version nebeneinander, auf dem Handy untereinander, und fragt den Grund einer Ablehnung im selben Dialog.
+  `VersionsDialog` liest je Version den Text einzeln und stellt eine alte wieder her, ohne Vergleich; ein Text ist Markdown und steht als Text da, nicht gerendert.
+  Projekt → Agenten → Skills (`features/settings/project/Skills.tsx`) für Org-Admins und Admins des Projekts, je Skill ein Schalter, der sofort `PUT …/skills` schickt.
+  Tests `features/settings/org/skills/skills.test.tsx`, `features/settings/project/agents.test.tsx`, e2e `skills.spec.ts`, a11y-Einträge „skill…“, Doku-Bilder `skills`, `skill-proposal`, `project-skills`.
 - **Einstellungen: Runner, GitHub, Agenten** (WEBU-27, Plan `2026-11-24-runner-t10a-settings.md`, Rulings A580–A586; Port des Klickdummys von WEBU-18): API `api/{runners,agents,github}.ts`, Hooks `hooks/{runners,agents,github}.ts`, Keys `qk.runners|pairings|runs|agentConfigs|github|repository`; Live: `agent_run.*` lädt Runner und Aufträge,
   `project.repository_changed|merge_guard_*` Repo und GitHub (`hooks/live.ts`).
   Online heißt ein Kontakt in der letzten Minute und ist kein Event: `useRunners({ live: true })` und `useActiveRuns({ live: true })` fragen alle 15 s (`RUNNERS_REFRESH_MS`), `usePairing(id)` alle 2 s, bis ein Runner den Code einlöst (A580).
