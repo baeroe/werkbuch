@@ -19,6 +19,7 @@ import { FormDialog } from '@/components/ui/FormDialog';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { Switch } from '@/components/ui/Switch';
 import { Textarea } from '@/components/ui/Textarea';
 import { toast } from '@/components/ui/toast';
 import { CLI_NAMES, whyNotAgent } from '@/domain/agents';
@@ -91,6 +92,7 @@ function BotDialog({ open, onOpenChange, bot, people, meId }: BotDialogProps) {
   const [handleTouched, setHandleTouched] = useState(bot !== null);
   const [description, setDescription] = useState(bot?.description ?? '');
   const [owner, setOwner] = useState<string | null>(bot ? bot.owner_id : (meId ?? null));
+  const [wakes, setWakes] = useState(bot?.wakes_agents ?? false);
   const [attempted, setAttempted] = useState(false);
 
   const nameError = attempted && name.trim() === '' ? t('settings.bots.dialog.name_required') : fieldMessage(mutation.error, 'name');
@@ -106,7 +108,7 @@ function BotDialog({ open, onOpenChange, bot, people, meId }: BotDialogProps) {
       toast({ title: bot ? t('settings.bots.dialog.saved', { name: name.trim() }) : t('settings.bots.dialog.created', { name: name.trim() }), tone: 'success' });
       onOpenChange(false);
     };
-    if (bot) settle(update.mutateAsync({ user_id: bot.id, patch: { name, handle, description, owner_id: bot.is_default_bot ? null : owner } }), { onSuccess: done });
+    if (bot) settle(update.mutateAsync({ user_id: bot.id, patch: { name, handle, description, owner_id: bot.is_default_bot ? null : owner, wakes_agents: wakes } }), { onSuccess: done });
     else settle(create.mutateAsync({ name, handle, description, owner_id: owner ?? undefined }), { onSuccess: done });
   }
 
@@ -168,6 +170,14 @@ function BotDialog({ open, onOpenChange, bot, people, meId }: BotDialogProps) {
           onValueChange={setOwner}
           options={ownerOptions(people, [owner, bot?.owner_id ?? null])}
         />
+      )}
+      {bot && (
+        <div className="flex flex-col gap-1">
+          <Switch label={t('settings.bots.dialog.wakes_agents')} aria-describedby="bot-wakes-hint" checked={wakes} onCheckedChange={setWakes} />
+          <p id="bot-wakes-hint" className="pl-12 text-sm text-pretty text-muted">
+            {t('settings.bots.dialog.wakes_agents_hint')}
+          </p>
+        </div>
       )}
     </FormDialog>
   );
@@ -342,6 +352,8 @@ function BotCard({ bot, owner, onEdit, agent, runnerNames }: BotCardProps) {
               <dd className="text-ink">{t(`roles.org.${bot.org_role}`)}</dd>
               <dt className="text-muted">{t('settings.bots.agent.label')}</dt>
               <dd className="text-ink">{agentLine(bot, agent, runnerNames)}</dd>
+              <dt className="text-muted">{t('settings.bots.wakes_agents')}</dt>
+              <dd className="text-ink">{bot.wakes_agents ? t('settings.bots.wakes_agents_on') : t('settings.bots.wakes_agents_off')}</dd>
             </dl>
             {bot.is_default_bot && <p className="mt-2 text-sm text-pretty text-muted">{t('settings.bots.default_note')}</p>}
           </div>

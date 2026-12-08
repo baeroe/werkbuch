@@ -36,6 +36,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $is_default_bot
  * @property string|null $owner_id
  * @property string|null $description
+ * @property bool $wakes_agents
  * @property string|null $email
  * @property string|null $password
  * @property string|null $two_factor_secret
@@ -49,7 +50,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'type', 'name', 'handle', 'is_default_bot', 'owner_id', 'description', 'email', 'password', 'locale', 'timezone',
+    'type', 'name', 'handle', 'is_default_bot', 'owner_id', 'description', 'wakes_agents', 'email', 'password', 'locale', 'timezone',
     'disabled_at', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
 ])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'default_bot_guard'])]
@@ -69,6 +70,7 @@ class User extends Authenticatable implements HasLocalePreference, HasMedia
             'type' => AccountType::class,
             'locale' => Locale::class,
             'is_default_bot' => 'boolean',
+            'wakes_agents' => 'boolean',
             'disabled_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',

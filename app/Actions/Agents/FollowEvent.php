@@ -44,9 +44,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - `project.merge_guard_confirmed`: the work the guard held back;
  * - `work_item.state_changed` to the step `review`, by anyone: the PR of the strand is looked at again (Agenten 7.1), the
  *   PR of an epic gets ready (ReadyEpic).
- * Only people (and templates) wake, and an agent in a run at another ticket than the one of its run, for `assigned`
- * and `unblocked` (spec Agenten 4.3, changes A561). Never: what the flow does itself (the actor `agent`), comments of
- * bots, a bot with a token of its own, what a session does at its own ticket (its end looks, HandleRunResult).
+ * Only people (and templates) wake, and like an agent an agent in a run at another ticket than the one of its run and a
+ * bot an org admin switched on (`wakes_agents`) with its own token, for `assigned` and `unblocked` (spec Agenten 4.3,
+ * changes A561, WEBU-187). Never: what the flow does itself (the actor `agent`), comments of bots, any other bot with a
+ * token of its own, what a session does at its own ticket (its end looks, HandleRunResult).
  * Answers what it did (for tests and the log).
  */
 final class FollowEvent
@@ -223,11 +224,12 @@ final class FollowEvent
         if ($by === null || $item === null || ($event->meta['reason'] ?? null) === Actor::AGENT) {
             return 'ignored';
         }
-        // a bot wakes only from a template, or as an agent in a run at another ticket: assignments and Todo (spec Agenten 4.3)
+        // a bot wakes only from a template, or like an agent (in a run at another ticket, or with its own token switched on,
+        // WEBU-187): assignments and Todo (spec Agenten 4.3)
         $who = match (true) {
             ! $by->isBot() => WokeBy::Person,
             $template && $event->type === EventType::BotAssigned => WokeBy::Person,
-            self::elsewhere($event, $item) && in_array($event->type, [EventType::BotAssigned, EventType::WorkItemStateChanged], true) => WokeBy::Agent,
+            (self::elsewhere($event, $item) || self::manager($event, $by)) && in_array($event->type, [EventType::BotAssigned, EventType::WorkItemStateChanged], true) => WokeBy::Agent,
             default => null,
         };
         if ($who === null) {
@@ -251,6 +253,12 @@ final class FollowEvent
         $run = is_string($event->meta['run_id'] ?? null) ? AgentRun::query()->find($event->meta['run_id']) : null;
 
         return $run !== null && $run->work_item_id !== $item->id;
+    }
+
+    /** Whether an event comes from the own token of a bot an org admin switched on to wake agents (`wakes_agents`, WEBU-187). */
+    private static function manager(Event $event, User $by): bool
+    {
+        return $by->wakes_agents && isset($event->meta['token_id']) && ! isset($event->meta['run_id']);
     }
 
     /**

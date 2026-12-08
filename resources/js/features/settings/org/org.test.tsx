@@ -794,19 +794,24 @@ describe('Bots', () => {
     await user.click(within(dialog).getByRole('button', { name: /Speichern/ }));
 
     await waitFor(() => expect(toastTitles()).toContain('Robo gespeichert'));
-    expect(lastCall('PATCH', '/api/v1/users/u_automation')!.body).toEqual({ name: 'Robo', handle: 'automation', description: 'Der Standard-Bot.', owner_id: null });
+    expect(lastCall('PATCH', '/api/v1/users/u_automation')!.body).toEqual({ name: 'Robo', handle: 'automation', description: 'Der Standard-Bot.', owner_id: null, wakes_agents: false });
   });
 
-  it('changes another bot together with its responsible person', async () => {
+  it('changes another bot together with its responsible person and whether it wakes agents (WEBU-187)', async () => {
     const user = userEvent.setup();
     renderSettings('bots', { 'PATCH /api/v1/users/u_kira': (body) => ({ body: { data: { ...kira, ...(body as object) } } }) });
     const card = (await screen.findAllByRole('article'))[1]!;
+    const wakes = () => within(card).getByText('Weckt Agenten').nextElementSibling?.textContent;
+    expect(wakes()).toBe('Nein');
 
     await user.click(within(card).getByRole('button', { name: 'Bearbeiten Kira' }));
     const dialog = await screen.findByRole('dialog', { name: 'Bot „Kira“ bearbeiten' });
+    const toggle = within(dialog).getByRole('switch', { name: 'Darf Agenten wecken' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await user.click(toggle);
     await user.click(within(dialog).getByRole('button', { name: /Speichern/ }));
 
-    await waitFor(() => expect(lastCall('PATCH', '/api/v1/users/u_kira')!.body).toEqual({ name: 'Kira', handle: 'kira', description: 'Bot von Mara.', owner_id: 'u_mara' }));
+    await waitFor(() => expect(lastCall('PATCH', '/api/v1/users/u_kira')!.body).toEqual({ name: 'Kira', handle: 'kira', description: 'Bot von Mara.', owner_id: 'u_mara', wakes_agents: true }));
   });
 
   it('deactivates a bot with "Reaktivieren" in the toast, and says when either fails', async () => {

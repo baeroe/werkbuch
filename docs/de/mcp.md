@@ -576,3 +576,5 @@ Ein [Bot](/de/bots) als Agent: Ein Org-Admin legt den Bot an, macht ihn zum Mitg
 5. `manage-work-items:transition` (`item`, `input.to_state_id`) zieht das Item weiter; die History zeigt den Bot mit `via: mcp`.
 
 `bot.mentioned` weckt den Agenten genauso, wenn jemand `@handle` des Bots schreibt. Über REST sind dieselben Schritte `GET /me`, `GET /work-items/{item}`, `POST /work-items/{item}/comments` und `POST /work-items/{item}/transition`.
+
+Ein Bot, der Agenten des [Runners](/de/runner) Arbeit gibt, braucht den Schalter [Agenten starten](/de/bots#agenten-starten): ein Org-Admin setzt ihn mit `manage-people:update-user` (`id` des Bots, `input.wakes_agents: true`), `people:get-user` liest ihn. Der Bot startet dann einen Agenten mit `manage-work-items:update` (`input.assignee_id` des Agenten an einem Item in Todo oder `input.state_id` von Todo an einem Item des Agenten).

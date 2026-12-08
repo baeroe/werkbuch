@@ -52,6 +52,15 @@ final class RunTokenGuard
     }
 
     /**
+     * Whether the actor wakes agents like an agent at another ticket (spec Agenten 4.3, WEBU-187): the token of a run, or
+     * the own token of a bot an org admin switched on (`wakes_agents`).
+     */
+    public static function wakesAgents(Actor $actor): bool
+    {
+        return self::isRunToken($actor) || ($actor->token !== null && $actor->user->isBot() && $actor->user->wakes_agents);
+    }
+
+    /**
      * @throws Problem 403 `agent_forbidden` through a run token
      */
     public static function refuse(Actor $actor): void
@@ -84,7 +93,8 @@ final class RunTokenGuard
      * Only states its workflow allows agents (409 `agent_state_not_allowed`, AgentStates), nothing closed while a PR of
      * an agent is open at the item, a draft too (409 `agent_open_pull_request`: done comes from the merge), and an epic
      * goes to the step `review` or to a completed state only without open children (409 `agent_open_children`). An item
-     * whose strand holds for a person goes to `ready`, `working` or `review` only by a person (checkHeld).
+     * whose strand holds for a person goes to `ready`, `working` or `review` only by a person (checkHeld, also for a bot
+     * that wakes agents with its own token).
      *
      * @param  Workflow  $workflow  the workflow of the item, with its states
      *
@@ -92,13 +102,16 @@ final class RunTokenGuard
      */
     public static function checkMove(Actor $actor, WorkItem $item, Workflow $workflow, WorkflowState $to): void
     {
-        if (! self::isRunToken($actor)) {
+        if (! self::wakesAgents($actor)) {
             return;
         }
 
         $steps = $workflow->agentStates();
         if (in_array($to->id, [$steps['ready'], $steps['working'], $steps['review']], true)) {
             self::checkHeld($actor, $item);
+        }
+        if (! self::isRunToken($actor)) {
+            return;
         }
 
         $allowed = AgentStates::allowed($steps, $workflow->initial_state_id, $workflow->agentExtraStates());
@@ -128,14 +141,15 @@ final class RunTokenGuard
     }
 
     /**
-     * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) a run token neither
-     * gives to an agent nor moves to `ready`, `working` or `review` (409 `agent_needs_person`); only a person goes on.
+     * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) an actor that
+     * wakes agents (wakesAgents) neither gives to an agent, nor moves to `ready`, `working` or `review`, nor starts again
+     * (409 `agent_needs_person`); only a person goes on.
      *
      * @throws Problem
      */
     public static function checkHeld(Actor $actor, WorkItem $item): void
     {
-        $thread = self::isRunToken($actor) ? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first() : null;
+        $thread = self::wakesAgents($actor) ? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first() : null;
         if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON) {
             throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
         }

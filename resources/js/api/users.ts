@@ -60,7 +60,7 @@ export function createBot(input: CreateBotInput): Promise<User> {
   return one(post<{ data: User }>('/bots', input));
 }
 
-export type UpdateUserPatch = Partial<Pick<User, 'name' | 'handle' | 'email' | 'locale' | 'timezone' | 'avatar_url' | 'description' | 'owner_id'>>;
+export type UpdateUserPatch = Partial<Pick<User, 'name' | 'handle' | 'email' | 'locale' | 'timezone' | 'avatar_url' | 'description' | 'owner_id' | 'wakes_agents'>>;
 
 /** The profile of a person (themselves) or of anybody (admins): name, handle, language, time zone, avatar. */
 export function updateUser(user_id: string, patch: UpdateUserPatch): Promise<User> {
