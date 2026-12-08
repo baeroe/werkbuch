@@ -126,6 +126,8 @@ test('approves, takes over and rejects proposals of skills with the keyboard', a
     // a change: rejected with a reason
     await pressButton(page, page.getByRole('button', { name: label('settings.skills.review_named', { name: rejected.name }) }));
     dialog = page.getByRole('dialog', { name: label('settings.skills.proposal.title', { name: rejected.name }) });
+    // while the proposal loads, "Reject" is blocked and Enter does nothing
+    await expect(dialog.getByRole('heading', { name: label('settings.skills.proposal.valid', { number: 1 }) })).toBeVisible();
     await pressButton(page, dialog.getByRole('button', { name: label('settings.skills.proposal.reject') }));
     await expect(dialog.getByRole('textbox', { name: label('settings.skills.proposal.reject_reason') })).toBeFocused();
     await page.keyboard.type('The changelog is another skill.');
