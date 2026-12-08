@@ -121,7 +121,7 @@ describe('MCP-Server', () => {
     renderSection();
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Einstellungen' });
     const links = within(nav).getAllByRole('link').map((link) => link.textContent);
-    expect(links.slice(links.indexOf('Agenten'))).toEqual(['Agenten', 'MCP-Server', 'System']);
+    expect(links.slice(links.indexOf('Agenten'))).toEqual(['Agenten', 'MCP-Server', 'Skills', 'System']);
     expect(await screen.findByRole('heading', { level: 2, name: 'MCP-Server' })).toBeTruthy();
   });
 

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentToasts, resetToasts, runToastAction } from '@/components/ui/toast';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
 import { agency, ida, labels, lene, list, makeWorkItem, mara, organization, project, standard } from '@/test/fixtures';
-import type { GitHubApp, GitHubRepository, GitHubStatus, Label, MergeGuard, ProjectAgents, ProjectMcpServer, ProjectRelease, ProjectRepository, ReleaseInput, User, Workflow } from '@/types';
+import type { GitHubApp, GitHubRepository, GitHubStatus, Label, MergeGuard, ProjectAgents, ProjectMcpServer, ProjectRelease, ProjectRepository, ProjectSkill, ReleaseInput, User, Workflow } from '@/types';
 import { ProjectSettings } from './ProjectSettings';
 
 let signedIn: User = ida;
@@ -160,12 +160,14 @@ function renderAgents({
   agents = defaults,
   catalog = labels,
   mcp = [],
+  skills = [],
   variables = [],
-}: { workflow?: Workflow; link?: ProjectRepository | null; status?: GitHubStatus; role?: 'admin' | 'viewer'; overrides?: Record<string, MockRoute>; agents?: ProjectAgents; catalog?: Label[]; mcp?: ProjectMcpServer[]; variables?: string[] } = {}) {
+}: { workflow?: Workflow; link?: ProjectRepository | null; status?: GitHubStatus; role?: 'admin' | 'viewer'; overrides?: Record<string, MockRoute>; agents?: ProjectAgents; catalog?: Label[]; mcp?: ProjectMcpServer[]; skills?: ProjectSkill[]; variables?: string[] } = {}) {
   const web = project('WEB', role, { id: 'p_web', name: 'Website-Relaunch', workflow_id: workflow.id });
   let current = link;
   let settings = agents;
   let servers = mcp;
+  let switched = skills;
   let names = variables;
   api = mockApi({
     'GET /api/v1/projects/WEB': () => ({ body: { data: web } }),
@@ -195,6 +197,12 @@ function renderAgents({
       const ids = (body as { mcp_server_ids: string[] }).mcp_server_ids;
       servers = servers.map((server) => ({ ...server, enabled: ids.includes(server.id) }));
       return { body: { data: servers } };
+    },
+    'GET /api/v1/projects/p_web/skills': () => ({ body: { data: switched } }),
+    'PUT /api/v1/projects/p_web/skills': (body) => {
+      const ids = (body as { skill_ids: string[] }).skill_ids;
+      switched = switched.map((skill) => ({ ...skill, enabled: ids.includes(skill.id) }));
+      return { body: { data: switched } };
     },
     'GET /api/v1/projects/p_web/variables': () => ({ body: { data: names.map((name) => ({ name })) } }),
     'PUT /api/v1/projects/p_web/variables': (body) => {
@@ -584,7 +592,7 @@ describe('Agents: MCP servers', () => {
 
   it('says there is no server, with the way to the catalog only for org admins', async () => {
     signedIn = mara;
-    const { unmount } = renderAgents();
+    const { unmount } = renderAgents({ skills: [checks] });
     expect(await screen.findByText(/Die Organisation hat keinen aktiven MCP-Server\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'In den Einstellungen der Organisation anlegen' }).getAttribute('href')).toBe('/settings/mcp-servers');
     unmount();
@@ -610,6 +618,80 @@ describe('Agents: MCP servers', () => {
     renderAgents({ overrides: { 'GET /api/v1/projects/p_web/mcp-servers': () => ({ status: 500, body: {} }) } });
 
     expect(await screen.findByText('Die MCP-Server konnten nicht geladen werden')).toBeTruthy();
+  });
+});
+
+const notes: ProjectSkill = { id: 's_notes', name: 'release-notes', description: 'Wenn du Release-Notizen schreibst.', version: 2, active: true, enabled: false };
+const checks: ProjectSkill = { id: 's_checks', name: 'migration-check', description: 'Vor jeder Migration.', version: 1, active: true, enabled: true };
+const retired: ProjectSkill = { id: 's_retired', name: 'alter-ablauf', description: 'Nicht mehr nötig.', version: 4, active: false, enabled: true };
+
+describe('Agents: skills', () => {
+  const section = async () => (await screen.findByRole('heading', { name: 'Skills' })).closest('section')!;
+
+  it('lets a project admin switch a skill on and off at once, with a toast each', async () => {
+    const user = userEvent.setup();
+    renderAgents({ skills: [notes, checks, retired] });
+
+    const card = await section();
+    expect(await within(card).findByText('Wenn du Release-Notizen schreibst.')).toBeTruthy();
+    expect(within(card).getByText('In der Organisation abgeschaltet: Agenten bekommen ihn nicht.')).toBeTruthy();
+    const on = within(card).getByRole('switch', { name: 'release-notes' });
+    expect(on.getAttribute('aria-checked')).toBe('false');
+
+    await user.click(on);
+    await waitFor(() => expect(toastNamed('Skill release-notes eingeschaltet')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/skills').at(-1)!.body).toEqual({ skill_ids: ['s_checks', 's_retired', 's_notes'] });
+    await waitFor(() => expect(on.getAttribute('aria-checked')).toBe('true'));
+
+    await user.click(within(card).getByRole('switch', { name: 'alter-ablauf' }));
+    await waitFor(() => expect(toastNamed('Skill alter-ablauf ausgeschaltet')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/skills').at(-1)!.body).toEqual({ skill_ids: ['s_notes', 's_checks'] });
+  });
+
+  it('offers to try again when switching fails, and takes no second switch meanwhile', async () => {
+    const user = userEvent.setup();
+    let answer: 'fail' | 'ok' = 'fail';
+    renderAgents({
+      skills: [notes, checks],
+      overrides: { 'PUT /api/v1/projects/p_web/skills': () => (answer === 'fail' ? { status: 500, body: {} } : { body: { data: [{ ...notes, enabled: true }, checks] } }) },
+    });
+
+    const card = await section();
+    await user.click(await within(card).findByRole('switch', { name: 'release-notes' }));
+    await waitFor(() => expect(toastNamed('Die Skills konnten nicht gespeichert werden')).toBeTruthy());
+    answer = 'ok';
+    runToastAction(toastNamed('Die Skills konnten nicht gespeichert werden')!.id);
+    await waitFor(() => expect(toastNamed('Skill release-notes eingeschaltet')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/skills').map((call) => call.body)).toEqual([{ skill_ids: ['s_checks', 's_notes'] }, { skill_ids: ['s_checks', 's_notes'] }]);
+  });
+
+  it('says there is no skill, with the way to the catalog only for org admins', async () => {
+    signedIn = mara;
+    const { unmount } = renderAgents({ mcp: [shop] });
+    expect(await screen.findByText(/Die Organisation hat keinen aktiven Skill\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'In den Einstellungen der Organisation anlegen' }).getAttribute('href')).toBe('/settings/skills');
+    unmount();
+    api!.restore();
+
+    signedIn = ida;
+    renderAgents();
+    expect(await screen.findByText(/Die Organisation hat keinen aktiven Skill\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'In den Einstellungen der Organisation anlegen' })).toBeNull();
+  });
+
+  it('shows nothing of them to a reader of the project', async () => {
+    signedIn = lene;
+    renderAgents({ role: 'viewer', skills: [notes] });
+
+    expect(await screen.findByRole('heading', { name: 'Repository' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Skills' })).toBeNull();
+    expect(calls('GET', '/api/v1/projects/p_web/skills')).toHaveLength(0);
+  });
+
+  it('says when the skills cannot be loaded', async () => {
+    renderAgents({ overrides: { 'GET /api/v1/projects/p_web/skills': () => ({ status: 500, body: {} }) } });
+
+    expect(await screen.findByText('Die Skills konnten nicht geladen werden')).toBeTruthy();
   });
 });
 

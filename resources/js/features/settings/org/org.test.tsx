@@ -166,6 +166,7 @@ describe('OrgSettings', () => {
       ['GitHub', '/settings/github'],
       ['Agenten', '/settings/agents'],
       ['MCP-Server', '/settings/mcp-servers'],
+      ['Skills', '/settings/skills'],
       ['System', '/settings/system'],
     ]);
     expect(screen.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeTruthy();
