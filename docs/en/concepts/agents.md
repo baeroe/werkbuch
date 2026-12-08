@@ -234,12 +234,12 @@ Some apps need values that are not in the repo before the agent can try them, fo
 - **Value:** 1 to 8000 characters, also several lines. After saving werkbuch shows only the name and that a value is stored; leave the value empty to keep it. A new name needs a value.
 - **At most 30** per project.
 - **Who:** every member of the project sees the names, its admins change them. werkbuch keeps the values encrypted and never shows them again, not over REST or MCP, not in events.
-- **In the run:** the setup and stop commands get them in their environment, in every run that changes code, next to `WERKBUCH_WORKTREE` and `WERKBUCH_STRAND`. The CLI of the agent, its MCP servers and the teardown command do not. A changed value counts from the next run on, also in a worktree that exists, because the setup runs again. The prompt names the variables, never their values, and tells the agent to keep them out of commits, comments, pull requests and the proof. The [runner](/en/runner#variables) says how a setup command writes them into a `.env`.
+- **In the run:** the setup and stop commands get them in their environment, in every run that changes code, next to `WERKBUCH_WORKTREE` and `WERKBUCH_STRAND`. So do the shell commands of an agent with Claude Code, from runner 0.8.0 on: it can check a key with a small `curl` without seeing it. The CLI itself does not, so a variable named `ANTHROPIC_API_KEY` changes neither its login nor its billing; neither do its MCP servers, the teardown command or a run without a place to write (a review, an answer to a comment). An agent with Codex gets them only through what the setup command writes. A changed value counts from the next run on, also in a worktree that exists, because the setup runs again. The prompt names the variables, never their values, and tells the agent never to print a value and to keep them out of commits, comments, pull requests and the proof. The [runner](/en/runner#variables) says how a setup command writes them into a `.env`.
 
 What you have to know:
 
-- **The agent can read what the setup command writes.** Put a value into a `.env` of the worktree and the agent reads it there. Use test keys or keys that may only read, never a live key with full rights.
-- **The log hides the values.** The runner blanks the values in the output of the setup and stop commands; a value under eight characters stays visible.
+- **The agent can use the values.** Its shell sees them, and it reads what the setup command writes into the worktree. Use test keys or keys that may only read, never a live key with full rights.
+- **The log hides the values.** The runner blanks the values in the output of the setup and stop commands and of the agent's shell commands; a value under eight characters stays visible.
 
 ## Skills
 

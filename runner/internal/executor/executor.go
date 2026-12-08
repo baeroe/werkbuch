@@ -384,7 +384,8 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		defer x.Git.Remove(context.WithoutCancel(ctx), ws.Dir, x.Teardown)
 	}
 	s.add(protocol.Event{Kind: protocol.KindSystem, Text: "working in " + ws.Dir, At: time.Now().UTC()})
-	// the variables of the project reach the setup and stop commands only, never the CLI or the teardown (spec Projekt-Variablen 5)
+	// the variables of the project reach the setup and stop commands and the shell of a Claude Code agent (below), never the
+	// environment of the CLI or the teardown (spec Projekt-Variablen 5)
 	commandEnv := slices.Clone(ws.Env)
 	for _, v := range run.Variables {
 		commandEnv = append(commandEnv, v.Name+"="+v.Value)
@@ -452,6 +453,14 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 			return failed("system prompt: " + err.Error()), ""
 		}
 	}
+	// the variables reach the shell of the agent through a file Claude Code sources before each Bash command, never the
+	// environment of the CLI itself: one named like a variable it reads (`ANTHROPIC_API_KEY`) would switch its login (WEBU-192)
+	shellEnv := ""
+	if !run.Light && run.CLI == "claude" && len(run.Variables) > 0 {
+		if shellEnv, err = private.Put("shell-env.sh", exports(run.Variables)); err != nil {
+			return failed("shell variables: " + err.Error()), ""
+		}
+	}
 	if run.CLI == "codex" {
 		job.TokenEnv = RunTokenEnv
 	}
@@ -512,6 +521,9 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	if run.CLI == "claude" {
 		// no background tasks (Bash in the background, Monitor): they wake the session after its result (WEBU-55)
 		cmd.Env = append(cmd.Env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1")
+	}
+	if shellEnv != "" {
+		cmd.Env = append(cmd.Env, "CLAUDE_ENV_FILE="+shellEnv)
 	}
 	if job.TokenEnv != "" {
 		cmd.Env = append(cmd.Env, job.TokenEnv+"="+run.Werkbuch.Token)
@@ -836,4 +848,13 @@ func withoutGitAuth(env []string) []string {
 		out = append(out, kv)
 	}
 	return out
+}
+
+// exports is a shell script that exports the variables, each value in single quotes (a value has no NUL).
+func exports(vars []protocol.NameValue) string {
+	var b strings.Builder
+	for _, v := range vars {
+		b.WriteString("export " + v.Name + "='" + strings.ReplaceAll(v.Value, "'", `'\''`) + "'\n")
+	}
+	return b.String()
 }

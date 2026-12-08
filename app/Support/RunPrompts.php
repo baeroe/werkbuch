@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\Contract;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunPrompt;
@@ -44,7 +45,7 @@ final class RunPrompts
         $workflow = Workflow::query()->with('states')->find($run->project->workflow_id);
 
         return RunPrompt::build(
-            Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light, mcpServers: $mcpServers, variables: $variables),
+            Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light, mcpServers: $mcpServers, variables: $variables, shell: $run->cli === AgentCli::Claude),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
             self::skills($run, $locale),

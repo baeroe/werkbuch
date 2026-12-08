@@ -151,7 +151,7 @@ cd "$WERKBUCH_WORKTREE" && ddev delete -Oy
 
 ### Variables
 
-The setup and stop commands also see the [variables of the project](/en/concepts/agents#variables), from runner 0.7.0 on (an older runner leaves them out and updates itself to the version of the instance). The runner keeps them only in memory and writes them into no file; whether they land in the worktree is up to the setup command. This one writes two of them into the `.env` of the app, a line each, and leaves the rest of the file as it is:
+The setup and stop commands also see the [variables of the project](/en/concepts/agents#variables), from runner 0.7.0 on (an older runner leaves them out and updates itself to the version of the instance). From runner 0.8.0 on the shell commands of an agent with Claude Code see them too: the runner writes them into a file of its private folder (`0600`), which Claude Code reads before every shell command (`CLAUDE_ENV_FILE`), and removes it with the run; the CLI itself never gets them in its environment. Otherwise the runner keeps them only in memory; whether they land in the worktree is up to the setup command. This one writes two of them into the `.env` of the app, a line each, and leaves the rest of the file as it is:
 
 ```sh
 set -e

@@ -486,8 +486,21 @@ it('hands a run with a place to write the variables of its project with their va
     $answer = $claim($token)->assertOk()->json('run');
 
     expect($answer['variables'])->toBe([['name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890'], ['name' => 'SHOP_SECRET', 'value' => "line one\nline two"]])
-        ->and($answer['system_prompt'])->toContain('know the variables `SHOP_KEY`, `SHOP_SECRET`.')->not->toContain('sk_test')
+        ->and($answer['system_prompt'])->toContain('Your shell commands and the setup and stop commands of the project have the variables `SHOP_KEY`, `SHOP_SECRET` in their environment.')->not->toContain('sk_test')
         ->and($answer['prompt'])->not->toContain('sk_test');
+});
+
+it('tells a Codex agent the variables reach only the setup and stop commands: its shell does not get them (WEBU-192)', function () use ($claim) {
+    [, $token] = AgentWorld::runner(['clis' => [['cli' => 'codex', 'installed' => true, 'version' => '1', 'logged_in' => true, 'path' => null]]]);
+    ProjectVariable::query()->create(['project_id' => $this->project->id, 'name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']);
+    $codex = AgentWorld::agent([$this->project], ['cli' => 'codex', 'model' => 'gpt-5-codex'], 'Otto');
+    AgentWorld::run($codex, $this->project, attributes: ['cli' => 'codex', 'model' => 'gpt-5-codex']);
+
+    $answer = $claim($token)->assertOk()->json('run');
+
+    expect($answer['variables'])->toBe([['name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']])
+        ->and($answer['system_prompt'])->toContain('The setup and stop commands of the project know the variables `SHOP_KEY`.')
+        ->not->toContain('Your shell commands');
 });
 
 it('hands a light run, a review and a run of a project without variables none, and no sentence about them', function (string $step, bool $withVariables) use ($claim) {
@@ -500,7 +513,7 @@ it('hands a light run, a review and a run of a project without variables none, a
     $answer = $claim($token)->assertOk()->json('run');
 
     expect($answer['variables'])->toBe([])
-        ->and($answer['system_prompt'])->not->toContain('know the variables');
+        ->and($answer['system_prompt'])->not->toContain('**Variables.**');
 })->with(['light' => ['comment', true], 'review' => ['review', true], 'no variables' => ['task', false]]);
 
 it('leaves out a variable a new APP_KEY cannot decrypt, reports it without its value, and the run goes on', function () use ($claim) {
@@ -517,7 +530,7 @@ it('leaves out a variable a new APP_KEY cannot decrypt, reports it without its v
 
     expect($answer['id'])->toBe($run->id)
         ->and($answer['variables'])->toBe([['name' => 'SHOP_KEY', 'value' => 'sk_test_demo1234567890']])
-        ->and($answer['system_prompt'])->toContain('know the variables `SHOP_KEY`.')
+        ->and($answer['system_prompt'])->toContain('have the variables `SHOP_KEY` in their environment.')
         ->and($run->fresh()->status)->toBe(RunStatus::Running);
     Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), $broken->id) && ! str_contains($e->getMessage(), 'broken-demo-key'));
 });

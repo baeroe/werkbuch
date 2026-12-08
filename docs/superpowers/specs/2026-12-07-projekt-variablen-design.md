@@ -15,7 +15,7 @@ Die App eines Strangs braucht Werte, die nicht im Repo stehen. Bei KRIM-43 war d
 - Setup- und Stop-Befehl des Projekts sehen die Variablen in ihrer Umgebung. Der Setup-Befehl entscheidet, was damit geschieht (bei krimischmaus: in die `.env` des Worktrees schreiben) *(Claude)*.
 - Der Agent weiß aus dem Auftrag, welche Namen es gibt *(Claude)*.
 
-**Nicht-Ziele** *(Claude)*: Variablen in der Umgebung des Agenten-CLI (siehe 3); Variablen der Organisation oder ein Katalog mit Haken; Variablen je Bot oder je Art des Auftrags; Beschränkung auf Hosts; ein Protokoll der Nutzung; der Teardown-Befehl (läuft Tage später ohne Auftrag); Dateien als Wert. Das bleibt in WEBU-53.
+**Nicht-Ziele** *(Claude)*: Variablen in der Umgebung des Agenten-CLI selbst (siehe 3; seine Shell bekommt sie seit WEBU-192, siehe 10); Variablen der Organisation oder ein Katalog mit Haken; Variablen je Bot oder je Art des Auftrags; Beschränkung auf Hosts; ein Protokoll der Nutzung; der Teardown-Befehl (läuft Tage später ohne Auftrag); Dateien als Wert. Das bleibt in WEBU-53.
 
 **Anti-Ziele**
 - Ein Wert in einer Antwort der API, in Event, Log oder Protokoll oder auf einer Befehlszeile.
@@ -50,8 +50,8 @@ Der Hilfetext sagt: Setup- und Stop-Befehl sehen diese Variablen. Was der Setup-
 
 **Runner:**
 - Setup- und Stop-Befehl bekommen die Variablen in ihre Umgebung, neben `WERKBUCH_WORKTREE` und `WERKBUCH_STRAND`. Der Setup-Befehl läuft bei jedem Auftrag mit Schreibplatz neu: ein geänderter Wert gilt ab dem nächsten Auftrag, auch in bestehenden Worktrees.
-- Das Agenten-CLI, die MCP-Server und der Teardown-Befehl bekommen sie nicht.
-- Der Runner schreibt die Werte in keine Datei, auch nicht in die Notiz neben dem Worktree.
+- Das Agenten-CLI selbst, die MCP-Server und der Teardown-Befehl bekommen sie nicht. Die Shell-Befehle eines Agenten mit Claude Code bekommen sie seit WEBU-192 (siehe 10).
+- Der Runner schreibt die Werte in keine Datei, die den Auftrag überlebt, auch nicht in die Notiz neben dem Worktree.
 - **Schwärzen:** `redact.Hold` für jeden Wert, `Release` am Ende. Die Ausgabe der Befehle im Protokoll des Auftrags ist damit geschwärzt. `Hold` übergeht Werte unter acht Zeichen.
 
 **Prompt:** Der Basisvertrag nennt bei Aufträgen mit Schreibplatz die Namen in einem Satz: Setup- und Stop-Befehl des Projekts kennen sie, und ihre Werte gehören in keinen Commit, Kommentar, Pull Request oder Nachweis. Ohne Variablen fehlt der Satz.
@@ -73,7 +73,7 @@ Der Hilfetext sagt: Setup- und Stop-Befehl sehen diese Variablen. Was der Setup-
 ## 8. Abnahme
 
 - Auftrag mit Schreibplatz in einem Projekt mit Variablen: Setup- und Stop-Befehl sehen sie (`echo "$NAME"` in eine Datei zeigt den Wert). Im anderen Projekt und im Auftrag ohne Schreibplatz: nicht.
-- Die Umgebung des Agenten-CLI und des Teardown-Befehls enthält sie nicht.
+- Die Umgebung des Agenten-CLI und des Teardown-Befehls enthält sie nicht (die Shell des Agenten mit Claude Code schon, siehe 10).
 - Gibt der Setup-Befehl einen Wert aus, steht im Protokoll des Auftrags der geschwärzte Text.
 - Kein Wert in einer Antwort (außer dem Claim), keinem Event, keinem Log, auf keiner Befehlszeile, in keiner Datei des Runners.
 - Speichern mit leerem Wert behält den alten. Neuer Name ohne Wert, Name mit `WERKBUCH_` oder `GIT_`, doppelter Name, 31 Variablen: 422.
@@ -86,3 +86,13 @@ Rafael prüft nach dem Release mit krimischmaus: Stripe-Testwerte als Variablen,
 ## 9. Dem Umsetzenden überlassen
 
 Tabellen und Namen, eigener Endpunkt oder Schlüssel der Agenten-Einstellungen, Problem-Codes, Texte der Oberfläche, Name des Events.
+
+## 10. Änderungen vom 2026-12-08 (WEBU-192)
+
+Anlass: SCHATZ-44, der Agent konnte einen eingetragenen `ANTHROPIC_API_KEY` nicht prüfen. *(Rafael)*: Agenten in Aufträgen mit Schreibplatz bekommen die Variablen in ihrer Shell; das CLI selbst weiterhin nicht (der Grund gegen Ansatz C bleibt).
+
+- **Claude Code:** Der Runner schreibt die Variablen als `export NAME='wert'` in eine Datei seines privaten Ordners des Auftrags (`0600`, neben der MCP-Konfiguration) und setzt `CLAUDE_ENV_FILE` auf sie. Claude Code liest die Datei vor jedem Bash-Befehl, auch in neuen Worktrees und ohne Setup-Befehl. Die Datei geht mit dem Ordner am Ende des Auftrags. Geprüft mit Claude Code 2.1.332: ein Dummy-`ANTHROPIC_API_KEY` in der Datei ist in der Shell gesetzt, der Lauf rechnet über das Abo ab *(Claude)*.
+- **Codex:** bekommt sie nicht in der Shell. Codex kennt keinen Weg, Werte nur an seine Befehle zu geben, ohne sie auf die Befehlszeile (`-c shell_environment_policy.set…`) oder in seine eigene Umgebung zu legen, wo Namen wie `OPENAI_BASE_URL` oder `CODEX_API_KEY` das CLI umstellen würden *(Claude)*. Offen in WEBU-193.
+- **Basisvertrag:** Bei Claude Code sagt der Satz, dass Shell-Befehle sowie Setup- und Stop-Befehl die Variablen in ihrer Umgebung haben und dass der Agent keinen Wert ausgibt; bei Codex bleibt der Satz aus 5.
+- **Schwärzen:** unverändert, jede Zeile des Protokolls geht durch `redact.String`; gibt ein Shell-Befehl einen Wert aus, steht dort der geschwärzte Text.
+- Aufträge ohne Schreibplatz und ein älterer Runner: keine Variablen in der Shell. Nötige Runner-Version: 0.8.0.

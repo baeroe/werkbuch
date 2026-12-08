@@ -234,12 +234,12 @@ Manche Apps brauchen Werte, die nicht im Repo stehen, bevor der Agent sie auspro
 - **Wert:** 1 bis 8000 Zeichen, auch mehrzeilig. Nach dem Speichern zeigt werkbuch nur den Namen und dass ein Wert gespeichert ist; ein leer gelassener Wert behält ihn. Ein neuer Name braucht einen Wert.
 - **Höchstens 30** je Projekt.
 - **Wer:** Jedes Mitglied des Projekts sieht die Namen, seine Admins ändern sie. werkbuch hält die Werte verschlüsselt und zeigt sie nie wieder, auch nicht über REST oder MCP oder in Events.
-- **Im Auftrag:** Setup- und Stop-Befehl bekommen sie in ihre Umgebung, bei jedem Auftrag, der Code ändert, neben `WERKBUCH_WORKTREE` und `WERKBUCH_STRAND`. Das CLI des Agenten, seine MCP-Server und der Teardown-Befehl bekommen sie nicht. Ein geänderter Wert gilt ab dem nächsten Auftrag, auch in einem vorhandenen Worktree, weil das Setup neu läuft. Der Prompt nennt die Variablen, nie ihre Werte, und sagt dem Agenten, dass sie in keinen Commit, Kommentar, Pull Request oder Nachweis gehören. Wie ein Setup-Befehl sie in eine `.env` schreibt, steht beim [Runner](/de/runner#variablen).
+- **Im Auftrag:** Setup- und Stop-Befehl bekommen sie in ihre Umgebung, bei jedem Auftrag, der Code ändert, neben `WERKBUCH_WORKTREE` und `WERKBUCH_STRAND`. Ab Runner 0.8.0 auch die Shell-Befehle eines Agenten mit Claude Code: Er kann einen Schlüssel mit einem kleinen `curl` prüfen, ohne ihn zu sehen. Das CLI selbst bekommt sie nicht, eine Variable namens `ANTHROPIC_API_KEY` ändert also weder Login noch Abrechnung; ebenso wenig seine MCP-Server, der Teardown-Befehl und ein Auftrag ohne Schreibplatz (ein Review, die Antwort auf einen Kommentar). Ein Agent mit Codex bekommt sie nur über das, was der Setup-Befehl schreibt. Ein geänderter Wert gilt ab dem nächsten Auftrag, auch in einem vorhandenen Worktree, weil das Setup neu läuft. Der Prompt nennt die Variablen, nie ihre Werte, und sagt dem Agenten, dass er keinen Wert ausgibt und sie in keinen Commit, Kommentar, Pull Request oder Nachweis gehören. Wie ein Setup-Befehl sie in eine `.env` schreibt, steht beim [Runner](/de/runner#variablen).
 
 Was du wissen musst:
 
-- **Der Agent kann lesen, was der Setup-Befehl schreibt.** Steht ein Wert in einer `.env` des Worktrees, liest der Agent ihn dort. Nimm Testschlüssel oder Schlüssel, die nur lesen dürfen, nie einen Live-Schlüssel mit vollen Rechten.
-- **Das Protokoll verbirgt die Werte.** Der Runner schwärzt die Werte in der Ausgabe von Setup- und Stop-Befehl; ein Wert unter acht Zeichen bleibt sichtbar.
+- **Der Agent kann die Werte benutzen.** Seine Shell sieht sie, und was der Setup-Befehl in den Worktree schreibt, liest er dort. Nimm Testschlüssel oder Schlüssel, die nur lesen dürfen, nie einen Live-Schlüssel mit vollen Rechten.
+- **Das Protokoll verbirgt die Werte.** Der Runner schwärzt die Werte in der Ausgabe von Setup- und Stop-Befehl und der Shell-Befehle des Agenten; ein Wert unter acht Zeichen bleibt sichtbar.
 
 ## Skills
 
