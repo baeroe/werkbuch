@@ -162,8 +162,12 @@ it('names the variables of the project in one sentence to a run with a place to 
         ->toContain('**Variables.** The setup and stop commands of the project know the variables `SHOP_KEY`, `SHOP_SECRET`. Their values go into no commit, comment, pull request or proof.')
         ->and(Contract::for(RunType::Work, 'de', 'Kira', repo: false, variables: ['SHOP_KEY']))
         ->toContain('**Variablen.** Setup- und Stop-Befehl des Projekts kennen die Variablen `SHOP_KEY`. Ihre Werte gehören in keinen Commit, Kommentar, Pull Request und Nachweis.')
+        ->and(Contract::for(RunType::Work, 'en', 'Kira', variables: ['SHOP_KEY'], shell: true))
+        ->toContain('**Variables.** Your shell commands and the setup and stop commands of the project have the variables `SHOP_KEY` in their environment. Never print a value (no `echo`, `env` or `printenv`); check one with `test -n` or by using it. Their values go into no commit, comment, pull request or proof.')
+        ->and(Contract::for(RunType::Work, 'de', 'Kira', variables: ['SHOP_KEY'], shell: true))
+        ->toContain('**Variablen.** Deine Shell-Befehle und Setup- und Stop-Befehl des Projekts haben die Variablen `SHOP_KEY` in ihrer Umgebung.')
         ->and(Contract::for(RunType::Work, 'en', 'Kira'))->not->toContain('**Variables.**')
-        ->and(Contract::for(RunType::Work, 'en', 'Kira', light: true, variables: ['SHOP_KEY']))->not->toContain('SHOP_KEY')
+        ->and(Contract::for(RunType::Work, 'en', 'Kira', light: true, variables: ['SHOP_KEY'], shell: true))->not->toContain('SHOP_KEY')
         ->and(Contract::for(RunType::Review, 'en', 'Kira', variables: ['SHOP_KEY']))->not->toContain('SHOP_KEY');
 });
 

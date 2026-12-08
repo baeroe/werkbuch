@@ -427,7 +427,7 @@ describe('Agents: variables', () => {
     // a stored value never shows; its field says it is stored
     expect(screen.getByLabelText<HTMLInputElement>('Wert 2').value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Wert 2').placeholder).toBe('Gespeichert, leer behält ihn');
-    expect(screen.getByText('Der Agent kann lesen, was der Setup-Befehl in den Worktree schreibt.')).toBeTruthy();
+    expect(screen.getByText('Der Agent kann diese Werte benutzen.')).toBeTruthy();
 
     // a value may span lines (a key in PEM): it goes to the server as it was typed
     await user.type(screen.getByLabelText('Wert 3'), 'whsec_neu{Enter}zweite Zeile');

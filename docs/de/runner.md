@@ -151,7 +151,7 @@ cd "$WERKBUCH_WORKTREE" && ddev delete -Oy
 
 ### Variablen
 
-Setup- und Stop-Befehl sehen außerdem die [Variablen des Projekts](/de/concepts/agents#variablen), ab Runner 0.7.0 (ein älterer Runner lässt sie weg und aktualisiert sich selbst auf die Version der Instanz). Der Runner hält sie nur im Speicher und schreibt sie in keine Datei; ob sie im Worktree landen, entscheidet der Setup-Befehl. Dieser schreibt zwei davon in die `.env` der App, je eine Zeile, und lässt den Rest der Datei, wie er ist:
+Setup- und Stop-Befehl sehen außerdem die [Variablen des Projekts](/de/concepts/agents#variablen), ab Runner 0.7.0 (ein älterer Runner lässt sie weg und aktualisiert sich selbst auf die Version der Instanz). Ab Runner 0.8.0 sehen sie auch die Shell-Befehle eines Agenten mit Claude Code: Der Runner schreibt sie in eine Datei seines privaten Ordners (`0600`), die Claude Code vor jedem Shell-Befehl einliest (`CLAUDE_ENV_FILE`), und entfernt sie mit dem Auftrag; das CLI selbst bekommt sie nie in seine Umgebung. Sonst hält der Runner sie nur im Speicher; ob sie im Worktree landen, entscheidet der Setup-Befehl. Dieser schreibt zwei davon in die `.env` der App, je eine Zeile, und lässt den Rest der Datei, wie er ist:
 
 ```sh
 set -e

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -260,7 +261,7 @@ func TestReplacedRunStopsWithoutResult(t *testing.T) {
 	}()
 	e, status := w.execute(run)
 	if status != "" || w.fake.State(run.ID).Result != nil || e.Summary().Result != "replaced" {
-		t.Fatalf("%q %+v", status, w.fake.State(run.ID).Result)
+		t.Fatalf("%q %+v", status, *w.fake.State(run.ID).Result.Error)
 	}
 }
 
@@ -865,6 +866,53 @@ func TestTheVariablesOfTheProjectReachOnlySetupAndStopAndAreBlanked(t *testing.T
 	}
 	if data, _ := os.ReadFile(filepath.Join(tmp, "teardown")); string(data) != "teardown sees nothing\n" {
 		t.Fatalf("teardown saw %q", data)
+	}
+}
+
+func TestTheShellOfClaudeCodeSeesTheVariablesThroughAFileThatGoesWithTheRun(t *testing.T) {
+	w := newWorld(t)
+	envFile := filepath.Join(t.TempDir(), "cli-env")
+	t.Setenv("FAKE_ENV", envFile)
+	run := w.run("01shell", protocol.Work, "shellvar", variables)
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatal(status)
+	}
+	if texts := w.texts(run.ID); !strings.Contains(texts, "shell sees [token]") || strings.Contains(texts, "shop-demo-key-4711") {
+		t.Fatalf("events:\n%s", texts)
+	}
+	env, _ := os.ReadFile(envFile)
+	file := regexp.MustCompile(`(?m)^CLAUDE_ENV_FILE=(.+)$`).FindSubmatch(env)
+	if file == nil || bytes.Contains(env, []byte("SHOP_KEY")) {
+		t.Fatalf("the CLI gets no file or the variable itself:\n%s", env)
+	}
+	if _, err := os.Stat(string(file[1])); !os.IsNotExist(err) {
+		t.Fatalf("the file outlives the run: %v", err)
+	}
+
+	cli := fakeCLI(t)
+	w.x.LookPath = func(string) (string, error) { return cli, nil }
+	for _, c := range []struct{ name, kind string }{{"light", lightWork}, {"codex", protocol.Work}} {
+		os.Remove(envFile)
+		run := w.run("01shell"+c.name, c.kind, "shellvar", variables, func(r *protocol.Run) {
+			if c.kind == lightWork {
+				r.Thread = nil
+			} else {
+				r.CLI, r.Thread.Branch = "codex", str("agent/WEB-1-codex")
+			}
+		})
+		_, status := w.execute(run)
+		if env, _ := os.ReadFile(envFile); status != protocol.Succeeded || len(env) == 0 || bytes.Contains(env, []byte("CLAUDE_ENV_FILE=")) || bytes.Contains(env, []byte("SHOP_KEY")) {
+			t.Fatalf("%s %s: the shell gets the variables:\n%s", c.name, status, env)
+		}
+	}
+}
+
+func TestExportsKeepEveryValueAsItIs(t *testing.T) {
+	value := "it's $HOME `id` \"two\"\nlines\\"
+	script := exports([]protocol.NameValue{{Name: "A_KEY", Value: value}, {Name: "B", Value: "b"}})
+	out, err := exec.Command("sh", "-c", script+`printf %s "$A_KEY|$B"`).Output()
+	if err != nil || string(out) != value+"|b" {
+		t.Fatalf("%q %v", out, err)
 	}
 }
 
