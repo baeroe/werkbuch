@@ -261,7 +261,7 @@ func TestReplacedRunStopsWithoutResult(t *testing.T) {
 	}()
 	e, status := w.execute(run)
 	if status != "" || w.fake.State(run.ID).Result != nil || e.Summary().Result != "replaced" {
-		t.Fatalf("%q %+v", status, *w.fake.State(run.ID).Result.Error)
+		t.Fatalf("%q %+v", status, w.fake.State(run.ID).Result)
 	}
 }
 
