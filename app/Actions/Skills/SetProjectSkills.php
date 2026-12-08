@@ -77,7 +77,8 @@ final class SetProjectSkills
         return ListProjectSkills::run($actor, $project);
     }
 
-    private static function record(EventType $type, Actor $actor, Project $project, Skill $skill): void
+    /** One event per skill switched on or off, on the project (ApproveSkillProposal too). */
+    public static function record(EventType $type, Actor $actor, Project $project, Skill $skill): void
     {
         EventRecorder::record($type, $actor, $project, $project, meta: ['skill_id' => $skill->id, 'name' => $skill->name]);
     }

@@ -835,6 +835,13 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fortlaufende Nummern mit einem Test auf Eindeutigkeit; er hätte die Kollision erst nach dem Merge gemeldet, und ein PR hätte weiter umnummerieren müssen.
   Falls falsch: zurück zu `A<nummer>` ab A847, der Test lässt dann beide Formen zu.
 
+- **WEBU-168 · Skills: Vorschläge in eigener Tabelle, Run-Tokens lesen keine** (2026-12-08):
+  Ein Vorschlag steht in `skill_proposals`, eine Zeile in `skills` entsteht erst mit der Freigabe; so erreicht kein Weg, der Skills liest oder einschaltet, einen nicht freigegebenen Text.
+  Alternative: ein Skill mit Status „vorgeschlagen“ in `skills`; dann müssten Prompt, Lesen, Haken, `active` und Wiederherstellen ihn je für sich ausschließen.
+  Ein Run-Token liest keine Vorschläge, anders als Spec 7: deren Text stammt von einem anderen Agenten ohne Freigabe; ein doppelter Vorschlag schadet nicht, der neue ersetzt den alten.
+  Org-Admins dürfen auch vorschlagen (ohne Auftrag): die Tool-Matrix ruft jede Aktion mit einem Org-Admin-Token, und ein Vorschlag wirkt ohnehin erst nach Freigabe.
+  Falls falsch: ein Status in `skills` braucht die Ausschlüsse an jeder Stelle; Lesen für Run-Tokens wäre eine Route ohne `body`.
+
 - **WEBU-167 · Skills: Lesen über das Projekt, der Prompt nennt die ULID** (2026-12-08):
   Ein Agent liest einen Skill über `GET /projects/{project}/skills/{skill}` (MCP `skills:read`); die Route prüft Haken und Aktiv, ein Run-Token nur im Projekt seines Auftrags, sonst 404.
   Alternative: `GET /skills/{skill}` für Run-Tokens öffnen; dann müsste die Route das Projekt aus dem Token erraten, und Personen ohne Org-Admin-Recht, die laut Spec eingeschaltete Skills lesen, hätten keinen Weg.

@@ -466,7 +466,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 
 ### `skills`
 
-Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) und den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags). (Braucht `read`.)
+Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags) und die Vorschläge von Agenten (Org-Admins; nie ein Agent, ihr Text ist nicht freigegeben). (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -476,10 +476,12 @@ Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Or
 | `version` | Eine Version eines Skills mit ihrem Text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
 | `project` | Die Skills eines Projekts mit `enabled`, ohne Text. | `project` | `GET /projects/{project}/skills` |
 | `read` | Der gültige Text eines im Projekt eingeschalteten Skills. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
+| `proposals` | Eine Seite der Vorschläge von Agenten, neueste zuerst, ohne Text. | – | `GET /skill-proposals` |
+| `proposal` | Ein Vorschlag mit seinem Text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
 
 ### `manage-skills`
 
-Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder ein neuer Text ist die nächste Version, Wiederherstellen macht eine alte Version zur nächsten. Org-Admins und die Admins eines Projekts schalten Skills im Projekt ein. Ein Run-Token bekommt 403 `agent_forbidden`. (Braucht `write`.)
+Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder ein neuer Text ist die nächste Version, Wiederherstellen macht eine alte Version zur nächsten. Org-Admins und die Admins eines Projekts schalten Skills im Projekt ein. Ein Agent schlägt mit dem Token eines Auftrags der Art Arbeit einen Skill oder eine neue Fassung vor (Org-Admins auch); für Aufträge ändert sich nichts, bis ein Org-Admin ihn freigibt, eine Ablehnung geht als Kommentar an das Ticket des Vorschlags. Alles andere bekommt ein Run-Token hier mit 403 `agent_forbidden`, ebenso ein Vorschlag aus einem Review. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -488,6 +490,9 @@ Pflegt die Skills der Organisation; nur Org-Admins. Eine neue Beschreibung oder 
 | `delete` | Löscht einen Skill mit seinen Versionen. | `skill` | `DELETE /skills/{skill}` |
 | `restore` | Macht eine Version eines Skills zu seiner nächsten. | `skill`, `skill_version` | `POST /skills/{skill}/versions/{skillVersion}/restore` |
 | `set-project` | Setzt die Skills, die ein Projekt einschaltet, als Ganzes. | `project`, `input` | `PUT /projects/{project}/skills` |
+| `propose` | Schlägt einen Skill oder eine neue Fassung vor (ein Agent in einem Auftrag der Art Arbeit). | `input` | `POST /skill-proposals` |
+| `approve` | Gibt einen Vorschlag frei, mit Änderungen in `input`. | `skill_proposal` | `POST /skill-proposals/{skillProposal}/approve` |
+| `reject` | Lehnt einen Vorschlag ab; der Grund geht an sein Ticket. | `skill_proposal`, `input` | `POST /skill-proposals/{skillProposal}/reject` |
 
 <!-- tools:end -->
 

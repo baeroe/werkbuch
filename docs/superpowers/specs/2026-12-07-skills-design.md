@@ -112,3 +112,9 @@ Der Haken gilt für alle Aufträge aller Agenten im Projekt, Arbeit und Review. 
 ## 11. Dem Umsetzenden überlassen
 
 Tabellen und Namen, Problem-Codes, Namen der Tools und Aktionen, Texte der Oberfläche, Wortlaut des Abschnitts im Prompt, Schnitt der Pull Requests.
+
+## Änderungen vom 2026-12-08
+
+- Ein Run-Token liest keine offenen Vorschläge (Abschnitt 7, „Lesen“): ihr Text stammt von einem anderen Agenten und ist nicht freigegeben. Ein neuer Vorschlag ersetzt den offenen desselben Skills ohnehin (WEBU-168).
+- Auch Org-Admins können vorschlagen, ohne Auftrag; ihr neuer Skill wird bei der Freigabe in keinem Projekt eingeschaltet (WEBU-168).
+- „Im Katalog als vorgeschlagen“ ist die Liste `GET /skill-proposals`; die Oberfläche (WEBU-169) stellt sie neben die Skills.

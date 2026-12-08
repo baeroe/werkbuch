@@ -17,6 +17,7 @@ use App\Models\AgentRunEvent;
 use App\Models\McpServer;
 use App\Models\Runner;
 use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Support\CatalogInput;
 use App\Support\McpServerInput;
 
@@ -126,6 +127,51 @@ final class AgentSchemas
             'name' => ['type' => 'string', 'description' => 'Fixed: only the name it has.'],
             ...self::skillFields(),
         ]);
+    }
+
+    /**
+     * `POST /skill-proposals` (WEBU-168, spec Skills 5): an agent in a run of the kind work, or an org admin.
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillProposal(): array
+    {
+        $fields = self::skillFields();
+
+        return self::object('A new skill (`name`) or a new description and text of one switched on in the project of the run (`skill_id`), with the reason. Every error in one 422.', [
+            'skill_id' => ['type' => 'string', 'pattern' => self::ULID, 'description' => 'The skill it changes; not together with `name`.'],
+            'name' => ['type' => 'string', 'pattern' => '^[a-z0-9-]{1,'.Skill::NAME_MAX.'}$', 'description' => 'The name of a new skill; not together with `skill_id`.'],
+            'description' => $fields['description'],
+            'body' => $fields['body'],
+            'reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => SkillProposal::REASON_MAX, 'description' => 'Why, in one or two sentences.'],
+        ], ['description', 'body', 'reason']);
+    }
+
+    /**
+     * `POST /skill-proposals/{skillProposal}/approve` (WEBU-168).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillProposalApproval(): array
+    {
+        $fields = self::skillFields();
+
+        return self::object('Without a key the proposal becomes the version as it is; `description` or `body` take it over with changes of the admin.', [
+            'description' => $fields['description'],
+            'body' => $fields['body'],
+        ]);
+    }
+
+    /**
+     * `POST /skill-proposals/{skillProposal}/reject` (WEBU-168).
+     *
+     * @return array<string, mixed>
+     */
+    public static function skillProposalRejection(): array
+    {
+        return self::object('The reason, which goes as a comment to the item the proposal came from.', [
+            'reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => SkillProposal::REASON_MAX, 'description' => 'Why not.'],
+        ], ['reason']);
     }
 
     /** @return array<string, array<string, mixed>> */

@@ -27,6 +27,7 @@ final class SkillVersionResource extends JsonResource
             'skill_id' => $version->skill_id,
             'version' => $version->version,
             'author_id' => $version->author_id,
+            'approved_by' => $version->approved_by,
             'created_at' => $version->created_at?->toJSON(),
             'description' => $this->when($version->with_body, fn () => $version->description),
             'body' => $this->when($version->with_body, fn () => $version->body),

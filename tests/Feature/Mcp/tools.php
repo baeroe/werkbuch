@@ -14,6 +14,7 @@ use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Models\WebhookAttempt;
 use App\Models\WebhookDelivery;
 use App\Models\Workflow;
@@ -359,6 +360,13 @@ return [
 
         return ['project' => 'WEB', 'skill' => $skill->id];
     }],
+    'skills:proposals' => ['arguments' => fn (MatrixWorld $w) => ['filter' => ['status' => ['open']], 'per_page' => 5]],
+    'skills:proposal' => ['arguments' => fn (MatrixWorld $w) => ['skill_proposal' => SkillProposal::factory()->create()->id]],
+    'manage-skills:propose' => ['arguments' => fn (MatrixWorld $w) => ['input' => [
+        'name' => 'mcp-proposal', 'description' => 'When a tool changes.', 'body' => 'List the tools.', 'reason' => 'Twice by hand.',
+    ]]],
+    'manage-skills:approve' => ['arguments' => fn (MatrixWorld $w) => ['skill_proposal' => SkillProposal::factory()->create()->id]],
+    'manage-skills:reject' => ['arguments' => fn (MatrixWorld $w) => ['skill_proposal' => SkillProposal::factory()->create()->id, 'input' => ['reason' => 'Too narrow.']]],
     'manage-skills:set-project' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['skill_ids' => [Skill::factory()->create()->id]]]],
     'agents:list-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB']],
     'manage-agents:set-project-variables' => ['arguments' => fn (MatrixWorld $w) => ['project' => 'WEB', 'input' => ['variables' => [['name' => 'STRIPE_KEY', 'value' => 'sk_test_mcp']]]]],

@@ -3,12 +3,15 @@
 namespace App\Mcp\Tools;
 
 use App\Actions\Skills\GetSkill;
+use App\Actions\Skills\GetSkillProposal;
 use App\Actions\Skills\GetSkillVersion;
 use App\Actions\Skills\ListProjectSkills;
+use App\Actions\Skills\ListSkillProposals;
 use App\Actions\Skills\ListSkills;
 use App\Actions\Skills\ListSkillVersions;
 use App\Actions\Skills\ReadProjectSkill;
 use App\Http\Resources\ProjectSkillResource;
+use App\Http\Resources\SkillProposalResource;
 use App\Http\Resources\SkillResource;
 use App\Http\Resources\SkillVersionResource;
 use App\Mcp\Support\McpAction;
@@ -17,6 +20,7 @@ use App\Mcp\Support\McpResult;
 use App\Mcp\Support\ReadTool;
 use App\Mcp\Support\ToolSchema;
 use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Models\SkillVersion;
 use App\Support\Actor;
 use App\Support\References;
@@ -25,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
  * `skills` (WEBU-166, spec Skills 8): org admins read the skills of the organization and their versions; the admins of a
- * project which it switched on (WEBU-167); whoever sees a project, an agent in its run too, the text of one switched on there.
+ * project which it switched on (WEBU-167); whoever sees a project, an agent in its run too, the text of one switched on there; org admins the proposals of agents (WEBU-168).
  */
 #[IsReadOnly]
 #[IsOpenWorld(false)]
@@ -35,12 +39,13 @@ final class SkillsTool extends ReadTool
 
     protected string $title = 'Skills';
 
-    protected string $description = 'Reads the skills of the organization (procedures for agents) and their versions (org admins), the skills of a project (its admins) and the text of one switched on in a project (whoever sees it, an agent in its run too).';
+    protected string $description = 'Reads the skills of the organization (procedures for agents) and their versions (org admins), the skills of a project (its admins), the text of one switched on in a project (whoever sees it, an agent in its run too) and the proposals of agents (org admins).';
 
     protected function actions(): array
     {
         $list = ToolSchema::list(ListSkills::spec());
         $versions = ToolSchema::list(ListSkillVersions::spec());
+        $proposals = ToolSchema::list(ListSkillProposals::spec());
         $skill = ['skill' => ToolSchema::reference('skill')];
 
         return [
@@ -91,6 +96,21 @@ final class SkillsTool extends ReadTool
                 required: ['project', 'skill'],
                 twin: 'GET projects/{project}/skills/{skill}',
             ),
+            new McpAction(
+                name: 'proposals',
+                summary: 'A page of the proposals of agents, newest first, without text.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::list(ListSkillProposals::run($actor, $args->query(array_keys($proposals))), SkillProposalResource::class),
+                parameters: $proposals,
+                twin: 'GET skill-proposals',
+            ),
+            new McpAction(
+                name: 'proposal',
+                summary: 'One proposal with its text.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new SkillProposalResource(GetSkillProposal::run($actor, self::proposal($args)))),
+                parameters: ['skill_proposal' => ToolSchema::reference('skillProposal')],
+                required: ['skill_proposal'],
+                twin: 'GET skill-proposals/{skillProposal}',
+            ),
         ];
     }
 
@@ -107,6 +127,11 @@ final class SkillsTool extends ReadTool
     public static function skill(McpArguments $args): Skill
     {
         return References::ulid(Skill::class, $args->reference('skill'));
+    }
+
+    public static function proposal(McpArguments $args): SkillProposal
+    {
+        return References::ulid(SkillProposal::class, $args->reference('skill_proposal'));
     }
 
     public static function version(McpArguments $args): SkillVersion

@@ -14,6 +14,7 @@ use App\Models\Property;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Models\WebhookDelivery;
 use App\Models\Workflow;
 use App\Models\WorkItemRelation;
@@ -219,6 +220,11 @@ return [
 
         return ['skill' => $skill->id, 'skillVersion' => $skill->versions()->sole()->id];
     }],
+    'list the proposals of skills' => ['GET', '/api/v1/skill-proposals'],
+    'propose a skill' => ['POST', '/api/v1/skill-proposals', 'body' => ['name' => 'route-proposal', 'description' => 'When routes change.', 'body' => 'Check them.', 'reason' => 'Twice by hand.']],
+    'read a proposal of a skill' => ['GET', '/api/v1/skill-proposals/{skillProposal}', 'params' => fn (MatrixWorld $w) => ['skillProposal' => SkillProposal::factory()->create()->id]],
+    'approve a proposal of a skill' => ['POST', '/api/v1/skill-proposals/{skillProposal}/approve', 'params' => fn (MatrixWorld $w) => ['skillProposal' => SkillProposal::factory()->create()->id]],
+    'reject a proposal of a skill' => ['POST', '/api/v1/skill-proposals/{skillProposal}/reject', 'params' => fn (MatrixWorld $w) => ['skillProposal' => SkillProposal::factory()->create()->id], 'body' => ['reason' => 'Too narrow.']],
     'list the skills of a project' => ['GET', '/api/v1/projects/{project}/skills', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
     'set the skills of a project' => ['PUT', '/api/v1/projects/{project}/skills', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB'], 'body' => ['skill_ids' => []]],
     'read a skill of a project' => ['GET', '/api/v1/projects/{project}/skills/{skill}', 'params' => function (MatrixWorld $w) {

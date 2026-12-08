@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\RunnerPairingsController;
 use App\Http\Controllers\Api\RunnersController;
 use App\Http\Controllers\Api\RunsController;
 use App\Http\Controllers\Api\SearchController;
+use App\Http\Controllers\Api\SkillProposalsController;
 use App\Http\Controllers\Api\SkillsController;
 use App\Http\Controllers\Api\SkillVersionsController;
 use App\Http\Controllers\Api\StateUsageController;
@@ -290,6 +291,13 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('skills/{skill}/versions', [SkillVersionsController::class, 'index']);
     Route::get('skills/{skill}/versions/{skillVersion}', [SkillVersionsController::class, 'show']);
     Route::post('skills/{skill}/versions/{skillVersion}/restore', [SkillVersionsController::class, 'restore']);
+    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
+    // admins read, approve and reject
+    Route::get('skill-proposals', [SkillProposalsController::class, 'index']);
+    Route::post('skill-proposals', [SkillProposalsController::class, 'store']);
+    Route::get('skill-proposals/{skillProposal}', [SkillProposalsController::class, 'show']);
+    Route::post('skill-proposals/{skillProposal}/approve', [SkillProposalsController::class, 'approve']);
+    Route::post('skill-proposals/{skillProposal}/reject', [SkillProposalsController::class, 'reject']);
     // the skills of a project (WEBU-167, spec Skills 6 and 7): its admins switch them on; whoever sees the project, the
     // token of a run in its project too, reads one switched on
     Route::get('projects/{project}/skills', [ProjectSkillsController::class, 'index']);
