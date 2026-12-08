@@ -35,7 +35,8 @@ type ProposalDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The proposal as the list has it (without its text). */
   proposal: SkillProposal;
-  finalFocus?: RefObject<HTMLElement | null>;
+  /** `false` once the proposal went over to the form: the form keeps the focus. */
+  finalFocus?: RefObject<HTMLElement | null> | false;
   /** "Mit Änderungen übernehmen": the proposal with its text, and the skill it changes (null: a new one). */
   onTakeOver: (proposal: SkillProposal, skill: Skill | null) => void;
 };
