@@ -103,7 +103,7 @@ A run that fails with a **transient error** (the usage limit of the subscription
 
 A run that fails otherwise (unknown model, CLI not signed in, tests that do not pass), after its third retry, times out or is lost twice leaves a comment with the reason, and nothing starts again by itself. A run at a strand (a review of an agent's pull request too) pauses the strand like a brake: the item goes to **Pending** and to the responsible person of the bot. A failed run without a strand (an answer) leaves the item where it is. The same holds when GitHub refuses the merge of werkbuch for good.
 
-**Start again** at the run undoes what the failure changed: the item goes back to the bot of the strand, to **In review** for a review and to **In progress** for work, the strand goes on, and the same kind starts on the same strand; the brakes keep counting.
+**Start again** at the run undoes what the failure changed: the item goes back to the bot of the strand, to **In review** for a review and to **In progress** for work, the strand goes on, and the same kind starts on the same strand; the brakes keep counting. A ticket that waits for a person only a person starts again: a bot with its own token gets `409 agent_needs_person` there, whether it may start agents or not.
 
 ## People step in
 

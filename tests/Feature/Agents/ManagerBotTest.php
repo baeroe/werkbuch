@@ -122,7 +122,7 @@ it('counts two switched on bots passing a ticket between agents against the brak
         ->and($ticket->fresh()->assignee_id)->toBe($this->mara->id);
 });
 
-it('refuses a held ticket to a switched on bot: assigning, Todo and starting again; a person starts it', function () use ($item, $manager) {
+it('refuses a held ticket to bots: a switched on one assigning, Todo and starting again, any other starting again; a person starts it', function () use ($item, $manager) {
     [, $token] = $manager();
     $ticket = $item();
     UpdateWorkItem::run(actor($this->mara), $ticket, ['assignee_id' => $this->kira->id]);
@@ -139,8 +139,16 @@ it('refuses a held ticket to a switched on bot: assigning, Todo and starting aga
     $this->withToken($token)->postJson("/api/v1/runs/{$run->id}/retry")->assertConflict()->assertJsonPath('reason', 'agent_needs_person');
     expect(AgentRun::query()->count())->toBe(1);
 
-    // to a person it may give it; a bot without the switch is refused nothing, as before
+    // to a person it may give it
     $this->withToken($token)->patchJson("/api/v1/work-items/{$ticket->id}", ['assignee_id' => $this->mara->id])->assertOk();
+
+    // a bot without the switch may assign, it wakes no agent, but it does not start the held ticket again either (WEBU-191)
+    app('auth')->forgetGuards();
+    [, $plain] = $manager(false, name: 'Max');
+    $this->withToken($plain)->patchJson("/api/v1/work-items/{$ticket->id}", ['assignee_id' => $this->kira->id])->assertOk();
+    $this->withToken($plain)->postJson("/api/v1/runs/{$run->id}/retry")->assertConflict()->assertJsonPath('reason', 'agent_needs_person');
+    expect(AgentRun::query()->count())->toBe(1)->and(AgentThread::query()->sole()->status)->toBe('paused');
+    UpdateWorkItem::run(actor($this->mara), $ticket->fresh(), ['assignee_id' => $this->mara->id]);
 
     $this->actingAs($this->mara)->postJson("/api/v1/runs/{$run->id}/retry")->assertCreated();
     expect(AgentRun::query()->count())->toBe(2)->and(AgentThread::query()->sole()->status)->toBe('open');

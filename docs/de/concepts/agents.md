@@ -103,7 +103,7 @@ Ein Auftrag, der an einem **vorübergehenden Fehler** scheitert (Nutzungslimit d
 
 Ein Auftrag, der anders scheitert (unbekanntes Modell, CLI nicht angemeldet, Tests, die nicht durchgehen), nach dem dritten Versuch, sein Zeitlimit reißt oder zweimal verloren geht, hinterlässt einen Kommentar mit dem Grund, und nichts startet von selbst neu. Ein Auftrag an einem Strang (auch ein Review des Pull Requests eines Agenten) pausiert den Strang wie eine Bremse: das Item geht auf **Pending** und an die verantwortliche Person des Bots. Ein gescheiterter Auftrag ohne Strang (eine Antwort) lässt das Item, wo es ist. Dasselbe gilt, wenn GitHub den Merge von werkbuch endgültig ablehnt.
 
-**Erneut starten** am Auftrag stellt her, was das Scheitern geändert hat: das Item geht zurück an den Bot des Strangs, bei einem Review auf **In Review**, bei Arbeit auf **In Arbeit**, der Strang geht weiter, und derselbe Typ startet im selben Strang; die Bremsen zählen weiter.
+**Erneut starten** am Auftrag stellt her, was das Scheitern geändert hat: das Item geht zurück an den Bot des Strangs, bei einem Review auf **In Review**, bei Arbeit auf **In Arbeit**, der Strang geht weiter, und derselbe Typ startet im selben Strang; die Bremsen zählen weiter. Ein Ticket, das auf eine Person wartet, startet nur eine Person neu: ein Bot mit eigenem Token bekommt dort `409 agent_needs_person`, ob er Agenten starten darf oder nicht.
 
 ## Personen greifen ein
 

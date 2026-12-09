@@ -66,7 +66,7 @@ final class RunsController extends Controller
     /**
      * Start a run again.
      *
-     * 201 with the new run: of a run that ended without success, the same kind, agent, item and strand. 409 `run_not_retryable` otherwise.
+     * 201 with the new run: of a run that ended without success, the same kind, agent, item and strand. 409 `run_not_retryable` otherwise; 409 `agent_needs_person` for a bot at a ticket that waits for a person.
      */
     public function retry(Request $request, AgentRun $run): JsonResponse
     {

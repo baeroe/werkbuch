@@ -235,8 +235,8 @@ final class UpdateWorkItem
 
         $assignee = array_key_exists('assignee_id', $fields) && $fields['assignee_id'] !== $locked->assignee_id;
         $previous = $locked->assignee_id;
-        if ($assignee && $fields['assignee_id'] !== null && app(BotIds::class)->isBot($fields['assignee_id'])) {
-            RunTokenGuard::checkHeld($actor, $locked);
+        if ($assignee && $fields['assignee_id'] !== null && RunTokenGuard::wakesAgents($actor) && app(BotIds::class)->isBot($fields['assignee_id'])) {
+            RunTokenGuard::checkHeld($locked);
         }
         if ($assignee) {
             $locked->assignee_id = $fields['assignee_id'];
