@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work gets its PR or gets ready (AdvanceEpic, WEBU-71); an epic strand the update to Agenten 8 marked wakes its agent once (`wake_epic`); a strand whose run ended two minutes ago with commits but without a PR never got one
+ * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work gets its PR or gets ready (AdvanceEpic, WEBU-71); a strand whose run ended two minutes ago with commits but without a PR never got one
  * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose workflow runs or
  * commit statuses still waited when GitHub was last asked (A608). Looks back a day at most, the oldest first. Answers how
@@ -61,15 +61,6 @@ final class SweepAgentThreads
                 ->where('children.status', AgentThread::OPEN))
             ->orderBy('id')->limit(200)->pluck('id') as $epic) {
             $count += in_array(AdvanceEpic::run($actor, $epic), ['stale', 'waiting'], true) ? 0 : 1;
-        }
-
-        // an epic strand of before Agenten 8 (the migration marked it): its agent leads it now, woken once with `epic`
-        foreach (AgentThread::query()->where('wake_epic', true)->where('status', AgentThread::OPEN)
-            ->whereNotExists(fn ($child) => $child->selectRaw('1')->from('agent_threads as children')->whereColumn('children.parent_thread_id', 'agent_threads.id')
-                ->where('children.status', AgentThread::OPEN))
-            ->orderBy('id')->limit(200)->get() as $thread) {
-            $thread->forceFill(['wake_epic' => false])->save();
-            $count += WakeAgent::atStrand($actor, $thread, ['kind' => 'epic', 'keys' => []]) === null ? 0 : 1;
         }
 
         // a head without any check: GitHub is asked once more after it settled (A591), only that may count it green

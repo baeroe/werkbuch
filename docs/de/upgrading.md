@@ -12,6 +12,7 @@ Mit der [Standalone-Compose-Datei](/de/setup#schnellstart-einfugen-und-deployen)
 
 Beim Start migriert die neue Version die Datenbank, schickt die Einstellungen der Suchindizes an Meilisearch, füllt die Indizes neu, wenn diese Version ihnen Felder bringt, und baut ihre Caches und das OpenAPI-Dokument; [Einrichtung](/de/setup#start) nennt jeden Schritt. `docker compose restart` allein behält das alte Image.
 
+- **Von einer Version vor 0.6:** zuerst auf 0.6.x aktualisieren (`baeroe/werkbuch:0.6.0`), sie einige Minuten laufen lassen und erst danach auf eine spätere Version weiter. Nur 0.6.x weckt nach dem Update die Agenten an den Epics, die sie leiten; eine spätere Version überspringt das, und ein solches Epic bleibt stehen, bis es jemand neu zuweist.
 - **Feste Version:** zuerst `WERKBUCH_IMAGE` in der `.env` ändern (etwa `baeroe/werkbuch:0.2.0`) oder die Zeile `image:` der Standalone-Compose-Datei.
 - **Compose-Datei:** Die Hinweise unten sagen, wann sich `docker-compose.yml` geändert hat. Dann neu herunterladen und eigene Änderungen in `docker-compose.override.yml` halten:
   `curl -fsSLO https://raw.githubusercontent.com/baeroe/werkbuch/main/docker-compose.yml`
