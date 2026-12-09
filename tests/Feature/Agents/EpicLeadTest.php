@@ -9,6 +9,7 @@ use App\Actions\Agents\ReadyEpic;
 use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\CreateWorkItem;
+use App\Actions\WorkItems\DeleteWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
 use App\Domain\Workflow\StateCategory;
@@ -293,7 +294,7 @@ it('holds the move of an epic with open children to review until the last child 
     expect(MergeThread::run($this->system, $strand->id, str_repeat('a', 40)))->toBe('held')->and($this->github->merges)->toBe([]);
 });
 
-it('merges an epic on review once a child added after it got ready closes or leaves without a commit', function (string $how) use ($claim, $finish, $pr, $green) {
+it('merges an epic on review once a child added after it got ready closes, leaves or is deleted without a commit', function (string $how) use ($claim, $finish, $pr, $green) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Review'], 'assignee_id' => $this->kira->id]);
     WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Done']]);
     $strand = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $epic->id, 'per_child' => true,
@@ -307,8 +308,10 @@ it('merges an epic on review once a child added after it got ready closes or lea
     $finish($this, $claim($this), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
     expect($this->github->merges)->toBe([])->and($strand->fresh()->merge_sha)->toBeNull();
 
-    // it closes or leaves the epic without a commit: the epic merges
-    if ($how !== 'closes' && $how !== 'leaves') {
+    // it closes, leaves the epic or is deleted without a commit: the epic merges
+    if ($how === 'deleted') {
+        DeleteWorkItem::run(actor($this->mara), $late->fresh());
+    } elseif ($how !== 'closes' && $how !== 'leaves') {
         // Kira closes it at work (done or canceled), its strand ends after that without a PR
         $child = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $late->id, 'parent_thread_id' => $strand->id]);
         UpdateWorkItem::run(actor($this->kira), $late->fresh(), ['state_id' => $this->states[$how === 'agent cancels' ? 'Cancelled' : 'Done']]);
@@ -319,7 +322,29 @@ it('merges an epic on review once a child added after it got ready closes or lea
     }
     expect(collect($this->github->merges)->pluck('number')->all())->toBe([100])
         ->and($strand->fresh()->status)->toBe(AgentThread::MERGED);
-})->with(['closes', 'leaves', 'agent', 'agent cancels']);
+})->with(['closes', 'leaves', 'deleted', 'agent', 'agent cancels']);
+
+it('counts a deleted child for its epic like a closed one: the agent wakes, an epic on review gets ready (WEBU-171)', function () {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
+    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
+    $map = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
+    $strand = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $epic->id, 'per_child' => true,
+        'repository_github_id' => 700_000_001, 'base_branch' => 'main', 'branch' => 'agent/epic', 'pr_number' => 100, 'pr_draft' => true]);
+    // a child at work: its strand goes with it
+    AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $form->id, 'parent_thread_id' => $strand->id]);
+
+    // Mara deletes the form: the agent at the epic wakes with its key
+    $key = $form->key;
+    DeleteWorkItem::run(actor($this->mara), $form->fresh());
+    expect(AgentRun::query()->where('work_item_id', $epic->id)->sole()->causes)->toBe([['kind' => 'epic', 'keys' => [$key]]]);
+
+    // on review, she deletes the last open child: the epic gets ready
+    AgentRun::query()->update(['status' => 'canceled', 'finished_at' => now()]);
+    UpdateWorkItem::run(actor($this->mara), $epic->fresh(), ['state_id' => $this->states['In Review']]);
+    expect($strand->fresh()->ready_requested_at)->toBeNull();
+    DeleteWorkItem::run(actor($this->mara), $map->fresh());
+    expect($strand->fresh()->ready_requested_at)->not->toBeNull();
+});
 
 it('opens the PR of the epic before it gets ready when its first merged child closed it on review', function () {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Review'], 'assignee_id' => $this->kira->id]);
