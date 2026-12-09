@@ -36,10 +36,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   that stands on `blocked`; a comment while a run changes code at the item steers that run instead (WEBU-95, A808);
  *   a switched on bot with its own token does the same, like an agent, past Brakes::BOT_COMMENTS no more (WEBU-188);
  * - `epic`: a change at a child of an epic with a strand (spec Agenten 8, 3), whoever made it but the session at the
- *   epic: at once when the child closed or went to `blocked`, any other change (new, moved, assigned, a blocker gone)
+ *   epic: at once when the child closed, was deleted or went to `blocked`, any other change (new, moved, assigned, a blocker gone)
  *   only while no child is with an agent; an epic on `review` gets ready with its last child, an epic of nobody whose
- *   children are all closed goes to the bot of its strand; a ready epic that lost its last open child decides its
- *   merge again;
+ *   children are all closed goes to the bot of its strand; a ready epic that lost its last open child (closed, left or
+ *   deleted) decides its merge again;
  * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses;
  * - `work_item.state_changed` of a person to Canceled pauses the strand (A595), to Completed or Canceled a strand
  *   without an open PR ends (A804);
@@ -63,7 +63,7 @@ final class FollowEvent
         return match ($event->type) {
             EventType::AgentRunFinished => self::ofRun($event, fn (AgentRun $run) => HandleRunResult::run($actor, $run)) ?? 'finished',
             EventType::ProjectMergeGuardConfirmed => (string) ResumeAfterGuard::run($actor, array_values((array) ($event->meta['thread_ids'] ?? []))),
-            EventType::WorkItemCreated, EventType::WorkItemUpdated => self::epic($actor, $event) ?? 'ignored',
+            EventType::WorkItemCreated, EventType::WorkItemUpdated, EventType::WorkItemDeleted => self::epic($actor, $event) ?? 'ignored',
             default => self::both(self::byPeople($actor, $event), self::wake($actor, $event) ?? self::toReview($actor, $event), self::epic($actor, $event)),
         };
     }
@@ -75,7 +75,7 @@ final class FollowEvent
     }
 
     /** The changes at a child that reach its epic (spec Agenten 8, 3); `work_item.updated` only for its parent or rank. */
-    private const EPIC_EVENTS = [EventType::WorkItemCreated, EventType::WorkItemUpdated, EventType::WorkItemStateChanged, EventType::WorkItemAssigned, EventType::WorkItemRelationRemoved];
+    private const EPIC_EVENTS = [EventType::WorkItemCreated, EventType::WorkItemUpdated, EventType::WorkItemStateChanged, EventType::WorkItemAssigned, EventType::WorkItemRelationRemoved, EventType::WorkItemDeleted];
 
     /**
      * A change at a child of an epic with a strand (spec Agenten 8, 3); null for any other event. After its PR got ready
@@ -85,17 +85,25 @@ final class FollowEvent
      */
     private static function epic(Actor $actor, Event $event): ?string
     {
-        $item = in_array($event->type, self::EPIC_EVENTS, true) && $event->subject_type === 'work_item' ? WorkItem::query()->find($event->subject_id) : null;
+        $deleted = $event->type === EventType::WorkItemDeleted;
+        $item = match (true) {
+            ! in_array($event->type, self::EPIC_EVENTS, true) || $event->subject_type !== 'work_item' => null,
+            // the item is gone: its last event names what its epic needs (WEBU-171)
+            $deleted => (new WorkItem)->forceFill(['id' => $event->subject_id, 'project_id' => $event->project_id, 'number' => $event->meta['number'] ?? 0, 'parent_id' => $event->meta['parent_id'] ?? null]),
+            default => WorkItem::query()->find($event->subject_id),
+        };
         $changes = $event->changes ?? [];
         if ($item === null || ($event->type === EventType::WorkItemUpdated && ! isset($changes['parent_id']) && ! isset($changes['rank']))) {
             return null;
         }
         $new = $event->type === EventType::WorkItemStateChanged ? ($changes['state_id']['new'] ?? null) : null;
         $to = is_string($new) ? WorkflowState::query()->find($new) : null;
+        // a deleted child counts like a closed one
+        $closed = $deleted || $to?->category->isClosed();
 
         /** @var array<string, WorkItem> $epics the epic → the child that changed */
         $epics = array_filter([(string) $item->parent_id => $item, (string) ($changes['parent_id']['old'] ?? '') => $item], fn ($key) => $key !== '', ARRAY_FILTER_USE_KEY);
-        if ($to?->category->isClosed()) {
+        if ($closed) {
             // a blocker that closed frees the children it blocks: a change at their epics too
             foreach (AgentFlow::blockedBy($item->id)->whereNotNull('parent_id')->orderBy('id')->get() as $freed) {
                 $epics[(string) $freed->parent_id] ??= $freed;
@@ -110,14 +118,14 @@ final class FollowEvent
             if ($thread === null || $run?->work_item_id === $epicId) {
                 continue;
             }
-            // a ready epic lost an open child (it closed or left): the merge it held decides again (WEBU-150)
+            // a ready epic lost an open child (it closed, left or was deleted): the merge it held decides again (WEBU-150)
             if ($thread->ready_requested_at !== null) {
-                $left = $child->is($item) && ($to?->category->isClosed() || ($changes['parent_id']['old'] ?? null) === $epicId);
+                $left = $child->is($item) && ($closed || ($changes['parent_id']['old'] ?? null) === $epicId);
                 $woke = ($left ? ReadyEpic::decideAgain($actor, $thread) : null) ?? $woke;
 
                 continue;
             }
-            $now = $child->is($item) && $to !== null && ($to->category->isClosed() || AgentFlow::on($item, AgentStep::Blocked));
+            $now = $child->is($item) && ($closed || ($to !== null && AgentFlow::on($item, AgentStep::Blocked)));
             $woke = self::wakeEpic($actor, $event, $thread, $child, $now) ?? $woke;
         }
 
