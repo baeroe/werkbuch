@@ -31,7 +31,7 @@ import { CLI_MODELS, CLI_NAMES, modelsFor, RUN_TYPES, whyNotAgent, type NotAgent
 import { useAgentConfig, useSaveAgentConfig } from '@/hooks/agents';
 import { useRunners } from '@/hooks/runners';
 import { useAllUsers } from '@/hooks/users';
-import { notifyError } from '@/lib/errors';
+import { fieldErrors, notifyError } from '@/lib/errors';
 import { intlLocale, t, tn, type TranslationKey } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
@@ -40,7 +40,7 @@ import { EffortField, ModelField } from '../../agents/ModelField';
 import { runName } from '../../agents/runTypes';
 import { SaveBar } from '../../agents/SaveBar';
 import { AgentProjects } from './AgentProjects';
-import { fieldErrors, useDraft, useFieldErrors, useSaveShortcut } from '../../frame/form';
+import { useDraft, useFieldErrors, useSaveShortcut } from '../../frame/form';
 import { formatDateTime, useOrgZone } from '../../frame/format';
 import { LeaveGuard } from '../../frame/LeaveGuard';
 import { FieldGroup, FormSkeleton, Loaded, SectionHeader, SettingsCard } from '../../frame/parts';

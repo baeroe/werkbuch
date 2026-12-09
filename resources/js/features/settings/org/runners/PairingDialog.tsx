@@ -16,11 +16,10 @@ import { Dialog, DialogClose } from '@/components/ui/Dialog';
 import { qk } from '@/hooks/keys';
 import { useSettle } from '@/hooks/mutation';
 import { useCreatePairing, usePairing, useRunners } from '@/hooks/runners';
-import { notifyError } from '@/lib/errors';
+import { causeOf, notifyError } from '@/lib/errors';
 import { t, tx } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import type { RunnerPairing } from '@/types';
-import { errorText } from '../../frame/form';
 import { useOrgZone } from '../../frame/format';
 import { CommandBlock } from './CommandBlock';
 import { placesSummary } from './RunnerDialogs';
@@ -173,7 +172,7 @@ export function PairingDialog({ open, onOpenChange, finalFocus }: PairingProps) 
                 </Button>
               }
             >
-              {errorText(create.error)}
+              {causeOf(create.error)}
             </Banner>
           ) : (
             <p role="status" className="text-ui text-muted">

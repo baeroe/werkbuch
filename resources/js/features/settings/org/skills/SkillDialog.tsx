@@ -15,10 +15,9 @@ import { Textarea } from '@/components/ui/Textarea';
 import { toast } from '@/components/ui/toast';
 import { useSettle } from '@/hooks/mutation';
 import { useApproveSkillProposal, useSaveSkill, useSkill } from '@/hooks/skills';
-import { isTransient, notifyError } from '@/lib/errors';
+import { fieldMessage, isTransient, noticeOf, notifyError } from '@/lib/errors';
 import { t, type TranslationKey } from '@/lib/i18n';
 import type { Skill, SkillProposal } from '@/types';
-import { fieldMessage, noticeOf } from '../../frame/form';
 
 /** What the form is about: a skill to change, a proposal (with its text) to take over with changes, or nothing (a new skill). */
 export type SkillDialogTarget = { skill: Skill | null; proposal: SkillProposal | null };
