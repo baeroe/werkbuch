@@ -13,7 +13,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * A job of a strand gave up on GitHub (A601): the merge of a head (`merge`, `ci` when GitHub never had its CI green,
- * WEBU-184) or making the draft PR of an epic ready (`ready`). What it noted goes (`merge_sha` of that head, `ready_requested_at`: a new head, or ReadyEpic, decides
+ * WEBU-184, `ci_failure` when it had it red, WEBU-190) or making the draft PR of an epic ready (`ready`). What it noted goes (`merge_sha` of that head, `ready_requested_at`: a new head, or ReadyEpic, decides
  * again), and the strand holds for a person as after a failed run (spec Agenten 7.3): a comment, „Pending“, the
  * responsible person. Nothing at a strand that ended or decided otherwise meanwhile. Locks the item, the runs of the strand, then the strand.
  */
@@ -21,7 +21,7 @@ final class GiveUpOnThread
 {
     use AsAction;
 
-    public const WHAT = ['merge', 'ci', 'ready'];
+    public const WHAT = ['merge', 'ci', 'ci_failure', 'ready'];
 
     public function handle(Actor $actor, string $threadId, string $what, ?string $sha = null): string
     {
