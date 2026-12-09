@@ -21,8 +21,8 @@ use Illuminate\Database\Eloquent\Builder;
  * starts here, so it only ever meets items of projects the account sees (WorkItem::visibleTo, never a project being
  * deleted). An id of a project, item or account the account does not see matches nothing, like an unknown one (P3).
  *
- * - The filter that holds: that of the view, the conditions of the request (long and short form) and, without sub-items,
- *   `parent is_empty`, all at once (filterOf).
+ * - The filter that holds: that of the view, the conditions of the request (long and short form), without sub-items
+ *   `parent is_empty` and with `hide_blocked` `blocked is false` (WEBU-196), all at once (filterOf).
  * - Without `include_archived`: archived items only when a condition asks about `archived`; items of archived projects
  *   only when a `project` condition with `is` or `in` names the project (P5: the list of an archived project shows its
  *   open items).
@@ -76,14 +76,17 @@ final class ItemQuery
         return $query;
     }
 
-    /** The filter that holds: the view, the request, and `parent is_empty` without sub-items. */
+    /** The filter that holds: the view, the request, `parent is_empty` without sub-items and `blocked is false` with `hide_blocked`. */
     public static function filterOf(ItemQueryInput $input): Filter
     {
         $filter = ($input->view?->filter() ?? Filter::empty())->and($input->filter);
+        if (! $input->showSubItems) {
+            $filter = $filter->and(new Filter([new Condition(CoreField::Parent->value, Op::IsEmpty, null, Field::core(CoreField::Parent))]));
+        }
 
-        return $input->showSubItems ? $filter : $filter->and(new Filter([
-            new Condition(CoreField::Parent->value, Op::IsEmpty, null, Field::core(CoreField::Parent)),
-        ]));
+        return $input->hideBlocked
+            ? $filter->and(new Filter([new Condition(CoreField::Blocked->value, Op::Is, false, Field::core(CoreField::Blocked))]))
+            : $filter;
     }
 
     /** The order that holds: that of the request, else that of the view, else the manual order. */

@@ -67,6 +67,19 @@ it('keeps the hidden columns of a board and takes its own answer back unchanged 
         ->assertJsonPath('errors', ['display.hidden_groups' => [__('field.display.too_many_hidden', ['max' => 100])]]);
 });
 
+it('keeps hiding blocked items in a view through a reload and takes its own answer back unchanged (WEBU-196)', function () use ($input) {
+    $this->actingAs(User::factory()->create());
+    $data = $this->postJson('/api/v1/views', $input(['display' => [...$input()['display'], 'hide_blocked' => true]]))->assertCreated()
+        ->assertJsonPath('data.display.hide_blocked', true)->json('data');
+
+    $this->getJson("/api/v1/views/{$data['id']}")->assertOk()->assertJsonPath('data', $data);
+    $this->putJson("/api/v1/views/{$data['id']}", $data)->assertOk()->assertJsonPath('data', $data);
+    expect(eventsOf(EventType::ViewUpdated)->count())->toBe(0);
+
+    $this->putJson("/api/v1/views/{$data['id']}", [...$data, 'display' => [...$data['display'], 'hide_blocked' => false]])
+        ->assertOk()->assertJsonMissingPath('data.display.hide_blocked');
+});
+
 it('keeps showing deferred items in a view and takes its own answer back unchanged (WEBU-141)', function () use ($input) {
     $this->actingAs(User::factory()->create());
     $data = $this->postJson('/api/v1/views', $input(['display' => [...$input()['display'], 'show_deferred' => true]]))->assertCreated()

@@ -81,6 +81,8 @@ const EPICS: Condition = { field: 'epic', op: 'is', value: true };
 const DEFERRED: Condition = { field: 'deferred_until', op: 'after', value: 'today' };
 /** What a list without sub-items leaves out, as the server adds it. */
 const NO_PARENT: Condition = { field: 'parent', op: 'is_empty' };
+/** What a list that hides blocked items leaves out, as the server adds it (WEBU-196). */
+const NOT_BLOCKED: Condition = { field: 'blocked', op: 'is', value: false };
 
 /** The timeline reads in the order of time. */
 const BY_START = { field: 'start_date', direction: 'asc' } as const;
@@ -104,8 +106,9 @@ export function useListData(state: ViewState, scope: Condition[]): ListData {
       sort: sort ?? MANUAL_SORT,
       show_sub_items: display.show_sub_items,
       show_deferred: display.show_deferred === true,
+      hide_blocked: display.hide_blocked === true,
     }),
-    [scope, state.filter.conditions, sort, display.show_sub_items, display.show_deferred, timeline],
+    [scope, state.filter.conditions, sort, display.show_sub_items, display.show_deferred, display.hide_blocked, timeline],
   );
   const argsKey = JSON.stringify([common, chosen]);
 
@@ -132,9 +135,11 @@ export function useListData(state: ViewState, scope: Condition[]): ListData {
   const keys = grouped ? (answer.data?.groups.map((group) => group.key) ?? null) : [ALL_GROUP];
   const pages = useGroupedWorkItems(listArgs, ask ? keys : null, grouped && !timeline ? enabled : 'all', timeline);
 
-  // how many it leaves out: the same filter, narrowed to the deferred items past today (the counts know no sub-items flag)
+  // how many it leaves out: the same filter, narrowed to the deferred items past today (the counts know no display flags)
   const hidden = useWorkItemCounts(
-    ask && !common.show_deferred ? { deferred: { version: 1, conditions: [...conditions, ...(common.show_sub_items ? [] : [NO_PARENT]), DEFERRED] } } : null,
+    ask && !common.show_deferred
+      ? { deferred: { version: 1, conditions: [...conditions, ...(common.show_sub_items ? [] : [NO_PARENT]), ...(common.hide_blocked ? [NOT_BLOCKED] : []), DEFERRED] } }
+      : null,
   );
 
   /* --------------------------------------------------------------------- catalogs */

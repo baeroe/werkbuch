@@ -87,6 +87,18 @@ describe('the view state in the URL', () => {
     expect(encodeViewState({ display: { show_deferred: false } }, applyViewState(base, { display: { show_deferred: true } }))).toBe('deferred=0');
   });
 
+  it('writes hide_blocked as ?blocked=0, reads it back and counts a missing one as false (WEBU-196)', () => {
+    const base = viewStateOf(nordlicht);
+    const hiding = { filter: base.filter, display: { ...base.display, hide_blocked: true } };
+    expect(encodeViewState(hiding, base)).toBe('blocked=0');
+    expect(decodeViewState('?blocked=0')).toEqual({ display: { hide_blocked: true } });
+    expect(decodeViewState('?blocked=1')).toEqual({ display: { hide_blocked: false } });
+    expect(decodeViewState('?blocked=yes')).toEqual({});
+    expect(hasUnsavedChanges(base, hiding)).toBe(true);
+    expect(hasUnsavedChanges(base, { filter: base.filter, display: { ...base.display, hide_blocked: false } })).toBe(false);
+    expect(encodeViewState({ display: { hide_blocked: false } }, applyViewState(base, { display: { hide_blocked: true } }))).toBe('blocked=1');
+  });
+
   it('writes the hidden columns as ?hidden=, also none, and reads them back (WEBU-140)', () => {
     const base = viewStateOf({ ...nordlicht, display: { ...nordlicht.display, group_by: 'state', hidden_groups: ['s_backlog'] } });
     const more = { filter: base.filter, display: { ...base.display, hidden_groups: ['s_backlog', 's_done'] } };

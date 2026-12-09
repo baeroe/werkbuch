@@ -67,6 +67,17 @@ it('takes hide_empty, reads a display without it as false and writes it only whe
         ->and(DisplaySchema::read([...$board(), 'hide_empty' => true], $catalog)->hideEmpty)->toBeTrue();
 });
 
+it('takes hide_blocked, reads a display without it as false and writes it only when set (WEBU-196)', function () use ($board) {
+    $catalog = new FixedPropertyCatalog;
+
+    expect(DisplaySchema::parse($board(), $catalog)->hideBlocked)->toBeFalse()
+        ->and(DisplaySchema::parse([...$board(), 'hide_blocked' => false], $catalog)->toArray())->toBe($board())
+        ->and(DisplaySchema::parse([...$board(), 'hide_blocked' => true], $catalog)->toArray())->toBe([...$board(), 'hide_blocked' => true])
+        ->and(DisplaySchema::read($board(), $catalog)->hideBlocked)->toBeFalse()
+        ->and(DisplaySchema::read([...$board(), 'hide_blocked' => 1], $catalog)->hideBlocked)->toBeFalse()
+        ->and(DisplaySchema::read([...$board(), 'hide_blocked' => true], $catalog)->hideBlocked)->toBeTrue();
+});
+
 it('takes show_deferred, reads a display without it as false and writes it only when set (WEBU-141)', function () use ($board) {
     $catalog = new FixedPropertyCatalog;
 
@@ -111,6 +122,7 @@ it('refuses an unknown grouping or field and too many fields', function (array $
     'hidden_groups as text' => [['hidden_groups' => 'backlog'], ['hidden_groups' => 'invalid']],
     'a hidden key of the wrong form' => [['hidden_groups' => ['backlog', '', 7, str_repeat('k', 65)]], ['hidden_groups.1' => 'invalid', 'hidden_groups.2' => 'invalid', 'hidden_groups.3' => 'invalid']],
     'show_deferred as text' => [['show_deferred' => 'yes'], ['show_deferred' => 'invalid']],
+    'hide_blocked as text' => [['hide_blocked' => 'yes'], ['hide_blocked' => 'invalid']],
     'too many hidden keys' => [['hidden_groups' => array_fill(0, 101, 'none')], ['hidden_groups' => 'too_many_hidden']],
     'everything at once' => [
         ['group_by' => 'milestone', 'sort' => 'rank', 'fields' => ['estimate'], 'show_sub_items' => 1],

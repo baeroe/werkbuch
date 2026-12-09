@@ -613,6 +613,12 @@ describe('the display menu', () => {
     expect(onChange).toHaveBeenLastCalledWith(shown({ show_deferred: true }));
   });
 
+  it('hides blocked items (WEBU-196)', () => {
+    const { menu, onChange } = renderMenu();
+    fireEvent.click(within(menu).getByRole('switch', { name: 'Blockierte ausblenden' }));
+    expect(onChange).toHaveBeenLastCalledWith(shown({ hide_blocked: true }));
+  });
+
   it('offers "Leere Spalten ausblenden" on the board only (WEBU-79)', () => {
     const list = renderMenu();
     expect(within(list.menu).queryByRole('switch', { name: 'Leere Spalten ausblenden' })).toBeNull();

@@ -288,6 +288,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'create an item on the board', file: 'board.spec.ts', test: 'creates an item with the quick add of a column' },
   { flow: 'defer an item', file: 'defer.spec.ts', test: 'defers an item from the palette, leaves Meine Items, shows it with ":count deferred" after a reload too, and lifts it (WEBU-141)' },
   { flow: 'show the deferred items of a view', file: 'defer.spec.ts', test: 'shows the deferred items of a view and saves it with the view (WEBU-141)' },
+  { flow: 'hide the blocked items of a list', file: 'board.spec.ts', test: 'hides the blocked cards from the display menu with the keyboard (WEBU-196)' },
   { flow: 'hide a column of the board', file: 'board.spec.ts', test: 'hides a column of Meine Items with the keyboard, keeps it after a reload and shows it again (WEBU-140)' },
   { flow: 'star a view', file: 'views.spec.ts', test: 'stars a view and opens it from the sidebar' },
   { flow: 'paste an image into a wiki page', file: 'wiki.spec.ts', test: 'pastes an image into a page' },

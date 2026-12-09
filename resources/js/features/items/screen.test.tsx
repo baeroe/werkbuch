@@ -1081,6 +1081,25 @@ describe('deferred items (WEBU-141)', () => {
   });
 });
 
+describe('blocked items (WEBU-196)', () => {
+  afterEach(() => localStorage.clear());
+
+  const countBodies = () => (api?.calls ?? []).filter((call) => call.url === '/api/v1/work-items/counts').map((call) => call.body as { filters: Record<string, Filter> });
+
+  it('asks the server to leave them out, also out of the deferred it counts', async () => {
+    deferredCount = 1;
+    inertia.go('/projects/WEB?blocked=0');
+    renderScreen();
+    await screen.findByRole('button', { name: '1 zurückgestellt' });
+    expect(queryBodies()[0]).toMatchObject({ hide_blocked: true, show_deferred: false });
+    expect(countBodies()[0]!.filters.deferred!.conditions).toEqual([
+      { field: 'project', op: 'is', value: 'p_web' },
+      { field: 'blocked', op: 'is', value: false },
+      { field: 'deferred_until', op: 'after', value: 'today' },
+    ]);
+  });
+});
+
 describe('Meine Items', () => {
   it('lists what is assigned to me, with the tabs of the three lists', async () => {
     // Startseite is mine and open, Footer mine and done

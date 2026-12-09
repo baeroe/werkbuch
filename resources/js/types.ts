@@ -410,6 +410,8 @@ export interface Display {
   hidden_groups?: string[];
   /** Items deferred past today show (WEBU-141); missing is `false`, the server stores it only when set. */
   show_deferred?: boolean;
+  /** Items an open blocker holds up stay out (WEBU-196); missing is `false`, the server stores it only when set. */
+  hide_blocked?: boolean;
 }
 
 /** What a view saves of its display: everything but the layout (WEBU-68). */

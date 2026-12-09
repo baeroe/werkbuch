@@ -1343,6 +1343,7 @@
     "items.display.fields.hint": "Chips in der Liste, Spalten in der Tabelle. Karten im Board zeigen davon Labels, Priorität, Due-Date und Assignee.",
     "items.display.fields.label": "Felder",
     "items.display.group_by": "Gruppierung",
+    "items.display.hide_blocked": "Blockierte ausblenden",
     "items.display.hide_empty": "Leere Spalten ausblenden",
     "items.display.label": "Anzeige",
     "items.display.sort.created_at": "Angelegt",

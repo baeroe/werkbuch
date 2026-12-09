@@ -116,6 +116,7 @@ export function DisplayMenu({ display, onChange, fellBack, properties: loaded, o
           </div>
           <Switch label={t('items.display.sub_items')} checked={display.show_sub_items} onCheckedChange={(show_sub_items) => set({ show_sub_items })} />
           <Switch label={t('items.display.deferred')} checked={display.show_deferred === true} onCheckedChange={(show_deferred) => set({ show_deferred })} />
+          <Switch label={t('items.display.hide_blocked')} checked={display.hide_blocked === true} onCheckedChange={(hide_blocked) => set({ hide_blocked })} />
           {display.layout === 'board' && (
             <Switch label={t('items.display.hide_empty')} checked={display.hide_empty === true} onCheckedChange={(hide_empty) => set({ hide_empty })} />
           )}

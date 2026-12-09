@@ -111,6 +111,36 @@ test('hides the empty columns from the display menu with the keyboard (WEBU-79)'
   }
 });
 
+/** A board project whose "Login form" blocks "Signup form", both in Todo: the keys of both. */
+async function blockedProject(page: Page, what: string): Promise<{ identifier: string; blocker: string; held: string }> {
+  const { identifier, keys } = await boardProject(page, what, ['Signup form']);
+  const blocks = (await allEntries(page, 'relation-types')).find((entry) => entry.built_in === 'blocks') as { id: string };
+  expect((await api(page, 'POST', `/api/v1/work-items/${keys[0]}/relations`, { type_id: blocks.id, target_id: keys[1] })).status()).toBe(201);
+  return { identifier, blocker: keys[0]!, held: keys[1]! };
+}
+
+test('hides the blocked cards from the display menu with the keyboard (WEBU-196)', async ({ page }) => {
+  await page.goto('/my-items');
+  const { identifier, blocker, held } = await blockedProject(page, 'hide blocked');
+  try {
+    await openBoard(page, identifier, blocker);
+    await expect(card(page, 'Todo', held)).toBeVisible();
+    await tabTo(page, page.getByRole('button', { name: tr('en', 'items.display.label'), exact: true }), { max: 80, backwards: true });
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('dialog', { name: tr('en', 'items.display.label') });
+    await tabTo(page, menu.getByRole('switch', { name: tr('en', 'items.display.hide_blocked') }));
+    await page.keyboard.press(' ');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    // the blocker stays, the card it holds up goes
+    await expect(card(page, 'Todo', held)).toHaveCount(0);
+    await expect(card(page, 'Todo', blocker)).toBeVisible();
+  } finally {
+    await removeE2eProject(page, identifier);
+  }
+});
+
 const hideButton = (page: Page, state: string) => column(page, state).getByRole('button', { name: tr('en', 'items.board.hide_column', { column: state }) });
 const hiddenArea = (page: Page) => page.getByRole('region', { name: tr('en', 'items.board.hidden_columns'), exact: true });
 const showButton = (page: Page, state: string) => hiddenArea(page).getByRole('button', { name: new RegExp(`^${state}, `) });

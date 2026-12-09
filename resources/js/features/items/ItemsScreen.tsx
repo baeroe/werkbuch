@@ -331,7 +331,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
         selection={selection}
         items={data.items}
         total={data.total}
-        resultKey={JSON.stringify([sent, state.display.show_sub_items, state.display.show_deferred])}
+        resultKey={JSON.stringify([sent, state.display.show_sub_items, state.display.show_deferred, state.display.hide_blocked])}
         ready={data.current && data.status === 'success'}
         filtered={filtered}
         unsaved={unsaved}
