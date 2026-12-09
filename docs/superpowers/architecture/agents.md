@@ -184,7 +184,8 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `FollowEvent`: `bot.assigned` und Zug nach `ready` → `assigned`; letzter Blocker weg → `unblocked` (auf `blocked`) bzw. `assigned` (in Todo); Erwähnung in neuem Kommentar oder Kommentar einer Person an einem Item eines Bots auf `blocked` → `comment` (vorher `SteerRun`); Änderungen an Kindern → `epic`; ein Zustandswechsel mit PR → `HandleCheckResult::recheck`.
   Ein Bot zählt nur über eine Vorlage, mit `meta.run_id` eines Auftrags an einem anderen Ticket (`elsewhere`) oder mit eigenem Token (`meta.token_id` ohne `run_id`), wenn ein Org-Admin ihn freigeschaltet hat (`manager`, `users.wakes_agents`, WEBU-187); eigene Änderungen und Grund `agent` wecken nicht (A561).
   Nur `manager` zählt auch mit `bot.mentioned` und `comment.created` (WEBU-188): Steuern wie bei einer Person, Wecken als `WokeBy::Agent`.
-  `FollowEvent::talkative`: mehr als `Brakes::BOT_COMMENTS` Kommentare freigeschalteter Bots ohne `run_id` seit dem letzten Kommentar einer Person (nach ULID) wecken nicht; beim ersten darüber ein Kommentar des Standard-Bots (`agents.comment.bots_limit`).
+  `FollowEvent::talkative`: mehr als `Brakes::BOT_COMMENTS` Kommentare freigeschalteter Bots ohne `run_id` bis zum geprüften Kommentar seit dem letzten Kommentar einer Person davor (nach ULID, nicht nach Zeitpunkt des Events) wecken nicht.
+  Darüber schreibt der Standard-Bot `agents.comment.bots_limit`, wenn seit jener Person noch keiner mit diesem Text am Item steht.
   `HandleRunResult::handOver`: hat eine Session ihr Ticket nach `ready` gestellt oder zugewiesen und hatte sie keinen Strang oder gehört es jetzt einem anderen Bot, prüft die Tür `assigned`.
   `SaveAgentConfig` bricht beim Ausschalten laufende Aufträge per `CancelRun` ab.
   Tests: `WakeAgentTest`, `tests/Integration/WakeRaceTest.php`.

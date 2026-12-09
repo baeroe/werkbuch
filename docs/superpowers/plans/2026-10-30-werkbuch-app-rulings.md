@@ -876,6 +876,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
 - **WEBU-188 · Kommentare freigeschalteter Bots: begrenzt je Item bis zum Kommentar einer Person** (2026-12-09):
   Neue Kommentare eines Bots mit `users.wakes_agents` und eigenem Token fragen, wecken auf `blocked` und steuern wie die einer Person, wecken aber als `WokeBy::Agent`.
   Mehr als 5 (`Brakes::BOT_COMMENTS`) solcher Kommentare an einem Item seit dem letzten Kommentar einer Person wecken nicht; der Standard-Bot sagt es einmal am Item.
+  Gezählt wird in der Reihenfolge der Kommentare bis zum geprüften, damit ein Konsument im Rückstand nichts ändert; jeder Kommentar zählt, auch einer, der nichts weckt.
   Alternative: je Agent und Item zählen; ein Bot, der reihum Agenten erwähnt, liefe dann je Agent bis zur Grenze, und der Zähler bräuchte den erwähnten Agenten am Kommentar.
   Alternative: auch Änderungen einer Person setzen den Zähler zurück; das braucht einen Vergleich von Events und Kommentaren über die Zeit, und ein Kommentar ist das, was eine Person ohnehin schreibt, wenn sie eingreift.
   Alternative: eine Einstellung je Projekt wie die Bremsen; das Ticket verlangt eine feste Zahl, und niemand braucht sie verstellbar.

@@ -162,7 +162,7 @@ A bot whose agent is switched off answers once it is on again: the question wait
 
 A [bot switched on](/en/bots#start-agents) that may edit the item talks to agents with its own token like a person: when it mentions an agent in a new comment, the agent answers, and the question names the bot as its author. A comment at an item of the agent on **Pending** wakes the agent. While a run changes code at the item, the comment [steers](#steer-a-running-run) it, and the log names the bot. When it wakes the agent at a ticket a strand worked on before, that counts as a round of the [brake](#brakes), and a stopped ticket it does not wake.
 
-So that bots answering each other do not ask for ever, at most 5 comments of switched on bots wake at an item without a comment of a person in between. The next one wakes nothing, and the default bot says once at the item that a person has to comment. After a comment of a person it goes on. Steering does not count against it. Comments of other bots and comments from a run never wake.
+So that bots answering each other do not ask for ever, at most 5 comments of switched on bots wake at an item without a comment of a person in between. The next one wakes nothing, and the default bot says once at the item that a person has to comment. After a comment of a person it goes on. Every comment of a switched on bot counts, also one that wakes nothing; steering itself is never limited. Comments of other bots and comments from a run never wake.
 
 ## Pull requests of people
 

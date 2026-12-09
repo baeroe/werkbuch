@@ -3,6 +3,7 @@
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\AgentRuns\CancelRun;
+use App\Actions\Agents\FollowEvent;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
@@ -21,6 +22,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
+use App\Support\Actor;
 use Tests\Support\AgentWorld;
 use Tests\Support\Mcp\McpClient;
 
@@ -235,4 +237,22 @@ it('stops waking for comments of bots past the limit, says so once, and goes on 
     AddComment::run(actor($this->mara), $ticket, ['body' => 'Lea, stop asking.']);
     $ask();
     expect(AgentRun::query()->count())->toBe(Brakes::BOT_COMMENTS + 1);
+});
+
+it('counts comments of bots in their order, not when their events come, and says why also after a comment that asked nothing', function () use ($item, $manager, $comment) {
+    [, $token] = $manager();
+    $ticket = $item('In Progress', ['assignee_id' => $this->mara->id]);
+
+    // all comments stand before the consumer reads the first event; the sixth asks nothing, the seventh is past the limit
+    consumers();
+    foreach (range(1, Brakes::BOT_COMMENTS) as $ignored) {
+        $comment($token, $ticket, "@{$this->kira->handle} and now?");
+    }
+    $comment($token, $ticket, 'A note of the build.');
+    $comment($token, $ticket, "@{$this->kira->handle} and now?");
+
+    consumers(AgentConsumer::class);
+    $answers = eventsOf(EventType::BotMentioned)->map(fn (Event $event) => FollowEvent::run(Actor::system(User::defaultBot(), 'agents'), $event))->all();
+    expect($answers)->toBe([...array_fill(0, Brakes::BOT_COMMENTS, 'comment'), 'ignored'])
+        ->and(Comment::query()->where('author_id', User::defaultBot()->id)->count())->toBe(1);
 });

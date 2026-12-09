@@ -331,22 +331,30 @@ final class FollowEvent
     }
 
     /**
-     * Whether switched on bots wrote more than Brakes::BOT_COMMENTS comments at the item since the last comment of a
-     * person (WEBU-188): a mention answers in a light run without a brake of its own, two bots could talk for ever. The
-     * first comment past the limit gets a note of the default bot, once even when it mentions two agents (its mark
-     * `refusal_noted_at`, A711); comments from the token of a run do not count.
+     * Whether switched on bots wrote more than Brakes::BOT_COMMENTS comments at the item up to this one since the last
+     * comment of a person before it (WEBU-188): a mention answers in a light run without a brake of its own, two bots
+     * could talk for ever. Counted in the order of the comments, not of their events, so a consumer behind changes
+     * nothing; comments from the token of a run do not count. Past the limit the default bot says so, once since that
+     * person.
      */
     private static function talkative(WorkItem $item, Comment $comment): bool
     {
         $comments = Comment::query()->where('work_item_id', $item->id);
-        $person = (clone $comments)->whereHas('author', fn ($query) => $query->where('type', 'person'))->max('id');
-        $count = $comments->whereNull('run_id')->whereHas('author', fn ($query) => $query->where('type', 'bot')->where('wakes_agents', true))
-            ->when($person !== null, fn ($query) => $query->where('id', '>', $person))->count();
-        if ($count === Brakes::BOT_COMMENTS + 1 && Comment::query()->whereKey($comment->id)->whereNull('refusal_noted_at')->toBase()->update(['refusal_noted_at' => now()]) === 1) {
-            AddComment::run(Actor::agent(User::defaultBot()), $item, ['body' => __('agents.comment.bots_limit', ['count' => Brakes::BOT_COMMENTS], AgentFlow::locale())]);
+        $person = (clone $comments)->where('id', '<', $comment->id)->whereHas('author', fn ($query) => $query->where('type', 'person'))->max('id');
+        $since = (clone $comments)->when($person !== null, fn ($query) => $query->where('id', '>', $person));
+        $count = (clone $since)->where('id', '<=', $comment->id)->whereNull('run_id')
+            ->whereHas('author', fn ($query) => $query->where('type', 'bot')->where('wakes_agents', true))->count();
+        if ($count <= Brakes::BOT_COMMENTS) {
+            return false;
         }
 
-        return $count > Brakes::BOT_COMMENTS;
+        $note = __('agents.comment.bots_limit', ['count' => Brakes::BOT_COMMENTS], AgentFlow::locale());
+        $bot = User::defaultBot();
+        if (! $since->where('author_id', $bot->id)->where('body_text', $note)->exists()) {
+            AddComment::run(Actor::agent($bot), $item, ['body' => $note]);
+        }
+
+        return true;
     }
 
     private static function reassigned(Actor $actor, Event $event, WorkItem $item): string

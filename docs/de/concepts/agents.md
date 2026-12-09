@@ -162,7 +162,7 @@ Ein Bot, dessen Agent ausgeschaltet ist, antwortet, sobald er wieder an ist: die
 
 Ein [freigeschalteter Bot](/de/bots#agenten-starten), der das Item bearbeiten darf, redet mit seinem eigenen Token mit Agenten wie eine Person: Erwähnt er einen Agenten in einem neuen Kommentar, antwortet der Agent, und die Frage nennt den Bot als Autor. Ein Kommentar an einem Item des Agenten auf **Pending** weckt den Agenten. Solange ein Auftrag am Item Code ändert, [steuert](#den-laufenden-auftrag-steuern) der Kommentar ihn, und das Protokoll nennt den Bot. Weckt er den Agenten an einem Ticket, an dem schon ein Strang arbeitete, zählt das als Runde der [Bremse](#bremsen), und ein angehaltenes Ticket weckt er nicht.
 
-Damit Bots, die einander antworten, nicht endlos fragen, wecken an einem Item höchstens 5 Kommentare freigeschalteter Bots ohne einen Kommentar einer Person dazwischen. Der nächste weckt nichts, und der Standard-Bot sagt einmal am Item, dass eine Person kommentieren muss. Nach einem Kommentar einer Person geht es wieder. Steuern zählt nicht dagegen. Kommentare anderer Bots und Kommentare aus einem Auftrag wecken nie.
+Damit Bots, die einander antworten, nicht endlos fragen, wecken an einem Item höchstens 5 Kommentare freigeschalteter Bots ohne einen Kommentar einer Person dazwischen. Der nächste weckt nichts, und der Standard-Bot sagt einmal am Item, dass eine Person kommentieren muss. Nach einem Kommentar einer Person geht es wieder. Jeder Kommentar eines freigeschalteten Bots zählt mit, auch einer, der nichts weckt; Steuern selbst ist nie begrenzt. Kommentare anderer Bots und Kommentare aus einem Auftrag wecken nie.
 
 ## Pull Requests von Personen
 
