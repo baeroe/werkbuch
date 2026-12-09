@@ -605,6 +605,39 @@ it('merges nothing while a workflow run waits or a commit status is pending, tho
     expect($this->github->merges)->toBe([['number' => 12, 'sha' => $a, 'method' => 'squash']]);
 });
 
+it('asks GitHub for a workflow run that keeps waiting with a growing pause, and goes on to review once it ended', function () use ($claim, $finish, $assign, $pr, $heads) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    $this->github->workflowRuns[$a] = [['id' => 91, 'name' => 'Deploy', 'status' => 'waiting', 'conclusion' => null, 'html_url' => null]];
+
+    // four hours of a run waiting for the approval of an environment: a few loads an hour, not one a minute (WEBU-185)
+    $loads = [];
+    foreach (range(1, 240) as $minute) {
+        $this->travel(1)->minutes();
+        if (SweepAgentThreads::run($this->system) > 0) {
+            $loads[] = $minute;
+        }
+    }
+    expect(array_slice($loads, 0, 5))->toBe([2, 4, 8, 16, 31])
+        ->and(count($loads))->toBe(18)
+        ->and(count(array_filter($loads, fn (int $minute) => $minute > 180)))->toBe(4)
+        ->and($heads('review'))->toBe([]);
+
+    // the run ends: the next load finds it, at most WAIT_MINUTES later, and the commit goes to review
+    $this->github->workflowRuns[$a] = [['id' => 91, 'name' => 'Deploy', 'status' => 'completed', 'conclusion' => 'success', 'html_url' => null]];
+    $minutes = 0;
+    while ($heads('review') === [] && $minutes < SweepAgentThreads::WAIT_MINUTES) {
+        $this->travel(1)->minutes();
+        SweepAgentThreads::run($this->system);
+        $minutes++;
+    }
+    expect($heads('review'))->toBe([$a])->and(WorkItemLink::query()->sole()->ci())->toBe('success');
+});
+
 it('sets no older head back from a delivery that comes late, and asks GitHub to merge a PR once', function () use ($claim, $finish, $assign, $pr) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     [$a, $b] = [str_repeat('a', 40), str_repeat('b', 40)];
