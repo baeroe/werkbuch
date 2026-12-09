@@ -558,6 +558,7 @@ it('drops findings a failed run of the strand leaves behind, and findings of ano
 });
 
 it('reads workflow runs and commit statuses as CI: a waiting run is no green, a failed status is red', function () use ($claim, $finish, $assign, $pr, $heads) {
+    $this->freezeSecond(); // the pause is as long as the head had waited: a second ticking during the setup makes it longer than the three minutes travelled
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);
