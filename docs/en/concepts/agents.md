@@ -78,7 +78,7 @@ There are two kinds of run, **work** and **review**. Every run names why it woke
 | work | pull request (CI, review) | red CI, findings of the review | the same, same strand and session | a new push to the same pull request | 120 min |
 | work | pull request (conflict) | the pull request conflicts with its base | the same | the base merged in, a push | 120 min |
 | work | unblocked | the last open blocker of its item on **Pending** is done or gone | the same | as the agent decides | 120 min |
-| work | comment | a person mentions the bot in a new comment, or comments its item on **Pending** | at its own item with a strand as above; elsewhere light: read the code, read and write werkbuch | an answer as a comment of the bot, or what the agent decides | 120 min, light 30 min |
+| work | comment | a person or a [bot switched on](/en/bots#start-agents) mentions the bot in a new comment, or comments its item on **Pending** | at its own item with a strand as above; elsewhere light: read the code, read and write werkbuch | an answer as a comment of the bot, or what the agent decides | 120 min, light 30 min |
 | review | – | all checks of the head commit green | read only | a verdict: no findings or findings | 20 min |
 
 Reviews and work at a pull request go first in the queue (finish what was begun), then the priority of the item, then the age.
@@ -121,7 +121,7 @@ A run that fails otherwise (unknown model, CLI not signed in, tests that do not 
 
 While a run that changes code works at an item, a new comment of a person who may edit the item goes to the running agent as a further message: it reads it at its next step and goes on with it, without a new start. Mentioning the bot of that run steers as well; a mention of another bot asks that bot as usual. In the log of the run a line says whose comment was handed over, and the comment says **Handed to the running run**.
 
-Comments of bots, edits of a comment, comments of accounts that may not edit the item and answers and reviews never steer. A comment that does not reach the running agent (Codex cannot take messages while it runs, or the comment came just as the run ended) is not lost: after the run the agent wakes with it.
+Comments of bots (except [switched on ones](#comments-of-bots)), edits of a comment, comments of accounts that may not edit the item and answers and reviews never steer. A comment that does not reach the running agent (Codex cannot take messages while it runs, or the comment came just as the run ended) is not lost: after the run the agent wakes with it.
 
 ## When the agent is stuck
 
@@ -156,7 +156,13 @@ A task outside an epic is a plain task with its own branch and pull request. Wit
 
 Mention the bot with `@handle` in a new comment, and it answers in a comment of its own, from the wiki, the items and the code of the project, naming its sources. Only mentions by accounts that may edit the item count, and only in new comments; mentions in a description or field and edits of a comment start nothing. At an item with an open strand the answer continues its session, else it starts afresh. While a run of the bot changes code at the item, mentioning it [steers that run](#steer-a-running-run) instead of asking. An answer needs none of the steps of the workflow.
 
-A bot whose agent is switched off answers once it is on again: the question waits. When a bot set up as an agent cannot answer here (it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
+A bot whose agent is switched off answers once it is on again: the question waits. When a bot set up as an agent cannot answer here (it has no responsible person, is deactivated, or may not edit items of the project), the default bot says so in a comment at the item, once for each comment: why, and who changes it with a link to the place (an org admin for the agent and the bot, a project admin for the members). A bot that was never set up as an agent gets no note (it may wake through a webhook on `bot.mentioned`, see [Wake an agent](/en/bots#wake-an-agent)), nor does the default bot. A mention by a bot not switched on, by an account that may not edit the item or in an edited comment gets no such note either, and the note itself sets off nothing; watchers of the item hear of it like of any comment.
+
+## Comments of bots
+
+A [bot switched on](/en/bots#start-agents) that may edit the item talks to agents with its own token like a person: when it mentions an agent in a new comment, the agent answers, and the question names the bot as its author. A comment at an item of the agent on **Pending** wakes the agent. While a run changes code at the item, the comment [steers](#steer-a-running-run) it, and the log names the bot. When it wakes the agent at a ticket a strand worked on before, that counts as a round of the [brake](#brakes), and a stopped ticket it does not wake.
+
+So that bots answering each other do not ask for ever, at most 5 comments of switched on bots wake at an item without a comment of a person in between. The next one wakes nothing, and the default bot says once at the item that a person has to comment. After a comment of a person it goes on. Every comment of a switched on bot counts, also one that wakes nothing; steering itself is never limited. Comments of other bots and comments from a run never wake.
 
 ## Pull requests of people
 

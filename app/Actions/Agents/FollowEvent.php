@@ -4,6 +4,8 @@ namespace App\Actions\Agents;
 
 use App\Access\Permission;
 use App\Access\Visibility;
+use App\Actions\Comments\AddComment;
+use App\Domain\Agents\Brakes;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\WokeBy;
 use App\Domain\Workflow\AgentStep;
@@ -32,6 +34,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   blocker went begins (`assigned`);
  * - `comment`: a mention of the bot in a new comment of a person, and any new comment of a person at an item of a bot
  *   that stands on `blocked`; a comment while a run changes code at the item steers that run instead (WEBU-95, A808);
+ *   a switched on bot with its own token does the same, like an agent, past Brakes::BOT_COMMENTS no more (WEBU-188);
  * - `epic`: a change at a child of an epic with a strand (spec Agenten 8, 3), whoever made it but the session at the
  *   epic: at once when the child closed or went to `blocked`, any other change (new, moved, assigned, a blocker gone)
  *   only while no child is with an agent; an epic on `review` gets ready with its last child, an epic of nobody whose
@@ -45,9 +48,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - `work_item.state_changed` to the step `review`, by anyone: the PR of the strand is looked at again (Agenten 7.1), the
  *   PR of an epic gets ready (ReadyEpic).
  * Only people (and templates) wake, and like an agent an agent in a run at another ticket than the one of its run and a
- * bot an org admin switched on (`wakes_agents`) with its own token, for `assigned` and `unblocked` (spec Agenten 4.3,
- * changes A561, WEBU-187). Never: what the flow does itself (the actor `agent`), comments of bots, any other bot with a
- * token of its own, what a session does at its own ticket (its end looks, HandleRunResult).
+ * bot an org admin switched on (`wakes_agents`) with its own token, for `assigned` and `unblocked` and with its new
+ * comments (spec Agenten 4.3, changes A561, WEBU-187, WEBU-188). Never: what the flow does itself (the actor `agent`),
+ * comments from the token of a run (A822), any other bot with a token of its own, what a session does at its own
+ * ticket (its end looks, HandleRunResult).
  * Answers what it did (for tests and the log).
  */
 final class FollowEvent
@@ -224,12 +228,14 @@ final class FollowEvent
         if ($by === null || $item === null || ($event->meta['reason'] ?? null) === Actor::AGENT) {
             return 'ignored';
         }
-        // a bot wakes only from a template, or like an agent (in a run at another ticket, or with its own token switched on,
-        // WEBU-187): assignments and Todo (spec Agenten 4.3)
+        // a bot wakes only from a template, or like an agent: in a run at another ticket by assignments and Todo, with its
+        // own token switched on by comments too (spec Agenten 4.3, WEBU-187, WEBU-188)
+        $wakes = [EventType::BotAssigned, EventType::WorkItemStateChanged];
         $who = match (true) {
             ! $by->isBot() => WokeBy::Person,
             $template && $event->type === EventType::BotAssigned => WokeBy::Person,
-            (self::elsewhere($event, $item) || self::manager($event, $by)) && in_array($event->type, [EventType::BotAssigned, EventType::WorkItemStateChanged], true) => WokeBy::Agent,
+            self::elsewhere($event, $item) && in_array($event->type, $wakes, true) => WokeBy::Agent,
+            self::manager($event, $by) && in_array($event->type, [...$wakes, EventType::BotMentioned, EventType::CommentCreated], true) => WokeBy::Agent,
             default => null,
         };
         if ($who === null) {
@@ -240,8 +246,8 @@ final class FollowEvent
 
         return match ($event->type) {
             EventType::BotAssigned => $bot !== null && WakeAgent::run($actor, $item, $bot, ['kind' => 'assigned'], ['trigger_event_id' => $event->id], $who) !== null ? 'task' : 'ignored',
-            EventType::BotMentioned => self::mentioned($actor, $event, $item, $bot),
-            EventType::CommentCreated => self::commented($actor, $event, $item),
+            EventType::BotMentioned => self::mentioned($actor, $event, $item, $bot, $who),
+            EventType::CommentCreated => self::commented($actor, $event, $item, $who),
             EventType::WorkItemAssigned => self::reassigned($actor, $event, $item),
             default => self::setBack($actor, $event, $item, $who),
         };
@@ -266,7 +272,7 @@ final class FollowEvent
      * a value or an edit: it steers the run of the bot that changes code at the item (WEBU-95, A808), else it wakes the
      * bot (`comment`). A bot that works here as none gets the note of the default bot (A711).
      */
-    private static function mentioned(Actor $actor, Event $event, WorkItem $item, ?User $bot): string
+    private static function mentioned(Actor $actor, Event $event, WorkItem $item, ?User $bot, WokeBy $who): string
     {
         $id = $event->meta['comment_id'] ?? null;
         $comment = ($event->meta['source'] ?? null) === 'comment' && ! isset($event->meta['edited']) && is_string($id) ? Comment::query()->find($id) : null;
@@ -283,15 +289,15 @@ final class FollowEvent
             return 'ignored';
         }
 
-        return self::asked($actor, $item, $bot, $comment);
+        return self::asked($actor, $item, $bot, $comment, $who);
     }
 
     /**
      * A new comment of a person steers the code run running at the item (A808); at an item of a bot on `blocked` it
-     * wakes the bot (spec Agenten 4.1, 4). One that mentions a bot is left to `bot.mentioned`. A comment of a bot (with
-     * `run_id` or without) never comes here (`byPeople`, A822).
+     * wakes the bot (spec Agenten 4.1, 4). One that mentions a bot is left to `bot.mentioned`. Of bots only a switched on
+     * one with its own token comes here, never a comment from the token of a run (`byPeople`, A822, WEBU-188).
      */
-    private static function commented(Actor $actor, Event $event, WorkItem $item): string
+    private static function commented(Actor $actor, Event $event, WorkItem $item, WokeBy $who): string
     {
         $comment = is_string($event->meta['comment_id'] ?? null) ? Comment::query()->find($event->meta['comment_id']) : null;
         $mentioned = array_values((array) ($event->meta['mentioned'] ?? []));
@@ -307,14 +313,48 @@ final class FollowEvent
             return 'ignored';
         }
 
-        return self::asked($actor, $item, $bot, $comment);
+        return self::asked($actor, $item, $bot, $comment, $who);
     }
 
-    /** The cause `comment` of a comment of a person: its question stands in the prompt besides the ticket (spec Agenten 9.4). */
-    private static function asked(Actor $actor, WorkItem $item, User $bot, Comment $comment): string
+    /**
+     * The cause `comment` of a new comment: its question stands in the prompt besides the ticket (spec Agenten 9.4). Of a
+     * switched on bot it wakes like an agent, and not past the limit of comments of bots (WEBU-188).
+     */
+    private static function asked(Actor $actor, WorkItem $item, User $bot, Comment $comment, WokeBy $who): string
     {
+        if ($who === WokeBy::Agent && self::talkative($item, $comment)) {
+            return 'ignored';
+        }
+
         return WakeAgent::run($actor, $item, $bot, ['kind' => 'comment', 'comment_ids' => [$comment->id]],
-            ['comment_id' => $comment->id, 'author' => $comment->author->name, 'question' => $comment->body_text], WokeBy::Person) === null ? 'ignored' : 'comment';
+            ['comment_id' => $comment->id, 'author' => $comment->author->name, 'question' => $comment->body_text], $who) === null ? 'ignored' : 'comment';
+    }
+
+    /**
+     * Whether switched on bots wrote more than Brakes::BOT_COMMENTS comments at the item up to this one since the last
+     * comment of a person before it (WEBU-188): a mention answers in a light run without a brake of its own, two bots
+     * could talk for ever. Counted in the order of the comments, not of their events, so a consumer behind changes
+     * nothing; comments from the token of a run do not count. Past the limit the default bot says so, once since that
+     * person.
+     */
+    private static function talkative(WorkItem $item, Comment $comment): bool
+    {
+        $comments = Comment::query()->where('work_item_id', $item->id);
+        $person = (clone $comments)->where('id', '<', $comment->id)->whereHas('author', fn ($query) => $query->where('type', 'person'))->max('id');
+        $since = (clone $comments)->when($person !== null, fn ($query) => $query->where('id', '>', $person));
+        $count = (clone $since)->where('id', '<=', $comment->id)->whereNull('run_id')
+            ->whereHas('author', fn ($query) => $query->where('type', 'bot')->where('wakes_agents', true))->count();
+        if ($count <= Brakes::BOT_COMMENTS) {
+            return false;
+        }
+
+        $note = __('agents.comment.bots_limit', ['count' => Brakes::BOT_COMMENTS], AgentFlow::locale());
+        $bot = User::defaultBot();
+        if (! $since->where('author_id', $bot->id)->where('body_text', $note)->exists()) {
+            AddComment::run(Actor::agent($bot), $item, ['body' => $note]);
+        }
+
+        return true;
     }
 
     private static function reassigned(Actor $actor, Event $event, WorkItem $item): string
