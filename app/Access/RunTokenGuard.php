@@ -112,7 +112,7 @@ final class RunTokenGuard
 
         $steps = $workflow->agentStates();
         if (in_array($to->id, [$steps['ready'], $steps['working'], $steps['review']], true)) {
-            self::checkHeld($actor, $item);
+            self::checkHeld($item);
         }
         if (! self::isRunToken($actor)) {
             return;
@@ -145,15 +145,15 @@ final class RunTokenGuard
     }
 
     /**
-     * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) an actor that
-     * wakes agents (wakesAgents) neither gives to an agent, nor moves to `ready`, `working` or `review`, nor starts again
-     * (409 `agent_needs_person`); only a person goes on.
+     * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) is 409
+     * `agent_needs_person`. The caller decides for whom: an actor that wakes agents neither gives it to an agent nor
+     * moves it to `ready`, `working` or `review`; only a person starts it again (RetryRun, WEBU-191).
      *
      * @throws Problem
      */
-    public static function checkHeld(Actor $actor, WorkItem $item): void
+    public static function checkHeld(WorkItem $item): void
     {
-        $thread = self::wakesAgents($actor) ? AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first() : null;
+        $thread = AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first();
         if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON) {
             throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
         }

@@ -145,7 +145,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `refuse` sperrt hart in `ChangeWorkItemType`, `ArchiveWorkItem`, `RestoreWorkItem`, `BulkUpdateWorkItems`, `DeleteAttachment`, `DeletePage`, `ResumeThread` und `UpdateWorkItem` außerhalb von `AGENT_KEYS` (dort mit `comment`/`comment_json`; das Detail nennt die übrigen Felder, `problem.detail.agent_forbidden_fields`, WEBU-195).
   `RunTokenGuard::checkMove` (aus `TransitionWorkItem::check`): 409 `agent_state_not_allowed` (`AgentStates::allowed`, der Satz nennt sie), `agent_open_pull_request` (Completed/Canceled bei offenem PR eines Strangs, Entwurf auch), `agent_open_children` (Epic auf `review` oder Completed mit offenen Kindern, der Satz nennt die Keys);
   `checkHeld` (aus `checkMove` für `ready`/`working`/`review`, aus `UpdateWorkItem` bei Zuweisung an einen Bot und aus `RetryRun`): 409 `agent_needs_person`, wenn ein Strang des Items mit `needs_person` hält.
-  `checkHeld` gilt für jeden, der Agenten weckt (`RunTokenGuard::wakesAgents`): Run-Tokens und das eigene Token eines Bots mit `users.wakes_agents` (WEBU-187); die übrigen Regeln nur für Run-Tokens.
+  `checkHeld` prüft nur den Strang, die Aufrufer entscheiden für wen: Zuweisen und Status für jeden, der Agenten weckt (`RunTokenGuard::wakesAgents`: Run-Tokens und das eigene Token eines Bots mit `users.wakes_agents`, WEBU-187), `RetryRun` für jedes Konto, das keine Person ist (WEBU-191); die übrigen Regeln nur für Run-Tokens.
   Personen und andere Tokens ohne Auftrag trifft nichts davon.
   Review bleibt lesend (`RunTokens`: `read`, `mcp`).
   Was ein Run-Token tut, trägt den Auftrag: `meta.run_id` an jedem Event (`Actor::meta()`), `comments.run_id` an jedem Kommentar (A822).
