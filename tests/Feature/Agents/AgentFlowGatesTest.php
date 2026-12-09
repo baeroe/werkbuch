@@ -580,6 +580,8 @@ it('drops findings a failed run of the strand leaves behind, and findings of ano
 });
 
 it('reads workflow runs and commit statuses as CI: a waiting run is no green, a failed status is red', function () use ($claim, $finish, $assign, $pr, $heads) {
+    // the pause is as long as the head had waited, to the second: a second passing before the first travel made it one longer
+    $this->freezeSecond();
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);
@@ -628,6 +630,8 @@ it('merges nothing while a workflow run waits or a commit status is pending, tho
 });
 
 it('asks GitHub for a workflow run that keeps waiting with a growing pause, and goes on to review once it ended', function () use ($claim, $finish, $assign, $pr, $heads) {
+    // the pause is as long as the head had waited, to the second: a second passing before the first travel made it one longer
+    $this->freezeSecond();
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);
