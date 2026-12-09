@@ -220,6 +220,21 @@ it('ends a session at an epic in planning clearly only while a child is at work 
     expect($epic->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['Pending'], 'assignee_id' => $this->mara->id]);
 });
 
+it('puts an epic still on Todo to work when its session ends with a child at work, without unfinished (WEBU-195)', function () use ($claim, $finish, $open) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
+    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
+    UpdateWorkItem::run(actor($this->mara), $epic, ['assignee_id' => $this->kira->id]);
+
+    // the agent starts the form, but the epic stays on Todo (its move failed): the child is at work, the epic plans
+    $plan = $claim($this);
+    AgentWorld::acts($plan, $form, ['assignee_id' => $this->kira->id]);
+    $finish($this, $plan);
+
+    expect(AgentRun::query()->wokeBy('unfinished')->exists())->toBeFalse()
+        ->and($open($form))->toHaveCount(1)->and($open($epic))->toHaveCount(0)
+        ->and($epic->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
+});
+
 it('takes a state the agent put the epic on on purpose, and waits on Pending while the only child is with a person', function () use ($claim, $finish) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
     $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo'], 'assignee_id' => $this->mara->id]);

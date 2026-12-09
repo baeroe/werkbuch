@@ -142,7 +142,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Tests: `tests/Unit/Domain/Workflow/AgentStepTest.php`, `tests/Feature/Workflows/AgentStatesTest.php`, `ReadyStepTest`, `BlockedStepTest`.
 - **Rechte des Run-Tokens** (WEBU-113, WEBU-120, Spec Agenten 4.4, 5.2, 5.3, A823, A832): `App\Access\RunTokenGuard::ALLOWED` ist die Positivliste, die `Authorize::check`/`allows` vor jeder Policy fragen (sonst 403 `agent_forbidden`); Arbeit darf Items anlegen (`create`, auch mit Startstatus und Assignee), beobachten, Beschreibung, Werte, Status, Resolution,
   Assignee und Eltern ändern (`UpdateWorkItem::AGENT_KEYS`), Relationen anlegen und entfernen, kommentieren, hochladen, Wiki-Seiten schreiben.
-  `refuse` sperrt hart in `ChangeWorkItemType`, `ArchiveWorkItem`, `RestoreWorkItem`, `BulkUpdateWorkItems`, `DeleteAttachment`, `DeletePage`, `ResumeThread` und `UpdateWorkItem` außerhalb von `AGENT_KEYS`.
+  `refuse` sperrt hart in `ChangeWorkItemType`, `ArchiveWorkItem`, `RestoreWorkItem`, `BulkUpdateWorkItems`, `DeleteAttachment`, `DeletePage`, `ResumeThread` und `UpdateWorkItem` außerhalb von `AGENT_KEYS` (dort mit `comment`/`comment_json`; das Detail nennt die übrigen Felder, `problem.detail.agent_forbidden_fields`, WEBU-195).
   `RunTokenGuard::checkMove` (aus `TransitionWorkItem::check`): 409 `agent_state_not_allowed` (`AgentStates::allowed`, der Satz nennt sie), `agent_open_pull_request` (Completed/Canceled bei offenem PR eines Strangs, Entwurf auch), `agent_open_children` (Epic auf `review` oder Completed mit offenen Kindern, der Satz nennt die Keys);
   `checkHeld` (aus `checkMove` für `ready`/`working`/`review`, aus `UpdateWorkItem` bei Zuweisung an einen Bot und aus `RetryRun`): 409 `agent_needs_person`, wenn ein Strang des Items mit `needs_person` hält.
   `checkHeld` gilt für jeden, der Agenten weckt (`RunTokenGuard::wakesAgents`): Run-Tokens und das eigene Token eines Bots mit `users.wakes_agents` (WEBU-187); die übrigen Regeln nur für Run-Tokens.
@@ -224,6 +224,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `wakeEpic`: Epic auf `review` wartet aufs letzte Kind (`ReadyEpic`), ein Epic ohne Assignee mit `ReadyEpic::done` geht an den Bot des Strangs.
   `ReadyEpic` nur auf `review` (`AgentFlow::onReview`), mit `done` (kein offenes Kind, kein offener Kind-Strang) und ohne offenen Auftrag des Strangs; `MergeThread` prüft `done` unter den Sperren noch einmal.
   Ende einer Session in der Planung: `blocked`/`working` sind klar nur bei `settled` (ein Kind bei einem Agenten oder keins startbar), sonst `unfinished` mit Grund `epic`.
+  Steht das Epic dabei noch auf `ready` und hat ein Kind einen offenen Strang (`ReadyEpic::atWork`), setzt werkbuch es auf `working` statt `unfinished` (WEBU-195).
   `RunPrompts::children` listet an jedem Auftrag am Epic die Kinder (Key · Status · Assignee · Titel).
   `include=agent` nennt am Epic `thread.child` `{id, key}`.
   Migration `…_2026_12_04_000900_let_agents_lead_epics`: Regel A (ein Strang für alle Kinder) ist weg, ihre Stränge geschlossen; `wake_epic` lässt den Sweep offene Epic-Stränge einmal mit `epic` wecken.

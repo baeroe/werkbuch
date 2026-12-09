@@ -233,6 +233,26 @@ it('moves within the allowed states over MCP with the token of a run, as over RE
         ->and($this->item->fresh()?->state_id)->toBe($this->states['In Progress']);
 });
 
+it('lets a run token move an item and comment in one call, over MCP as over REST (WEBU-195)', function () {
+    $moved = McpClient::for($this, $this->token)->call('manage-work-items', ['action' => 'update', 'item' => $this->item->key, 'input' => ['state_id' => $this->states['In Progress'], 'comment' => 'The plan: form first.']]);
+    expect($moved['isError'] ?? false)->toBeFalse()
+        ->and($this->item->fresh()?->state_id)->toBe($this->states['In Progress'])
+        ->and(Comment::query()->where('work_item_id', $this->item->id)->sole()->only(['author_id', 'run_id']))->toBe(['author_id' => $this->agent->id, 'run_id' => $this->run->id]);
+
+    forgetApiAuth();
+    $this->withToken($this->token)->patchJson("/api/v1/work-items/{$this->item->id}", ['state_id' => $this->states['Todo'], 'comment' => 'Back to Todo.'])->assertOk()
+        ->assertJsonPath('data.state_id', $this->states['Todo']);
+    expect(Comment::query()->where('work_item_id', $this->item->id)->count())->toBe(2);
+});
+
+it('refuses a field that stays with people also with a comment, naming the field, and writes no comment (WEBU-195)', function () use ($refused) {
+    $refused('PATCH', "/api/v1/work-items/{$this->item->id}", ['state_id' => $this->states['In Progress'], 'priority' => 'high', 'comment' => 'Urgent now.'])
+        ->assertJsonPath('detail', 'An agent may not change `priority` with the token of its run. Send the change without these fields, or ask a person.');
+
+    expect(Comment::query()->where('work_item_id', $this->item->id)->exists())->toBeFalse()
+        ->and($this->item->fresh()?->only(['state_id', 'priority']))->toBe(['state_id' => $this->workflow->initial_state_id, 'priority' => $this->item->priority]);
+});
+
 it('refuses the answer of an item sent back as a whole: an agent sends only what it changes (A477)', function () use ($refused) {
     $answer = $this->withToken($this->token)->getJson("/api/v1/work-items/{$this->item->id}")->assertOk()->json('data');
     forgetApiAuth();

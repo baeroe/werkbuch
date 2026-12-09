@@ -61,12 +61,16 @@ final class RunTokenGuard
     }
 
     /**
+     * @param  array<array-key, int|string>  $fields  the fields of the body a run token may not send, named in the detail
+     *
      * @throws Problem 403 `agent_forbidden` through a run token
      */
-    public static function refuse(Actor $actor): void
+    public static function refuse(Actor $actor, array $fields = []): void
     {
         if (self::isRunToken($actor)) {
-            throw Problem::forbidden(__('problem.detail.agent_forbidden'), 'agent_forbidden');
+            throw Problem::forbidden($fields === []
+                ? __('problem.detail.agent_forbidden')
+                : __('problem.detail.agent_forbidden_fields', ['fields' => implode(', ', array_map(fn (int|string $field) => "`{$field}`", $fields))]), 'agent_forbidden');
         }
     }
 

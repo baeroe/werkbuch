@@ -881,3 +881,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: auch Änderungen einer Person setzen den Zähler zurück; das braucht einen Vergleich von Events und Kommentaren über die Zeit, und ein Kommentar ist das, was eine Person ohnehin schreibt, wenn sie eingreift.
   Alternative: eine Einstellung je Projekt wie die Bremsen; das Ticket verlangt eine feste Zahl, und niemand braucht sie verstellbar.
   Falls falsch: `FollowEvent::talkative` anpassen; die Zahl steht nur in `Brakes::BOT_COMMENTS`.
+
+- **WEBU-195 · Epic auf `ready` mit einem Kind in Arbeit: werkbuch setzt es auf `working`** (2026-12-09):
+  Endet eine Session am Epic in der Planung, während das Epic noch auf `ready` steht und ein Kind einen offenen Strang hat (`ReadyEpic::atWork`), setzt `HandleRunResult::planning` das Epic im Namen des Bots auf `working` und weckt nicht mit `unfinished`.
+  Alternative: die Session nur als geklärt zählen und das Epic auf `ready` lassen; dann zeigt die Liste ein Epic auf Todo, dessen Kind läuft, und jede weitere Session am Epic stünde vor derselben Frage.
+  Falls falsch: den Zweig in `planning` auf `return 'planning'` ohne `AgentFlow::move` kürzen.

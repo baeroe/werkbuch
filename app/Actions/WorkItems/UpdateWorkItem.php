@@ -49,8 +49,8 @@ final class UpdateWorkItem
 {
     use AsAction;
 
-    /** What the token of a run may change of an item (spec Agenten 5.2): description, values, state (RunTokenGuard::checkMove), assignee and parent. */
-    public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values', 'state_id', 'resolution_id', 'assignee_id', 'parent_id'];
+    /** What the token of a run may change of an item (spec Agenten 5.2): description, values, state (RunTokenGuard::checkMove), assignee and parent, with a comment it may also write alone (WEBU-195). */
+    public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values', 'state_id', 'resolution_id', 'assignee_id', 'parent_id', 'comment', 'comment_json'];
 
     /** The keys of the body (the OpenAPI document names them, K15); others are passed over. */
     public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id', 'comment', 'comment_json'];
@@ -64,8 +64,9 @@ final class UpdateWorkItem
     public function handle(Actor $actor, WorkItem $item, array $input): WorkItem
     {
         // an agent writes the description and values, moves, assigns and sets the parent (spec Agenten 5.2); the rest stays a person's
-        if (array_diff(array_keys($input), self::AGENT_KEYS) !== []) {
-            RunTokenGuard::refuse($actor);
+        $forbidden = array_diff(array_keys($input), self::AGENT_KEYS);
+        if ($forbidden !== []) {
+            RunTokenGuard::refuse($actor, $forbidden);
         }
 
         Authorize::check($actor, 'update', $item);
