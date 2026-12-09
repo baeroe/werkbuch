@@ -576,3 +576,5 @@ A [bot](/en/bots) as an agent: an org admin creates the bot, adds it to a projec
 5. `manage-work-items:transition` (`item`, `input.to_state_id`) moves the item on; the history shows the bot with `via: mcp`.
 
 `bot.mentioned` wakes the agent the same way when someone writes `@handle` of the bot. Over REST the same steps are `GET /me`, `GET /work-items/{item}`, `POST /work-items/{item}/comments` and `POST /work-items/{item}/transition`.
+
+A bot that hands out work to agents of the [runner](/en/runner) needs the switch [Start agents](/en/bots#start-agents): an org admin sets it with `manage-people:update-user` (`id` of the bot, `input.wakes_agents: true`), `people:get-user` reads it. The bot then starts an agent with `manage-work-items:update` (`input.assignee_id` of the agent at an item in Todo, or `input.state_id` of Todo at an item of the agent).

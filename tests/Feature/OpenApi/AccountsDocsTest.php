@@ -219,7 +219,7 @@ it('lets a client send every key the document names', function () use ($bodies, 
         'name' => 'Kira', 'handle' => 'kira-x', 'description' => 'Writes the notes.', 'owner_id' => $admin->id,
     ])->assertCreated()->json('data');
     $this->patchJson("/api/v1/users/{$bot['id']}", [
-        'name' => 'Kira', 'handle' => 'kira-x', 'description' => 'Writes more notes.', 'owner_id' => $admin->id, 'avatar_url' => null,
+        'name' => 'Kira', 'handle' => 'kira-x', 'description' => 'Writes more notes.', 'owner_id' => $admin->id, 'avatar_url' => null, 'wakes_agents' => true,
     ])->assertOk();
     $this->putJson("/api/v1/users/{$lene->id}/role", ['org_role' => 'admin'])->assertOk();
     $this->postJson('/api/v1/invitations', [

@@ -88,19 +88,24 @@ Alle Anlässe gehen durch **eine** Action. Sie ersetzt `StartTask`, `StartCorrec
 ### 4.3 Was nicht weckt
 
 - Eigene Änderungen an dem Ticket, an dem die Session läuft.
-- Kommentare und Erwähnungen von Bots.
+- Kommentare und Erwähnungen von Bots, außer von freigeschalteten (unten).
 - Bewegungen, die werkbuch im Ablauf selbst macht (Grund `agent`), mit einer Ausnahme wie heute: schließt der Merge einen Blocker, wird das blockierte Ticket frei.
 - Gewöhnliche Kommentare an Tickets, die nicht auf `blocked` stehen.
-- Bots mit eigenem Token ohne Auftrag (A561 bleibt für sie).
+- Bots mit eigenem Token ohne Auftrag (A561 bleibt für sie), außer ein Org-Admin hat sie freigeschaltet (unten).
 
 **Neu (ändert A561):** Handelt ein Agent **in einem Auftrag** an einem **anderen** Ticket als dem seines Auftrags, zählen die Anlässe 1 und 3. So startet er ein Ticket, das er in Todo anlegt und sich zuweist *(Rafael)*, ein Kind seines Epics oder ein Ticket für einen anderen Agenten. Dafür tragen Events und Kommentare, die über ein Run-Token entstehen, die `run_id` (Event: `meta.run_id`, Kommentar: die vorhandene Spalte `run_id`).
+
+**Neu (WEBU-187, Rafael 2026-12-08):** Ein Org-Admin schaltet an einem Bot `wakes_agents` ein. Mit seinem eigenen Token zählen dann für ihn die Anlässe 1 und 3 wie für einen Agenten an einem anderen Ticket: Zuweisen, Todo und ein neues Item in Todo starten den Agenten. Der Schalter ist anfangs aus und gibt keine Rechte.
+
+**Neu (WEBU-188, Rafael 2026-12-08):** Auch Anlass 4 zählt für einen freigeschalteten Bot mit eigenem Token: eine Erwähnung in einem neuen Kommentar fragt den Agenten, ein Kommentar an dessen Ticket auf `blocked` weckt ihn, und während ein Auftrag am Code läuft, steuert der Kommentar ihn (WEBU-95). Er weckt dabei wie ein Agent (4.4). Kommentare über ein Run-Token wecken weiter nie.
 
 ### 4.4 Keine Schleifen *(Claude)*
 
 Eine Grenze für **neue** Tickets gibt es nicht (5.4). Gebremst wird nur das erneute Wecken desselben Tickets ohne eine Person dazwischen:
 
-- **Angehalten heißt angehalten.** Hat werkbuch oder eine Person ein Ticket gestoppt (Bremse, Scheitern, zweimal `unfinished`, Abbruch), hält der Strang mit `needs_person` (7.4). Nur eine Person löst das: zuweisen, auf Todo ziehen, „Erneut starten“, oder ein Kommentar, wenn es noch dem Agenten gehört. Weist ein Agent so ein Ticket einem Agenten zu oder stellt es auf `ready`, `working` oder `review`, lehnt werkbuch ab: 409 `agent_needs_person`. Ein Epic-Agent arbeitet dann mit den anderen Kindern weiter.
-- **Wiederholtes Wecken durch Agenten zählt.** Startet ein Agent ein Ticket, an dem schon ein Auftrag mit Strang lief, zählt das als Runde der Bremse `max_corrections`, auch wenn der Bot wechselt oder der frühere Strang beendet ist. Das erste Starten zählt nicht.
+- **Angehalten heißt angehalten.** Hat werkbuch oder eine Person ein Ticket gestoppt (Bremse, Scheitern, zweimal `unfinished`, Abbruch), hält der Strang mit `needs_person` (7.4). Nur eine Person löst das: zuweisen, auf Todo ziehen, „Erneut starten“, oder ein Kommentar, wenn es noch dem Agenten gehört. Weist ein Agent oder ein freigeschalteter Bot (4.3) so ein Ticket einem Agenten zu, stellt es auf `ready`, `working` oder `review` oder startet einen Auftrag dort erneut, lehnt werkbuch ab: 409 `agent_needs_person`. Ein Epic-Agent arbeitet dann mit den anderen Kindern weiter.
+- **Wiederholtes Wecken durch Agenten zählt.** Startet ein Agent oder ein freigeschalteter Bot ein Ticket, an dem schon ein Auftrag mit Strang lief, zählt das als Runde der Bremse `max_corrections`, auch wenn der Bot wechselt oder der frühere Strang beendet ist. Das erste Starten zählt nicht.
+- **Kommentare von Bots sind begrenzt** (WEBU-188). Eine Antwort auf eine Erwähnung hat ohne Strang keine Bremse; zwei Bots, die einander über Webhooks antworten, fragten sonst endlos. Nach 5 Kommentaren freigeschalteter Bots an einem Ticket ohne einen Kommentar einer Person dazwischen weckt der nächste nichts mehr, und der Standard-Bot sagt einmal am Ticket, dass eine Person kommentieren muss. Steuern bleibt frei: es macht keinen Auftrag.
 - Zurück auf null setzt die Bremsen nur eine Person.
 
 ## 5. Was ein Agent darf

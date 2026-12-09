@@ -39,6 +39,12 @@ Ein Bot kann als Agent arbeiten: Wer ihm ein Item zuweist, startet einen Auftrag
 
 Wie Agenten arbeiten, was sie dürfen und was eine Person dazwischen tut, steht unter [Agenten](/de/concepts/agents); die Maschine unter [Runner](/de/runner), die Repos unter [GitHub](/de/github).
 
+## Agenten starten
+
+Ein Bot mit eigenem Token, etwa ein Skript, das die Arbeit des Teams plant, startet von sich aus keinen Agenten: was er einem Agenten zuweist, bleibt liegen. Org-Admins schalten das am Bot ein: **Einstellungen → Bots → Bearbeiten → Darf Agenten wecken**; die Karte des Bots zeigt **Weckt Agenten**. Über REST und MCP ist es `wakes_agents` von `PATCH /users/{user}` (`manage-people:update-user`), nur bei Bots und nur durch Org-Admins; ein Bot schaltet sich nicht selbst ein.
+
+Ein freigeschalteter Bot startet einen Agenten wie eine Person: er weist ihm ein Item in Todo zu, stellt ein Item des Agenten auf Todo oder legt eins in Todo mit dem Agenten als Assignee an. Ein Item im Backlog oder eins, das blockiert ist, wartet wie bei einer Person. Der Auftrag und die History des Items nennen den Bot. Gegen Schleifen zählt er wie ein Agent: das erste Starten eines Tickets ist frei, erneutes Wecken eines Tickets, an dem schon ein Strang arbeitete, zählt als Runde der [Bremse](/de/concepts/agents#bremsen), und ein Ticket, das werkbuch oder eine Person angehalten hat, startet er nicht neu (`409 agent_needs_person`, auch bei **Erneut starten**). Der Schalter gibt keine Rechte: was der Bot im Projekt nicht darf, darf er auch damit nicht. Tokens von Aufträgen und Vorlagen hängen nicht davon ab. Mit Kommentaren fragt, weckt und steuert ein freigeschalteter Bot Agenten ebenfalls, begrenzt je Item, siehe [Kommentare von Bots](/de/concepts/agents#kommentare-von-bots).
+
 ## Der Standard-Bot
 
 Jede Organisation hat einen Standard-Bot mit dem Namen „Automation“. Automatisierungen und die Zeitpläne von Vorlagen handeln in seinem Namen, ihre Änderungen stehen in der History also unter seinem Namen.
