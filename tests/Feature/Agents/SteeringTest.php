@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Access\RoleAssignments;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\EditComment;
 use App\Actions\WorkItems\UpdateWorkItem;
@@ -163,4 +164,26 @@ it('refuses a heartbeat with confirmations that are no list of IDs', function ()
 
     $this->postJson("/api/runner/runs/{$run['id']}/heartbeat", ['attempt' => 1, 'steered' => 'all'], AgentWorld::headers($this->token))->assertUnprocessable();
     $this->postJson("/api/runner/runs/{$run['id']}/heartbeat", ['attempt' => 1, 'steer' => 'yes'], AgentWorld::headers($this->token))->assertUnprocessable();
+});
+
+it('steers by a comment of a bot switched on to wake agents with its own token, the log names the bot (WEBU-188)', function () use ($start, $beat) {
+    $run = $start($this);
+    $send = function (bool $wakes, string $name) {
+        $bot = User::factory()->bot($this->mara)->create(['name' => $name, 'wakes_agents' => $wakes]);
+        app(RoleAssignments::class)->setProjectRole($bot, $this->project, ProjectRole::Member);
+        app('auth')->forgetGuards();
+
+        return $this->withToken(apiToken($bot, ['read', 'write']))->postJson("/api/v1/work-items/{$this->item->id}/comments", ['body' => 'Use the office number.'])->assertCreated()->json('data.id');
+    };
+
+    $off = $send(false, 'Max');
+    $on = $send(true, 'Lea');
+    expect(Comment::query()->findOrFail($off)->steer_run_id)->toBeNull()
+        ->and(Comment::query()->findOrFail($on)->steer_run_id)->toBe($run['id']);
+
+    app('auth')->forgetGuards();
+    $beat($this, $run, ['steer' => true, 'steered' => [$on]]);
+    expect(AgentRunEvent::query()->where('run_id', $run['id'])->where('kind', 'system')->pluck('text')->all())->toBe(['Comment of Lea handed to the agent']);
+    $this->actingAs($this->mara)->getJson("/api/v1/work-items/{$this->item->id}/comments")->assertOk()
+        ->assertJsonPath('data.1.steered_run_id', $run['id']);
 });

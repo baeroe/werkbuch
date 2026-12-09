@@ -3,8 +3,10 @@
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\AgentRuns\CancelRun;
+use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\Brakes;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\StateCategory;
 use App\Domain\Workflow\StateIcon;
@@ -12,6 +14,7 @@ use App\Events\EventType;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\Comment;
 use App\Models\Event;
 use App\Models\Project;
 use App\Models\User;
@@ -162,4 +165,74 @@ it('lets only org admins switch a bot on, over REST and MCP, and shows the switc
     expect($off['isError'])->toBeFalse((string) json_encode($off))
         ->and($off['structuredContent']['data']['wakes_agents'])->toBeFalse()
         ->and($mcp->call('people', ['action' => 'get-user', 'id' => $lea->id])['structuredContent']['data']['wakes_agents'])->toBeFalse();
+});
+
+/*
+ * WEBU-188: comments of a switched on bot with its own token ask like a person, wake an agent waiting on Pending (a
+ * round of the brake) and steer a running code run (SteeringTest); past Brakes::BOT_COMMENTS without a comment of a
+ * person in between they wake nothing.
+ */
+
+/** A comment over REST with the token. */
+$comment = fn (string $token, WorkItem $ticket, string $body) => test()->withToken($token)->postJson("/api/v1/work-items/{$ticket->id}/comments", ['body' => $body])->assertCreated()->json('data.id');
+
+it('answers a mention of a switched on bot in a light run that names the bot, and wakes an agent waiting on Pending', function () use ($item, $manager, $comment) {
+    [, $token] = $manager();
+    $ticket = $item('In Progress', ['assignee_id' => $this->mara->id]);
+
+    $asked = $comment($token, $ticket, "@{$this->kira->handle} where is the footer?");
+    $run = AgentRun::query()->sole();
+    expect($run->only(['bot_id', 'light', 'thread_id']))->toBe(['bot_id' => $this->kira->id, 'light' => true, 'thread_id' => null])
+        ->and($run->causes)->toBe([['kind' => 'comment', 'comment_ids' => [$asked]]])
+        ->and($run->context['author'])->toBe('Lea');
+    $run->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now()])->save();
+
+    // an item of Kira waiting for a person: any comment of the bot wakes her, as a round of the brake
+    $waiting = $item();
+    UpdateWorkItem::run(actor($this->mara), $waiting, ['assignee_id' => $this->kira->id]);
+    AgentRun::query()->where('work_item_id', $waiting->id)->sole()->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now()])->save();
+    $waiting->forceFill(['state_id' => $this->states['Pending']])->save();
+
+    $answer = $comment($token, $waiting, 'The office number is in the wiki.');
+    $woke = AgentRun::query()->where('work_item_id', $waiting->id)->latest('id')->first();
+    expect($woke->causes)->toBe([['kind' => 'comment', 'comment_ids' => [$answer]]])
+        ->and($woke->context['author'])->toBe('Lea')
+        ->and($woke->thread->corrections)->toBe(1);
+});
+
+it('wakes nothing for comments of a bot without the switch', function () use ($item, $manager, $comment) {
+    [, $token] = $manager(false);
+    $comment($token, $item(), "@{$this->kira->handle} where is the footer?");
+
+    $waiting = $item();
+    UpdateWorkItem::run(actor($this->mara), $waiting, ['assignee_id' => $this->kira->id]);
+    AgentRun::query()->sole()->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now()])->save();
+    $waiting->forceFill(['state_id' => $this->states['Pending']])->save();
+    $comment($token, $waiting, 'The office number is in the wiki.');
+
+    expect(AgentRun::query()->count())->toBe(1);
+});
+
+it('stops waking for comments of bots past the limit, says so once, and goes on after a comment of a person', function () use ($item, $manager, $comment) {
+    [, $token] = $manager();
+    $ticket = $item('In Progress', ['assignee_id' => $this->mara->id]);
+    $ask = function () use ($comment, $token, $ticket): void {
+        $comment($token, $ticket, "@{$this->kira->handle} and now?");
+        AgentRun::query()->where('status', '!=', RunStatus::Succeeded->value)->update(['status' => RunStatus::Succeeded->value, 'finished_at' => now()]);
+    };
+
+    foreach (range(1, Brakes::BOT_COMMENTS) as $ignored) {
+        $ask();
+    }
+    // the first past the limit mentions two agents: one note
+    $comment($token, $ticket, "@{$this->kira->handle} @{$this->otto->handle} and now?");
+    $ask();
+    $notes = Comment::query()->where('author_id', User::defaultBot()->id)->pluck('body_text')->all();
+    expect(AgentRun::query()->count())->toBe(Brakes::BOT_COMMENTS)
+        ->and($notes)->toHaveCount(1)
+        ->and($notes[0])->toContain('A person has to comment');
+
+    AddComment::run(actor($this->mara), $ticket, ['body' => 'Lea, stop asking.']);
+    $ask();
+    expect(AgentRun::query()->count())->toBe(Brakes::BOT_COMMENTS + 1);
 });

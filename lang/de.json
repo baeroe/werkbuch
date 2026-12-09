@@ -1,4 +1,5 @@
 {
+    "agents.comment.bots_limit": "Kommentare von Bots haben die Agenten hier :count-mal gefragt, ohne dass eine Person dazwischen kommentiert hat. Erst nach einem Kommentar einer Person weckt ein Kommentar eines Bots hier wieder einen Agenten.",
     "agents.comment.brake": "Ich habe hier angehalten: der Strang hat seine Grenze an Korrekturen oder Konflikten erreicht. Pull Request, Branch und Session bleiben; weise mich wieder zu, dann geht es weiter. Der letzte Befund:",
     "agents.comment.closed": "Der Pull Request :pr wurde ohne Merge geschlossen; die Arbeit des Agenten an diesem Item ist beendet.",
     "agents.comment.failed": "Der Auftrag `:type` ist nicht gelungen: :reason. Starte ihn in der Aktivität erneut oder weise mich wieder zu.",
