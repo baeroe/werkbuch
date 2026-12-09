@@ -12,6 +12,7 @@ With the [standalone compose file](/en/setup#quick-start-paste-and-deploy) in Do
 
 On start the new version migrates the database, sends the settings of the search indexes to Meilisearch, fills the indexes again when this version adds fields to them, and builds its caches and the OpenAPI document; [Setup](/en/setup#start) lists every step. `docker compose restart` alone keeps the old image.
 
+- **From a version before 0.6:** update to 0.6.x first (`baeroe/werkbuch:0.6.0`), let it run for a few minutes, and only then go on to a later version. Only 0.6.x wakes the agents at the epics they lead after the update; a later version skips that, and such an epic stands still until someone assigns it again.
 - **Pinned version:** change `WERKBUCH_IMAGE` in `.env` first (e.g. `baeroe/werkbuch:0.2.0`), or the `image:` line of the standalone compose file.
 - **Compose file:** the notes below say when `docker-compose.yml` changed. Download it again and keep your own changes in `docker-compose.override.yml`:
   `curl -fsSLO https://raw.githubusercontent.com/baeroe/werkbuch/main/docker-compose.yml`
