@@ -1,14 +1,19 @@
 <?php
 
+use App\Models\Project;
+use App\Models\User;
 use App\RichText\MarkdownContext;
 use App\RichText\RichTextInput;
 use App\RichText\Schema;
+use App\Support\RichTextRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\RichTextFixtures as F;
 
-$from = fn (array $input) => RichTextInput::from($input, 'description', new MarkdownContext);
+$context = fn () => RichTextRules::context(Project::factory()->create(), User::factory()->create(), null);
+
+$from = fn (array $input) => RichTextInput::from($input, 'description', $context());
 
 $errors = function (array $input) use ($from): array {
     try {
@@ -78,10 +83,18 @@ it('knows whether the input sends the field', function () use ($from) {
         ->and($from(['title' => 'x']))->toBeNull();
 });
 
-it('reaches the action with the spaces of its text nodes, through TrimStrings and ConvertEmptyStringsToNull', function () {
+it('refuses to save past the rules with a context without a project or a writer', function (MarkdownContext $ctx, array $input) {
+    expect(fn () => RichTextInput::from($input, 'description', $ctx))
+        ->toThrow(LogicException::class, 'Rich text is saved only with a project and a writer, see RichTextRules::context().');
+})->with([
+    'no project, Markdown' => fn () => [new MarkdownContext(writer: User::factory()->create()), ['description' => 'Text']],
+    'no writer, JSON' => fn () => [new MarkdownContext(Project::factory()->create()), ['description_json' => F::doc(F::p('Text'))]],
+]);
+
+it('reaches the action with the spaces of its text nodes, through TrimStrings and ConvertEmptyStringsToNull', function () use ($context) {
     // a test route: the REST routes with rich text come with Task 5
     Route::post('/rich-text-echo', fn (Request $request) => [
-        'description' => RichTextInput::from($request->all(), 'description', new MarkdownContext)?->toJson(),
+        'description' => RichTextInput::from($request->all(), 'description', $context())?->toJson(),
         'values' => $request->input('values'),
         'patch' => $request->input('patch'),
         'title' => $request->input('title'),

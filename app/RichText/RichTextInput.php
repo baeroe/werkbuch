@@ -5,11 +5,12 @@ namespace App\RichText;
 use App\Support\RichTextLookups;
 use App\Support\RichTextRules;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 /**
  * A rich text field of an input: `<field>` as Markdown (REST, MCP) or `<field>_json` as Tiptap JSON (the editor),
- * never both. `null`, `''` and an empty document clear the field. With a project and a writer in the context, the
- * rules of saving (RichTextRules) run on what was read, JSON and Markdown alike.
+ * never both. `null`, `''` and an empty document clear the field. The rules of saving (RichTextRules) run on what was
+ * read, JSON and Markdown alike; the context needs a project and a writer (RichTextRules::context()).
  */
 final class RichTextInput
 {
@@ -68,7 +69,8 @@ final class RichTextInput
     }
 
     /**
-     * The document after the rules of saving, when the context names a project and a writer (RichTextRules::context()).
+     * The document after the rules of saving. A context without a project or a writer is a bug of the caller: saving
+     * past the rules would keep mentions, references and attachments the writer may not use (WEBU-174).
      *
      * @param  array<string, string>  $labels
      *
@@ -77,9 +79,11 @@ final class RichTextInput
      */
     public static function ruled(Document $document, MarkdownContext $ctx, string $key, array $labels): Document
     {
-        return $ctx->project === null || $ctx->writer === null
-            ? $document
-            : RichTextRules::apply($document, $ctx->project, $ctx->writer, $ctx->before, $key, $labels, $ctx->lookup instanceof RichTextLookups ? $ctx->lookup : null);
+        if ($ctx->project === null || $ctx->writer === null) {
+            throw new LogicException('Rich text is saved only with a project and a writer, see RichTextRules::context().');
+        }
+
+        return RichTextRules::apply($document, $ctx->project, $ctx->writer, $ctx->before, $key, $labels, $ctx->lookup instanceof RichTextLookups ? $ctx->lookup : null);
     }
 
     /**
