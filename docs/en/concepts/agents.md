@@ -74,7 +74,7 @@ There are two kinds of run, **work** and **review**. Every run names why it woke
 
 | Run | Cause | Starts when | May | Ends with | Time limit |
 |---|---|---|---|---|---|
-| work | assigned | the bot is assigned an item (with the step `ready` in Todo and not blocked), a person moves its item back to Todo or assigns it again, another agent gives it the item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
+| work | assigned | the bot is assigned an item (with the step `ready` in Todo and not blocked), a person or a [bot switched on](/en/bots#start-agents) moves its item back to Todo or assigns it again, another agent gives it the item | worktree, commits, push, open a pull request, read and write werkbuch | an open pull request | 120 min |
 | work | pull request (CI, review) | red CI, findings of the review | the same, same strand and session | a new push to the same pull request | 120 min |
 | work | pull request (conflict) | the pull request conflicts with its base | the same | the base merged in, a push | 120 min |
 | work | unblocked | the last open blocker of its item on **Pending** is done or gone | the same | as the agent decides | 120 min |
@@ -83,7 +83,7 @@ There are two kinds of run, **work** and **review**. Every run names why it woke
 
 Reviews and work at a pull request go first in the queue (finish what was begun), then the priority of the item, then the age.
 
-What a run may do, the tokens enforce, not only the prompt; see [what a run may do](/en/runner#what-a-run-may-do). Changes werkbuch makes in the flow (state, assignment), comments of bots, mentions in a description or field and edited comments never start a run.
+What a run may do, the tokens enforce, not only the prompt; see [what a run may do](/en/runner#what-a-run-may-do). Changes werkbuch makes in the flow (state, assignment), comments of bots not switched on to [start agents](/en/bots#start-agents), mentions in a description or field and edited comments never start a run.
 
 ## Without a repo
 
