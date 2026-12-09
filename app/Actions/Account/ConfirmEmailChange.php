@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -50,7 +51,8 @@ final class ConfirmEmailChange
             $broker = Password::broker(config('fortify.passwords'));
             $broker->deleteToken($user);
 
-            $user->update(['email' => $email]);
+            // a new remember token signs out the browsers its cookie keeps signed in, as SetPassword does
+            $user->forceFill(['email' => $email, 'remember_token' => Str::random(60)])->save();
             EndSessions::run($user, session()->getId());
             EventRecorder::record(EventType::UserUpdated, $actor, $user, null, ['email' => ['old' => $old, 'new' => $email]]);
             // the known device is bound to the address: this browser stays one

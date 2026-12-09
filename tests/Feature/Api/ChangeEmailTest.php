@@ -101,6 +101,7 @@ it('takes the address over with the link, ends the other sessions and tells the 
     // the API call left the guard of Sanctum as the default one
     Auth::forgetGuards();
     Auth::shouldUse('web');
+    $remember = (string) $lene->fresh()?->remember_token;
 
     $this->withCookie(config('session.cookie'), $session)->get($linkTo('lene.neu@example.com'))
         ->assertRedirect('/me/security')->assertSessionHas('status', __('email_change.done', ['email' => 'lene.neu@example.com']));
@@ -109,6 +110,8 @@ it('takes the address over with the link, ends the other sessions and tells the 
     expect($lene->fresh()?->email)->toBe('lene.neu@example.com')
         ->and([$event->actor_id, $event->changes])->toBe([$lene->id, ['email' => ['old' => 'lene@example.com', 'new' => 'lene.neu@example.com']]])
         ->and(DB::table('sessions')->where('user_id', $lene->id)->pluck('id')->all())->toBe([$session])
+        // a browser kept signed in by its remember cookie is signed out as well
+        ->and($lene->fresh()?->remember_token)->not->toBeIn(['', $remember])
         ->and(DB::table('password_reset_tokens')->count())->toBe(0);
     Notification::assertSentOnDemand(EmailChangedNotification::class, function (EmailChangedNotification $notification, array $channels, AnonymousNotifiable $notifiable): bool {
         return $notifiable->routes['mail'] === 'lene@example.com'
