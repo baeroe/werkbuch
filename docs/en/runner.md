@@ -126,7 +126,7 @@ The **stop command** (optional) runs in the worktree after every run that change
 
 Without a setup command the agent gets a bare checkout: no dependencies, no database, nothing to run the tests with. The setup runs before every run that changes code, also in a worktree that already exists, so write it so it can run again and again on the same worktree; its output is in the log of the run, and a failed setup ends the run. Light runs (reviews, questions at items without a strand, planning at an epic) run without a shell and get no setup (so a heavy setup does not slow them down); the teardown still runs when the worktree of their strand goes (each command may take up to 15 minutes).
 
-With DDEV, each worktree needs a project name of its own, set in the git-ignored `.ddev/config.local.yaml` (never with `ddev config --project-name`, which changes the tracked `.ddev/config.yaml`). The setup command for werkbuch itself, which also gives Reverb the host of the worktree:
+With DDEV, each worktree needs a project name of its own, set in the git-ignored `.ddev/config.local.yaml` (never with `ddev config --project-name`, which changes the tracked `.ddev/config.yaml`). The setup command for werkbuch itself (the app sends its live updates to Reverb in its own container, `REVERB_HOST=127.0.0.1` from `.env.example`, so the host of the worktree only matters to the browser):
 
 ```sh
 set -e
@@ -134,7 +134,6 @@ cd "$WERKBUCH_WORKTREE"
 n="wb-$WERKBUCH_STRAND"
 printf 'name: %s\n' "$n" > .ddev/config.local.yaml
 [ -f .env ] || cp .env.example .env
-sed -i.bak "s/^REVERB_HOST=.*/REVERB_HOST=$n.ddev.site/" .env && rm .env.bak
 ddev start -y
 ddev composer install --no-interaction
 ddev exec pnpm install --frozen-lockfile
@@ -143,7 +142,7 @@ ddev artisan migrate --force
 ddev artisan app:search-sync
 ```
 
-For a Laravel app without Reverb the same without the line `REVERB_HOST` and without `app:search-sync`. The teardown command removes the DDEV project with its database:
+For another Laravel app the same without `app:search-sync`, a command of werkbuch. The teardown command removes the DDEV project with its database:
 
 ```sh
 cd "$WERKBUCH_WORKTREE" && ddev delete -Oy

@@ -126,7 +126,7 @@ Der **Stop-Befehl** (optional) läuft im Worktree nach jedem Auftrag, der Code �
 
 Ohne Setup-Befehl bekommt der Agent einen nackten Checkout: keine Abhängigkeiten, keine Datenbank, nichts, womit er testen kann. Das Setup läuft vor jedem Auftrag, der Code ändert, auch in einem schon vorhandenen Worktree; schreib es also so, dass es beliebig oft auf demselben Worktree laufen darf. Seine Ausgabe steht im Protokoll des Auftrags, ein gescheitertes Setup beendet den Auftrag. Leichte Aufträge (Reviews, Fragen an Items ohne Strang, Planung am Epic) laufen ohne Shell und bekommen kein Setup (ein schweres Setup bremst sie also nicht); das Teardown läuft trotzdem, wenn der Worktree ihres Strangs geht (jeder Befehl darf bis zu 15 Minuten dauern).
 
-Mit DDEV braucht jeder Worktree einen eigenen Projektnamen, gesetzt in der von git ignorierten `.ddev/config.local.yaml` (nie mit `ddev config --project-name`, das die versionierte `.ddev/config.yaml` ändert). Der Setup-Befehl für werkbuch selbst, der auch Reverb den Host des Worktrees gibt:
+Mit DDEV braucht jeder Worktree einen eigenen Projektnamen, gesetzt in der von git ignorierten `.ddev/config.local.yaml` (nie mit `ddev config --project-name`, das die versionierte `.ddev/config.yaml` ändert). Der Setup-Befehl für werkbuch selbst (die App schickt ihre Live-Updates an Reverb im eigenen Container, `REVERB_HOST=127.0.0.1` aus `.env.example`, der Host des Worktrees zählt also nur für den Browser):
 
 ```sh
 set -e
@@ -134,7 +134,6 @@ cd "$WERKBUCH_WORKTREE"
 n="wb-$WERKBUCH_STRAND"
 printf 'name: %s\n' "$n" > .ddev/config.local.yaml
 [ -f .env ] || cp .env.example .env
-sed -i.bak "s/^REVERB_HOST=.*/REVERB_HOST=$n.ddev.site/" .env && rm .env.bak
 ddev start -y
 ddev composer install --no-interaction
 ddev exec pnpm install --frozen-lockfile
@@ -143,7 +142,7 @@ ddev artisan migrate --force
 ddev artisan app:search-sync
 ```
 
-Für eine Laravel-App ohne Reverb dasselbe ohne die Zeile `REVERB_HOST` und ohne `app:search-sync`. Der Teardown-Befehl entfernt das DDEV-Projekt samt Datenbank:
+Für eine andere Laravel-App dasselbe ohne `app:search-sync`, ein Kommando von werkbuch. Der Teardown-Befehl entfernt das DDEV-Projekt samt Datenbank:
 
 ```sh
 cd "$WERKBUCH_WORKTREE" && ddev delete -Oy
