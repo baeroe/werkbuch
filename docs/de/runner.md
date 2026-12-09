@@ -126,7 +126,7 @@ Der **Stop-Befehl** (optional) läuft im Worktree nach jedem Auftrag, der Code �
 
 Ohne Setup-Befehl bekommt der Agent einen nackten Checkout: keine Abhängigkeiten, keine Datenbank, nichts, womit er testen kann. Das Setup läuft vor jedem Auftrag, der Code ändert, auch in einem schon vorhandenen Worktree; schreib es also so, dass es beliebig oft auf demselben Worktree laufen darf. Seine Ausgabe steht im Protokoll des Auftrags, ein gescheitertes Setup beendet den Auftrag. Leichte Aufträge (Reviews, Fragen an Items ohne Strang, Planung am Epic) laufen ohne Shell und bekommen kein Setup (ein schweres Setup bremst sie also nicht); das Teardown läuft trotzdem, wenn der Worktree ihres Strangs geht (jeder Befehl darf bis zu 15 Minuten dauern).
 
-Mit DDEV braucht jeder Worktree einen eigenen Projektnamen, gesetzt in der von git ignorierten `.ddev/config.local.yaml` (nie mit `ddev config --project-name`, das die versionierte `.ddev/config.yaml` ändert). Der Setup-Befehl für werkbuch selbst, der auch Reverb den Host des Worktrees gibt:
+Mit DDEV braucht jeder Worktree einen eigenen Projektnamen, gesetzt in der von git ignorierten `.ddev/config.local.yaml` (nie mit `ddev config --project-name`, das die versionierte `.ddev/config.yaml` ändert). Der Setup-Befehl für werkbuch selbst (die App schickt ihre Live-Updates an Reverb im eigenen Container, `REVERB_HOST=127.0.0.1` aus `.env.example`, der Host des Worktrees zählt also nur für den Browser):
 
 ```sh
 set -e
@@ -134,7 +134,6 @@ cd "$WERKBUCH_WORKTREE"
 n="wb-$WERKBUCH_STRAND"
 printf 'name: %s\n' "$n" > .ddev/config.local.yaml
 [ -f .env ] || cp .env.example .env
-sed -i.bak "s/^REVERB_HOST=.*/REVERB_HOST=$n.ddev.site/" .env && rm .env.bak
 ddev start -y
 ddev composer install --no-interaction
 ddev exec pnpm install --frozen-lockfile
@@ -143,7 +142,7 @@ ddev artisan migrate --force
 ddev artisan app:search-sync
 ```
 
-Für eine Laravel-App ohne Reverb dasselbe ohne die Zeile `REVERB_HOST` und ohne `app:search-sync`. Der Teardown-Befehl entfernt das DDEV-Projekt samt Datenbank:
+Für eine andere Laravel-App dasselbe ohne `app:search-sync`, ein Kommando von werkbuch. Der Teardown-Befehl entfernt das DDEV-Projekt samt Datenbank:
 
 ```sh
 cd "$WERKBUCH_WORKTREE" && ddev delete -Oy
@@ -189,7 +188,7 @@ Commits tragen den Namen des Bots und `<handle>@users.noreply.<host der Instanz>
 | Git | klonen, committen, pushen mit einem Token des Repos (`contents: write`, `pull_requests: write`, `workflows: write`, wenn die Installation es hat); `gh` mit demselben Token | kein Token, kein `gh`; den Diff und die gescheiterten Checks legt der Runner als Dateien bereit |
 | werkbuch | Token des Bots mit `read`, `write`, `mcp` | Token des Bots mit `read`, `mcp` für ein Review, mit `read`, `write`, `mcp` für leichte Arbeit |
 
-Das Token für werkbuch ist ein Token des Bots für genau diesen Auftrag: Es läuft mit dem Zeitlimit ab und wird am Ende widerrufen. Es gelten die Rechte des Bots im Projekt wie für jedes Token. Ein Auftrag der Art Arbeit darf damit lesen, Items anlegen (auch mit Startstatus und Zuweisung), Beschreibung und Werte eines Items schreiben, seinen Status setzen, es zuweisen (Personen, Bots, niemand), das Eltern-Item setzen, Relationen hinzufügen und entfernen, kommentieren, reagieren, Anhänge hochladen und Wiki-Seiten schreiben. Er setzt nur Status, die sein Workflow Agenten erlaubt: die der Schritte der Agenten, den Startstatus und die unter **Agenten dürfen diesen Status setzen** angehakten (`409 agent_state_not_allowed`, der Satz nennt die erlaubten). Er schließt nie ein Item, an dem ein Pull Request eines Agenten offen ist, auch als Entwurf (`409 agent_open_pull_request`): Erledigt kommt vom Merge. Ein Epic setzt er nur ohne offene Kinder auf den Schritt Review oder einen erledigten Status (`409 agent_open_children`, der Satz nennt ihre Keys). Ein Ticket, das auf eine Person wartet, weil werkbuch oder eine Person es angehalten hat (Bremse, Scheitern, Abbruch), gibt er keinem Agenten und setzt es nicht auf Todo, in Arbeit oder Review (`409 agent_needs_person`); nur eine Person startet es neu. Alles andere lehnt werkbuch ab (`403 agent_forbidden`): Typ wechseln, archivieren, wiederherstellen, löschen, Mehrfachbearbeitung, Wiki-Seiten und Anhänge löschen, Aufträge steuern und alles an Projekten, Mitgliedern, Katalogen, Workflows, Views, Personen, Tokens, Webhooks, Automatisierungen, Vorlagen und den Einstellungen der Agenten. Ein Review-Auftrag liest nur. Der Agent mergt nie; das tut werkbuch, siehe [den Ablauf](/de/concepts/agents#der-ablauf).
+Das Token für werkbuch ist ein Token des Bots für genau diesen Auftrag: Es läuft mit dem Zeitlimit ab und wird am Ende widerrufen. Es gelten die Rechte des Bots im Projekt wie für jedes Token. Ein Auftrag der Art Arbeit darf damit lesen, Items anlegen (auch mit Startstatus und Zuweisung), Beschreibung und Werte eines Items schreiben, seinen Status setzen, es zuweisen (Personen, Bots, niemand), das Eltern-Item setzen, Relationen hinzufügen und entfernen, kommentieren (auch im selben Aufruf wie eine Änderung, die es machen darf), reagieren, Anhänge hochladen und Wiki-Seiten schreiben. Er setzt nur Status, die sein Workflow Agenten erlaubt: die der Schritte der Agenten, den Startstatus und die unter **Agenten dürfen diesen Status setzen** angehakten (`409 agent_state_not_allowed`, der Satz nennt die erlaubten). Er schließt nie ein Item, an dem ein Pull Request eines Agenten offen ist, auch als Entwurf (`409 agent_open_pull_request`): Erledigt kommt vom Merge. Ein Epic setzt er nur ohne offene Kinder auf den Schritt Review oder einen erledigten Status (`409 agent_open_children`, der Satz nennt ihre Keys). Ein Ticket, das auf eine Person wartet, weil werkbuch oder eine Person es angehalten hat (Bremse, Scheitern, Abbruch), gibt er keinem Agenten und setzt es nicht auf Todo, in Arbeit oder Review (`409 agent_needs_person`); nur eine Person startet es neu. Alles andere lehnt werkbuch ab (`403 agent_forbidden`): Typ wechseln, archivieren, wiederherstellen, löschen, Mehrfachbearbeitung, Wiki-Seiten und Anhänge löschen, Aufträge steuern und alles an Projekten, Mitgliedern, Katalogen, Workflows, Views, Personen, Tokens, Webhooks, Automatisierungen, Vorlagen und den Einstellungen der Agenten. Die Meldung nennt bei einer Änderung am Item die Felder, die ein Agent nicht ändern darf. Ein Review-Auftrag liest nur. Der Agent mergt nie; das tut werkbuch, siehe [den Ablauf](/de/concepts/agents#der-ablauf).
 
 ## Ausstattung der Maschine
 

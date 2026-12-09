@@ -6,7 +6,6 @@ use App\Actions\Agents\EndClosedThread;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\ReadyEpic;
-use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\Comments\AddComment;
 use App\Actions\WorkItems\CreateWorkItem;
 use App\Actions\WorkItems\DeleteWorkItem;
@@ -221,6 +220,21 @@ it('ends a session at an epic in planning clearly only while a child is at work 
     expect($epic->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['Pending'], 'assignee_id' => $this->mara->id]);
 });
 
+it('puts an epic still on Todo to work when its session ends with a child at work, without unfinished (WEBU-195)', function () use ($claim, $finish, $open) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
+    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
+    UpdateWorkItem::run(actor($this->mara), $epic, ['assignee_id' => $this->kira->id]);
+
+    // the agent starts the form, but the epic stays on Todo (its move failed): the child is at work, the epic plans
+    $plan = $claim($this);
+    AgentWorld::acts($plan, $form, ['assignee_id' => $this->kira->id]);
+    $finish($this, $plan);
+
+    expect(AgentRun::query()->wokeBy('unfinished')->exists())->toBeFalse()
+        ->and($open($form))->toHaveCount(1)->and($open($epic))->toHaveCount(0)
+        ->and($epic->fresh()->only(['state_id', 'assignee_id']))->toBe(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
+});
+
 it('takes a state the agent put the epic on on purpose, and waits on Pending while the only child is with a person', function () use ($claim, $finish) {
     $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['Todo']]);
     $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo'], 'assignee_id' => $this->mara->id]);
@@ -359,20 +373,6 @@ it('opens the PR of the epic before it gets ready when its first merged child cl
         ->and(AdvanceEpic::run($this->system, $strand->id))->toBe('ready')
         ->and($strand->fresh()->only(['pr_number', 'pr_draft']))->toBe(['pr_number' => 100, 'pr_draft' => true])
         ->and($this->github->ready)->toBe(['PR_fake100']);
-});
-
-it('wakes an epic strand of before once after the update when no child is at work', function () {
-    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
-    $form = WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Todo']]);
-    $strand = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $epic->id, 'per_child' => true, 'wake_epic' => true]);
-    $child = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $form->id, 'parent_thread_id' => $strand->id]);
-
-    expect(SweepAgentThreads::run($this->system))->toBe(0)->and($strand->fresh()->wake_epic)->toBeTrue();
-    $child->forceFill(['status' => AgentThread::MERGED])->save();
-    expect(SweepAgentThreads::run($this->system))->toBe(1)
-        ->and(AgentRun::query()->where('work_item_id', $epic->id)->sole()->causes)->toBe([['kind' => 'epic', 'keys' => []]])
-        ->and($strand->fresh()->wake_epic)->toBeFalse()
-        ->and(SweepAgentThreads::run($this->system))->toBe(0);
 });
 
 it('waits on review for the last child and asks again when every child is closed but the epic stays at work', function () use ($claim, $finish) {

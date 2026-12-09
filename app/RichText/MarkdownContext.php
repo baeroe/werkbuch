@@ -10,8 +10,9 @@ use App\Models\User;
  * become mentions and references (MentionsAndReferences); without one they stay text, as in Phase 4 (seeders, tests
  * without a project).
  * The kept IDs are those of the text before: they stay nodes even when the writer may no longer mention or see them
- * (A229). With a project and a writer, RichTextInput applies the rules of saving (App\Support\RichTextRules) to what it
- * read, JSON or Markdown, against `$before`, the text as it was; App\Support\RichTextRules::context() fills all of it.
+ * (A229). RichTextInput applies the rules of saving (App\Support\RichTextRules) to what it read, JSON or Markdown,
+ * against `$before`, the text as it was, and refuses a context without a project and a writer;
+ * App\Support\RichTextRules::context() fills all of it.
  */
 final readonly class MarkdownContext
 {

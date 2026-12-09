@@ -21,10 +21,9 @@ import { Switch } from '@/components/ui/Switch';
 import { toast } from '@/components/ui/toast';
 import { useSettle } from '@/hooks/mutation';
 import { useRotateWebhookSecret, useSaveWebhook } from '@/hooks/webhooks';
-import { isTransient, notifyError } from '@/lib/errors';
+import { fieldMessage, isTransient, noticeOf, notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import type { Project, User, Webhook } from '@/types';
-import { fieldMessage, noticeOf } from '../../frame/form';
 import { EventTree } from './EventTree';
 import { SecretDialog, type Secret } from './SecretDialog';
 

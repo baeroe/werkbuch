@@ -388,7 +388,7 @@ final class HandleRunResult
     /**
      * The end of a session at an epic in planning, open (spec Agenten 7.2, 8): on `review` it waits for its last child
      * (a person moved it there, ReadyEpic went first); `working` ends clearly while `settled`, as does a state the agent
-     * put it on on purpose; else `unfinished` once.
+     * put it on on purpose; a child at work puts an epic still on `ready` to `working` (WEBU-195); else `unfinished` once.
      */
     private static function planning(Actor $actor, AgentRun $run, AgentThread $thread, WorkItem $epic, bool $wrote): string
     {
@@ -396,6 +396,11 @@ final class HandleRunResult
             return 'waiting';
         }
         if ((AgentFlow::on($epic, AgentStep::Working) && self::settled($thread, $epic)) || self::onPurpose($epic)) {
+            return 'planning';
+        }
+        if (AgentFlow::on($epic, AgentStep::Ready) && ReadyEpic::atWork($thread)) {
+            AgentFlow::move($run->bot, $epic, AgentStep::Working);
+
             return 'planning';
         }
 

@@ -11,10 +11,9 @@ import { Input } from '@/components/ui/Input';
 import { toast } from '@/components/ui/toast';
 import { useUpdateRunner } from '@/hooks/runners';
 import { useSettle } from '@/hooks/mutation';
-import { isTransient, notifyError } from '@/lib/errors';
+import { fieldMessage, isTransient, noticeOf, notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import type { Runner, RunnerSlots } from '@/types';
-import { fieldMessage, noticeOf } from '../../frame/form';
 
 type DialogProps = {
   runner: Runner | null;

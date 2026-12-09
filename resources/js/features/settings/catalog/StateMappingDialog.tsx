@@ -15,9 +15,9 @@ import { Banner } from '@/components/ui/Banner';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { Select } from '@/components/ui/Select';
 import { StatusIcon } from '@/components/ui/StatusIcon';
+import { fieldErrors, hasReason } from '@/lib/errors';
 import { t, tn } from '@/lib/i18n';
 import type { State, StateUsage } from '@/types';
-import { fieldErrors, hasReason } from '../frame/form';
 import { complete, effectsOf, mappingOf, rowsFor, type MappingEffect } from './mapping';
 
 /** Where the server puts its refusals of a mapping: `AssignWorkflow` at `mapping.<id>`, `SaveWorkflow` at `state_mapping.<id>`. */

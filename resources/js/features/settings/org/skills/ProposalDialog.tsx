@@ -20,12 +20,11 @@ import { formatMoment } from '@/features/item-detail/activity/when';
 import { useSettle } from '@/hooks/mutation';
 import { useItemRef } from '@/hooks/richText';
 import { useApproveSkillProposal, useRejectSkillProposal, useSkill, useSkillProposal } from '@/hooks/skills';
-import { isTransient, notifyError } from '@/lib/errors';
+import { fieldMessage, isTransient, notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { useSharedProps } from '@/lib/page';
 import type { Skill, SkillProposal } from '@/types';
-import { fieldMessage } from '../../frame/form';
 import { SkillText } from './SkillText';
 
 const linkClass = 'font-medium text-accent-text underline-offset-2 hover:underline';
