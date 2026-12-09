@@ -886,3 +886,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: auch Änderungen einer Person setzen den Zähler zurück; das braucht einen Vergleich von Events und Kommentaren über die Zeit, und ein Kommentar ist das, was eine Person ohnehin schreibt, wenn sie eingreift.
   Alternative: eine Einstellung je Projekt wie die Bremsen; das Ticket verlangt eine feste Zahl, und niemand braucht sie verstellbar.
   Falls falsch: `FollowEvent::talkative` anpassen; die Zahl steht nur in `Brakes::BOT_COMMENTS`.
+
+- **WEBU-185 · Wartende Checks mit wachsender Pause nachladen** (2026-12-09):
+  Der Sweep lädt die Checks eines Heads mit wartendem Workflow-Lauf oder Status erst wieder, wenn seit dem letzten Laden so viel Zeit verging, wie der Head da schon wartete (2, 4, 8, 16 Minuten), höchstens alle 15 Minuten.
+  Über vier Stunden sind das 18 Ladungen statt rund 120, je Stunde danach vier mit je drei Anfragen an GitHub.
+  Die Pause rechnet sich aus `head_seen_at` und `checks_loaded_at`, die es schon gibt; ein Lauf von GitHub Actions meldet sein Ende ohnehin über `check_suite`, die Pause trifft vor allem Commit-Status.
+  Alternative: ein Zähler der Versuche je Verknüpfung mit fester Tabelle; das braucht eine Spalte und ihr Zurücksetzen bei jedem neuen Head, ohne etwas zu gewinnen.
+  Alternative: auf die Zustellungen `status` und `workflow_run` hören und den Sweep streichen; das verlangt neue Ereignisse in der GitHub-App jeder Installation, und eine verlorene Zustellung bliebe ohne Netz.
+  Falls falsch: `SweepAgentThreads::WAIT_MINUTES` senken, wenn ein Status zu spät erkannt wird.
