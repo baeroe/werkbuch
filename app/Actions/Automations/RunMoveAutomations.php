@@ -127,9 +127,10 @@ final class RunMoveAutomations
         $children = WorkItem::query()->where('parent_id', $locked->id)->whereNull('archived_at')->whereIn('state_id', $backlog)
             ->orderBy('id')->lockForUpdate()->get();
         $mover = Actor::automationFor(AutomationKey::ChildrenFromBacklog->value, $actor);
+        $graph = $workflow->graph();
 
         foreach ($children as $child) {
-            $target = ChildrenFromBacklogRule::target($workflow->graph(), $child->state_id);
+            $target = ChildrenFromBacklogRule::target($graph, $child->state_id);
             if ($target !== null) {
                 $child->setRelation('project', $locked->project);
                 TransitionWorkItem::move($mover, $child, $target, null, chain: $chain + 1);
