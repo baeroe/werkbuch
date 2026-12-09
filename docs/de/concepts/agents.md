@@ -74,7 +74,7 @@ Es gibt zwei Auftragstypen, **Arbeit** und **Review**. Jeder Auftrag nennt, waru
 
 | Auftrag | Anlass | Startet, wenn | Darf | Endet mit | Zeitlimit |
 |---|---|---|---|---|---|
-| Arbeit | zugewiesen | dem Bot ein Item zugewiesen wird (mit dem Schritt `ready` in Todo und nicht blockiert), eine Person sein Item zurück auf Todo stellt oder es ihm wieder zuweist, ein anderer Agent ihm das Item gibt | Worktree, Commits, Push, Pull Request öffnen, werkbuch lesen und schreiben | einem offenen Pull Request | 120 Min. |
+| Arbeit | zugewiesen | dem Bot ein Item zugewiesen wird (mit dem Schritt `ready` in Todo und nicht blockiert), eine Person oder ein [freigeschalteter Bot](/de/bots#agenten-starten) sein Item zurück auf Todo stellt oder es ihm wieder zuweist, ein anderer Agent ihm das Item gibt | Worktree, Commits, Push, Pull Request öffnen, werkbuch lesen und schreiben | einem offenen Pull Request | 120 Min. |
 | Arbeit | Pull Request (CI, Review) | CI rot, Befunde im Review | dasselbe, selber Strang und Session | einem neuen Push auf denselben Pull Request | 120 Min. |
 | Arbeit | Pull Request (Konflikt) | der Pull Request mit seiner Basis kollidiert | dasselbe | der hineingemergten Basis, einem Push | 120 Min. |
 | Arbeit | entblockt | der letzte offene Blocker seines Items auf **Pending** erledigt oder weg ist | dasselbe | was der Agent entscheidet | 120 Min. |
@@ -83,7 +83,7 @@ Es gibt zwei Auftragstypen, **Arbeit** und **Review**. Jeder Auftrag nennt, waru
 
 Reviews und Arbeit an einem Pull Request kommen in der Warteschlange zuerst (Angefangenes fertig machen), danach die Priorität des Items, dann das Alter.
 
-Was ein Auftrag darf, erzwingen die Tokens, nicht nur der Prompt; siehe [was ein Auftrag darf](/de/runner#was-ein-auftrag-darf). Änderungen, die werkbuch im Ablauf selbst macht (Status, Zuweisung), Kommentare von Bots, Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nie einen Auftrag.
+Was ein Auftrag darf, erzwingen die Tokens, nicht nur der Prompt; siehe [was ein Auftrag darf](/de/runner#was-ein-auftrag-darf). Änderungen, die werkbuch im Ablauf selbst macht (Status, Zuweisung), Kommentare von Bots, die nicht [Agenten starten dürfen](/de/bots#agenten-starten), Erwähnungen in Beschreibung oder Feldern und bearbeitete Kommentare starten nie einen Auftrag.
 
 ## Ohne Repo
 
