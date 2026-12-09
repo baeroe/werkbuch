@@ -341,7 +341,7 @@ it('writes a row for every automation, also one missing (WEBU-73)', function () 
     $this->seed(E2eSeeder::class);
 
     expect(Automation::query()->get()->mapWithKeys(fn (Automation $a) => [$a->key->value => $a->enabled])->sortKeys()->all())->toBe([
-        'assign_on_start' => false, 'auto_archive' => false, 'auto_close' => false, 'close_parent' => false, 'link_references' => true,
+        'assign_on_start' => false, 'auto_archive' => false, 'auto_close' => false, 'children_from_backlog' => false, 'close_parent' => false, 'link_references' => true,
     ])
         ->and(Automations::enabled(AutomationKey::LinkReferences))->not->toBeNull();
 });

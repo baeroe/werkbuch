@@ -11,8 +11,8 @@ use App\Models\User;
 use App\Support\Automations;
 use Illuminate\Support\Facades\DB;
 
-// Switching the automations of the organisation (spec 4.13, WEBU-73): five, one setting for every project, the four
-// old ones off and link_references on, changed only by org admins, one event per real change.
+// Switching the automations of the organisation (spec 4.13, WEBU-73): six, one setting for every project, all but
+// link_references off, changed only by org admins, one event per real change.
 
 /** Mara, an org admin, and Tom, the admin of a project but no org admin. */
 $world = function (): array {
@@ -26,7 +26,7 @@ $world = function (): array {
 /** What an automation reads as: key, enabled and settings. */
 $shape = fn (Automation $a): array => ['key' => $a->key->value, 'enabled' => $a->enabled, 'settings' => $a->settings, 'stored' => $a->exists];
 
-it('lists five automations, link_references on without a row, for every account', function () use ($world, $shape) {
+it('lists six automations, link_references on without a row, for every account', function () use ($world, $shape) {
     [, $tom] = $world();
 
     expect(array_map($shape, ListAutomations::run(actor($tom))))->toBe([
@@ -35,8 +35,9 @@ it('lists five automations, link_references on without a row, for every account'
         ['key' => 'close_parent', 'enabled' => false, 'settings' => [], 'stored' => false],
         ['key' => 'assign_on_start', 'enabled' => false, 'settings' => [], 'stored' => false],
         ['key' => 'link_references', 'enabled' => true, 'settings' => [], 'stored' => false],
+        ['key' => 'children_from_backlog', 'enabled' => false, 'settings' => [], 'stored' => false],
     ])
-        ->and(ListAutomations::run(actor(User::factory()->create())))->toHaveCount(5)
+        ->and(ListAutomations::run(actor(User::factory()->create())))->toHaveCount(6)
         ->and(Automation::query()->count())->toBe(0);
 });
 
@@ -51,13 +52,14 @@ it('lists the stored ones with the missing ones in the order of the keys, in one
     DB::disableQueryLog();
 
     expect($queries)->toBe(1)
-        ->and(array_keys($all))->toBe(['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references'])
+        ->and(array_keys($all))->toBe(['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references', 'children_from_backlog'])
         ->and(array_map($shape, array_values($all)))->toBe([
             ['key' => 'auto_archive', 'enabled' => true, 'settings' => ['days' => 7], 'stored' => true],
             ['key' => 'auto_close', 'enabled' => false, 'settings' => ['days' => 90], 'stored' => false],
             ['key' => 'close_parent', 'enabled' => false, 'settings' => [], 'stored' => true],
             ['key' => 'assign_on_start', 'enabled' => true, 'settings' => [], 'stored' => true],
             ['key' => 'link_references', 'enabled' => true, 'settings' => [], 'stored' => false],
+            ['key' => 'children_from_backlog', 'enabled' => false, 'settings' => [], 'stored' => false],
         ])
         ->and(Automations::enabled(AutomationKey::AutoArchive)?->settings)->toBe(['days' => 7])
         ->and(Automations::enabled(AutomationKey::AutoClose))->toBeNull()
@@ -135,7 +137,7 @@ it('lets every account read and only org admins change (403 automations_admins_o
 
     $refusal = problemOf(fn () => SaveAutomation::run(actor($tom), 'auto_archive', ['enabled' => true]));
 
-    expect(ListAutomations::run(actor($tom)))->toHaveCount(5)
+    expect(ListAutomations::run(actor($tom)))->toHaveCount(6)
         ->and($refusal->status)->toBe(403)
         ->and($refusal->detail)->toBe(__('problem.detail.automations_admins_only'))
         ->and(SaveAutomation::run(actor(User::factory()->admin()->create()), 'assign_on_start', ['enabled' => true])->enabled)->toBeTrue()

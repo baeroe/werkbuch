@@ -1,5 +1,5 @@
 /*
- * Settings of the organisation → Automations against a fake server that keeps the five automations and answers like
+ * Settings of the organisation → Automations against a fake server that keeps the six automations and answers like
  * `SaveAutomation` (days 1–3650); a key without a stored row reads as it starts: off, but `link_references` on (A452).
  * Mara is an org admin and changes them, Lene a member who reads. The main flows run in e2e/tests/automations.spec.ts.
  */
@@ -30,8 +30,8 @@ vi.mock('@inertiajs/react', () => ({
 
 /* -------------------------------------------------------------------------- data */
 
-const KEYS: AutomationKey[] = ['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references'];
-const DEFAULTS: Record<AutomationKey, Automation['settings']> = { auto_archive: { days: 30 }, auto_close: { days: 90 }, close_parent: {}, assign_on_start: {}, link_references: {} };
+const KEYS: AutomationKey[] = ['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references', 'children_from_backlog'];
+const DEFAULTS: Record<AutomationKey, Automation['settings']> = { auto_archive: { days: 30 }, auto_close: { days: 90 }, close_parent: {}, assign_on_start: {}, link_references: {}, children_from_backlog: {} };
 
 const problem = (status: number, reason: string, extra: Record<string, unknown> = {}) => ({ status, body: { type: 'about:blank', title: reason, status, reason, ...extra } });
 
@@ -105,7 +105,7 @@ afterEach(() => {
 /* ------------------------------------------------------------------------- tests */
 
 describe('Automations', () => {
-  it('shows the five automations with what they do, and the days of the ones that are on', async () => {
+  it('shows the six automations with what they do, and the days of the ones that are on', async () => {
     renderAutomations({ initial: { auto_archive: { enabled: true, settings: { days: 30 } }, assign_on_start: { enabled: true } } });
 
     const archive = await switchOf('Auto-Archiv');
@@ -114,6 +114,7 @@ describe('Automations', () => {
     expect((await switchOf('Eltern schließen')).getAttribute('aria-checked')).toBe('false');
     expect((await switchOf('Assignee beim Start')).getAttribute('aria-checked')).toBe('true');
     expect((await switchOf('Erwähnte Items verknüpfen')).getAttribute('aria-checked')).toBe('true');
+    expect((await switchOf('Kinder mit dem Epic aus dem Backlog holen')).getAttribute('aria-checked')).toBe('false');
     // the switch is described by what the automation does; the nightly ones notify nobody (A357)
     const description = document.getElementById(archive.getAttribute('aria-describedby')!.split(' ')[0]!)!;
     expect(description.textContent).toBe('Archiviert Items, die seit der eingestellten Zeit geschlossen sind. Läuft jede Nacht und benachrichtigt niemanden.');
@@ -385,6 +386,6 @@ describe('Automations', () => {
   it('lists the automations as one list in the order of the server', async () => {
     renderAutomations();
     const rows = within(await screen.findByRole('list', { name: 'Automatisierungen' })).getAllByRole('heading', { level: 3 });
-    expect(rows.map((row) => row.textContent)).toEqual(['Auto-Archiv', 'Auto-Close', 'Eltern schließen', 'Assignee beim Start', 'Erwähnte Items verknüpfen']);
+    expect(rows.map((row) => row.textContent)).toEqual(['Auto-Archiv', 'Auto-Close', 'Eltern schließen', 'Assignee beim Start', 'Erwähnte Items verknüpfen', 'Kinder mit dem Epic aus dem Backlog holen']);
   });
 });

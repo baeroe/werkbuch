@@ -7,7 +7,9 @@ use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Automations\AssignOnStartRule;
 use App\Domain\Automations\AutomationKey;
+use App\Domain\Automations\ChildrenFromBacklogRule;
 use App\Domain\Automations\CloseParentRule;
+use App\Domain\Workflow\StateCategory;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Models\Workflow;
@@ -33,6 +35,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  *   child (`for update`), then its children with a shared lock: two people closing the last two children at once wait
  *   for each other (or deadlock, and the transaction of the move runs again), and the second one sees the first child
  *   closed. Its move runs the automations again, up to CloseParentRule::MAX_CHAIN levels up.
+ * - `children_from_backlog` (WEBU-199): an item that moves from the backlog into an unstarted or started state moves its
+ *   children that are not archived and stand in the backlog into the first unstarted state the workflow lets each of
+ *   them move to (a child without one stays), on behalf of the person whose move it was. The children are locked after
+ *   the item, by ID. As the default bot, the moves start no agent (FollowEvent).
  *
  * A system action without rights or locks of its own (the caller holds the child); a savepoint of the caller's
  * transaction (K6).
@@ -53,6 +59,7 @@ final class RunMoveAutomations
                 self::assignOnStart($actor, $locked, $from, $to);
             }
             self::closeParent($actor, $locked, $to, $chain);
+            self::childrenFromBacklog($actor, $locked, $from, $to, $chain);
         });
     }
 
@@ -105,5 +112,29 @@ final class RunMoveAutomations
         }
 
         TransitionWorkItem::move(Actor::automationFor('close_parent', $actor), $parent, $target, null, chain: $chain + 1);
+    }
+
+    private static function childrenFromBacklog(Actor $actor, WorkItem $locked, WorkflowState $from, WorkflowState $to, int $chain): void
+    {
+        if (! ChildrenFromBacklogRule::applies($from->category, $to->category)
+            || Automations::enabled(AutomationKey::ChildrenFromBacklog) === null) {
+            return;
+        }
+
+        // children live in the project of their epic (spec 4.8), so they share its workflow
+        $workflow = Workflow::query()->with(['states', 'transitions'])->findOrFail($locked->project->workflow_id);
+        $backlog = $workflow->states->filter(fn (WorkflowState $state) => $state->category === StateCategory::Backlog)->modelKeys();
+        $children = WorkItem::query()->where('parent_id', $locked->id)->whereNull('archived_at')->whereIn('state_id', $backlog)
+            ->orderBy('id')->lockForUpdate()->get();
+        $mover = Actor::automationFor(AutomationKey::ChildrenFromBacklog->value, $actor);
+        $graph = $workflow->graph();
+
+        foreach ($children as $child) {
+            $target = ChildrenFromBacklogRule::target($graph, $child->state_id);
+            if ($target !== null) {
+                $child->setRelation('project', $locked->project);
+                TransitionWorkItem::move($mover, $child, $target, null, chain: $chain + 1);
+            }
+        }
     }
 }

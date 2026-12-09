@@ -1,12 +1,12 @@
 # Automatisierungen
 
-Automatisierungen erledigen kleine, wiederkehrende Schritte in deinen Projekten für dich. Es gibt fünf, einmal für die ganze Organisation eingestellt: eine Einstellung gilt für jedes Projekt, auch für später angelegte, ohne Ausnahmen je Projekt. Vier sind am Anfang aus, „Erwähnte Items verknüpfen“ ist an. Org-Admins schalten sie in den Einstellungen der Organisation unter **Automatisierungen** (`/settings/automations`); der Schalter wirkt sofort. Mitglieder lesen sie dort.
+Automatisierungen erledigen kleine, wiederkehrende Schritte in deinen Projekten für dich. Es gibt sechs, einmal für die ganze Organisation eingestellt: eine Einstellung gilt für jedes Projekt, auch für später angelegte, ohne Ausnahmen je Projekt. Fünf sind am Anfang aus, „Erwähnte Items verknüpfen“ ist an. Org-Admins schalten sie in den Einstellungen der Organisation unter **Automatisierungen** (`/settings/automations`); der Schalter wirkt sofort. Mitglieder lesen sie dort.
 
 Sie handeln als Standard-Bot „Automation“, halten sich an die Übergänge, die der Workflow erlaubt, und stehen mit ihrem Grund in der History, etwa „Automatisierung: Auto-Archiv“.
 
-![Die Automatisierungen der Organisation, alle fünf eingeschaltet](/screenshots/de/automations.png)
+![Die Automatisierungen der Organisation, alle sechs eingeschaltet](/screenshots/de/automations.png)
 
-## Die fünf Automatisierungen
+## Die sechs Automatisierungen
 
 | Automatisierung | Was sie tut | Wann |
 |---|---|---|
@@ -15,6 +15,7 @@ Sie handeln als Standard-Bot „Automation“, halten sich an die Übergänge, d
 | Auto-Archiv | Archiviert Items, die seit einer Zahl von Tagen geschlossen sind (Standard 30). | Jede Nacht |
 | Auto-Close | Storniert Items, die seit einer Zahl von Tagen in Backlog oder Todo liegen (Standard 90), und sagt es in einem Kommentar. | Jede Nacht |
 | Erwähnte Items verknüpfen | Verknüpft ein Item mit den Items, die seine Texte neu per `#` nennen. Standardmäßig an. | Nach dem Speichern |
+| Kinder mit dem Epic aus dem Backlog holen | Verlässt ein Epic das Backlog, gehen seine Kinder im Backlog auf Todo. | Beim Statuswechsel des Epics |
 
 ## Assignee beim Start
 
@@ -30,6 +31,15 @@ Zieht eine Person ein Item ohne Assignee aus einem nicht begonnenen Status (Back
 Kommt ein Kind in einen Status der Kategorie Completed oder Canceled, sieht werkbuch alle Kinder seines Eltern-Items an, auch archivierte. Sind alle geschlossen und mindestens eins davon Completed, geht das Eltern-Item in den ersten Completed-Status seines Workflows (in dessen Reihenfolge), den der Übergang erlaubt. Ist keiner erlaubt, bleibt das Eltern-Item offen. Wurden alle Kinder storniert, bleibt es ebenfalls offen: Erledigt wurde nichts. Ein Kind, das gleich in einem geschlossenen Status angelegt wird, zählt genauso.
 
 Das Eltern-Item wechselt im selben Moment wie das Kind; die History zeigt beides. Ein archiviertes Eltern-Item bleibt, wie es ist. Die Regel arbeitet sich nach oben, höchstens fünf Ebenen; mit [zwei Ebenen](/de/concepts/work-items#eltern-und-kinder) von Items ist das heute ein Schritt.
+
+## Kinder mit dem Epic aus dem Backlog holen
+
+Du kannst ein Epic samt Kindern im Backlog planen. Geht das Epic aus einem Backlog-Status in einen Status der Kategorie Unstarted (Todo) oder Started, geht jedes seiner Kinder, das in einem Backlog-Status steht, in den ersten Unstarted-Status des Workflows (in dessen Reihenfolge), den der Übergang erlaubt. Ein Kind ohne einen solchen Übergang bleibt im Backlog; die anderen Kinder und das Epic wechseln trotzdem.
+
+- **Nur aus dem Backlog.** Kinder in Todo, begonnene oder geschlossene bleiben, wo sie sind, ebenso archivierte.
+- **Nur in einen offenen Status.** Ein Epic, das aus dem Backlog gleich auf Done oder Canceled geht, nimmt kein Kind mit.
+- **Nicht zurück.** Geht das Epic wieder ins Backlog, bleiben seine Kinder, wo sie sind.
+- **Kein Agent startet.** Der Wechsel gehört dem Standard-Bot, ein Agent, dem ein Kind zugewiesen ist, startet davon nicht. Ein Agent, der [das Epic leitet](/de/concepts/agents#epics), startet seine Kinder selbst, in der Reihenfolge ihrer Blocker.
 
 ## Auto-Archiv
 
@@ -67,7 +77,7 @@ Auto-Archiv und Auto-Close laufen jede Nacht um 03:00 in der Zeitzone der Organi
 
 ## In der History
 
-Jeder Schritt einer Automatisierung ist ein Eintrag des Standard-Bots „Automation“ mit seinem Grund: „Automatisierung: Assignee beim Start“, „Automatisierung: Eltern schließen“, „Automatisierung: Auto-Archiv“, „Automatisierung: Auto-Close“ oder „Automatisierung: Erwähnte Items verknüpfen“. Über die API hat der History-Eintrag `via` `automation` und den Grund als Schlüssel in `reason` (`assign_on_start`, `close_parent`, `auto_archive`, `auto_close`, `link_references`). Die Relation von „Erwähnte Items verknüpfen“ steht in der History beider Items als Relation, die der Standard-Bot hinzufügte; der Eintrag nennt die Person, die den Text schrieb, nicht. Die Person, deren Statuswechsel einen Schritt auslöste (Assignee beim Start, Eltern schließen), wird darüber nicht benachrichtigt.
+Jeder Schritt einer Automatisierung ist ein Eintrag des Standard-Bots „Automation“ mit seinem Grund: „Automatisierung: Assignee beim Start“, „Automatisierung: Eltern schließen“, „Automatisierung: Auto-Archiv“, „Automatisierung: Auto-Close“, „Automatisierung: Erwähnte Items verknüpfen“ oder „Automatisierung: Kinder mit dem Epic aus dem Backlog holen“. Über die API hat der History-Eintrag `via` `automation` und den Grund als Schlüssel in `reason` (`assign_on_start`, `close_parent`, `auto_archive`, `auto_close`, `link_references`, `children_from_backlog`). Die Relation von „Erwähnte Items verknüpfen“ steht in der History beider Items als Relation, die der Standard-Bot hinzufügte; der Eintrag nennt die Person, die den Text schrieb, nicht. Die Person, deren Statuswechsel einen Schritt auslöste (Assignee beim Start, Eltern schließen, Kinder aus dem Backlog holen), wird darüber nicht benachrichtigt.
 
 ## Rechte
 
@@ -76,14 +86,14 @@ Jeder Schritt einer Automatisierung ist ein Eintrag des Standard-Bots „Automat
 
 ## REST
 
-Lesen braucht ein Token mit `read`, Ändern eins mit `write`. Die Liste hat immer alle fünf Automatisierungen; eine, die nie gespeichert wurde, liest sich, wie ihr Schlüssel startet: aus mit ihren Standardwerten, `link_references` an.
+Lesen braucht ein Token mit `read`, Ändern eins mit `write`. Die Liste hat immer alle sechs Automatisierungen; eine, die nie gespeichert wurde, liest sich, wie ihr Schlüssel startet: aus mit ihren Standardwerten, `link_references` an.
 
 | Anfrage | Antwort |
 |---|---|
-| `GET /api/v1/automations` | Die fünf Automatisierungen der Organisation. |
+| `GET /api/v1/automations` | Die sechs Automatisierungen der Organisation. |
 | `PUT /api/v1/automations/{key}` | `200` mit der Automatisierung; `enabled` (Pflicht) und `settings`. |
 
-Die Schlüssel heißen `assign_on_start`, `close_parent`, `auto_archive`, `auto_close` und `link_references` (ohne Einstellungen). `link_references` ohne gespeicherte Zeile einzuschalten ändert nichts, es auszuschalten speichert eine Zeile. `settings` hält `days` für Auto-Archiv und Auto-Close (eine ganze Zahl von 1 bis 3650, als JSON-Zahl); Auto-Close nimmt den ersten Canceled-Status des Workflows jedes Projekts. Eine Einstellung, die du nicht schickst, behält ihren Wert; andere Schlüssel werden übergangen.
+Die Schlüssel heißen `assign_on_start`, `close_parent`, `auto_archive`, `auto_close`, `link_references` und `children_from_backlog` (die letzten beiden ohne Einstellungen). `link_references` ohne gespeicherte Zeile einzuschalten ändert nichts, es auszuschalten speichert eine Zeile. `settings` hält `days` für Auto-Archiv und Auto-Close (eine ganze Zahl von 1 bis 3650, als JSON-Zahl); Auto-Close nimmt den ersten Canceled-Status des Workflows jedes Projekts. Eine Einstellung, die du nicht schickst, behält ihren Wert; andere Schlüssel werden übergangen.
 
 ```bash
 curl -X PUT https://werkbuch.example.com/api/v1/automations/auto_close \

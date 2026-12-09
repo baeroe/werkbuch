@@ -210,7 +210,7 @@ Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine A
 
 ### `automations`
 
-Die fünf Automatisierungen der Organisation mit ihren Einstellungen, für jedes Projekt; `link_references` ist ohne gespeicherte Zeile an. (Braucht `read`.)
+Die sechs Automatisierungen der Organisation mit ihren Einstellungen, für jedes Projekt; `link_references` ist ohne gespeicherte Zeile an. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|

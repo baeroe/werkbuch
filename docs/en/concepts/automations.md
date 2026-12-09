@@ -1,12 +1,12 @@
 # Automations
 
-Automations do small, recurring steps in your projects for you. There are five, set once for the whole organization: a setting holds for every project, also for projects created later, with no exceptions per project. Four are off at the start, "Link referenced items" is on. Org admins switch them in the settings of the organization under **Automations** (`/settings/automations`); the switch acts at once. Members read them there.
+Automations do small, recurring steps in your projects for you. There are six, set once for the whole organization: a setting holds for every project, also for projects created later, with no exceptions per project. Five are off at the start, "Link referenced items" is on. Org admins switch them in the settings of the organization under **Automations** (`/settings/automations`); the switch acts at once. Members read them there.
 
 They act as the default bot "Automation", keep to the transitions the workflow allows and appear in the history with their reason, such as "Automation: auto-archive".
 
-![The automations of the organization, all five switched on](/screenshots/en/automations.png)
+![The automations of the organization, all six switched on](/screenshots/en/automations.png)
 
-## The five automations
+## The six automations
 
 | Automation | What it does | When |
 |---|---|---|
@@ -15,6 +15,7 @@ They act as the default bot "Automation", keep to the transitions the workflow a
 | Auto-archive | Archives items that have been closed for a number of days (30 by default). | Every night |
 | Auto-close | Cancels items that have rested in Backlog or Todo for a number of days (90 by default) and says so in a comment. | Every night |
 | Link referenced items | Relates an item to the items its texts newly reference with `#`. On by default. | After saving |
+| Children leave the backlog with their epic | When an epic leaves the backlog, its children in the backlog move to Todo. | When the epic moves |
 
 ## Assignee on start
 
@@ -30,6 +31,15 @@ When a person moves an item that has no assignee from a state that is not starte
 When a child moves into a Completed or Canceled state, werkbuch looks at all children of its parent, archived ones included. When all of them are closed and at least one of them is Completed, the parent moves to the first Completed state of its workflow (in the order of the workflow) that the transition allows. When none is allowed, the parent stays open. When all children were canceled, the parent stays open too: nothing was done. A child created directly in a closed state counts the same way.
 
 The parent moves in the same moment as the child; the history shows both. An archived parent stays as it is. The rule works its way up, at most five levels; with [two levels](/en/concepts/work-items#parent-and-children) of items, that is one step today.
+
+## Children leave the backlog with their epic
+
+You can plan an epic and its children in the backlog. When the epic moves from a Backlog state into an Unstarted (Todo) or Started state, each of its children that stands in a Backlog state moves to the first Unstarted state of the workflow (in the order of the workflow) that the transition allows. A child without such a transition stays in the backlog; the other children and the epic move anyway.
+
+- **Only out of the backlog.** Children in Todo, started or closed stay where they are, and so do archived children.
+- **Only to an open state.** An epic that goes from the backlog straight to Done or Canceled takes no child along.
+- **Not back.** When the epic goes back into the backlog, its children stay where they are.
+- **No agent starts.** The move is the default bot's, so an agent assigned to a child does not start from it. An agent that [leads the epic](/en/concepts/agents#epics) starts its children itself, in the order of their blockers.
 
 ## Auto-archive
 
@@ -67,7 +77,7 @@ Auto-archive and auto-close run every night at 03:00 in the time zone of the org
 
 ## In the history
 
-Every step of an automation is an entry of the default bot "Automation" with its reason: "Automation: assignee on start", "Automation: close parent", "Automation: auto-archive", "Automation: auto-close" or "Automation: link referenced items". Over the API, the history entry has `via` `automation` and the reason as a key in `reason` (`assign_on_start`, `close_parent`, `auto_archive`, `auto_close`, `link_references`). The relation made by "link referenced items" shows in the history of both items as a relation the default bot added; the entry does not name the person who wrote the text. The person whose move set off a step (assignee on start, close parent) is not notified about it.
+Every step of an automation is an entry of the default bot "Automation" with its reason: "Automation: assignee on start", "Automation: close parent", "Automation: auto-archive", "Automation: auto-close", "Automation: link referenced items" or "Automation: children leave the backlog with their epic". Over the API, the history entry has `via` `automation` and the reason as a key in `reason` (`assign_on_start`, `close_parent`, `auto_archive`, `auto_close`, `link_references`, `children_from_backlog`). The relation made by "link referenced items" shows in the history of both items as a relation the default bot added; the entry does not name the person who wrote the text. The person whose move set off a step (assignee on start, close parent, children leave the backlog) is not notified about it.
 
 ## Permissions
 
@@ -76,14 +86,14 @@ Every step of an automation is an entry of the default bot "Automation" with its
 
 ## REST
 
-Reading needs a token with `read`, changing one with `write`. The list always has the five automations; one that was never saved reads as the key starts: off with its defaults, `link_references` on.
+Reading needs a token with `read`, changing one with `write`. The list always has the six automations; one that was never saved reads as the key starts: off with its defaults, `link_references` on.
 
 | Request | Answer |
 |---|---|
-| `GET /api/v1/automations` | The five automations of the organisation. |
+| `GET /api/v1/automations` | The six automations of the organisation. |
 | `PUT /api/v1/automations/{key}` | `200` with the automation; `enabled` (required) and `settings`. |
 
-The keys are `assign_on_start`, `close_parent`, `auto_archive`, `auto_close` and `link_references` (no settings). Switching `link_references` on when it has no stored row changes nothing; switching it off stores a row. `settings` holds `days` for auto-archive and auto-close (a whole number from 1 to 3650, as a JSON number); auto-close takes the first Canceled state of the workflow of each project. A setting you do not send keeps its value; other keys are ignored.
+The keys are `assign_on_start`, `close_parent`, `auto_archive`, `auto_close`, `link_references` and `children_from_backlog` (the last two without settings). Switching `link_references` on when it has no stored row changes nothing; switching it off stores a row. `settings` holds `days` for auto-archive and auto-close (a whole number from 1 to 3650, as a JSON number); auto-close takes the first Canceled state of the workflow of each project. A setting you do not send keeps its value; other keys are ignored.
 
 ```bash
 curl -X PUT https://werkbuch.example.com/api/v1/automations/auto_close \
