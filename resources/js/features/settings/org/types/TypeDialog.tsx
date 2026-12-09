@@ -23,11 +23,12 @@ import { toast } from '@/components/ui/toast';
 import { TypeTab } from '@/components/ui/TypeTab';
 import { useSaveWorkItemType } from '@/hooks/workItemTypes';
 import { useSettle } from '@/hooks/mutation';
+import { fieldMessage, noticeOf } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import type { Property, TypeTone, WorkItemType } from '@/types';
 import { FIELD_TYPE_LABELS, TONE_LABELS } from '../../catalog/choices';
 import { ToneSelect } from '../../catalog/ToneSelect';
-import { fieldMessage, focusNeighbour, noticeOf } from '../../frame/form';
+import { focusNeighbour } from '../../frame/form';
 import { FieldGroup } from '../../frame/parts';
 import { IconPicker } from './IconPicker';
 
