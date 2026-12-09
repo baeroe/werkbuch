@@ -102,9 +102,10 @@ final class FortifyServiceProvider extends ServiceProvider
                 Limit::perDay((int) config('werkbuch.rate_limits.two_factor_per_day'))->by(TwoFactorDay::limiterKey($id)),
             ];
         });
-        // changing the own password: six tries a minute per account of the session (the current password is not to be
-        // guessed); the route takes only the session (EnsureSession), so a token counts by its address and never spends
-        // the tries of its owner. Throttles run before auth: the key comes from RateKey, never from `$request->user()`
+        // changing the own password or address: six tries a minute per account of the session, together (the current
+        // password is not to be guessed); the routes take only the session (EnsureSession), so a token counts by its
+        // address and never spends the tries of its owner. Throttles run before auth: the key comes from RateKey, never
+        // from `$request->user()`
         RateLimiter::for('password-change', fn (Request $request) => Limit::perMinute(6)->by(RateKey::session($request)));
         RateLimiter::for('invitation', fn (Request $request) => Limit::perMinute((int) config('werkbuch.rate_limits.invitation_accept_per_ip'))->by((string) $request->ip()));
     }

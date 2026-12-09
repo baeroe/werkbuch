@@ -1,5 +1,5 @@
 /*
- * The own password and second factor (spec 4.2), only from the session of the interface (`/me/*`). The setup of the
+ * The own address, password and second factor (spec 4.2), only from the session of the interface (`/me/*`). The setup of the
  * second factor has two steps: `enableTwoFactor` hands out the secret, `confirmTwoFactor` switches it on with the
  * first code of the app and answers the recovery codes.
  */
@@ -16,6 +16,16 @@ export interface ChangePasswordInput {
 /** Changes the password; this session stays, every other one ends. */
 export function changePassword(input: ChangePasswordInput): Promise<void> {
   return put<void>('/me/password', input);
+}
+
+export interface ChangeEmailInput {
+  email: string;
+  current_password: string;
+}
+
+/** Sends the link that takes the new address over to that address; the address stays until it is opened. */
+export function requestEmailChange(input: ChangeEmailInput): Promise<void> {
+  return post<void>('/me/email', input);
 }
 
 export function getTwoFactor(): Promise<TwoFactorStatus> {

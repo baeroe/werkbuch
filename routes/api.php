@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AttachmentsController;
 use App\Http\Controllers\Api\AutomationsController;
 use App\Http\Controllers\Api\BotsController;
 use App\Http\Controllers\Api\CommentsController;
+use App\Http\Controllers\Api\EmailController;
 use App\Http\Controllers\Api\FavoritesController;
 use App\Http\Controllers\Api\GitHubController;
 use App\Http\Controllers\Api\HistoryController;
@@ -331,6 +332,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     });
     Route::middleware(EnsureSession::class)->prefix('me')->group(function () {
         Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:password-change');
+        // the same tries as the password: both guess the current one
+        Route::post('email', [EmailController::class, 'store'])->middleware('throttle:password-change');
         Route::get('two-factor', [TwoFactorController::class, 'show']);
         Route::post('two-factor', [TwoFactorController::class, 'store']);
         Route::post('two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:6,1');

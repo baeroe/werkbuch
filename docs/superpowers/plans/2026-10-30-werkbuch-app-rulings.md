@@ -881,3 +881,12 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: auch Änderungen einer Person setzen den Zähler zurück; das braucht einen Vergleich von Events und Kommentaren über die Zeit, und ein Kommentar ist das, was eine Person ohnehin schreibt, wenn sie eingreift.
   Alternative: eine Einstellung je Projekt wie die Bremsen; das Ticket verlangt eine feste Zahl, und niemand braucht sie verstellbar.
   Falls falsch: `FollowEvent::talkative` anpassen; die Zahl steht nur in `Brakes::BOT_COMMENTS`.
+
+- **WEBU-54 · Eigene E-Mail-Adresse: Link ohne Tabelle, Bestätigung nur angemeldet, andere Sitzungen enden** (2026-12-09):
+  Der Link trägt die neue Adresse und einen Stempel aus Konto, alter Adresse und Passwort-Hash (`EmailChangeLinks`), signiert und eine Stunde gültig; die Übernahme ändert die alte Adresse, also gilt er nur einmal.
+  Alternative: eine Tabelle offener Änderungen mit Token; sie könnte einen älteren Link beim neuen Antrag schließen, braucht aber Migration, Aufräumen und Rechte, und zwei offene Links zum selben Konto schaden nicht, weil jeder nur die Adresse setzt, die die Person selbst angefordert hat.
+  Der Link übernimmt nur in einer Sitzung desselben Kontos; ein Scanner im Postfach, der Links vorab öffnet, ändert so nichts.
+  Alternative: Bestätigen ohne Anmeldung über eine Seite mit Knopf; wer nur das neue Postfach hat, könnte dann ein fremdes Konto auf seine Adresse ziehen, sobald er einen Link bekommt.
+  Beim Übernehmen enden die anderen Sitzungen (diese bleibt), und die Links von „Passwort vergessen“ der alten Adresse gehen, wie beim neuen Passwort.
+  Alternative: Sitzungen behalten; die Adresse ist die Anmeldung, und wer die Änderung nicht selbst gemacht hat, soll nicht angemeldet bleiben.
+  Falls falsch: `EndSessions::run` in `ConfirmEmailChange` entfernen.

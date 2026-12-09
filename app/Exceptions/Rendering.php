@@ -48,8 +48,8 @@ final class Rendering
         $exceptions->dontReportWhen(fn (Throwable $e): bool => $e instanceof Problem
             && ($e->status < 500 || in_array($e->reason, ['search_unavailable', 'mail_failed', 'webhook_not_logged'], true)));
 
-        // changing the own password: the limit shows at the current password, which it protects from guessing
-        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('api/v1/me/password')
+        // changing the own password or address: the limit shows at the current password, which it protects from guessing
+        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('api/v1/me/password', 'api/v1/me/email')
             ? ProblemResponse::from(new Problem(429, 'too_many_requests', errors: [
                 'current_password' => [self::throttleMessage((int) ($e->getHeaders()['Retry-After'] ?? 60))],
             ]), false)->withHeaders($e->getHeaders())

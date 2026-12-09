@@ -220,6 +220,24 @@ final class AccountSchemas
     }
 
     /**
+     * `POST /me/email`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function email(): array
+    {
+        return [
+            'type' => 'object',
+            'x-werkbuch-open' => true,
+            'properties' => [
+                'email' => ['type' => 'string', 'description' => 'The new address (trimmed, in lower case, at most 255 characters); the link that takes it over goes there.'],
+                'current_password' => ['type' => 'string', 'description' => 'The password now.'],
+            ],
+            'required' => ['email', 'current_password'],
+        ];
+    }
+
+    /**
      * `POST /me/two-factor/confirm`.
      *
      * @return array<string, mixed>

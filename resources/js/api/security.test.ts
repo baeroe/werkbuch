@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mockApi, type MockApi } from '@/test/api';
-import { changePassword, confirmTwoFactor, disableTwoFactor, discardTwoFactorSetup, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes } from './security';
+import { changePassword, confirmTwoFactor, disableTwoFactor, discardTwoFactorSetup, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes, requestEmailChange } from './security';
 
 let api: MockApi;
 
@@ -13,6 +13,14 @@ describe('security', () => {
 
     await expect(changePassword(input)).resolves.toBeUndefined();
     expect(api.calls).toEqual([{ method: 'PUT', url: '/api/v1/me/password', body: input }]);
+  });
+
+  it('asks for the link to a new address', async () => {
+    api = mockApi({ 'POST /api/v1/me/email': () => ({}) });
+    const input = { email: 'mara.neu@example.com', current_password: 'secret' };
+
+    await expect(requestEmailChange(input)).resolves.toBeUndefined();
+    expect(api.calls).toEqual([{ method: 'POST', url: '/api/v1/me/email', body: input }]);
   });
 
   it('reads, starts, confirms, throws a setup away and switches off the second factor and renews the recovery codes', async () => {

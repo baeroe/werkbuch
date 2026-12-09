@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { changePassword, confirmTwoFactor, disableTwoFactor, discardTwoFactorSetup, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes } from '@/api/security';
+import { changePassword, requestEmailChange, confirmTwoFactor, disableTwoFactor, discardTwoFactorSetup, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes } from '@/api/security';
 import { qk } from './keys';
 import { useApiMutation } from './mutation';
 
@@ -11,6 +11,11 @@ export function useTwoFactor() {
 /** The passwords are what the call was made with: they leave the cache with the call (`reset()` after it). */
 export function useChangePassword() {
   return useApiMutation(changePassword, [], { gcTime: 0 });
+}
+
+/** The password goes with the call, as above. */
+export function useRequestEmailChange() {
+  return useApiMutation(requestEmailChange, [], { gcTime: 0 });
 }
 
 /** Answers the secret and the QR code: a secret shown once, so the answer leaves the cache with its dialog. */

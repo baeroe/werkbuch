@@ -113,7 +113,7 @@ Scheitert ein Schritt, stoppt der Container mit einer Meldung, so bedient eine h
 
 `ADMIN_PASSWORD` braucht nur der erste Start. Nach der ersten Anmeldung die Zeile aus der `.env` löschen und `docker compose up -d` ausführen, damit das Passwort weder in der Datei noch in der Umgebung des Containers steht. In der Standalone-Datei stattdessen wieder `change-me` eintragen (siehe Schnellstart oben).
 
-Das eigene Passwort ändert jede Person, und einen zweiten Faktor richtet sie ein, unter **Persönliche Einstellungen → Sicherheit**. Ein vergessenes Passwort setzt der Server zurück; das Kommando fragt das neue zweimal ab, ohne es anzuzeigen:
+Das eigene Passwort ändert jede Person, und einen zweiten Faktor richtet sie ein, unter **Persönliche Einstellungen → Sicherheit**. Dort ändert sie auch ihre E-Mail-Adresse: werkbuch schickt einen Link an die neue Adresse, der eine Stunde gilt, und übernimmt sie erst, wenn er angemeldet geöffnet wird; die alte Adresse bekommt eine Mail über die Änderung, und die anderen Sitzungen des Kontos enden. Ohne Mailserver ändert ein Admin die Adresse unter **Einstellungen → Personen**. Ein vergessenes Passwort setzt der Server zurück; das Kommando fragt das neue zweimal ab, ohne es anzuzeigen:
 
 ```bash
 docker compose exec werkbuch php artisan app:reset-password admin@example.com

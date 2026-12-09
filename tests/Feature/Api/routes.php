@@ -262,6 +262,7 @@ return [
     'create a token' => ['POST', '/api/v1/tokens', 'session' => true],
     'revoke a token' => ['DELETE', '/api/v1/tokens/{token}', 'params' => fn (MatrixWorld $w) => ['token' => $w->bot->createToken('Matrix', ['read'])->accessToken->id]],
     'change the own password' => ['PUT', '/api/v1/me/password', 'session' => true],
+    'ask to change the own address' => ['POST', '/api/v1/me/email', 'session' => true],
     'show the own second factor' => ['GET', '/api/v1/me/two-factor', 'session' => true],
     'start the setup of the second factor' => ['POST', '/api/v1/me/two-factor', 'session' => true],
     'confirm the second factor' => ['POST', '/api/v1/me/two-factor/confirm', 'session' => true],

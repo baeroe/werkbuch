@@ -73,7 +73,7 @@ A token without the ability a request needs gets `403`. Create one token per dev
 
 Some actions are only possible with the session of the signed-in interface, not with a token, whatever its abilities:
 
-- changing your own password and setting up or turning off the second factor (`/api/v1/me/…`),
+- changing your own password or email address and setting up or turning off the second factor (`/api/v1/me/…`),
 - creating tokens (`POST /api/v1/tokens`),
 - changing the email address of an account (`PATCH /api/v1/users/{user}` with `email`).
 

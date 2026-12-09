@@ -2,11 +2,13 @@
 
 use App\Access\RoleAssignments;
 use App\Actions\Account\ChangePassword;
+use App\Actions\Account\ConfirmEmailChange;
 use App\Actions\Account\ConfirmTwoFactor;
 use App\Actions\Account\DisableTwoFactor;
 use App\Actions\Account\EnableTwoFactor;
 use App\Actions\Account\GetTwoFactor;
 use App\Actions\Account\RegenerateRecoveryCodes;
+use App\Actions\Account\RequestEmailChange;
 use App\Actions\AgentRuns\CancelRun;
 use App\Actions\AgentRuns\ClaimRun;
 use App\Actions\AgentRuns\EnqueueRun;
@@ -288,11 +290,13 @@ use App\Models\WorkItemRelation;
 use App\Models\WorkItemType;
 use App\Pdf\Gotenberg;
 use App\Support\Actor;
+use App\Support\EmailChangeLinks;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification as Notifications;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use PragmaRX\Google2FA\Google2FA;
@@ -1048,6 +1052,26 @@ return [
         ]),
         'allowed' => $people,
         'event' => EventType::UserPasswordChanged,
+    ],
+    // the own address (WEBU-54): only people have one; asking sends a link, nothing is written
+    'RequestEmailChange' => [
+        'action' => RequestEmailChange::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            Notifications::fake();
+            config(['mail.default' => 'smtp']);
+
+            RequestEmailChange::run($a, ['email' => "new-{$column}@example.com", 'current_password' => MatrixWorld::PASSWORD]);
+        },
+        'allowed' => $people,
+    ],
+    'ConfirmEmailChange' => [
+        'action' => ConfirmEmailChange::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            Notifications::fake();
+            ConfirmEmailChange::run($a, "new-{$column}@example.com", EmailChangeLinks::stamp($a->user));
+        },
+        'allowed' => $people,
+        'event' => EventType::UserUpdated,
     ],
     // the wiki: whoever sees the project reads its tree and its pages (viewers and outsiders of a public one too)
     'ListPages' => [
