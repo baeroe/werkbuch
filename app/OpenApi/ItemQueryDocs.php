@@ -212,6 +212,7 @@ final class ItemQueryDocs extends OperationExtension
             'sort' => $nullable(['$ref' => '#/components/schemas/SortSpec']),
             'show_sub_items' => [...self::FLAG, 'description' => 'Whether items with a parent show; by default as the view says, else `true`.'],
             'show_deferred' => [...self::FLAG, 'description' => 'Deferred items too; by default as the view, else `true`.'],
+            'hide_blocked' => [...self::FLAG, 'description' => 'Leaves out the items an open blocker holds up; by default as the view, else `false`.'],
             'group_by' => [
                 'type' => ['string', 'null'], 'enum' => [...array_column(GroupBy::cases(), 'value'), null],
                 'description' => 'The grouping (`group` needs it).',

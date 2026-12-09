@@ -46,6 +46,8 @@ export interface ListWorkItemsArgs extends PageArgs {
   show_sub_items?: boolean;
   /** `false` leaves out the items deferred past today (WEBU-141); by default that of the view, else `true`. */
   show_deferred?: boolean;
+  /** `true` leaves out the items an open blocker holds up (WEBU-196); by default that of the view, else `false`. */
+  hide_blocked?: boolean;
   /** With `group`: only the items of one group (a key `groupWorkItems` answered). */
   group_by?: GroupBy;
   group?: string;

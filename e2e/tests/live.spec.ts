@@ -75,6 +75,32 @@ test('shows a status change of the other person in the list without a reload', a
   }
 });
 
+test('shows a blocked item again on a board that hides blocked items, when its blocker is done (WEBU-196)', async ({ page, browser }) => {
+  const { project, other } = await twoPeople(page, browser, 'blocked');
+  try {
+    const blocker = await createItem(page, { project_id: project.id, title: 'E2E Live Blocker' });
+    const item = await createItem(page, { project_id: project.id, title: 'E2E Live Wartet' });
+    const blocks = (await allEntries(page, 'relation-types')).find((entry) => entry.built_in === 'blocks') as { id: string };
+    const related = await api(page, 'POST', `/api/v1/work-items/${blocker.id}/relations`, { type_id: blocks.id, target_id: item.id });
+    expect(related.status(), await related.text()).toBe(201);
+    const held = channelHeld(other.page, `private-project.${project.id}`);
+    await other.page.goto(`/projects/${project.identifier}?layout=board&blocked=0`);
+    const card = (key: string) => other.page.getByRole('article', { name: new RegExp(`^${key} `) });
+    await expect(card(blocker.key)).toBeVisible();
+    await expect(card(item.key)).toHaveCount(0);
+    await held;
+    await markDocument(other.page);
+
+    const done = await api(page, 'POST', `/api/v1/work-items/${blocker.id}/transition`, { to_state_id: await stateOf(page, 'Done') });
+    expect(done.status(), await done.text()).toBe(200);
+
+    await expect(card(item.key)).toBeVisible(LIVE);
+    await stillTheSameDocument(other.page);
+  } finally {
+    await cleanUp(page, other.context, project.identifier);
+  }
+});
+
 test('updates the comments of an open item live', async ({ page, browser }) => {
   const { project, other } = await twoPeople(page, browser, 'comments');
   try {

@@ -103,7 +103,7 @@ const sameHidden = (a: string[] | undefined, b: string[] | undefined) => {
 
 /** Whether two displays show the same; the layout does not count, it is no part of a view (WEBU-68). */
 export function sameDisplay(a: ViewDisplay, b: ViewDisplay): boolean {
-  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty && sameHidden(a.hidden_groups, b.hidden_groups) && !!a.show_deferred === !!b.show_deferred;
+  return a.group_by === b.group_by && sameSort(a.sort, b.sort) && sameFields(a.fields, b.fields) && a.show_sub_items === b.show_sub_items && !!a.hide_empty === !!b.hide_empty && sameHidden(a.hidden_groups, b.hidden_groups) && !!a.show_deferred === !!b.show_deferred && !!a.hide_blocked === !!b.hide_blocked;
 }
 
 /** Whether what is shown differs from the base: the filter or any part of the display. */
@@ -130,6 +130,7 @@ export function encodeViewState(state: ViewStatePatch, base?: ViewState): string
   if (differs('hide_empty', (a, b) => !!a === !!b)) params.set('empty', display.hide_empty ? '0' : '1');
   if (differs('hidden_groups', sameHidden)) params.set('hidden', display.hidden_groups!.join(','));
   if (differs('show_deferred', (a, b) => !!a === !!b)) params.set('deferred', display.show_deferred ? '1' : '0');
+  if (differs('hide_blocked', (a, b) => !!a === !!b)) params.set('blocked', display.hide_blocked ? '0' : '1');
   return params.toString();
 }
 
@@ -190,6 +191,8 @@ export function decodeViewState(search: string): ViewStatePatch {
   if (hidden !== null) display.hidden_groups = [...new Set(hidden.split(',').filter((key) => key !== '' && key.length <= MAX_GROUP_KEY))];
   const deferred = params.get('deferred');
   if (deferred === '1' || deferred === '0') display.show_deferred = deferred === '1';
+  const blocked = params.get('blocked');
+  if (blocked === '1' || blocked === '0') display.hide_blocked = blocked === '0';
 
   if (Object.keys(display).length > 0) patch.display = display;
   return patch;

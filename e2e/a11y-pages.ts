@@ -582,6 +582,15 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'display menu with blocked items hidden',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB?blocked=0',
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: en('items.display.label') }));
+      await expect(page.getByRole('switch', { name: en('items.display.hide_blocked'), checked: true })).toBeVisible();
+    },
+  }),
+  state({
     name: 'board',
     page: 'Projects/Show',
     path: () => '/projects/WEB',

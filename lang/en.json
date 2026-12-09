@@ -1343,6 +1343,7 @@
     "items.display.fields.hint": "Chips in the list, columns in the table. Cards on the board show the labels, priority, due date and assignee among them.",
     "items.display.fields.label": "Fields",
     "items.display.group_by": "Grouping",
+    "items.display.hide_blocked": "Hide blocked",
     "items.display.hide_empty": "Hide empty columns",
     "items.display.label": "Display",
     "items.display.sort.created_at": "Created",
