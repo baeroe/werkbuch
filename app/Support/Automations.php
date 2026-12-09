@@ -14,7 +14,7 @@ use App\Models\Automation;
 final class Automations
 {
     /**
-     * All five in the order of AutomationKey::cases(), in one query.
+     * All six in the order of AutomationKey::cases(), in one query.
      *
      * @return array<string, Automation> key → automation
      */

@@ -271,7 +271,7 @@ final class CatalogSchemas
         return self::object(
             'The settings of the automation. Only its own keys count (others are ignored), a key left out keeps what is stored: '
             .'`days` for the nightly automations (`'.AutomationKey::AutoArchive->value.'`, `'.AutomationKey::AutoClose->value.'`; Auto-Close moves into the first Canceled state of the workflow of each project). '
-            .'`'.AutomationKey::CloseParent->value.'`, `'.AutomationKey::AssignOnStart->value.'` and `'.AutomationKey::LinkReferences->value.'` have none.',
+            .'`'.AutomationKey::CloseParent->value.'`, `'.AutomationKey::AssignOnStart->value.'`, `'.AutomationKey::LinkReferences->value.'` and `'.AutomationKey::ChildrenFromBacklog->value.'` have none.',
             [
                 'days' => ['type' => 'integer', 'minimum' => AutomationKey::MIN_DAYS, 'maximum' => AutomationKey::MAX_DAYS, 'description' => 'How many days a nightly automation waits.'],
             ],

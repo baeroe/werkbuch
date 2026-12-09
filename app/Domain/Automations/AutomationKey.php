@@ -3,7 +3,7 @@
 namespace App\Domain\Automations;
 
 /**
- * The five automations of the organisation (spec 4.16, WEBU-73): what each one is called and starts with.
+ * The six automations of the organisation (spec 4.16, WEBU-73, WEBU-199): what each one is called and starts with.
  */
 enum AutomationKey: string
 {
@@ -12,6 +12,7 @@ enum AutomationKey: string
     case CloseParent = 'close_parent';
     case AssignOnStart = 'assign_on_start';
     case LinkReferences = 'link_references';
+    case ChildrenFromBacklog = 'children_from_backlog';
 
     /** The least and the most days a nightly automation waits. */
     public const MIN_DAYS = 1;
@@ -28,7 +29,7 @@ enum AutomationKey: string
         return match ($this) {
             self::AutoArchive => ['days' => 30],
             self::AutoClose => ['days' => 90],
-            self::CloseParent, self::AssignOnStart, self::LinkReferences => [],
+            self::CloseParent, self::AssignOnStart, self::LinkReferences, self::ChildrenFromBacklog => [],
         };
     }
 

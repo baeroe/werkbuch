@@ -22,7 +22,7 @@ $world = function (): array {
     return [$web, $mara, $tom];
 };
 
-it('answers five automations in the order of the keys, the missing ones without an id', function () use ($world) {
+it('answers six automations in the order of the keys, the missing ones without an id', function () use ($world) {
     [$web, , $tom] = $world();
     $stored = Automation::factory()->key(AutomationKey::CloseParent)->enabled()->create();
 
@@ -34,6 +34,7 @@ it('answers five automations in the order of the keys, the missing ones without 
         ['id' => $stored->id, 'key' => 'close_parent', 'enabled' => true, 'settings' => []],
         ['id' => null, 'key' => 'assign_on_start', 'enabled' => false, 'settings' => []],
         ['id' => null, 'key' => 'link_references', 'enabled' => true, 'settings' => []],
+        ['id' => null, 'key' => 'children_from_backlog', 'enabled' => false, 'settings' => []],
     ]])
         // settings are an object, also when empty
         ->and($response->getContent())->toContain('"settings":{}');

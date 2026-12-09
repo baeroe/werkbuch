@@ -47,6 +47,7 @@ it('seeds one automation per key, on when a project of the clickdummy has it on 
             'close_parent' => [true, []],
             'assign_on_start' => [true, []],
             'link_references' => [true, []],
+            'children_from_backlog' => [true, []],
         ]);
 });
 

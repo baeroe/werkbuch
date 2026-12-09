@@ -1,5 +1,5 @@
 /*
- * Settings of the organisation → Automations (spec 4.13, WEBU-73): five switches with their days. They hold for every
+ * Settings of the organisation → Automations (spec 4.13, WEBU-73): six switches with their days. They hold for every
  * project; there are no exceptions per project. A switch applies at once; the days of Auto-Archive and Auto-Close apply
  * when the field is left or on Enter. Automations act as the default bot, keep to the allowed transitions and appear in
  * the history with their reason; the nightly ones notify nobody (A357). Auto-Close takes the first Canceled state of the
@@ -34,6 +34,7 @@ const TITLE = {
   close_parent: 'automations.close_parent.title',
   assign_on_start: 'automations.assign_on_start.title',
   link_references: 'automations.link_references.title',
+  children_from_backlog: 'automations.children_from_backlog.title',
 } as const;
 
 const DESCRIPTION = {
@@ -42,10 +43,11 @@ const DESCRIPTION = {
   close_parent: 'automations.close_parent.description',
   assign_on_start: 'automations.assign_on_start.description',
   link_references: 'automations.link_references.description',
+  children_from_backlog: 'automations.children_from_backlog.description',
 } as const;
 
 /** The order of the rows when the server's list misses a key. */
-const KEYS: AutomationKey[] = ['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references'];
+const KEYS: AutomationKey[] = ['auto_archive', 'auto_close', 'close_parent', 'assign_on_start', 'link_references', 'children_from_backlog'];
 
 /** Where the nightly ones start (`AutomationKey::defaults`). */
 const DEFAULT_DAYS: Partial<Record<AutomationKey, number>> = { auto_archive: 30, auto_close: 90 };

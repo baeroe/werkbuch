@@ -588,7 +588,7 @@ export interface SchedulePreview {
 
 /* ------------------------------------------------------------ further resources */
 
-export type AutomationKey = 'auto_archive' | 'auto_close' | 'close_parent' | 'assign_on_start' | 'link_references';
+export type AutomationKey = 'auto_archive' | 'auto_close' | 'close_parent' | 'assign_on_start' | 'link_references' | 'children_from_backlog';
 
 /** Parameters of an automation; which ones apply depends on its key. */
 export interface AutomationSettings {
