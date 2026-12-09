@@ -26,8 +26,8 @@ use RuntimeException;
  * werkbuch merges the PR of a strand (spec 7.2), from the job of the decision (ApproveAndMerge), with a short token of
  * its own: GitHub is asked first whether the PR can be merged (`mergeable` is `null` while it computes: `pending`, the
  * job looks again), a conflict becomes a `conflict` run, the guard of the project or a CI that GitHub does not have
- * green (its check runs read again, A591) stops it; a CI GitHub still runs while werkbuch keeps it green is `ci_pending`
- * and the job looks again (WEBU-184). The merge goes at the head commit decided on (GitHub refuses
+ * green (its check runs read again, A591) stops it; a CI GitHub still runs or has red while werkbuch keeps it green is
+ * `ci_pending` or `ci_failure` and the job looks again (WEBU-184, WEBU-190). The merge goes at the head commit decided on (GitHub refuses
  * when the head moved); werkbuch notes it as its own before it asks (OwnMerges, so the push of the merge never wakes the
  * guard) and its commit after. Then the strand is merged (CompleteThread) and the branch goes. A merge GitHub refuses
  * otherwise (a ruleset that wants an approval) pauses the strand for a person (spec Agenten 7.3). The PR of a child of an epic opened into
@@ -103,11 +103,11 @@ final class MergeThread
 
         // the CI of the head as GitHub has it now, not only what reached werkbuch (A591): not green, no merge
         $ci = LoadChecks::run($actor, (int) $thread->repository_github_id, $sha, $token);
-        // still running at GitHub while werkbuch keeps it green: deciding again would only start this job anew (WEBU-184),
-        // the job looks again after a pause and gives up after its last attempt
+        // running or red at GitHub while werkbuch keeps it green: deciding again would only start this job anew (WEBU-184,
+        // WEBU-190), the job looks again after a pause and gives up after its last attempt
         $kept = AgentFlow::linkOf($thread);
-        if ($ci === CiState::PENDING && $kept !== null && AgentFlow::ci($kept) === CiState::SUCCESS) {
-            return 'ci_pending';
+        if ($ci !== CiState::SUCCESS && $ci !== CiState::NONE && $kept !== null && AgentFlow::ci($kept) === CiState::SUCCESS) {
+            return 'ci_'.$ci;
         }
         if ($ci !== CiState::SUCCESS && $ci !== CiState::NONE) {
             self::forget($thread, $sha);

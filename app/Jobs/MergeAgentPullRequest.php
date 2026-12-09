@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Merges the PR of a strand at the head commit werkbuch decided on (spec 7.2, ApproveAndMerge), with only the IDs. While
- * GitHub still computes whether the PR merges it comes back after `PENDING_DELAY` seconds, while GitHub still runs a CI
- * werkbuch has green after `CI_DELAY` (WEBU-184); GitHub without an answer is tried again with the backoff; after the
+ * GitHub still computes whether the PR merges it comes back after `PENDING_DELAY` seconds, while GitHub still runs or has
+ * red a CI werkbuch has green after `CI_DELAY` (WEBU-184, WEBU-190); GitHub without an answer is tried again with the backoff; after the
  * last attempt werkbuch gives up on that head (GiveUpOnThread, for the CI with its own comment). Every attempt that does
  * not merge is logged with its reason. One merge of a strand at a time.
  */
@@ -56,8 +56,8 @@ final class MergeAgentPullRequest implements ShouldQueue
 
         if ($outcome === 'pending') {
             $this->release(self::PENDING_DELAY);
-        } elseif ($outcome === 'ci_pending') {
-            $this->attempts() >= $this->tries ? GiveUpOnThread::run($actor, $this->threadId, 'ci', $this->sha) : $this->release(self::CI_DELAY);
+        } elseif ($outcome === 'ci_pending' || $outcome === 'ci_failure') {
+            $this->attempts() >= $this->tries ? GiveUpOnThread::run($actor, $this->threadId, $outcome === 'ci_pending' ? 'ci' : 'ci_failure', $this->sha) : $this->release(self::CI_DELAY);
         }
     }
 }

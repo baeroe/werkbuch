@@ -835,6 +835,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fortlaufende Nummern mit einem Test auf Eindeutigkeit; er hätte die Kollision erst nach dem Merge gemeldet, und ein PR hätte weiter umnummerieren müssen.
   Falls falsch: zurück zu `A<nummer>` ab A847, der Test lässt dann beide Formen zu.
 
+- **WEBU-190 · Merge wartet auch bei Rot von GitHub, solange werkbuch Grün gespeichert hat** (2026-12-09):
+  Bleibt der gespeicherte Stand nach dem Nachfragen bei GitHub grün, entscheidet `MergeThread` nicht neu, egal ob GitHub laufend oder rot meldet (`ci_failure` wie `ci_pending`); die Annahme aus WEBU-184, Rot bei GitHub mache den gespeicherten Stand rot, gilt nicht, wenn ein gespeicherter grüner Check mit höherer ID den roten verdeckt (`CiState::latest`).
+  Alternative: den gespeicherten Stand bei Rot von GitHub überschreiben und eine Korrektur starten; dann korrigierte der Agent einen Check, dessen neuerer Versuch grün war.
+  Falls falsch: bei `ci_failure` den gespeicherten Check verwerfen und `HandleCheckResult` entscheiden lassen.
+
 - **WEBU-184 · Merge wartet nur bei abweichender CI, statt neu zu entscheiden** (2026-12-08):
   Meldet GitHub vor dem Merge die CI des Heads als laufend, während der gespeicherte Stand grün bleibt, behält der Strang `merge_sha` und derselbe Auftrag kommt alle 5 Minuten wieder, höchstens zehnmal; vorher entschied `HandleCheckResult` sofort neu und stellte einen neuen Auftrag ein, ohne Zähler.
   Alternative: bei jeder nicht grünen CI warten; dann hielte eine CI, die auch werkbuch als laufend kennt, nach 45 Minuten den Strang für eine Person, obwohl heute ihr Ende den Merge neu entscheidet.
