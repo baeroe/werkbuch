@@ -257,7 +257,8 @@ it('refuses the answer of an item sent back as a whole: an agent sends only what
     $answer = $this->withToken($this->token)->getJson("/api/v1/work-items/{$this->item->id}")->assertOk()->json('data');
     forgetApiAuth();
 
-    $refused('PATCH', "/api/v1/work-items/{$this->item->id}", $answer);
+    // `id`, `key` and the like are no fields: the general sentence, not „may not change `id`“
+    $refused('PATCH', "/api/v1/work-items/{$this->item->id}", $answer)->assertJsonPath('detail', __('problem.detail.agent_forbidden'));
     forgetApiAuth();
     $this->withToken($this->token)->patchJson("/api/v1/work-items/{$this->item->id}", ['description' => 'Plan'])->assertOk();
 });

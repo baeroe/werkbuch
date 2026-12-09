@@ -66,7 +66,8 @@ final class UpdateWorkItem
         // an agent writes the description and values, moves, assigns and sets the parent (spec Agenten 5.2); the rest stays a person's
         $forbidden = array_diff(array_keys($input), self::AGENT_KEYS);
         if ($forbidden !== []) {
-            RunTokenGuard::refuse($actor, $forbidden);
+            // the detail names only fields of the body; a key that is none (`id` of an item sent back whole) has the general one
+            RunTokenGuard::refuse($actor, array_diff($forbidden, self::FIELDS) === [] ? $forbidden : []);
         }
 
         Authorize::check($actor, 'update', $item);
