@@ -606,6 +606,7 @@ it('merges nothing while a workflow run waits or a commit status is pending, tho
 });
 
 it('asks GitHub for a workflow run that keeps waiting with a growing pause, and goes on to review once it ended', function () use ($claim, $finish, $assign, $pr, $heads) {
+    $this->freezeSecond(); // the pause counts from the head's first sight: a second ticking during the setup shifts every load a minute
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);
