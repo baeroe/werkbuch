@@ -6,6 +6,9 @@
  *
  * The optimistic item mutations use it, and so does `runWithUndo`. Screens call it for their own calls, one answer per
  * call: `settle(save.mutateAsync(vars), { onError: (error) => notifyError(title, error, retry) })`.
+ *
+ * Below that, what a refused call tells a form: the 422 field errors at their fields (spec 6.1) and the sentence for
+ * everything else.
  */
 
 import { ApiError } from '@/api/client';
@@ -32,4 +35,48 @@ export function notifyError(title: string, error: unknown, retry?: () => void, s
     tone: 'error',
     action: retry && isTransient(error) ? { label: t('common.retry'), onClick: retry } : undefined,
   });
+}
+
+/* ----------------------------------------------- what a refusal tells a form */
+
+/** The first message per field of a 422, keyed by path (`identifier`, `settings.days`). Empty for any other error. */
+export function fieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError) || error.status !== 422 || !error.errors) return {};
+  return Object.fromEntries(Object.entries(error.errors).flatMap(([path, messages]) => (messages[0] ? [[path, messages[0]]] : [])));
+}
+
+/** The first message the server gave for one of the fields (`key`, `settings`, `options` …). */
+export function fieldMessage(error: unknown, ...paths: string[]): string | undefined {
+  if (!(error instanceof ApiError) || !error.errors) return undefined;
+  for (const path of paths) {
+    const message = error.errors[path]?.[0];
+    if (message) return message;
+  }
+  return undefined;
+}
+
+/** Field messages for paths the form has no place for; they would be lost otherwise. */
+export function unplacedMessages(error: unknown, placed: readonly string[]): string[] {
+  if (!(error instanceof ApiError) || !error.errors) return [];
+  return Object.entries(error.errors)
+    .filter(([path]) => !placed.includes(path))
+    .flatMap(([, messages]) => messages);
+}
+
+/** Whether a refusal is the 409 with this reason, e.g. `last_admin`. */
+export function hasReason(error: unknown, reason: string): error is ApiError {
+  return error instanceof ApiError && error.reason === reason;
+}
+
+/**
+ * What a form shows as a notice: the server's sentence when there is no field it belongs to, otherwise nothing, because
+ * the field shows it.
+ */
+export function noticeOf(error: unknown, placed: readonly string[]): string | null {
+  if (!error) return null;
+  if (error instanceof ApiError && error.status === 422) {
+    const rest = unplacedMessages(error, placed);
+    return rest.length > 0 ? rest.join(' ') : null;
+  }
+  return causeOf(error);
 }

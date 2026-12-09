@@ -48,7 +48,7 @@ import { useConfirmMergeGuard, useGitHub, useProjectRepository, useSetProjectRep
 import { useSettle } from '@/hooks/mutation';
 import { itemRefQuery, useItemRef } from '@/hooks/richText';
 import { useWorkflows } from '@/hooks/workflows';
-import { notifyError } from '@/lib/errors';
+import { fieldErrors, noticeOf, notifyError } from '@/lib/errors';
 import { focusWhenLost } from '@/lib/focusOrigin';
 import { intlLocale, t, tx, type TranslationKey } from '@/lib/i18n';
 import { paths } from '@/lib/links';
@@ -57,7 +57,7 @@ import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMetho
 import { EffortField, ModelChoice } from '../agents/ModelField';
 import { runName } from '../agents/runTypes';
 import { SaveBar } from '../agents/SaveBar';
-import { fieldErrors, focusNeighbour, noticeOf, useDraft, useFieldErrors, useSaveShortcut } from '../frame/form';
+import { focusNeighbour, useDraft, useFieldErrors, useSaveShortcut } from '../frame/form';
 import { formatDateTime, useOrgZone } from '../frame/format';
 import { LeaveGuard } from '../frame/LeaveGuard';
 import { Loaded, Measure, readOnlyField, ReadOnlyValue, SettingsCard, SettingsSkeleton } from '../frame/parts';

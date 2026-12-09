@@ -17,7 +17,7 @@ import { Picker, type PickerOption } from '@/components/fields/Picker';
 import { describedBy, Field } from '@/components/ui/Field';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { Select } from '@/components/ui/Select';
-import { fieldMessage, noticeOf } from '@/features/settings/frame/form';
+import { fieldMessage, noticeOf } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import type { PageNode } from '@/types';
 import { PageGlyph } from './PageGlyph';

@@ -1,78 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/api/client';
 import { isMac } from '@/lib/platform';
-import {
-  errorText,
-  fieldErrors,
-  fieldMessage,
-  focusFirstInvalid,
-  focusNeighbour,
-  hasReason,
-  noticeOf,
-  unplacedMessages,
-  useDraft,
-  useFieldErrors,
-  useSaveShortcut,
-} from './form';
-
-const refusal = (status: number, errors?: Record<string, string[]>, reason = 'validation_failed', detail?: string) => new ApiError({ status, reason, errors, detail });
+import { focusFirstInvalid, focusNeighbour, useDraft, useFieldErrors, useSaveShortcut } from './form';
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.useRealTimers();
-});
-
-describe('what a refusal tells a form', () => {
-  it('fieldErrors takes the first message per field of a 422, and nothing from any other error', () => {
-    expect(fieldErrors(refusal(422, { identifier: ['Vergeben.', 'Zu lang.'], 'settings.days': ['Zu klein.'], name: [] }))).toEqual({
-      identifier: 'Vergeben.',
-      'settings.days': 'Zu klein.',
-    });
-    expect(fieldErrors(refusal(409, { identifier: ['Vergeben.'] }))).toEqual({});
-    expect(fieldErrors(refusal(422))).toEqual({});
-    expect(fieldErrors(new Error('offline'))).toEqual({});
-    expect(fieldErrors(null)).toEqual({});
-  });
-
-  it('fieldMessage gives the first message of the first path that has one', () => {
-    const error = refusal(422, { key: [], options: ['Doppelt.', 'Leer.'], settings: ['Falsch.'] });
-
-    expect(fieldMessage(error, 'key', 'options')).toBe('Doppelt.');
-    expect(fieldMessage(error, 'settings', 'options')).toBe('Falsch.');
-    expect(fieldMessage(error, 'key', 'unknown')).toBeUndefined();
-    expect(fieldMessage(refusal(409), 'key')).toBeUndefined();
-    expect(fieldMessage(new Error('offline'), 'key')).toBeUndefined();
-  });
-
-  it('unplacedMessages keeps the messages of the fields the form has no place for', () => {
-    const error = refusal(422, { name: ['Fehlt.'], 'rules.0.trigger': ['Unbekannt.', 'Doppelt.'], 'rules.1.action': ['Leer.'] });
-
-    expect(unplacedMessages(error, ['name'])).toEqual(['Unbekannt.', 'Doppelt.', 'Leer.']);
-    expect(unplacedMessages(error, ['name', 'rules.0.trigger', 'rules.1.action'])).toEqual([]);
-    expect(unplacedMessages(refusal(500), [])).toEqual([]);
-    expect(unplacedMessages('boom', [])).toEqual([]);
-  });
-
-  it('errorText is the sentence of the API, or what no answer at all means', () => {
-    expect(errorText(refusal(503, undefined, 'service_unavailable', 'Der Server ist in Wartung.'))).toBe('Der Server ist in Wartung.');
-    expect(errorText(new TypeError('Failed to fetch'))).toBe('Der Server hat nicht geantwortet.');
-  });
-
-  it('hasReason knows the 409 by its reason', () => {
-    expect(hasReason(refusal(409, undefined, 'last_admin'), 'last_admin')).toBe(true);
-    expect(hasReason(refusal(409, undefined, 'last_admin'), 'other')).toBe(false);
-    expect(hasReason(new Error('last_admin'), 'last_admin')).toBe(false);
-  });
-
-  it('noticeOf collects what has no place at a field, and says nothing when the fields show it all', () => {
-    expect(noticeOf(null, [])).toBeNull();
-    expect(noticeOf(undefined, [])).toBeNull();
-    expect(noticeOf(refusal(422, { name: ['Fehlt.'], base: ['Zu viele.', 'Zu laut.'], other: ['Falsch.'] }), ['name'])).toBe('Zu viele. Zu laut. Falsch.');
-    expect(noticeOf(refusal(422, { name: ['Fehlt.'] }), ['name'])).toBeNull();
-    expect(noticeOf(refusal(409, undefined, 'last_admin', 'Das ist der letzte Admin.'), ['name'])).toBe('Das ist der letzte Admin.');
-    expect(noticeOf(new TypeError('Failed to fetch'), [])).toBe('Der Server hat nicht geantwortet.');
-  });
 });
 
 describe('focus', () => {

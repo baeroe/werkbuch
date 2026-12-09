@@ -7,6 +7,7 @@
 
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { copyOrSelect } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { Button } from './Button';
 import { cx } from './cx';
@@ -27,15 +28,10 @@ export function useCopy(): { state: CopyState; copy: (text: string, field: HTMLI
 
   async function copy(text: string, field: HTMLInputElement | null) {
     if (timer.current) clearTimeout(timer.current);
-    try {
-      // a browser without the clipboard API, or one in an insecure context, has no `navigator.clipboard` at all
-      if (!navigator.clipboard) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(text);
+    if ((await copyOrSelect(text, field)) === 'copied') {
       setState('copied');
       timer.current = setTimeout(() => setState('idle'), RESET_MS);
-    } catch {
-      field?.focus();
-      field?.select();
+    } else {
       setState('failed');
     }
   }

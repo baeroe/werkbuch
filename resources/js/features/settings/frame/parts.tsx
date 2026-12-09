@@ -16,8 +16,8 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, fieldIds } from '@/components/ui/Field';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { labelClass } from '@/components/ui/styles';
+import { causeOf } from '@/lib/errors';
 import { t } from '@/lib/i18n';
-import { errorText } from './form';
 
 /* ------------------------------------------------------------------------ header */
 
@@ -371,7 +371,7 @@ export function Loaded({ queries, failure, skeleton, children, keepData = false 
     return (
       <ErrorState
         title={failure}
-        description={errorText(failed.error)}
+        description={causeOf(failed.error)}
         retrying={queries.some((query) => query.isFetching)}
         onRetry={() => queries.filter((query) => query.isError).forEach((query) => void query.refetch())}
       />
@@ -393,7 +393,7 @@ export function SettingsError({
   retrying?: boolean;
   title?: string;
 }) {
-  return <ErrorState title={title} description={errorText(error)} onRetry={onRetry} retrying={retrying} />;
+  return <ErrorState title={title} description={causeOf(error)} onRetry={onRetry} retrying={retrying} />;
 }
 
 /** "You may only read this", with the reason from `usePermissions`. */
