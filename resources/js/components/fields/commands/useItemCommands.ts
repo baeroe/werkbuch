@@ -25,10 +25,10 @@ import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
-import { commonRemoval, subjectOf } from '@/features/items/selection/bulk';
 import { useCommonPeople, useToday } from '../itemData';
 import { useProjectItems } from '../ParentPicker';
 import { useRemovalDeps } from './actions';
+import { commonRemoval, subjectOf } from './bulk';
 import {
   activeMount,
   addMount,

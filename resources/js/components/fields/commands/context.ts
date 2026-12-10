@@ -15,7 +15,6 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Page } from '@/api/client';
 import type { RefObject } from 'react';
 import { isClosedCategory } from '@/domain/workflow';
-import { selectionVerdict, type RemovalEffect, type SelectionRules } from '@/features/items/selection/bulk';
 import { qk } from '@/hooks/keys';
 import type { Settle } from '@/hooks/mutation';
 import type { useChangeWorkItemType, useTransitionWorkItem, useUpdateWorkItem } from '@/hooks/workItems';
@@ -23,6 +22,7 @@ import type { Permission } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { Label, ListedItem, Project, Property, User, Workflow, WorkItemDetail, WorkItemType } from '@/types';
 import type { RemovalDeps } from './actions';
+import { selectionVerdict, type RemovalEffect, type SelectionRules } from './bulk';
 
 /** The shortcut scope of the item commands: `detail` (item page, preview) beats `list`. */
 export type ItemCommandScope = 'detail' | 'list';

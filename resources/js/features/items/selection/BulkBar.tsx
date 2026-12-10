@@ -18,6 +18,7 @@ import { Archive, CircleDashed, LoaderCircle, Signal, Tag, UserRound, UserRoundC
 import type { ReactNode } from 'react';
 import type { BulkPatch } from '@/api/workItems';
 import { personOption } from '@/components/fields/AssigneePicker';
+import { bulkChange, commonStates, selectionVerdict, subjectOf, type SelectionVerdict } from '@/components/fields/commands/bulk';
 import { closedIn } from '@/components/fields/commands/context';
 import { askResolution } from '@/components/fields/ItemDialogs';
 import { useCommonPeople } from '@/components/fields/itemData';
@@ -40,7 +41,6 @@ import { intlLocale, t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { SHORTCUTS } from '@/lib/shortcuts/catalog';
 import type { ListedItem, Priority, State, User } from '@/types';
-import { bulkChange, commonStates, selectionVerdict, subjectOf, type SelectionVerdict } from './bulk';
 
 /** An entry of an action menu: its icon, its name and a muted hint. */
 function Choice({ option }: { option: PickerOption }) {

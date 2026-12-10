@@ -21,9 +21,9 @@ import { t, type TranslationKey } from '@/lib/i18n';
 import { SHORTCUTS, type ShortcutId } from '@/lib/shortcuts/catalog';
 import { registerShortcut } from '@/lib/shortcuts/registry';
 import { useUiStore } from '@/store/ui';
-import { removalVerdict, selectionVerdict } from '@/features/items/selection/bulk';
 import { askDefer } from '../ItemDialogs';
 import { apply, archiveTargets, deleteManyWithUndo, deleteWithUndo } from './actions';
+import { removalVerdict, selectionVerdict } from './bulk';
 import { editReason, rulesOf, type ItemCommandContext, type ItemCommandSource } from './context';
 import {
   assign,
