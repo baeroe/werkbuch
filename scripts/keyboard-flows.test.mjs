@@ -99,6 +99,7 @@ const FLOWS = [
   'create a bot with a token', // 4.2
   'change the profile', // 5.2 Persönlich
   'change the password', // 4.2, 5.2 Persönlich
+  'change the own address', // 4.2, 5.2 Persönlich (WEBU-54)
   'change the role of a person', // 4.3
   'create a label', // 4.7
   'create a relation type', // 4.9

@@ -113,7 +113,7 @@ A step that fails stops the container with a message, so a half-migrated instanc
 
 `ADMIN_PASSWORD` is only needed for the first start. Once you have signed in, delete the line from `.env` and run `docker compose up -d`, so the password no longer sits in the file and in the environment of the container. In the standalone file, put `change-me` back instead (see [Quick start](#quick-start-paste-and-deploy)).
 
-Everyone changes their own password, and sets up a second factor, under **Personal settings → Security**. A forgotten password is reset on the server; the command asks for the new one twice without showing it:
+Everyone changes their own password, and sets up a second factor, under **Personal settings → Security**. The own email address changes there too: werkbuch mails a link to the new address, valid for an hour, and takes the address over only when it is opened while signed in; the old address gets a mail about the change, and the other sessions of the account end. Without a mail server an admin changes the address under **Settings → People**. A forgotten password is reset on the server; the command asks for the new one twice without showing it:
 
 ```bash
 docker compose exec werkbuch php artisan app:reset-password admin@example.com

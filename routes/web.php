@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttachmentFileController;
 use App\Http\Controllers\ChannelBatchController;
+use App\Http\Controllers\EmailChangePageController;
 use App\Http\Controllers\GitHubPageController;
 use App\Http\Controllers\ItemPageController;
 use App\Http\Controllers\MediaController;
@@ -33,6 +34,8 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/settings', '/settings/general');
     Route::get('/settings/{section}', fn (string $section) => Inertia::render('Settings/Organization', ['section' => $section]))
         ->name('settings');
+    // the link of the mail that confirms a new own address (WEBU-54); signed, checked by the controller
+    Route::get('/email/confirm', EmailChangePageController::class)->name('email.confirm');
     // the own settings: profile, security, API and MCP; the profile without a section (spec 5.2)
     Route::get('/me/{section?}', fn (string $section = 'profile') => Inertia::render('Settings/Personal', ['section' => $section]))
         ->name('me');

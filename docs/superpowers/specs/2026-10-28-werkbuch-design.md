@@ -2,6 +2,8 @@
 
 Stand: 2026-11-08 · Status: freigegeben (die Änderungen vom 2026-10-31, vom 2026-11-02 (Phasen 5 und 6), vom 2026-11-03 (Phase 7), vom 2026-11-04 (Phasen 8 und 9), vom 2026-11-05 (Phase 10), vom 2026-11-06 (Phasen 11 und 12), vom 2026-11-07 (Phasen 13 und 14) und vom 2026-11-07 und 2026-11-08 (Phase 15) warten auf Rafaels Bestätigung, außer der bestätigten Status-Zuordnung aus Phase 4)
 
+> **Änderungen vom 2026-12-09 (WEBU-54):** Eine Person ändert ihre E-Mail-Adresse (4.2) selbst unter Persönliche Einstellungen → Sicherheit, mit neuer Adresse und aktuellem Passwort. Ein Link an die neue Adresse (eine Stunde gültig, nur angemeldet) übernimmt sie; die alte Adresse bekommt eine Mail, die anderen Sitzungen enden. Ohne Mailserver ändert sie weiter nur ein Org-Admin.
+
 > **Änderungen vom 2026-12-09 (WEBU-199):** Eine sechste Automatisierung (4.13) „Kinder mit dem Epic aus dem Backlog holen“ (`children_from_backlog`, standardmäßig aus): geht ein Epic aus einem Backlog-Status in einen Status der Kategorie Unstarted oder Started, gehen seine nicht archivierten Kinder in einem Backlog-Status in den ersten Unstarted-Status des Workflows, den der Übergang erlaubt; ein Kind ohne einen solchen bleibt, das Epic wechselt trotzdem. Zurück ins Backlog oder gleich auf geschlossen nimmt sie nichts mit. Der Zug gehört dem Standard-Bot im Namen der Person und startet keinen Agenten.
 
 > **Änderungen vom 2026-12-09 (WEBU-196):** Die Anzeige einer Liste (4.11) hat den Schalter „Blockierte ausblenden“ (`hide_blocked`, Standard aus): an, fehlen in jedem Layout samt den Zahlen der Liste und ihrer Gruppen die Items, die ein offener Blocker aufhält; Items, die nur selbst blockieren, bleiben. Eine View speichert ihn, der Filter `blocked` bleibt unverändert.

@@ -153,6 +153,9 @@ class E2eSeeder extends Seeder
                 'two_factor_recovery_codes' => null,
                 'two_factor_confirmed_at' => null,
             ]);
+            // the change of the own address (WEBU-54): found by its handle, so the address a run left behind goes back
+            User::query()->where('handle', "address-{$variant}")->update(['email' => "address-{$variant}@example.com"]);
+            $this->person("address-{$variant}@example.com", 'Ada Address');
             $this->person("twofactor-{$variant}@example.com", 'Tom Twofactor', extra: [
                 'two_factor_secret' => encrypt(self::TOTP_SECRET),
                 'two_factor_recovery_codes' => encrypt(json_encode(self::recoveryCodes($variant), JSON_THROW_ON_ERROR)),

@@ -2,6 +2,7 @@
 
 use App\Actions\Account\ChangePassword;
 use App\Actions\Account\ConfirmTwoFactor;
+use App\Actions\Account\RequestEmailChange;
 use App\Actions\Invitations\InviteUser;
 use App\Actions\Organization\UpdateOrganization;
 use App\Actions\Tokens\CreateToken;
@@ -10,6 +11,7 @@ use App\Actions\Users\UpdateUser;
 use App\Actions\Users\UpdateUserRole;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Support\Facades\Notification;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\OpenApi\Contract;
 use Tests\Support\OpenApi\Document;
@@ -25,7 +27,7 @@ use Tests\Support\OpenApi\Document;
  * The answers themselves are held against the document by the contract of every test.
  */
 
-const ACCOUNT_TAGS = ['Organization', 'Users', 'Bots', 'Invitations', 'Tokens', 'Me', 'Password', 'TwoFactor'];
+const ACCOUNT_TAGS = ['Organization', 'Users', 'Bots', 'Invitations', 'Tokens', 'Me', 'Email', 'Password', 'TwoFactor'];
 
 /** The JSON schema of the body of an operation, `$ref`s followed. */
 $body = function (string $method, string $path): array {
@@ -53,7 +55,7 @@ $operations = [
     'GET /invitations' => 200, 'POST /invitations' => 201,
     'GET /tokens' => 200, 'POST /tokens' => 201, 'DELETE /tokens/{token}' => 204,
     'GET /me' => 200,
-    'PUT /me/password' => 204,
+    'PUT /me/password' => 204, 'POST /me/email' => 204,
     'GET /me/two-factor' => 200, 'POST /me/two-factor' => 200, 'POST /me/two-factor/confirm' => 200,
     'DELETE /me/two-factor' => 204, 'POST /me/two-factor/recovery-codes' => 200,
 ];
@@ -166,6 +168,7 @@ $bodies = [
     'POST /invitations' => [InviteUser::class, ['email', 'org_role'], []],
     'POST /tokens' => [CreateToken::class, ['name', 'abilities'], []],
     'PUT /me/password' => [ChangePassword::class, ['current_password', 'password', 'password_confirmation'], []],
+    'POST /me/email' => [RequestEmailChange::class, ['email', 'current_password'], []],
     'POST /me/two-factor/confirm' => [ConfirmTwoFactor::class, ['code'], []],
 ];
 
@@ -229,6 +232,9 @@ it('lets a client send every key the document names', function () use ($bodies, 
         'user_id' => $admin->id, 'name' => 'CI', 'abilities' => ['read', 'write'], 'expires_at' => now()->addDay()->toJSON(),
     ])->assertCreated();
 
+    config(['mail.default' => 'smtp']);
+    Notification::fake();
+    $this->postJson('/api/v1/me/email', ['email' => 'new-address@example.com', 'current_password' => 'password'])->assertNoContent();
     $this->putJson('/api/v1/me/password', [
         'current_password' => 'password', 'password' => 'a-new-Password-1', 'password_confirmation' => 'a-new-Password-1',
     ])->assertNoContent();

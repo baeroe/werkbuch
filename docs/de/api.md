@@ -34,7 +34,7 @@ Ein Token ohne die Fähigkeit, die eine Anfrage braucht, bekommt `403`. Die Refe
 Die Oberfläche meldet sich mit ihrer Sitzung an: ein Cookie und bei jeder Anfrage außer `GET` und `HEAD` der Header `X-XSRF-TOKEN` (aus dem Cookie `XSRF-TOKEN`); fehlt er oder ist er veraltet, ist das ein `419`. Manches geht nur mit dieser Sitzung, nie mit einem Token, egal mit welchen Fähigkeiten:
 
 - Tokens anlegen (`POST /tokens`),
-- das eigene Passwort und der zweite Faktor (`/me/password`, `/me/two-factor…`),
+- das eigene Passwort, die eigene E-Mail-Adresse und der zweite Faktor (`/me/password`, `/me/email`, `/me/two-factor…`),
 - die E-Mail-Adresse einer Person ändern (`PATCH /users/{user}` mit `email`).
 
 Ein Token bekommt `403` mit dem Grund `session_required`. So kann ein gestohlenes Token weder sein Konto übernehmen noch sich einen Nachfolger anlegen. Tokens auflisten und widerrufen geht mit einem Token.

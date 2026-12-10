@@ -22,9 +22,10 @@ type Listener = (event: { detail: { visit: Visit } }) => boolean | void;
 
 const inertia = vi.hoisted(() => ({ reload: vi.fn(), visit: vi.fn(), listeners: new Map<string, Set<(event: never) => unknown>>() }));
 let signedIn: User | null = mara;
+let mailOn = true;
 
 vi.mock('@inertiajs/react', () => ({
-  usePage: () => ({ props: { auth: { user: signedIn, permissions: [] }, organization } }),
+  usePage: () => ({ props: { auth: { user: signedIn, permissions: [] }, organization, features: { mail: mailOn } } }),
   Link: ({ href, children, ref, ...rest }: { href: string; children: ReactNode; ref?: Ref<HTMLAnchorElement> }) => (
     <a href={href} ref={ref} {...rest}>
       {children}
@@ -116,6 +117,7 @@ afterEach(() => {
   api?.restore();
   api = undefined;
   signedIn = mara;
+  mailOn = true;
   inertia.reload.mockReset();
   inertia.visit.mockReset();
   resetToasts();
@@ -286,6 +288,69 @@ describe('Profile', () => {
     expect(screen.getByText(/Deine Änderungen am Profil sind nicht gespeichert/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+});
+
+/* ------------------------------------------------------------------------ address */
+
+describe('Security: address', () => {
+  it('says who changes the address when the instance sends no mail', () => {
+    mailOn = false;
+    renderSettings('security');
+
+    expect(screen.getByText(`Deine Adresse jetzt: ${mara.email}. Ein Link geht an die neue Adresse; sie ändert sich, sobald du ihn angemeldet öffnest.`)).toBeTruthy();
+    expect(screen.getByText('Diese Instanz kann keine Mails senden. Ein Admin deiner Organisation ändert deine Adresse unter Personen.')).toBeTruthy();
+    expect(screen.queryByLabelText('Neue Adresse')).toBeNull();
+  });
+
+  it('checks the fields before it asks the server', async () => {
+    const user = userEvent.setup();
+    renderSettings('security');
+
+    await user.click(screen.getByRole('button', { name: 'Link senden' }));
+
+    expect(await screen.findByText('Gib die neue Adresse ein.')).toBeTruthy();
+    expect(screen.getByText('Gib dein aktuelles Passwort ein.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Neue Adresse')));
+    expect(calls('POST', '/api/v1/me/email')).toEqual([]);
+  });
+
+  it('sends the link, empties the fields and says where it went', async () => {
+    const user = userEvent.setup();
+    const { client } = renderSettings('security', { 'POST /api/v1/me/email': () => ({ status: 204 }) });
+
+    await user.type(screen.getByLabelText('Neue Adresse'), 'Mara.Neu@example.com ');
+    await user.type(screen.getByLabelText('Dein Passwort'), 'mein-passwort');
+    expect(leaveTo('/projects')).toBe('stopped');
+    expect(await screen.findByText(/Deine Eingaben im Adressformular sind nicht gespeichert/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
+    await user.click(screen.getByRole('button', { name: 'Link senden' }));
+
+    await waitFor(() => expect(toastTitles()).toContain('Link gesendet'));
+    expect(toastNamed('Link gesendet').description).toBe('Öffne den Link in der Mail an mara.neu@example.com innerhalb von 60 Minuten, angemeldet. Bis dahin bleibt deine Adresse.');
+    expect(lastCall('POST', '/api/v1/me/email')!.body).toEqual({ email: 'Mara.Neu@example.com', current_password: 'mein-passwort' });
+    expect((screen.getByLabelText('Neue Adresse') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Dein Passwort') as HTMLInputElement).value).toBe('');
+    await waitFor(() => expect(client.getMutationCache().getAll().filter((mutation) => JSON.stringify(mutation.state.variables ?? null).includes('mein-passwort'))).toEqual([]));
+  });
+
+  it('shows what the server refuses at its field, and any other failure in a toast', async () => {
+    const user = userEvent.setup();
+    let answer: MockRoute = () => invalid({ email: ['Das ist schon deine Adresse.'], current_password: ['Das aktuelle Passwort stimmt nicht.'] });
+    renderSettings('security', { 'POST /api/v1/me/email': (body, url) => answer(body, url) });
+    await user.type(screen.getByLabelText('Neue Adresse'), 'mara@example.com');
+    await user.type(screen.getByLabelText('Dein Passwort'), 'falsch');
+    await user.click(screen.getByRole('button', { name: 'Link senden' }));
+
+    expect(await screen.findByText('Das ist schon deine Adresse.')).toBeTruthy();
+    expect(screen.getByText('Das aktuelle Passwort stimmt nicht.')).toBeTruthy();
+
+    answer = unavailable;
+    await user.click(screen.getByRole('button', { name: 'Link senden' }));
+    await waitFor(() => expect(toastTitles()).toContain('Link nicht gesendet'));
+    answer = () => ({ status: 204 });
+    act(() => runToastAction(toastNamed('Link nicht gesendet').id));
+    await waitFor(() => expect(toastTitles()).toContain('Link gesendet'));
   });
 });
 

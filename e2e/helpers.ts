@@ -152,8 +152,8 @@ function recoveryCodes(project: string): string[] {
 /**
  * The people of database/seeders: the e2e account (org admin), four of the demo team (German profile; Mara is org admin,
  * Theo, Lene and Ida are members; Ida is in WEB, not in the private OPS), and per Playwright
- * project one account to reset the password, one for the password change and the 2FA setup (`security`) and one with
- * confirmed 2FA (`twoFactor`); every run sets them back.
+ * project one account to reset the password, one for the password change and the 2FA setup (`security`), one for the
+ * change of the own address (`address`) and one with confirmed 2FA (`twoFactor`); every run sets them back.
  */
 export const PEOPLE = {
   e2e: { email: 'e2e@example.com', password: E2E_PASSWORD, name: 'Erik Ende' },
@@ -166,6 +166,10 @@ export const PEOPLE = {
     { email: string; password: string }
   >,
   security: Object.fromEntries(VARIANTS.map((project) => [project, { email: `security-${project}@example.com`, password: E2E_PASSWORD }])) as Record<
+    string,
+    { email: string; password: string }
+  >,
+  address: Object.fromEntries(VARIANTS.map((project) => [project, { email: `address-${project}@example.com`, password: E2E_PASSWORD }])) as Record<
     string,
     { email: string; password: string }
   >,

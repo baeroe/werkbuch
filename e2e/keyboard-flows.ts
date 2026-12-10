@@ -278,6 +278,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'create several items in a row', file: 'create-item.spec.ts', test: 'creates several items in a row with another one' },
   { flow: 'change the display of a list', file: 'views-save.spec.ts', test: 'changes the grouping of a view, sees it as unsaved and discards it' },
   { flow: 'change the password', file: 'settings-personal.spec.ts', test: 'changes the password and signs in with the new one' },
+  { flow: 'change the own address', file: 'settings-personal.spec.ts', test: 'changes the own address with the link of the mail and signs in with it' },
   { flow: 'change the role of a person', file: 'settings-organization.spec.ts', test: 'changes the role of a person and back' },
   { flow: 'duplicate a workflow', file: 'workflows.spec.ts', test: 'duplicates a workflow and deletes the copy with undo' },
   { flow: 'switch on a type for a project', file: 'project-catalog.spec.ts', test: 'switches a type on and makes it the default' },

@@ -36,7 +36,7 @@ A token without the ability a request needs gets `403`. The reference names the 
 The interface signs in with its session: a cookie and the header `X-XSRF-TOKEN` (from the cookie `XSRF-TOKEN`) on every request that is not `GET` or `HEAD`; a missing or stale one is a `419`. Some things only work with that session, never with a token, whatever its abilities:
 
 - creating tokens (`POST /tokens`),
-- your own password and the second factor (`/me/password`, `/me/two-factor…`),
+- your own password, your own email address and the second factor (`/me/password`, `/me/email`, `/me/two-factor…`),
 - changing the e-mail address of a person (`PATCH /users/{user}` with `email`).
 
 A token gets `403` with the reason `session_required`. So a stolen token can neither take over its account nor create a successor. Listing and revoking tokens works with a token.

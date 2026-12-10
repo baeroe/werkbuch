@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { api, arrowTo, login, PEOPLE, pressMod, runId, signedInContext, signOut, tabTo, totp, tr, variant } from '../helpers';
+import { api, arrowTo, login, mailpit, PEOPLE, pressMod, runId, signedInContext, signOut, tabTo, totp, tr, variant } from '../helpers';
 
 // The own settings of the security account of the project (Sam Security, a member; E2eSeeder sets it back every run:
 // name, handle, language, password, no second factor). Each test runs in a context of its own signed in as Sam. One
@@ -228,6 +228,38 @@ test('links the api docs from api and mcp', async ({ browser }) => {
       expect(response.status()).toBe(200);
     }
   });
+});
+
+test('changes the own address with the link of the mail and signs in with it', async ({ browser }) => {
+  const ada = PEOPLE.address[variant()]!;
+  const address = `ada.${runId().toLowerCase()}.${variant()}@example.com`;
+  const { context, page } = await signedInContext(browser, ada);
+  try {
+    const before = await mailpit.idsTo(ada.email);
+    await openSection(page, 'security');
+    await tabTo(page, page.getByLabel(tr('en', 'settings.security.email.new')));
+    await page.keyboard.type(address);
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel(tr('en', 'settings.security.email.password'))).toBeFocused();
+    await page.keyboard.type(ada.password);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(tr('en', 'settings.security.email.sent_description', { email: address, minutes: 60 }))).toBeVisible();
+
+    const subject = tr('en', 'mail.email_change.subject');
+    await expect.poll(() => mailpit.newTo(address, [], subject), { timeout: 15_000 }).not.toBeNull();
+    const { html } = (await mailpit.newTo(address, [], subject))!;
+    await page.goto(/href="([^"]+\/email\/confirm\?[^"]+)"/.exec(html)![1]!.replaceAll('&amp;', '&'));
+    await expect(page).toHaveURL(/\/me\/security$/);
+    await expect(page.getByText(tr('en', 'email_change.done', { email: address }))).toBeVisible();
+    await expect.poll(() => mailpit.newTo(ada.email, before, tr('en', 'mail.email_changed.subject')), { timeout: 15_000 }).not.toBeNull();
+
+    await signOut(page, 'en', 'Ada Address');
+    await login(page, address, ada.password);
+    // E2eSeeder gives Ada the seeded address back on the next run
+    await expect(page).toHaveURL(/\/my-items$/);
+  } finally {
+    await context.close();
+  }
 });
 
 test('changes the password and signs in with the new one', async ({ browser }) => {

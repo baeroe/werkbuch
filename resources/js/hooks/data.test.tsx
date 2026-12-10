@@ -56,7 +56,7 @@ import {
 } from './projects';
 import { useSearch } from './search';
 import { useDeleteProperty, useProperties, useSaveProperty } from './properties';
-import { useChangePassword, useConfirmTwoFactor, useDisableTwoFactor, useEnableTwoFactor, useRegenerateRecoveryCodes, useTwoFactor } from './security';
+import { useChangePassword, useConfirmTwoFactor, useRequestEmailChange, useDisableTwoFactor, useEnableTwoFactor, useRegenerateRecoveryCodes, useTwoFactor } from './security';
 import { useCreateToken, useRevokeToken, useTokens } from './tokens';
 import {
   useAllUsers,
@@ -383,6 +383,7 @@ describe('mutations', () => {
     ['useDeleteResolution', useDeleteResolution, 'res_duplicate', 'DELETE /api/v1/resolutions/res_duplicate', () => ({ body: { outcome: 'deleted' } }), ['resolutions']],
     ['useToggleFavorite', useToggleFavorite, { kind: 'project', id: 'p1' }, 'POST /api/v1/favorites/toggle', () => ({ body: { kind: 'project', id: 'p1', favorite: true } }), ['favorites']],
     ['useChangePassword', useChangePassword, { current_password: 'a', password: 'b', password_confirmation: 'b' }, 'PUT /api/v1/me/password', () => ({}), []],
+    ['useRequestEmailChange', useRequestEmailChange, { email: 'a@example.com', current_password: 'b' }, 'POST /api/v1/me/email', () => ({}), []],
     ['useEnableTwoFactor', useEnableTwoFactor, undefined, 'POST /api/v1/me/two-factor', () => ({ body: { secret: 's', otpauth_url: 'o', qr_svg: 'q' } }), ['twoFactor']],
     ['useConfirmTwoFactor', useConfirmTwoFactor, '123456', 'POST /api/v1/me/two-factor/confirm', () => ({ body: codes }), ['twoFactor']],
     ['useDisableTwoFactor', useDisableTwoFactor, undefined, 'DELETE /api/v1/me/two-factor', () => ({}), ['twoFactor']],

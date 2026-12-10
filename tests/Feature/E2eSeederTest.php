@@ -193,7 +193,7 @@ it('seeds the accounts of every Playwright project', function () {
     $this->seed(E2eSeeder::class);
 
     foreach (E2E_VARIANTS as $variant) {
-        foreach (['reset' => 'Rita Reset', 'security' => 'Sam Security', 'twofactor' => 'Tom Twofactor'] as $kind => $name) {
+        foreach (['reset' => 'Rita Reset', 'security' => 'Sam Security', 'address' => 'Ada Address', 'twofactor' => 'Tom Twofactor'] as $kind => $name) {
             $user = User::where('email', "{$kind}-{$variant}@example.com")->sole();
 
             expect([$user->name, $user->handle, $user->locale])->toBe([$name, "{$kind}-{$variant}", null])
@@ -203,7 +203,17 @@ it('seeds the accounts of every Playwright project', function () {
         expect(User::where('email', "security-{$variant}@example.com")->sole()->two_factor_secret)->toBeNull();
     }
 
-    expect(User::where('type', 'person')->count())->toBe(6 + 1 + 4 * 4);
+    expect(User::where('type', 'person')->count())->toBe(6 + 1 + 4 * 5);
+});
+
+it('gives the address account its address back after a run that changed it', function () {
+    $this->seed(E2eSeeder::class);
+    User::where('handle', 'address-desktop-light')->sole()->update(['email' => 'ada.new@example.com']);
+
+    $this->seed(E2eSeeder::class);
+
+    expect(User::where('handle', 'address-desktop-light')->sole()->email)->toBe('address-desktop-light@example.com')
+        ->and(User::where('email', 'ada.new@example.com')->exists())->toBeFalse();
 });
 
 it('creates an inbox account per variant and empties its inbox on every run, but for one read row without an item', function () {
@@ -279,7 +289,7 @@ it('sets every account back on the next run: password, used recovery codes, a ch
         ->and(Hash::check(E2eSeeder::PASSWORD, $twofactor->password))->toBeTrue()
         ->and([$security->two_factor_secret, $security->two_factor_confirmed_at])->toBe([null, null])
         ->and(Hash::check(E2eSeeder::PASSWORD, $security->password))->toBeTrue()
-        ->and(User::where('type', 'person')->count())->toBe(6 + 1 + 4 * 4);
+        ->and(User::where('type', 'person')->count())->toBe(6 + 1 + 4 * 5);
 });
 
 it('refuses production', function () {
