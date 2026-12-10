@@ -209,8 +209,11 @@ it('never merges on a CI that GitHub does not have green, whatever reached werkb
         ->and($heads('correction'))->toBe([$a])->and(AgentRun::query()->wokeBy('pull_request', ...WakeAgent::SOURCES)->sole()->context['findings'])->toContain('lint: failure');
 });
 
-/** The strand of an approved PR whose CI reached werkbuch green while GitHub still lists its check as running (WEBU-184); answers the head. */
-$stuck = function (TestCase $test) use ($claim, $finish, $assign, $pr, $ci, $listed): string {
+/**
+ * The strand of an approved PR whose CI reached werkbuch green while GitHub still lists its check as running (WEBU-184),
+ * or lists an older attempt of it as red that the stored green one hides (WEBU-190); answers the head.
+ */
+$stuck = function (TestCase $test, string $status = 'in_progress', ?string $conclusion = null, int $delivered = 3_000_001) use ($claim, $finish, $assign, $pr, $ci, $listed): string {
     Queue::fake([MergeAgentPullRequest::class]);
     $test->kira->forceFill(['owner_id' => $test->mara->id])->save();
     $item = WorkItem::factory()->for($test->project)->create(['state_id' => $test->states['Todo']]);
@@ -219,8 +222,8 @@ $stuck = function (TestCase $test) use ($claim, $finish, $assign, $pr, $ci, $lis
     $task = $claim($test);
     $pr($test, 'opened', $a);
     $finish($test, $task, ['commit' => $a]);
-    $ci($test, $a, 'success');
-    $test->github->checkRuns[$a] = [$listed($a, 'in_progress', null, 3_000_001, 'tests')];
+    $ci($test, $a, 'success', $delivered);
+    $test->github->checkRuns[$a] = [$listed($a, $status, $conclusion, 3_000_001, 'tests')];
     $finish($test, $claim($test), ['verdict' => 'approve', 'text' => 'Verdict: approve']);
     Queue::assertPushed(MergeAgentPullRequest::class, 1);
 
@@ -257,6 +260,25 @@ it('tries the merge of a head GitHub has no green CI for with pauses and then ho
         ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toContain('#12')->toContain('aaaaaaa')
         ->and(count(Http::recorded()) - $before)->toBeLessThanOrEqual(50);
     Log::shouldHaveReceived('info')->with("Strand {$thread->id}: no merge at {$a} (ci_pending).")->times(10);
+});
+
+it('tries the merge of a head GitHub has red while werkbuch keeps it green with pauses, then holds the strand for a person', function () use ($stuck, $attempt) {
+    $a = $stuck($this, 'completed', 'failure', 3_000_005);
+    $thread = AgentThread::query()->sole();
+
+    foreach (range(1, 9) as $n) {
+        $attempt($a, $n)->assertReleased(MergeAgentPullRequest::CI_DELAY);
+    }
+    expect($thread->fresh()->merge_sha)->toBe($a)->and(WorkItemLink::query()->sole()->ci())->toBe('success');
+    $attempt($a, 10)->assertNotReleased();
+
+    // no new decision and no correction for the head, no merge; the comment says GitHub has it red
+    Queue::assertPushed(MergeAgentPullRequest::class, 1);
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    expect($this->github->merges)->toBe([])->and(AgentRun::query()->count())->toBe(2)
+        ->and($thread->fresh()->only(['merge_sha', 'status', 'pause_reason']))->toBe(['merge_sha' => null, 'status' => 'paused', 'pause_reason' => 'needs_person'])
+        ->and($item->assignee_id)->toBe($this->mara->id)
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toBe(__('agents.comment.gave_up.ci_failure', ['pr' => '#12', 'sha' => 'aaaaaaa']));
 });
 
 it('merges once GitHub has the CI green within the attempts', function () use ($stuck, $attempt, $listed) {
@@ -558,6 +580,8 @@ it('drops findings a failed run of the strand leaves behind, and findings of ano
 });
 
 it('reads workflow runs and commit statuses as CI: a waiting run is no green, a failed status is red', function () use ($claim, $finish, $assign, $pr, $heads) {
+    // the pause is as long as the head had waited, to the second: a second passing before the first travel made it one longer
+    $this->freezeSecond();
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);
@@ -606,6 +630,8 @@ it('merges nothing while a workflow run waits or a commit status is pending, tho
 });
 
 it('asks GitHub for a workflow run that keeps waiting with a growing pause, and goes on to review once it ended', function () use ($claim, $finish, $assign, $pr, $heads) {
+    // the pause is as long as the head had waited, to the second: a second passing before the first travel made it one longer
+    $this->freezeSecond();
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $a = str_repeat('a', 40);
     $assign($this, $item, $this->kira);

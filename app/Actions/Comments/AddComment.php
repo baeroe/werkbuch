@@ -51,7 +51,6 @@ final class AddComment
      */
     public function handle(Actor $actor, WorkItem $item, array $input, ?string $runId = null): Comment
     {
-        $runId ??= $actor->token?->agent_run_id;
         Authorize::check($actor, 'create', Comment::class, $item);
 
         // reading Markdown is the expensive step: never under a lock
@@ -72,10 +71,11 @@ final class AddComment
     /**
      * Writes a comment the caller has read (CommentInput) and may write onto an item it has locked (ItemLock) in its
      * transaction: the row, its uploads, watching, the event, the bots it mentions and the references. UpdateWorkItem
-     * writes the comment of a change with it (WEBU-153).
+     * writes the comment of a change with it (WEBU-153). Without `$runId` the comment names the run of the token (A822).
      */
     public static function write(Actor $actor, WorkItem $locked, Document $body, string $key, ?string $runId): Comment
     {
+        $runId ??= $actor->token?->agent_run_id;
         $comment = Comment::query()->create([
             'work_item_id' => $locked->id,
             'author_id' => $actor->user->id,

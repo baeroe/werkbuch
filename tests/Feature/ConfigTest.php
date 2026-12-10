@@ -49,7 +49,7 @@ afterEach(function () {
 
 it('has the documented defaults', function () {
     // phpunit.xml forces the values: no setEnv, no refresh
-    expect(config('werkbuch.version'))->toBe('0.7.0')
+    expect(config('werkbuch.version'))->toBe('0.8.0')
         ->and(config('werkbuch.attachments_max_mb'))->toBe(25)
         ->and(config('werkbuch.notification_mail_delay'))->toBe(5)
         ->and(config('werkbuch.webhooks_allow_private'))->toBeFalse()
@@ -127,6 +127,12 @@ it('points the browser at Reverb\'s own port in DDEV and the CI', function () {
     expect((string) file_get_contents(repo_path('.ddev/config.yaml')))->toContain('- REVERB_PUBLIC_PORT=6001')
         ->and((string) file_get_contents(repo_path('.env.example')))->toContain("\nREVERB_PUBLIC_PORT=6001\n")
         ->and((string) file_get_contents(repo_path('e2e/ci.env')))->toContain("\nREVERB_PUBLIC_PORT=8080\n");
+});
+
+it('sends the broadcasts of DDEV and the CI to Reverb in the same container, not through a router and its certificate (WEBU-197)', function () {
+    foreach (['.env.example' => 6001, 'e2e/ci.env' => 8080] as $file => $port) {
+        expect((string) file_get_contents(repo_path($file)))->toContain("\nREVERB_HOST=127.0.0.1\nREVERB_PORT={$port}\nREVERB_SCHEME=http\n");
+    }
 });
 
 it('takes the port of APP_URL in the tests, whatever DDEV sets', function () {
