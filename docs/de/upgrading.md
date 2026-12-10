@@ -46,6 +46,18 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.8.0
+
+- **Bots, die Agenten steuern:** Org-Admins schalten an einem Bot **Darf Agenten wecken** ein (**Einstellungen → Bots → Bearbeiten**, über die API `wakes_agents`); mit eigenem Token startet, fragt und steuert so ein Bot Agenten wie eine Person, durch Zuweisen, Verschieben auf Todo und Kommentare, und zählt gegen Schleifen wie ein Agent. **Erneut starten** an einem angehaltenen Ticket bleibt Personen vorbehalten, für jeden Bot ([Agenten starten](https://werkbuch.dev/de/bots#agenten-starten)).
+- **Blockierte ausblenden:** **Anzeige → Blockierte ausblenden** lässt die Items aus, die ein offener Blocker aufhält, in jedem Layout und in den Zahlen der Liste und ihrer Gruppen; eine View speichert den Schalter ([Blockierte Items](https://werkbuch.dev/de/concepts/views#blockierte-items)).
+- **Kinder mit dem Epic aus dem Backlog holen:** eine neue Automatisierung, standardmäßig aus; verlässt ein Epic das Backlog, gehen seine Kinder im Backlog auf Todo ([Automatisierungen](https://werkbuch.dev/de/concepts/automations#kinder-mit-dem-epic-aus-dem-backlog-holen)).
+- **Variablen in der Shell des Agenten:** Ab Runner 0.8.0 bekommen auch die Shell-Befehle eines Agenten mit Claude Code die Variablen des Projekts, nie das CLI selbst ([Variablen](https://werkbuch.dev/de/concepts/agents#variablen)).
+- **Agenten, behoben:** Ein Agent kann sein Item in einem Aufruf bewegen und dabei kommentieren; vorher lehnte werkbuch das ab, und ein Epic, dessen Kind schon lief, landete bei der Person. Ein Merge, dessen CI GitHub rot meldet, während werkbuch sie grün hat, wartet und schaut erneut wie bei einer CI, die bei GitHub noch läuft, statt im Kreis neu zu entscheiden. Ein gelöschtes Kind zählt für sein Epic wie ein geschlossenes. Der Sweep lädt die Checks eines wartenden Heads mit wachsender Pause, höchstens viermal je Stunde, statt alle zwei Minuten.
+- **Von einer Version vor 0.6:** zuerst auf 0.6.x aktualisieren; diese Version entfernt die Spalte, mit der 0.6 die Agenten an ihren Epics weckte ([Aktualisieren](https://werkbuch.dev/de/upgrading)).
+- **Runner:** Runner aktualisieren sich selbst auf 0.8.0; bis dahin nehmen sie Aufträge wie bisher, ohne die Variablen in der Shell des Agenten.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.8.0` für `linux/amd64` und `linux/arm64`.
+
 ### 0.7.0
 
 - **Skills für Agenten:** Org-Admins pflegen Skills, Vorgehen mit Namen, unter **Einstellungen → Skills**, mit Versionen, und schalten sie je Projekt ein; Agenten können einen Skill oder eine neue Version vorschlagen, die erst zählt, wenn ein Org-Admin sie freigibt ([Skills](https://werkbuch.dev/de/concepts/agents#skills)).
