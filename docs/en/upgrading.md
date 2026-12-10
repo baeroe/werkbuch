@@ -46,6 +46,18 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.8.0
+
+- **Bots that steer agents:** org admins switch on **May wake agents** at a bot (**Settings → Bots → Edit**, over the API `wakes_agents`); with its own token such a bot starts, asks and steers agents like a person, by assigning, moving to Todo and commenting, and counts like an agent against loops. **Start again** at a stopped ticket stays with persons, for every bot ([Start agents](https://werkbuch.dev/en/bots#start-agents)).
+- **Hide blocked:** **Display → Hide blocked** leaves out the items an open blocker holds up, in every layout and in the numbers of the list and its groups; a view saves the switch ([Blocked items](https://werkbuch.dev/en/concepts/views#blocked-items)).
+- **Children leave the backlog with their epic:** a new automation, off by default; when an epic leaves the backlog, its children in the backlog go to Todo ([Automations](https://werkbuch.dev/en/concepts/automations#children-leave-the-backlog-with-their-epic)).
+- **Variables in the shell of the agent:** from runner 0.8.0 on, the shell commands of an agent with Claude Code get the variables of the project too, never the CLI itself ([Variables](https://werkbuch.dev/en/concepts/agents#variables)).
+- **Agents, fixed:** an agent can move its item and comment in one call; before, werkbuch refused that, and an epic whose child was already at work landed with a person. A merge whose CI GitHub reports red while werkbuch has it green waits and looks again, like one GitHub still runs, instead of deciding again in a loop. A deleted child counts for its epic like a closed one. The sweep loads the checks of a waiting head with a growing pause, at most four times an hour, instead of every two minutes.
+- **From a version before 0.6:** update to 0.6.x first; this version drops the column that 0.6 needed to wake the agents at their epics ([Upgrading](https://werkbuch.dev/en/upgrading)).
+- **Runners:** runners update themselves to 0.8.0; until then they take runs as before, without the variables in the shell of the agent.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.8.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.7.0
 
 - **Skills for agents:** org admins keep skills, procedures with a name, under **Settings → Skills**, with versions, and switch them on per project; agents may propose a skill or a new version, which counts only once an org admin approves it ([Skills](https://werkbuch.dev/en/concepts/agents#skills)).
