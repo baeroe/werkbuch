@@ -97,6 +97,7 @@ final class RunPrompts
         if (! $review && $workflow !== null) {
             $lines[] = $t('States: ', 'Status: ').self::states($workflow);
         }
+        $lines[] = self::limit($run, $locale);
         if ($item !== null) {
             $lines[] = $t('Read: ', 'Lesen: ').'`'.Protocol::MCP_SERVER.'` → `work-items` `{"action": "get", "item": '.json_encode($item->key).', "include": ["relations", "attachments", "links"]}`';
         }
@@ -191,6 +192,21 @@ final class RunPrompts
         }
 
         return implode(' · ', $facts);
+    }
+
+    /**
+     * The fixed time limit of the run and when it ends (WEBU-207, spec Agenten 6.3), once in the job and never as a countdown:
+     * an agent that knows it saves in time instead of being stopped mid-work. The prompt is built at the claim, so a pause
+     * of werkbuch may move the end later (RecordHeartbeat).
+     */
+    private static function limit(AgentRun $run, string $locale): string
+    {
+        $minutes = $run->type->timeoutMinutes($run->light);
+        $end = ($run->deadline() ?? now()->addMinutes($minutes))->utc()->format('Y-m-d H:i');
+
+        return self::t($locale,
+            "Time limit: {$minutes} minutes, until {$end} UTC. Then the runner stops the run, and what is not pushed or written to werkbuch by then is lost; after an outage werkbuch may move the end later. Plan your work by it and save in time; while there is time left, work as thoroughly as ever.",
+            "Zeitlimit: {$minutes} Minuten, bis {$end} UTC. Dann bricht der Runner den Auftrag ab, und was bis dahin nicht gepusht oder in werkbuch geschrieben ist, geht verloren; nach einer Störung kann werkbuch das Ende nach hinten schieben. Teil deine Arbeit danach ein und sichere rechtzeitig; solange Zeit bleibt, arbeite so gründlich wie sonst.");
     }
 
     /** The states an agent may set (spec Agenten 5.3): those of the steps with the step the contract names, then the others. */

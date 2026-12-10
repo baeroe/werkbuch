@@ -336,6 +336,7 @@ Lesen:  werkbuch-run → work-items {"action": "get", "item": "WEBU-97", "includ
 - `epic`: welche Kinder sich geändert haben, dazu eine Liste aller Kinder mit Status und Assignee.
 - `unfinished`: was fehlt („Deine letzte Session endete ohne Pull Request, auf dem Branch liegen 3 Commits“).
 - Titel und andere fremde Texte bleiben als Daten gekennzeichnet, wie heute.
+- Jeder Auftrag nennt sein festes Zeitlimit (6.3) in Minuten und dessen Ende in UTC, dazu, dass beim Ablauf Ungesichertes verloren geht und werkbuch das Ende nach einer Störung verschieben kann; einmal, ohne Countdown (WEBU-207).
 
 ### 9.5 Die beiden Anweisungen
 
