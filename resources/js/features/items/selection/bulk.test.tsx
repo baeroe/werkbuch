@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import type { MouseEvent, ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bulkToast, commonStates, removalVerdict, selectionVerdict, subjectOf, type SelectionRules } from '@/components/fields/commands/bulk';
 import { ItemDialogsHost } from '@/components/fields/ItemDialogs';
 // the question loads lazily; loaded with the file, so it does not wait for the editor's modules
 import '@/components/fields/ResolutionPrompt';
@@ -21,7 +22,6 @@ import { agency, ida, labels, lene, list, makeWorkItem, mara, organization, proj
 import type { BulkResult, Condition, ListedItem, Project, WorkItem } from '@/types';
 import { ItemsScreen } from '../ItemsScreen';
 import { BulkBar, type BulkBarProps } from './BulkBar';
-import { bulkToast, commonStates, removalVerdict, selectionVerdict, subjectOf, type SelectionRules } from './bulk';
 
 /* --------------------------------------------------------------------- fake Inertia */
 

@@ -14,7 +14,6 @@ import { toast } from '@/components/ui/toast';
 import { canHaveParent, typeChangeRefusal } from '@/domain/hierarchy';
 import { endOfMonth, weekdayOf } from '@/domain/tz';
 import { allowedTargets, isClosedCategory } from '@/domain/workflow';
-import { commonStates, subjectOf } from '@/features/items/selection/bulk';
 import type { CommandOption } from '@/lib/commands';
 import { notifyError } from '@/lib/errors';
 import { intlLocale, t } from '@/lib/i18n';
@@ -28,6 +27,7 @@ import type { PickerOption } from '../Picker';
 import { stateOption } from '../StatePicker';
 import { typeChangeOf, typeOption } from '../TypePicker';
 import { apply } from './actions';
+import { commonStates, subjectOf } from './bulk';
 import { stateOf, workflowOf, type ItemCommandContext } from './context';
 
 /** The first target; the one of type and parent, which act on one item alone. */

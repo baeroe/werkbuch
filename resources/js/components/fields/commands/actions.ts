@@ -14,7 +14,6 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Page } from '@/api/client';
 import type { BulkPatch } from '@/api/workItems';
 import { toast } from '@/components/ui/toast';
-import { bulkChange, bulkToast, subjectOf } from '@/features/items/selection/bulk';
 import { qk } from '@/hooks/keys';
 import { useArchiveWorkItem, useBulkChange, useDeleteWorkItem, useDeleteWorkItems } from '@/hooks/workItems';
 import { notifyError } from '@/lib/errors';
@@ -23,6 +22,7 @@ import { paths } from '@/lib/links';
 import { runWithUndo } from '@/lib/undo';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
+import { bulkChange, bulkToast, subjectOf } from './bulk';
 import type { ItemCommandContext } from './context';
 
 /** Confirms a change once the server agreed: "WEB-47: Priorität High". */
