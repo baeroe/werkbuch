@@ -21,7 +21,6 @@ beforeEach(function () {
 $message = fn (string $user = 'u_mara') => LiveMessage::notificationsChanged($user, null);
 
 it('sends nothing for 30 seconds after a failure, then tries again', function () use ($message) {
-    $this->freezeTime();
     $this->live->failWith(new BroadcastException('Pusher error: cURL error 7: Failed to connect.'));
 
     Broadcasts::send($message());
@@ -42,7 +41,6 @@ it('sends nothing for 30 seconds after a failure, then tries again', function ()
 });
 
 it('disconnects in spite of the mark, and a failure there sets it', function () {
-    $this->freezeTime();
     $this->live->failWith(new BroadcastException('down'));
     Broadcasts::send(LiveMessage::notificationsChanged('u_mara', null));
     $this->live->failWith(null);

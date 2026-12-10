@@ -261,7 +261,6 @@ it('stores a mail-only notification hidden from the inbox', function () use ($wo
 
 it('opens one mail per person and item and joins later ones', function () use ($world, $of, $watch, $mailServer, $mails) {
     $mailServer();
-    $this->freezeTime();
     $w = $world();
     $other = WorkItem::factory()->for($w['web'])->create(['created_by' => $w['tom']->id]);
     $watch($w['mara'], $w['item']);
@@ -299,7 +298,6 @@ it('opens one mail per person and item and joins later ones', function () use ($
 it('dispatches the mail job once, after the commit', function () use ($world, $watch) {
     // a real queue (K2): the fake knows no afterCommit; the events wait on it and the test hands them to the consumer
     config(['mail.default' => 'smtp', 'queue.default' => 'database']);
-    $this->freezeTime();
     $w = $world();
     $watch($w['mara'], $w['item']);
     AddComment::run(actor($w['ida']), $w['item'], ['body' => 'Erster Hinweis.']);

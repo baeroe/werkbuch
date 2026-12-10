@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\DB;
  */
 
 it('revokes the tokens of the account', function (Closure $account) {
-    $this->freezeSecond();
     $admin = User::factory()->admin()->create();
     $user = $account();
     $token = apiToken($user, ['read']);

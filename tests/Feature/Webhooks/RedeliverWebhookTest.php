@@ -28,7 +28,6 @@ $redeliver = fn (WebhookDelivery $delivery) => RedeliverWebhook::run(actor(User:
 
 it('sends the same body and delivery again and numbers the attempt on', function () use ($redeliver) {
     Http::fake(['*' => Http::response('ok')]);
-    $this->freezeSecond();
     $delivery = WebhookDelivery::factory()->for(Webhook::factory()->create())->create(['body' => '{"id":"x"}', 'status' => WebhookDelivery::FAILED, 'attempts' => 3]);
     WebhookAttempt::factory()->for($delivery, 'delivery')->create(['attempt' => 3, 'attempted_at' => now()->subDay()]);
     $this->travel(5)->seconds();

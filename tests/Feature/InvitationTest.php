@@ -88,7 +88,6 @@ it('keeps the language of the request for the new account', function (string $co
 })->with([['de', Locale::De], ['en', Locale::En]]);
 
 it('expires after seven days', function () {
-    $this->freezeSecond(); // expires_at has no microseconds: a second passing between invite() and now() made it flaky
     $invitation = invite();
 
     $this->travelTo(now()->addDays(7)->subSecond());
@@ -292,7 +291,6 @@ it('lets only one of two requests with the same link create the account', functi
 });
 
 it('limits accepting to ten attempts per IP and shows the limit at the invitation', function () {
-    $this->freezeTime();
     $invitation = invite();
     $link = InvitationLinks::for($invitation);
 

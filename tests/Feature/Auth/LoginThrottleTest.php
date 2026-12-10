@@ -11,7 +11,6 @@ use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
 use Laravel\Fortify\Fortify;
 
 beforeEach(function () {
-    $this->freezeTime();
     User::factory()->create(['email' => 'mara@example.com', 'password' => 'secret-pass']);
 });
 

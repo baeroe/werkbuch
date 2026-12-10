@@ -17,7 +17,6 @@ use Tests\TestCase;
 
 beforeEach(function () {
     config(['werkbuch.rate_limits.api' => 3, 'werkbuch.rate_limits.api_session' => 5]);
-    $this->freezeTime();
 });
 
 /** `GET /api/v1/organization` with a token (or none) from an address; every call starts without the account of the last. */

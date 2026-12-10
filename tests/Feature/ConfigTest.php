@@ -294,6 +294,15 @@ it('configures the webhook job of spatie', function () {
         ->toEqualCanonicalizing(array_keys(require base_path('vendor/spatie/laravel-webhook-server/config/webhook-server.php')));
 });
 
+it('stops the clock of a feature test at a full second until the test moves it (WEBU-204)', function () {
+    $start = now();
+    usleep(10_000);
+
+    expect(now()->equalTo($start))->toBeTrue()->and($start->micro)->toBe(0);
+    $this->travel(10)->minutes();
+    expect(now()->equalTo($start->addMinutes(10)))->toBeTrue();
+});
+
 it('sends no real HTTP from a feature test (K11)', function () {
     expect(fn () => Http::get('https://receiver.example.com/hook'))->toThrow(RuntimeException::class, 'receiver.example.com');
 

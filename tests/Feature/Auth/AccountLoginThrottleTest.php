@@ -28,7 +28,6 @@ use PragmaRX\Google2FA\Google2FA;
 
 beforeEach(function () {
     Artisan::call('cache:clear');
-    $this->freezeTime();
     config(['werkbuch.rate_limits.login_per_account' => 3]);
     User::factory()->create(['email' => 'mara@example.com', 'password' => 'secret-pass']);
 });

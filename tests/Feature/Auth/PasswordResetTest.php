@@ -207,7 +207,6 @@ it('tries the mail only while the token lives', function () use ($work, $queued,
     config(['queue.default' => 'database']);
     Exceptions::fake();
     $attempts = $mailServer(PHP_INT_MAX);
-    $this->freezeTime();
     User::factory()->create(['email' => 'lene@example.com']);
     $this->post('/forgot-password', ['email' => 'lene@example.com']);
     $work();
@@ -255,7 +254,6 @@ it('retries a failed reset mail with the same link', function () use ($work, $qu
     config(['queue.default' => 'database']);
     Exceptions::fake();
     $attempts = $mailServer(1);
-    $this->freezeTime();
     User::factory()->create(['email' => 'lene@example.com']);
 
     $this->post('/forgot-password', ['email' => 'lene@example.com']);
@@ -286,7 +284,6 @@ it('retries a failed reset mail with the same link', function () use ($work, $qu
 
 it('limits the reset links per IP and names the wait at the email field', function () {
     Queue::fake();
-    $this->freezeTime();
 
     foreach (range(1, 6) as $i) {
         $this->from('/forgot-password')->post('/forgot-password', ['email' => "u{$i}@example.com"])->assertSessionHas('status');
@@ -375,7 +372,6 @@ it('refuses an address or a token that is no text at the field instead of failin
 
 it('limits the new passwords per IP, apart from the reset links, and names the wait at the email field', function () {
     Queue::fake();
-    $this->freezeTime();
     $attempt = fn () => $this->from('/reset-password/x')->post('/reset-password', ['token' => 'wrong', 'email' => 'lene@example.com', 'password' => 'new-password', 'password_confirmation' => 'new-password']);
 
     foreach (range(1, 10) as $i) {

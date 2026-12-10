@@ -23,7 +23,6 @@ use Tests\Support\AgentWorld;
  */
 
 beforeEach(function () {
-    $this->freezeSecond(); // retry_at has no microseconds
     $this->project = Project::factory()->create();
     $this->agent = AgentWorld::agent([$this->project]);
     [$this->runner, $this->token] = AgentWorld::runner();

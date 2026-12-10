@@ -84,7 +84,6 @@ it('names a wrong code at the field and stays signed out', function () {
 });
 
 it('limits the challenge to five tries a minute and names the wait at the field in use', function (string $field) {
-    $this->freezeTime();
     maraWithTwoFactor();
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass']);
 
@@ -254,7 +253,6 @@ it('takes a code of the app only once per account', function () {
 });
 
 it('remembers a used code per secret, not for everybody, and only as long as its window', function () {
-    $this->freezeTime();
     $codes = app(TwoFactorAuthenticationProvider::class);
     $engine = app(Google2FA::class);
     [$a, $b] = [$engine->generateSecretKey(), $engine->generateSecretKey()];
@@ -291,7 +289,6 @@ it('takes a code only once even when two checks read the memory before either wr
 });
 
 it('widens the memory with a window of its own', function () {
-    $this->freezeTime();
     config(['fortify-options.two-factor-authentication.window' => 2]);
     $engine = app(Google2FA::class);
     $secret = $engine->generateSecretKey();

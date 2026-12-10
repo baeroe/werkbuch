@@ -43,7 +43,6 @@ it('orders the abilities, drops repeats and never grants everything', function (
 
 it('wants a name, known abilities and an expiry in the future', function (array $input, array $errors) {
     speakGerman();
-    $this->freezeSecond();
 
     $response = $this->actingAs(User::factory()->create())->postJson('/api/v1/tokens', $input)->assertUnprocessable();
 
@@ -78,7 +77,6 @@ it('lets a token that may read only read, and one that may write write', functio
 });
 
 it('refuses a token after its expiry and notes when a token was last used', function () {
-    $this->freezeSecond();
     $lene = User::factory()->create();
     $plain = $this->actingAs($lene)->postJson('/api/v1/tokens', ['name' => 'CI', 'abilities' => ['read'], 'expires_at' => now()->addDay()->toJSON()])
         ->assertCreated()->assertJsonPath('token.expires_at', now()->addDay()->toJSON())->json('plain_text');
