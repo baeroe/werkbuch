@@ -505,10 +505,12 @@ const MAX_IDENTIFIER_ATTEMPTS = 10;
 
 /**
  * The identifier of the `attempt`-th try for a project name: `E<run><variant>` and three Base36 characters of a hash of
- * the name (and the attempt from the second try on). Ten characters at most, a letter first.
+ * the name, the repetition and retry of the test, and the attempt. Ten characters at most, a letter first.
  */
 export function e2eIdentifier(name: string, attempt: number): string {
-  const hash = createHash('sha1').update(attempt === 0 ? name : `${name}#${attempt}`).digest('hex').slice(0, 8);
+  // a deleted project keeps its identifier until PurgeProject ran on the queue `bulk`: each run of a test needs its own
+  const { repeatEachIndex, retry } = test.info();
+  const hash = createHash('sha1').update(`${name}#${repeatEachIndex}.${retry}#${attempt}`).digest('hex').slice(0, 8);
   return `E${runId()}${VARIANT_CODE[variant()]}${parseInt(hash, 16).toString(36).toUpperCase().slice(-3).padStart(3, '0')}`;
 }
 
@@ -526,7 +528,7 @@ export async function createE2eProject(
   name: string,
   options: { workflow?: string; types?: string[]; visibility?: 'public' | 'private' } = {},
 ): Promise<{ id: string; identifier: string }> {
-  // only `E2E …` projects are cleaned up after an aborted run (E2eSeeder); a name serves one project per run and variant
+  // only `E2E …` projects are cleaned up after an aborted run (E2eSeeder)
   if (!name.startsWith('E2E ')) throw new Error(`createE2eProject: "${name}" does not start with "E2E "`);
   await ensureCsrfCookie(page);
   const types = options.types && (await Promise.all(options.types.map((type) => catalogId(page, 'work-item-types', type))));
