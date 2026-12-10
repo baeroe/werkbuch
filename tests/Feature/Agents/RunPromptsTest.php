@@ -192,3 +192,22 @@ it('lists the children of an epic with state and assignee to work at it, titles 
     expect($prompts($epic, 'task', ['light' => true])['prompt'])->toContain("Die Kinder des Epics (Key · Status · Assignee · Titel):\n\n```text\n- {$child->key} · {$child->state->name} · Kira · Form with a break\n```")
         ->and($prompts($child)['prompt'])->not->toContain('Kinder des Epics');
 });
+
+it('names the time limit of every kind of run and when it ends, moved by a pause (WEBU-207)', function (string $type, int $minutes, string $end) use ($prompts, $review) {
+    $more = [...($type === 'review' ? $review : []), 'started_at' => '2026-12-10 16:00:00', 'paused_seconds' => 300];
+
+    expect($prompts(WorkItem::factory()->for($this->project)->create(), $type, $more)['prompt'])
+        ->toContain("\nTime limit: {$minutes} minutes, until 2026-12-10 {$end} UTC. Then the runner stops the run, and what is not pushed or written to werkbuch by then is lost; after an outage werkbuch may move the end later. Plan your work by it and save in time; while there is time left, work as thoroughly as ever.\n");
+})->with([
+    'work' => ['task', 120, '18:05'],
+    'light' => ['comment', 30, '16:35'],
+    'review' => ['review', 20, '16:25'],
+]);
+
+it('words the time limit in German and counts it from now for a run not yet started', function () use ($prompts) {
+    $this->travelTo('2026-12-10 09:30:00');
+    Organization::current()->update(['locale' => 'de']);
+
+    expect($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])
+        ->toContain("\nZeitlimit: 120 Minuten, bis 2026-12-10 11:30 UTC. Dann bricht der Runner den Auftrag ab, und was bis dahin nicht gepusht oder in werkbuch geschrieben ist, geht verloren; nach einer Störung kann werkbuch das Ende nach hinten schieben. Teil deine Arbeit danach ein und sichere rechtzeitig; solange Zeit bleibt, arbeite so gründlich wie sonst.\n");
+});

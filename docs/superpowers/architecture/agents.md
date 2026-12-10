@@ -239,6 +239,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Der Teil „Code“ verlangt den Key in der ersten Zeile jeder Commit-Nachricht (beim Epic der des Kindes) und `Fixes <KEY>`.
   Der Prompt (`RunPrompts::job`): `Cause:`/`Anlass:` (ein Satz je Anlass), `Ticket:` (Key, Status, PR, CI, neue Kommentare von Personen seit dem letzten Auftrag des Strangs), `States:`/`Status:` (`AgentStates::allowed` mit Schritten, nicht bei Review), `Read:`/`Lesen:` (der eine wörtliche Aufruf `work-items` `get` mit `relations`, `attachments`, `links`, A770); danach Branch,
   neue Sitzung (`fresh`, nur `pull_request` wegen CI oder Review mit `fresh_correction_session`, A818), Kinder eines Epics, Befunde und Frage als Daten, Titel; der Text des Items steht nie im Prompt.
+  Vor `Read:`/`Lesen:` steht `Time limit:`/`Zeitlimit:` (WEBU-207): Minuten aus `RunType::timeoutMinutes`, Ende `AgentRun::deadline()` in UTC (beim Claim, eine Pause schiebt es später), einmal und ohne Countdown.
   `AgentRuleResource` zeigt den Vertrag je Art.
   Tests: `RunPromptsTest`, `BotInstructionsTest`, `FlowDomainTest`, `AgentRulesTest`.
 - **Laufenden Auftrag steuern** (WEBU-95, A808): `comment.created` in `AgentConsumer::TYPES`; `FollowEvent::commented` (Kommentar einer Person ohne Bot-Erwähnung, ohne `run_id`) bzw. `mentioned` (Erwähnung des Bots des laufenden Auftrags, vor `WakeAgent` (`comment`)) → `App\Actions\Agents\SteerRun` (`item.edit` des Autors, sperrt den laufenden Code-Auftrag am Item, setzt `comments.steer_run_id`
