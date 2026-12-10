@@ -53,7 +53,6 @@ it('runs each consumer once when the event is dispatched twice', function () {
 });
 
 it('keeps the first dispatch time when the event is dispatched again', function () {
-    $this->freezeSecond();
     $event = recordedEvent();
     $first = $event->fresh()?->dispatched_at;
 
@@ -84,7 +83,6 @@ it('redispatches an event whose dispatch never ran, after two minutes and only o
 
 it('redispatches a backlog once per fifteen minutes, not every minute', function () {
     Queue::fake();                                   // the worker is down: nothing gets dispatched
-    $this->freezeSecond();
     $start = now()->toImmutable();
     recordedEvent();
     $redispatchAt = function (string $offset, int $count) use ($start) {
@@ -124,7 +122,6 @@ it('redispatches at most 500 events per run', function () {
 it('reports an event that is still not dispatched after an hour', function () {
     Queue::fake();
     Exceptions::fake();
-    $this->freezeSecond();
     $start = now()->toImmutable();
     $event = recordedEvent();
 

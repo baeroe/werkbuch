@@ -41,6 +41,8 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->beforeEach(function () {
     Http::preventStrayRequests();
     resolver([]);
+    // the clock stands until a test moves it: a second passing in the setup changed what travel() later measured (WEBU-204)
+    $this->freezeSecond();
 })->in('Feature');
 pest()->extend(TestCase::class)->use(FreshMigrations::class)->in('Integration');
 // the load suite (phpunit.load.xml) against the database `load`, which keeps its data between runs (LoadWorld)

@@ -35,8 +35,6 @@ use Illuminate\Support\Facades\Schema;
  */
 
 beforeEach(function () {
-    // a stopped clock: timestamps and `available_at` compare to the second
-    $this->freezeSecond();
     config(['queue.default' => 'database']);
     resolver(['receiver.example.com' => ['93.184.216.34']]);
 });

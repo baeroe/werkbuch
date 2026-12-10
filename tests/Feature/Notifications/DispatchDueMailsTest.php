@@ -47,7 +47,6 @@ $pushed = fn () => Queue::pushed(SendNotificationMailJob::class)->map(fn (SendNo
 
 it('dispatches the job again for a collection left behind', function () use ($world, $collection, $sweep, $pushed) {
     Queue::fake([SendNotificationMailJob::class]);
-    $this->freezeTime();
     $w = $world();
     // due three minutes ago and never dispatched (a crash after the commit)
     $behind = $collection($w, ['due_at' => now()->subMinutes(3), 'dispatched_at' => null]);
@@ -91,7 +90,6 @@ it('waits longer than the longest pause of the job (I1)', function () {
 
 it('takes a collection whose job was lost from 35 minutes after it was due', function () use ($world, $sweep, $pushed) {
     Queue::fake([SendNotificationMailJob::class]);
-    $this->freezeTime();
     $w = $world();
     // collected now: the job comes after the delay, its first try at due_at
     NotifyRecipients::collect([$w['mara']->id], 'item:'.$w['item']->id);
@@ -128,7 +126,6 @@ it('sends everything open with --now', function () use ($world, $collection) {
 
 it('takes at most 500 collections a run, the longest due first (T7-M3)', function () use ($world, $sweep, $pushed) {
     Queue::fake([SendNotificationMailJob::class]);
-    $this->freezeTime();
     $w = $world();
     $ids = [];
     foreach (range(1, DispatchDueMails::BATCH + 1) as $n) {

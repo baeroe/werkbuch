@@ -73,7 +73,6 @@ it('hands a queued run with everything the runner needs and starts it', function
     $item = WorkItem::factory()->create(['project_id' => $this->project->id, 'title' => 'Login mit Passkey']);
     $thread = AgentThread::factory()->create(['bot_id' => $this->agent->id, 'work_item_id' => $item->id, 'project_id' => $this->project->id]);
     $run = EnqueueRun::run($system(), $this->agent, $this->project, $item, 'work', $thread);
-    $this->freezeSecond();
 
     $answer = $claim($token)->assertOk()->json();
     $plain = $answer['run']['werkbuch']['token'];

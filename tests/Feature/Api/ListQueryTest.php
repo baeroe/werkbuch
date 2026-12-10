@@ -116,7 +116,6 @@ it('takes the values of a boolean filter as Laravel does, also from a call in PH
 });
 
 it('sorts by name both ways and ends on the id', function () use ($names) {
-    $this->freezeSecond();
     $made = collect(['Gamma', 'Alpha', 'Beta'])->map(fn (string $name) => Label::factory()->create(['name' => $name]));
 
     expect($names($this->getJson('/api/v1/_t/labels')))->toBe(['Alpha', 'Beta', 'Gamma'])

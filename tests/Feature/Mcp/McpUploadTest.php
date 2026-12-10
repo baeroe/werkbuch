@@ -67,7 +67,6 @@ $send = function (TestCase $t, string $url, ?UploadedFile $file = null, array $f
 };
 
 it('issues a url and takes a file with curl\'s form', function () use ($world, $issue, $send) {
-    $this->freezeSecond();
     [$web, , , , $mara] = $world();
     $plain = apiToken($mara, ['write', 'mcp']);
 
@@ -125,7 +124,6 @@ it('takes the same url twice', function () use ($world, $issue, $send) {
 });
 
 it('refuses an expired url', function () use ($world, $issue, $send) {
-    $this->freezeSecond();
     [, , , , $mara] = $world();
     $url = $issue($this, apiToken($mara, ['write', 'mcp']), ['project_id' => 'WEB', 'kind' => 'inline'])['structuredContent']['data']['url'];
 
@@ -140,7 +138,6 @@ it('refuses an expired url', function () use ($world, $issue, $send) {
 });
 
 it('expires with its token', function () use ($world, $issue, $send) {
-    $this->freezeSecond();
     [, , , , $mara] = $world();
     $plain = $mara->createToken('agent', ['write', 'mcp'], now()->addMinutes(5))->plainTextToken;
 

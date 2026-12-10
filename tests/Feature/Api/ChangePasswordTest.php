@@ -105,7 +105,6 @@ it('is only for people', function () {
 });
 
 it('limits the tries to six a minute per account and names the wait at the current password', function () {
-    $this->freezeTime();
     $lene = User::factory()->create(['password' => 'old-password']);
     $wrong = ['current_password' => 'nope', 'password' => 'new-password', 'password_confirmation' => 'new-password'];
 
@@ -126,7 +125,6 @@ it('limits the tries to six a minute per account and names the wait at the curre
 });
 
 it('counts a token at the session-only route by its address, never against the tries of the account', function () {
-    $this->freezeTime();
     $lene = User::factory()->create(['password' => 'old-password']);
     $change = ['current_password' => 'old-password', 'password' => 'new-password', 'password_confirmation' => 'new-password'];
 

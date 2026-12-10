@@ -39,7 +39,6 @@ it('sets up two-factor sign-in in two steps and hands out the recovery codes onc
 });
 
 it('names the state of the second factor', function () {
-    $this->freezeSecond();
     $lene = User::factory()->create();
 
     $this->actingAs($lene)->getJson('/api/v1/me/two-factor')->assertOk()

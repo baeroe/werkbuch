@@ -188,7 +188,6 @@ it('takes the origin of an APP_URL that names the default port of its scheme', f
 
 it('throttles per token and keeps the quotas apart', function () use ($problem) {
     config(['werkbuch.rate_limits.mcp' => 2]);
-    $this->freezeTime();
     $user = User::factory()->create();
     [$first, $second] = [apiToken($user, ['read', 'mcp']), apiToken($user, ['read', 'mcp'])];
 
@@ -214,7 +213,6 @@ it('throttles per token and keeps the quotas apart', function () use ($problem) 
 
 it('throttles a request with a wrong Mcp-Method header', function () use ($token, $problem) {
     config(['werkbuch.rate_limits.mcp' => 2]);
-    $this->freezeTime();
     $mcp = McpClient::for($this, $token());
 
     // the package refuses the header, but only after the throttle counted the request

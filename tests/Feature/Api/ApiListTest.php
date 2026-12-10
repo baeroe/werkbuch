@@ -73,7 +73,6 @@ it('shows people and bots in the shape of User, the description only with bots',
 });
 
 it('shows when an account was disabled', function () {
-    $this->freezeSecond();
     User::factory()->disabled()->create();
 
     $this->getJson('/api/v1/_t/people')->assertJsonPath('data.0.disabled_at', now()->toJSON());
