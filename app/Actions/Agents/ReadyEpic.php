@@ -4,6 +4,7 @@ namespace App\Actions\Agents;
 
 use App\Domain\Agents\Pause;
 use App\Domain\Workflow\StateCategory;
+use App\Jobs\CheckPullRequestMergeability;
 use App\Jobs\MarkPullRequestReady;
 use App\Models\AgentThread;
 use App\Models\WorkItem;
@@ -16,12 +17,13 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * An epic is ready (spec Agenten 8, 6) once it stands on `review` with the bot of its strand and no child and no child
- * strand is open (`done`): werkbuch notes it (`ready_requested_at`: CI and review count from there, A594) and marks a
- * draft PR ready; a PR the agent opened as no draft has its CI looked at at once. Never with open children: the move
- * waits on `review`, the last child that closes goes on (FollowEvent). Without a repo, or with only children that
- * needed no code (WEBU-94), the epic is done („Gemergt“). A PR that a merged child awaits comes first (AdvanceEpic);
- * without a PR and without one awaited the strand holds for a person with a comment (spec Agenten 7.3). Not while a
- * run at the epic is open: the end of its session looks again (HandleRunResult). Answers what it did.
+ * strand is open (`done`): werkbuch notes it (`ready_requested_at`: CI and review count from there, A594), asks GitHub
+ * whether its PR still merges into the base (WEBU-183) and marks a draft PR ready; a PR the agent opened as no draft
+ * has its CI looked at at once. Never with open children: the move waits on `review`, the last child that closes goes
+ * on (FollowEvent). Without a repo, or with only children that needed no code (WEBU-94), the epic is done („Gemergt“).
+ * A PR that a merged child awaits comes first (AdvanceEpic); without a PR and without one awaited the strand holds for
+ * a person with a comment (spec Agenten 7.3). Not while a run at the epic is open: the end of its session looks again
+ * (HandleRunResult). Answers what it did.
  */
 final class ReadyEpic
 {
@@ -56,6 +58,9 @@ final class ReadyEpic
             }
 
             $locked->forceFill(['ready_requested_at' => now()])->save();
+            // pushes to the base went unchecked while the epic ran (CheckThreadMergeability, WEBU-71): a conflict now
+            // wakes the agent, GitHub runs no CI for it (WEBU-183)
+            CheckPullRequestMergeability::dispatch($locked->id)->afterCommit();
             if ($locked->pr_draft) {
                 MarkPullRequestReady::dispatch($locked->id)->afterCommit();
             }

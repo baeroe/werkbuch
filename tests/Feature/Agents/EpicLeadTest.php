@@ -410,3 +410,19 @@ it('counts the green CI of the head of the epic PR once GitHub marks it ready wi
     expect($strand->fresh()->pr_draft)->toBeFalse()
         ->and(AgentRun::query()->where('type', 'review')->sole()->head_sha)->toBe($head);
 });
+
+it('wakes the agent at an epic whose PR conflicts with its base once the epic gets ready (WEBU-183)', function (bool $draft) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create(['state_id' => $this->states['In Progress'], 'assignee_id' => $this->kira->id]);
+    WorkItem::factory()->for($this->project)->childOf($epic)->create(['state_id' => $this->states['Done']]);
+    $head = str_repeat('a', 40);
+    $strand = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'work_item_id' => $epic->id, 'per_child' => true,
+        'repository_github_id' => 700_000_001, 'base_branch' => 'main', 'branch' => 'agent/epic', 'pr_number' => 100, 'pr_draft' => $draft, 'head_sha' => $head]);
+    // main moved while the children ran: GitHub runs no CI for the PR any more
+    $this->github->pulls[100] = ['head' => ['sha' => $head, 'ref' => 'agent/epic'], 'base' => ['ref' => 'main'], 'mergeable' => false, 'mergeable_state' => 'dirty'];
+
+    UpdateWorkItem::run(actor($this->mara), $epic, ['state_id' => $this->states['In Review']]);
+
+    expect($strand->fresh()->ready_requested_at)->not->toBeNull()
+        ->and(AgentRun::query()->where('work_item_id', $epic->id)->sole()->causes)
+        ->toBe([['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 100, 'head_sha' => $head]]);
+})->with(['draft PR' => true, 'ready PR' => false]);

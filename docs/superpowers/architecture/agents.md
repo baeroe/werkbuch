@@ -225,6 +225,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   sofort bei Kind geschlossen, gelöscht oder auf `blocked`, sonst nur ohne offenen Kind-Strang (`ReadyEpic::atWork`).
   `wakeEpic`: Epic auf `review` wartet aufs letzte Kind (`ReadyEpic`), ein Epic ohne Assignee mit `ReadyEpic::done` geht an den Bot des Strangs.
   `ReadyEpic` nur auf `review` (`AgentFlow::onReview`), mit `done` (kein offenes Kind, kein offener Kind-Strang) und ohne offenen Auftrag des Strangs; `MergeThread` prüft `done` unter den Sperren noch einmal.
+  Vor `ready_requested_at` übergeht `CheckThreadMergeability` den PR des Epics (`AgentFlow::epicPending`); darum stellt `ReadyEpic` beim Bereitwerden `CheckPullRequestMergeability` ein, ein Konflikt mit der Basis weckt den Agenten mit `conflict` (WEBU-183).
   Ende einer Session in der Planung: `blocked`/`working` sind klar nur bei `settled` (ein Kind bei einem Agenten oder keins startbar), sonst `unfinished` mit Grund `epic`.
   Steht das Epic dabei noch auf `ready` und hat ein Kind einen offenen Strang (`ReadyEpic::atWork`), setzt werkbuch es auf `working` statt `unfinished` (WEBU-195).
   `RunPrompts::children` listet an jedem Auftrag am Epic die Kinder (Key · Status · Assignee · Titel).
