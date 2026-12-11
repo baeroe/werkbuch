@@ -17,7 +17,7 @@ Ein Prompt allein leistet das nicht. Verlässlich wird es durch drei Dinge zusam
 ## Nicht-Ziele
 
 - Der Vertrag im Code (`App\Domain\Agents\Contract`) und die Auftrags-Prompts (`App\Support\RunPrompts`) bleiben, wie sie sind. Sie nennen nur Mechanik und Fakten.
-- Die Standardregeln des Produkts (`resources/agents/rules/`) ziehen erst nach, wenn sich die Texte in der Instanz bewährt haben.
+- Die Standardregeln des Produkts (`resources/agents/rules/`) ziehen erst nach, wenn sich die Texte in der Instanz bewährt haben. Nachgezogen mit WEBU-208 am 2026-12-11: Text 2 und 3 ohne das, was nur für werkbuch gilt (Handy-Breite, zwei Sprachen, Run-Token, ToolSearch, wörtliche JSON-Aufrufe nach A770) und ohne die Sätze, die der Vertrag schon sagt.
 
 ## Ansätze
 

@@ -27,6 +27,18 @@ it('reads the standards in the language of the organization with the contract of
         ->and($rules[1]['standard_body'])->toBe(AgentRules::standard(RunType::Review, Locale::De));
 });
 
+it('ships each standard in both languages line for line, with the severities werkbuch reads', function () {
+    // the kind of each line (heading, step, item, table row, prose): a step or row missing in one language shows here
+    $shape = fn (string $text) => array_map(fn (string $line) => preg_match('/^(#+ |\d+\. |\s*- |\|)/', $line, $m) ? $m[1] : ($line === '' ? '' : 'text'), explode("\n", $text));
+
+    foreach (RunType::cases() as $type) {
+        expect($shape(AgentRules::standard($type, Locale::En)))->toBe($shape(AgentRules::standard($type, Locale::De)), $type->value);
+    }
+    foreach (Locale::cases() as $locale) {
+        expect(AgentRules::standard(RunType::Review, $locale))->toContain('`Critical`')->toContain('`Important`')->toContain('`Minor`');
+    }
+});
+
 it('names the standard beside an own text, so the settings restore it before they save (A620)', function () {
     $this->actingAs(User::factory()->admin()->create())->putJson('/api/v1/agent-rules/work', ['body' => 'Mine.'])->assertOk()
         ->assertJsonPath('data.body', 'Mine.')->assertJsonPath('data.standard_body', AgentRules::standard(RunType::Work, Locale::En));
