@@ -106,6 +106,9 @@ final class FakeGitHub
     /** @var list<string> the branches werkbuch deleted */
     public array $deletedBranches = [];
 
+    /** @var list<array{base: string, head: string, sha: string}> the merges of a branch into another werkbuch made (POST /merges) */
+    public array $mergedInto = [];
+
     /** @var array<string, mixed>|null an answer to a merge GitHub should not give */
     public ?array $mergeAnswer = null;
 
@@ -245,6 +248,7 @@ final class FakeGitHub
             Str::is('/repos/*/*/issues/*/comments', $path) && $request->method() === 'POST' => Http::response($this->commentAnswer ?? $this->comment($path, $request), 201),
             Str::is('/repos/*/*/issues/comments/*', $path) && $request->method() === 'PATCH' => $this->editComment($path, $request),
             Str::is('/repos/*/*/pulls/*/merge', $path) && $request->method() === 'PUT' => $this->merge($path, $request),
+            Str::is('/repos/*/*/merges', $path) && $request->method() === 'POST' => $this->mergeInto($request),
             Str::is('/repos/*/*/pulls/*/reviews', $path) && $request->method() === 'POST' => $this->review($path, $request),
             Str::is('/repos/*/*/pulls/*/reviews', $path) && $request->method() === 'GET' => Http::response($page === 1 ? array_values(array_map(fn (array $review) => ['body' => $review['body']], $this->reviews)) : [], 200),
             Str::is('/repos/*/*/issues/*/comments', $path) && $request->method() === 'GET' => Http::response($page === 1 ? array_values(array_map(fn (array $comment) => ['body' => $comment['body']], $this->comments)) : [], 200),
@@ -372,6 +376,20 @@ final class FakeGitHub
         $this->merges[] = ['number' => $number, 'sha' => (string) ($request->data()['sha'] ?? ''), 'method' => (string) ($request->data()['merge_method'] ?? '')];
 
         return Http::response($this->mergeAnswer ?? ['sha' => $this->mergeSha, 'merged' => true, 'message' => 'Pull Request successfully merged'], 200);
+    }
+
+    /** POST /merges: `head` into `base` as a merge commit (201); 204 when `base` has it, or a branch the test did not set (up to date, as `pull` is clean). */
+    private function mergeInto(Request $request): mixed
+    {
+        [$base, $head] = [(string) ($request->data()['base'] ?? ''), (string) ($request->data()['head'] ?? '')];
+        if (! isset($this->branches[$base], $this->branches[$head]) || isset($this->ancestors($this->branches[$base])[$this->branches[$head]])) {
+            return Http::response(null, 204);
+        }
+
+        $sha = $this->mergeBranch($head, $base, "Merge {$head} into {$base}");
+        $this->mergedInto[] = ['base' => $base, 'head' => $head, 'sha' => $sha];
+
+        return Http::response(['sha' => $sha, 'commit' => ['message' => "Merge {$head} into {$base}"], 'parents' => array_map(fn (string $parent) => ['sha' => $parent], $this->commits[$sha]['parents'])], 201);
     }
 
     private function review(string $path, Request $request): mixed

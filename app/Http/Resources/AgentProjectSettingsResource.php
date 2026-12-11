@@ -38,6 +38,7 @@ final class AgentProjectSettingsResource extends JsonResource
             'review_person_prs' => $settings->review_person_prs,
             'comment_on_pr' => $settings->comment_on_pr,
             'merge_method' => $settings->merge_method,
+            'merge_up_to_date' => $settings->merge_up_to_date,
             'setup_command' => $settings->setup_command,
             'stop_command' => $settings->stop_command,
             'teardown_command' => $settings->teardown_command,

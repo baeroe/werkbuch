@@ -55,6 +55,7 @@ Each project has at most one repo, and a repo belongs to one project at most. Pr
 
 - **Base branch:** where pull requests go and what werkbuch merges into; empty is the default branch of the repo.
 - **Merge method:** squash (default: one commit per pull request), merge commit or rebase.
+- **Merge only up-to-date PRs:** before the merge, werkbuch brings a newer base branch into the branch of the pull request and waits for the CI of that commit (default on, see [the flow](/en/concepts/agents#the-flow)). Off, werkbuch merges on the CI of the head commit, even when the base branch moved on since. When the base changes files under `.github/workflows/`, this needs the permission **Workflows** (see above).
 - **Comment at the PR:** with a new link, the app writes one comment at the pull request with links to the items and keeps it up to date (default on).
 - **Review PRs of people:** see [pull requests of people](/en/concepts/agents#pull-requests-of-people).
 - **Release tickets:** off, tags or branches, see [release tickets](#release-tickets).

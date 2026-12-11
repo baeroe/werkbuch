@@ -1,4 +1,6 @@
 {
+    "agents.comment.base_merge_refused": "werkbuch hat den Pull Request :pr nicht gemergt: GitHub hat abgelehnt, `:base` in seinen Branch zu holen (:status). Hole die Basis selbst in den Branch oder schalte „Nur aktuelle PRs mergen“ in den Projekteinstellungen aus, und weise das Item dem Bot wieder zu.",
+    "agents.comment.base_merged": "Der Pull Request lag hinter `:base`: werkbuch hat `:base` in seinen Branch geholt (:sha). Der Merge wartet auf die CI dieses Commits.",
     "agents.comment.bots_limit": "Kommentare von Bots haben die Agenten hier :count-mal gefragt, ohne dass eine Person dazwischen kommentiert hat. Erst nach einem Kommentar einer Person weckt ein Kommentar eines Bots hier wieder einen Agenten.",
     "agents.comment.brake": "Ich habe hier angehalten: der Strang hat seine Grenze an Korrekturen oder Konflikten erreicht. Pull Request, Branch und Session bleiben; weise mich wieder zu, dann geht es weiter. Der letzte Befund:",
     "agents.comment.closed": "Der Pull Request :pr wurde ohne Merge geschlossen; die Arbeit des Agenten an diesem Item ist beendet.",
@@ -3007,6 +3009,8 @@
     "settings.project.agents.merge_method.merge": "Merge-Commit",
     "settings.project.agents.merge_method.rebase": "Rebase",
     "settings.project.agents.merge_method.squash": "Squash",
+    "settings.project.agents.merge_up_to_date.text": "Vor dem Merge holt werkbuch eine neuere Basis in den Branch des PRs und wartet die CI dieses Stands ab; rote CI wird eine Korrektur, ein Konflikt ein Konflikt-Auftrag. Aus: werkbuch mergt auf die CI des Heads, auch wenn die Basis inzwischen weiter ist.",
+    "settings.project.agents.merge_up_to_date.title": "Nur aktuelle PRs mergen",
     "settings.project.agents.model_labels.edit": "Labels bearbeiten",
     "settings.project.agents.model_labels.list": "Modell-Labels",
     "settings.project.agents.model_labels.none": "Noch kein Label mit einem Modell für Agenten. Ein solches Label legen Org-Admins unter Labels an.",

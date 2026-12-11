@@ -1183,6 +1183,8 @@ export interface ProjectAgents {
   review_person_prs: boolean;
   comment_on_pr: boolean;
   merge_method: MergeMethod;
+  /** Whether a PR behind its base gets the base and green CI before werkbuch merges it (WEBU-211). */
+  merge_up_to_date: boolean;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;

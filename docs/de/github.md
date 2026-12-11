@@ -55,6 +55,7 @@ Jedes Projekt hat höchstens ein Repo, und ein Repo gehört höchstens einem Pro
 
 - **Basis-Branch:** wohin Pull Requests gehen und worein werkbuch mergt; leer ist der Standard-Branch des Repos.
 - **Merge-Methode:** Squash (Standard: ein Commit je Pull Request), Merge-Commit oder Rebase.
+- **Nur aktuelle PRs mergen:** Vor dem Merge holt werkbuch einen neueren Basis-Branch in den Branch des Pull Requests und wartet die CI dieses Commits ab (Standard an, siehe [Der Ablauf](/de/concepts/agents#der-ablauf)). Aus mergt werkbuch auf die CI des Head-Commits, auch wenn der Basis-Branch inzwischen weiter ist. Ändert die Basis Dateien unter `.github/workflows/`, braucht das das Recht **Workflows** (siehe oben).
 - **Kommentar am PR:** Bei einer neuen Verknüpfung schreibt die App einen Kommentar am Pull Request mit Links auf die Items und hält ihn aktuell (Standard an).
 - **PRs von Personen reviewen:** siehe [Pull Requests von Personen](/de/concepts/agents#pull-requests-von-personen).
 - **Release-Tickets:** aus, Tags oder Branches, siehe [Release-Tickets](#release-tickets).

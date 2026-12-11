@@ -47,6 +47,7 @@ describe('agent rules and project agents', () => {
       review_person_prs: true,
       comment_on_pr: true,
       merge_method: 'squash' as const,
+      merge_up_to_date: true,
       setup_command: null,
       stop_command: null,
       teardown_command: null,

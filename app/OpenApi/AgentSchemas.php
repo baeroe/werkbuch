@@ -400,6 +400,7 @@ final class AgentSchemas
             'review_person_prs' => ['type' => 'boolean', 'description' => 'Whether PRs of persons get a review.'],
             'comment_on_pr' => ['type' => 'boolean', 'description' => 'Whether the app comments linked items at a PR.'],
             'merge_method' => ['type' => 'string', 'enum' => AgentProjectSettings::MERGE_METHODS],
+            'merge_up_to_date' => ['type' => 'boolean', 'description' => 'Merge only up-to-date PRs.'],
             'setup_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run after the worktree is made.'),
             'stop_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run after every code run, e.g. `ddev stop`.'),
             'teardown_command' => $text(SaveProjectAgents::COMMAND_MAX, 'Run before the worktree is removed.'),
@@ -407,7 +408,7 @@ final class AgentSchemas
             'steps_complete' => ['type' => 'boolean', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'bots' => ['type' => 'array', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'updated_at' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
-        ], array_values(array_diff(SaveProjectAgents::FIELDS, ['efforts', 'fresh_correction_session'])));
+        ], array_values(array_diff(SaveProjectAgents::FIELDS, ['efforts', 'fresh_correction_session', 'merge_up_to_date'])));
     }
 
     /**

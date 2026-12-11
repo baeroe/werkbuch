@@ -95,6 +95,7 @@ interface Fields {
   repository_id: string;
   base_branch: string;
   merge_method: MergeMethod;
+  merge_up_to_date: boolean;
   review_bot_id: string;
   review_person_prs: boolean;
   comment_on_pr: boolean;
@@ -158,6 +159,7 @@ const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents, varia
   repository_id: link?.repository.id ?? NO_REPO,
   base_branch: link?.base_branch ?? '',
   merge_method: settings.merge_method,
+  merge_up_to_date: settings.merge_up_to_date,
   review_bot_id: settings.review_bot_id ?? NO_BOT,
   review_person_prs: settings.review_person_prs,
   comment_on_pr: settings.comment_on_pr,
@@ -665,6 +667,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
               review_person_prs: value.review_person_prs,
               comment_on_pr: value.comment_on_pr,
               merge_method: value.merge_method,
+              merge_up_to_date: value.merge_up_to_date,
               setup_command: textOrNull(value.setup_command),
               stop_command: textOrNull(value.stop_command),
               teardown_command: textOrNull(value.teardown_command),
@@ -855,6 +858,13 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
             <span className="text-sm text-muted">{`${t(`settings.project.agents.merge_method.hint.${value.merge_method}`)} ${t('settings.project.agents.merge_method.how')}`}</span>
           </Measure>
         </div>
+        <SwitchRow
+          title={t('settings.project.agents.merge_up_to_date.title')}
+          text={t('settings.project.agents.merge_up_to_date.text')}
+          checked={value.merge_up_to_date}
+          readOnly={!canManage}
+          onChange={(merge_up_to_date) => edit({ merge_up_to_date })}
+        />
         {readOnlyReason !== null ? (
           <ReadOnlyValue
             label={t('settings.project.agents.review_bot.label')}
@@ -1046,7 +1056,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
 }
 
 /** The fields of `PUT …/agents` a 422 is shown at. */
-const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'setup_command', 'stop_command', 'teardown_command'];
+const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'merge_up_to_date', 'setup_command', 'stop_command', 'teardown_command'];
 
 export function Agents({ project, canManage, readOnlyReason }: ProjectSectionProps) {
   const link = useProjectRepository(project.id);
