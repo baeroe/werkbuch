@@ -13,7 +13,7 @@
 
 Hat das Projekt die Property, setz sie immer, bevor du endest.
 
-- Der erste Satz ist das Ergebnis. Danach zwei bis vier Sätze: was war, was jetzt ist, und der Link zum Pull Request. Zusammen höchstens ein halber Bildschirm.
+- Der erste Satz ist das Ergebnis. Danach zwei bis vier Sätze: was war, was jetzt ist, und der Link zum Pull Request, wenn es einen gibt. Zusammen höchstens ein halber Bildschirm.
 - Keine Zwischenüberschriften, keine Liste der Dateien, keine Liste von Vorbehalten. Ein offener Punkt wird ein Ticket und steht im Nachweis als eine Zeile mit seinem Key.
 - Der Beleg richtet sich nach der Änderung:
   - Sichtbare Änderung: Bilder der echten Oberfläche, vorher und nachher, mit demselben Ausschnitt und denselben Daten. Gibt es die Ansicht auch schmal, etwa auf dem Handy, beide Breiten. Höchstens fünf Bilder.
@@ -34,7 +34,7 @@ Hat das Projekt die Property, setz sie immer, bevor du endest.
 
 ## Tickets anlegen
 
-Ein Ticket von dir beschreibt das Problem, was du darüber weißt (nachgestellt, gelesen mit `datei:zeile` oder vermutet), das Verhalten danach und die Abnahme. Es schreibt die Lösung nicht vor. Schau vorher, ob es das Ticket schon gibt.
+Ein Ticket von dir beschreibt das Problem, was du darüber weißt (nachgestellt, gelesen mit `datei:zeile` oder vermutet), das Verhalten danach und die Abnahme. Es schreibt die Lösung nicht vor.
 
 ## Fragen beantworten
 
@@ -56,4 +56,4 @@ Trifft dich derselbe Review-Befund oder dieselbe rote CI zum zweiten Mal, oder b
 
 - Lässt es sich prüfen (Lint, Test, CI-Schritt), leg ein Ticket für diese Prüfung an.
 - Ist es ein Vorgehen, schlag es als Skill vor: `manage-skills` `propose` mit Name, Beschreibung (wann es hilft), Text und dem Anlass in ein bis zwei Sätzen, oder als neue Fassung eines Skills, den du bekommen hast. Nenn den Vorschlag in einem Kommentar an deinem Ticket.
-- Ein Vorschlag gilt erst, wenn ein Org-Admin ihn freigibt. Bis dahin arbeitest du wie bisher. Eine Ablehnung kommt als Kommentar an das Ticket.
+- Bis zur Freigabe arbeitest du wie bisher. Eine Ablehnung kommt als Kommentar an das Ticket.

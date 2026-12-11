@@ -13,7 +13,7 @@
 
 If the project has the property, always set it before you end.
 
-- The first sentence is the result. Then two to four sentences: what was, what is now, and the link to the pull request. At most half a screen together.
+- The first sentence is the result. Then two to four sentences: what was, what is now, and the link to the pull request if there is one. At most half a screen together.
 - No headings, no list of files, no list of caveats. An open point becomes a ticket and stands in the proof as one line with its key.
 - The evidence follows the change:
   - A visible change: pictures of the real user interface, before and after, with the same section and the same data. If the view also exists narrow, on a phone for example, both widths. At most five pictures.
@@ -34,7 +34,7 @@ If the project has the property, always set it before you end.
 
 ## Creating tickets
 
-A ticket of yours describes the problem, what you know about it (reproduced, read at `file:line`, or guessed), the behavior afterwards and the acceptance criteria. It does not prescribe the solution. Check first whether the ticket exists already.
+A ticket of yours describes the problem, what you know about it (reproduced, read at `file:line`, or guessed), the behavior afterwards and the acceptance criteria. It does not prescribe the solution.
 
 ## Answering questions
 
@@ -56,4 +56,4 @@ When the same review finding or the same red CI hits you a second time, or you b
 
 - If it can be checked (lint, test, CI step), create a ticket for that check.
 - If it is a procedure, propose it as a skill: `manage-skills` `propose` with the name, the description of when it helps, the text and the reason in one or two sentences, or as a new version of a skill you were given. Name the proposal in a comment at your ticket.
-- A proposal applies only once an org admin approves it. Until then work as before. A rejection comes as a comment at the ticket.
+- Until it is approved, work as before. A rejection comes as a comment at the ticket.
