@@ -30,14 +30,14 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * empty): the review agent (an active bot with a responsible person, not the default bot, that may edit items of the
  * project), the text for agents, the model per kind of run (`cli:model`), the effort of Claude Code per kind (left out:
  * the saved ones, WEBU-66), the brakes (1–10), a new session for corrections (left out: the saved one, WEBU-109), the review of PRs of
- * persons, the comment at PRs, the merge method, the base before a merge (left out: the saved one, WEBU-211) and the commands of a worktree. `project.manage`; under the lock of the
+ * persons, the comment at PRs, the merge method, the base before a merge (left out: the saved one, WEBU-211), the merge of Dependabot PRs (left out: the saved one, WEBU-215) and the commands of a worktree. `project.manage`; under the lock of the
  * project; `project.agent_settings_updated` with what changed.
  */
 final class SaveProjectAgents
 {
     use AsAction;
 
-    public const FIELDS = ['review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'review_person_prs', 'comment_on_pr', 'merge_method', 'merge_up_to_date', 'setup_command', 'stop_command', 'teardown_command'];
+    public const FIELDS = ['review_bot_id', 'instructions', 'models', 'efforts', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'review_person_prs', 'comment_on_pr', 'merge_method', 'merge_up_to_date', 'merge_dependabot', 'setup_command', 'stop_command', 'teardown_command'];
 
     public const TEXT_MAX = 20_000;
 
@@ -69,6 +69,7 @@ final class SaveProjectAgents
             'comment_on_pr' => ['required', 'boolean'],
             'merge_method' => ['required', Rule::in(AgentProjectSettings::MERGE_METHODS)],
             'merge_up_to_date' => ['sometimes', 'boolean'],
+            'merge_dependabot' => ['sometimes', 'boolean'],
             'setup_command' => ['present', 'nullable', 'string', 'max:'.self::COMMAND_MAX],
             'stop_command' => ['present', 'nullable', 'string', 'max:'.self::COMMAND_MAX],
             'teardown_command' => ['present', 'nullable', 'string', 'max:'.self::COMMAND_MAX],
@@ -87,6 +88,7 @@ final class SaveProjectAgents
             'review_person_prs' => __('field.boolean'),
             'comment_on_pr' => __('field.boolean'),
             'merge_up_to_date' => __('field.boolean'),
+            'merge_dependabot' => __('field.boolean'),
             'merge_method' => __('field.merge_method.invalid', ['allowed' => implode(', ', AgentProjectSettings::MERGE_METHODS)]),
             'setup_command' => __('field.command.max', ['max' => self::COMMAND_MAX]),
             'stop_command' => __('field.command.max', ['max' => self::COMMAND_MAX]),
@@ -108,6 +110,7 @@ final class SaveProjectAgents
             'comment_on_pr' => filter_var($valid['comment_on_pr'], FILTER_VALIDATE_BOOLEAN),
             'merge_method' => $valid['merge_method'],
             'merge_up_to_date' => null,
+            'merge_dependabot' => null,
             'setup_command' => $text($valid['setup_command']),
             'stop_command' => $text($valid['stop_command']),
             'teardown_command' => $text($valid['teardown_command']),
@@ -121,7 +124,9 @@ final class SaveProjectAgents
             ksort($efforts);
             $next['efforts'] = $efforts;
             $next['fresh_correction_session'] = array_key_exists('fresh_correction_session', $valid) ? filter_var($valid['fresh_correction_session'], FILTER_VALIDATE_BOOLEAN) : $settings->fresh_correction_session;
-            $next['merge_up_to_date'] = array_key_exists('merge_up_to_date', $valid) ? filter_var($valid['merge_up_to_date'], FILTER_VALIDATE_BOOLEAN) : $settings->merge_up_to_date;
+            foreach (['merge_up_to_date', 'merge_dependabot'] as $optional) {
+                $next[$optional] = array_key_exists($optional, $valid) ? filter_var($valid[$optional], FILTER_VALIDATE_BOOLEAN) : $settings->{$optional};
+            }
 
             // a new review agent only: the saved one is read when it changes, never on every save
             if ($next['review_bot_id'] !== null && $next['review_bot_id'] !== $settings->review_bot_id) {

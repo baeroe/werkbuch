@@ -7,13 +7,16 @@ use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\StartReview;
 use App\Actions\Links\SyncChecks;
 use App\Actions\Links\SyncPullRequest;
+use App\Actions\Links\TrackDependabotPullRequest;
 use App\Actions\Releases\SyncReleaseTickets;
 use App\GitHub\GitHubUnavailable;
 use App\Jobs\CheckPullRequestMergeability;
 use App\Jobs\LoadPullRequestChecks;
+use App\Jobs\MergeDependabotPullRequestsJob;
 use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
+use App\Models\DependabotPullRequest;
 use App\Models\GitHubApp;
 use App\Models\GitHubDelivery;
 use App\Models\ProjectRepository;
@@ -30,6 +33,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * `ping` is fine; a `pull_request` links the PR to its items (SyncPullRequest: `linked`, `agent` for a PR of an agent,
  * where the flow of WEBU-26 takes over), a `check_run` goes to the links of its commit (SyncChecks); a PR of an
  * agent and the CI of a commit go on into the flow of the agents (HandleAgentPullRequest, HandleCheckResult, WEBU-26), a
+ * Dependabot PR becomes an item first and its end lets the next one of the repo merge (WEBU-215), a
  * completed `check_suite` too; a push to the base branch has the PRs of agents checked for conflicts, a push that counts
  * for release tickets syncs them (SyncReleaseTicketsJob).
  * The outcome is kept on the row; a delivery worked once is never worked again. A push the guard cannot judge yet
@@ -108,6 +112,8 @@ final class HandleGitHubDelivery
      */
     private static function pullRequest(Actor $actor, array $payload): string
     {
+        // a Dependabot PR becomes an item before it is linked (WEBU-215)
+        $dependabot = TrackDependabotPullRequest::run($actor, $payload);
         $outcome = SyncPullRequest::run($actor, $payload);
         if ($outcome === 'agent') {
             HandleAgentPullRequest::run($actor, $payload);
@@ -127,6 +133,11 @@ final class HandleGitHubDelivery
             StartReview::cancelStale($actor, $repositoryId, $pr['number'], null);
         }
 
+        // a Dependabot PR that ended makes room for the next one of the repo
+        if ($link !== null && in_array($dependabot, [DependabotPullRequest::MERGED, DependabotPullRequest::CLOSED], true)) {
+            MergeDependabotPullRequestsJob::dispatch($repositoryId);
+        }
+
         if ($link !== null && ($pr['state'] ?? null) === 'open') {
             // a person's PR: a review by the agent of the project cancels when its PR moves on (A596)
             if ($outcome === 'linked' && is_int($pr['number'] ?? null)) {
@@ -135,7 +146,7 @@ final class HandleGitHubDelivery
 
             // the check runs of a new head that came before the PR had it (A591), where the flow reads them
             if (in_array($payload['action'] ?? null, self::NEW_HEAD, true)
-                && ($outcome === 'agent' || (AgentProjectSettings::of($link->project_id)->review_person_prs && StartReview::reviewer($link->project, null) !== null))) {
+                && ($outcome === 'agent' || $dependabot !== null || (AgentProjectSettings::of($link->project_id)->review_person_prs && StartReview::reviewer($link->project, null) !== null))) {
                 LoadPullRequestChecks::dispatch($repositoryId, $sha);
             }
         }

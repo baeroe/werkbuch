@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Actions\Links;
+
+use App\Actions\Agents\MergeThread;
+use App\Actions\Comments\AddComment;
+use App\Actions\WorkItems\UpdateWorkItem;
+use App\Domain\GitHub\CiState;
+use App\Domain\GitHub\DependabotUpdates;
+use App\Domain\GitHub\RepoPermissions;
+use App\Domain\Workflow\AgentStep;
+use App\Enums\Locale;
+use App\Exceptions\Problem;
+use App\GitHub\GitHubApi;
+use App\GitHub\GitHubUnavailable;
+use App\GitHub\InstallationTokens;
+use App\Models\AgentProjectSettings;
+use App\Models\DependabotPullRequest;
+use App\Models\GitHubMerge;
+use App\Models\ProjectRepository;
+use App\Models\Workflow;
+use App\Models\WorkItem;
+use App\Models\WorkItemLink;
+use App\Support\Actor;
+use App\Support\AgentFlow;
+use App\Support\ItemLock;
+use App\Support\OwnMerges;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
+
+/**
+ * Merges the Dependabot PRs of a repo (WEBU-215), one at a time, without an agent: with `merge_dependabot` on and no guard
+ * holding the project, the open PR of the lowest number whose item is open and not left to a person goes first.
+ * It waits for green CI on its head (AgentFlow::ci). Its commits must name only patch and minor updates (DependabotUpdates);
+ * a major one or none hands it to the lead of the project for good. Red CI, a conflict or a merge GitHub refuses hand it over for that head only.
+ * A PR behind its base gets the base merged into its branch first, with `[dependabot skip]` so that Dependabot still rebases it,
+ * and waits for the CI of that commit (`updated`): only one PR of the repo at a time runs CI on the new base.
+ * Then GitHub's own CI of the head decides (LoadChecks) and the merge goes at that head with the merge method of the project,
+ * noted as werkbuch's own (OwnMerges, so the guard stays quiet); the item goes to the step `merged` and the next PR comes.
+ * Answers why it stopped: `off`, `guarded`, `idle` (no PR to merge), `waiting` (CI), `pending` (GitHub computes),
+ * `updated` or `moved` (a new head or a close is on its way). No HTTP under a lock.
+ */
+final class MergeDependabotPullRequests
+{
+    use AsAction;
+
+    /**
+     * @throws GitHubUnavailable when GitHub does not answer (the job tries again)
+     */
+    public function handle(Actor $actor, int $repositoryGithubId): string
+    {
+        $link = ProjectRepository::query()->with('project', 'repository.installation.app')->whereHas('repository', fn ($query) => $query->where('github_id', $repositoryGithubId))->first();
+        if ($link === null || $link->project->archived_at !== null || $link->project->deleting_at !== null || ! AgentProjectSettings::of($link->project_id)->merge_dependabot) {
+            return 'off';
+        }
+        if ($link->guarded()) {
+            return 'guarded';
+        }
+
+        // one token for the run, asked only when a PR needs GitHub
+        $token = null;
+        $tokenOf = function () use (&$token, $link): string {
+            return $token ??= InstallationTokens::forLink($link, [...MergeThread::PERMISSIONS, ...($link->repository->installation->grantsWorkflows() ? RepoPermissions::WORKFLOWS : [])])['token'];
+        };
+        while (($next = self::next($link, $repositoryGithubId)) !== null) {
+            [$row, $pr] = $next;
+            // a PR werkbuch merged or handed over makes room for the next one
+            $outcome = self::one($actor, $link, $row, $pr, $tokenOf);
+            if ($outcome !== 'merged' && $outcome !== 'held') {
+                return $outcome;
+            }
+        }
+
+        return 'idle';
+    }
+
+    /**
+     * The PR whose turn it is, with its link: open, its item open and not archived, not left to a person at its head.
+     *
+     * @return array{DependabotPullRequest, WorkItemLink}|null
+     */
+    private static function next(ProjectRepository $link, int $repositoryGithubId): ?array
+    {
+        $rows = DependabotPullRequest::query()->where('project_id', $link->project_id)->where('repository_github_id', $repositoryGithubId)
+            ->where('status', DependabotPullRequest::OPEN)->orderBy('number')->get();
+
+        foreach ($rows as $row) {
+            $pr = WorkItemLink::query()->with('checks', 'workItem.state')->where('work_item_id', $row->work_item_id)
+                ->where('repository_github_id', $repositoryGithubId)->where('number', $row->number)->where('state', WorkItemLink::OPEN)->first();
+            if ($pr !== null && $pr->workItem->archived_at === null && ! $pr->workItem->state->category->isClosed() && ! $row->heldAt($pr->head_sha)) {
+                return [$row, $pr];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  callable(): string  $token
+     */
+    private static function one(Actor $actor, ProjectRepository $link, DependabotPullRequest $row, WorkItemLink $pr, callable $token): string
+    {
+        $sha = $pr->head_sha;
+        $ci = AgentFlow::ci($pr);
+        if ($ci !== CiState::SUCCESS && $ci !== CiState::FAILURE) {
+            return 'waiting';
+        }
+
+        $repository = $link->repository->full_name;
+        $refusal = DependabotUpdates::refusal(array_column(GitHubApi::compare($token(), $repository, $link->base_branch, $sha), 'message'));
+        if ($refusal !== null) {
+            return self::hold($row, $pr, $refusal, null);
+        }
+        if ($ci === CiState::FAILURE) {
+            return self::hold($row, $pr, 'ci', $sha);
+        }
+
+        $answer = GitHubApi::pullRequest($token(), $repository, $row->number);
+        $head = is_array($answer['head'] ?? null) ? ($answer['head']['sha'] ?? null) : null;
+        if (($answer['state'] ?? null) !== 'open' || $head !== $sha) {
+            return 'moved';
+        }
+        if (! array_key_exists('mergeable', $answer) || $answer['mergeable'] === null) {
+            return 'pending';
+        }
+        if (($answer['mergeable_state'] ?? null) === 'dirty') {
+            return self::hold($row, $pr, 'conflict', $sha);
+        }
+
+        // behind its base: the base comes into the branch and its CI decides; Dependabot rebases over a commit with the skip mark
+        try {
+            $updated = GitHubApi::mergeInto($token(), $repository, $pr->head_branch, $link->base_branch, "Merge {$link->base_branch} into {$pr->head_branch} [dependabot skip]");
+        } catch (GitHubUnavailable $e) {
+            if ($e->transient()) {
+                throw $e;
+            }
+
+            return self::hold($row, $pr, $e->status === 409 ? 'conflict' : 'refused', $sha);
+        }
+        if ($updated !== null) {
+            return 'updated';
+        }
+
+        // the CI of the head as GitHub has it now, not only what reached werkbuch (A591)
+        $ci = LoadChecks::run($actor, $pr->repository_github_id, $sha, $token());
+        if ($ci === CiState::FAILURE) {
+            return self::hold($row, $pr, 'ci', $sha);
+        }
+        if ($ci === CiState::PENDING) {
+            return 'waiting';
+        }
+
+        $merge = DB::transaction(fn (): ?GitHubMerge => self::stands($row, $sha) ? OwnMerges::expect($link->repository_id, $row->number) : null, 3);
+        if ($merge === null) {
+            return 'moved';
+        }
+
+        try {
+            $merged = GitHubApi::mergePullRequest($token(), $repository, $row->number, $sha, AgentProjectSettings::of($link->project_id)->merge_method);
+        } catch (GitHubUnavailable $e) {
+            if ($e->transient()) {
+                throw $e;
+            }
+
+            // 409: the head moved, its delivery comes
+            return $e->status === 409 ? 'moved' : self::hold($row, $pr, 'refused', $sha);
+        }
+
+        DB::transaction(function () use ($merge, $merged, $row, $pr): void {
+            OwnMerges::merged($merge, $merged);
+            $item = ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
+            DependabotPullRequest::query()->whereKey($row->id)->update(['status' => DependabotPullRequest::MERGED]);
+            // a person who closed or archived the item since the last look decided
+            if ($item->archived_at === null && ! $item->state->category->isClosed()) {
+                self::moveToMerged($item, $pr);
+            }
+        }, 3);
+
+        return 'merged';
+    }
+
+    /** Whether the PR is still werkbuch's to merge at this head, under the locks of its item and its row. */
+    private static function stands(DependabotPullRequest $row, string $sha): bool
+    {
+        $item = ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
+        $locked = DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id);
+
+        return $locked->status === DependabotPullRequest::OPEN && ! $locked->heldAt($sha) && $item->archived_at === null && ! $item->state->category->isClosed();
+    }
+
+    /** The item goes to the step `merged`, as with every merged PR; a workflow without the step leaves the state. */
+    private static function moveToMerged(WorkItem $item, WorkItemLink $pr): void
+    {
+        $state = Workflow::query()->find($item->project->workflow_id)?->agentState(AgentStep::Merged);
+        if ($state !== null) {
+            TrackDependabotPullRequest::move($item, $state, self::label($pr));
+        }
+    }
+
+    /** The PR as a Markdown link. */
+    private static function label(WorkItemLink $pr): string
+    {
+        return "[{$pr->repository}#{$pr->number}]({$pr->url})";
+    }
+
+    /**
+     * werkbuch leaves the PR to the lead of the project: the item goes to them with a comment that names the reason. A
+     * reason of one head (`$sha`) lets werkbuch look again at a new one.
+     */
+    private static function hold(DependabotPullRequest $row, WorkItemLink $pr, string $reason, ?string $sha): string
+    {
+        DB::transaction(function () use ($row, $pr, $reason, $sha): void {
+            $item = ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
+            DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id)->forceFill(['held_reason' => $reason, 'held_sha' => $sha])->save();
+            // a person who closed or archived the item since the last look decided already
+            if ($item->archived_at !== null || $item->state->category->isClosed()) {
+                return;
+            }
+
+            $actor = Actor::automation(SyncPullRequest::REASON);
+            try {
+                if ($item->assignee_id !== $item->project->lead_id) {
+                    UpdateWorkItem::apply($actor, $item, ['assignee_id' => $item->project->lead_id]);
+                }
+            } catch (Problem|ValidationException $e) {
+                // a lead who may not take the item (left the project, deactivated): it stays unassigned, the comment still says why
+                report(new RuntimeException("The item {$item->id} of a Dependabot PR could not go to the lead of its project.", 0, $e));
+            }
+            AddComment::run($actor, $item, ['body' => __("github.dependabot.held.{$reason}", ['pr' => self::label($pr)], Locale::default()->value)]);
+        }, 3);
+
+        return 'held';
+    }
+}

@@ -408,7 +408,7 @@ final class AgentSchemas
             'steps_complete' => ['type' => 'boolean', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'bots' => ['type' => 'array', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'updated_at' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
-        ], array_values(array_diff(SaveProjectAgents::FIELDS, ['efforts', 'fresh_correction_session', 'merge_up_to_date'])));
+        ], array_values(array_diff(SaveProjectAgents::FIELDS, ['efforts', 'fresh_correction_session', 'merge_up_to_date', 'merge_dependabot'])));
     }
 
     /**

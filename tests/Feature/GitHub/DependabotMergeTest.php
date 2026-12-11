@@ -1,0 +1,344 @@
+<?php
+
+use App\Access\ProjectRole;
+use App\Actions\Links\MergeDependabotPullRequests;
+use App\Actions\Links\TrackDependabotPullRequest;
+use App\GitHub\GitHubUnavailable;
+use App\Jobs\MergeDependabotPullRequestsJob;
+use App\Models\AgentProjectSettings;
+use App\Models\AgentRun;
+use App\Models\Comment;
+use App\Models\DependabotPullRequest;
+use App\Models\Project;
+use App\Models\Property;
+use App\Models\User;
+use App\Models\Workflow;
+use App\Models\WorkItem;
+use App\Models\WorkItemLink;
+use App\Models\WorkItemType;
+use App\Support\Actor;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Queue;
+use Tests\Support\AgentWorld;
+use Tests\Support\FakeGitHub;
+use Tests\TestCase;
+
+/*
+ * WEBU-215: with „Merge Dependabot PRs“ on, every Dependabot PR into the base branch becomes an item linked to it, and
+ * werkbuch merges it without an agent once its CI is green: only patch and minor updates, one PR of the repo at a time,
+ * each on the CI of the base as it is now. A major update, red CI or a conflict goes to the lead of the project with a
+ * comment; a PR Dependabot closes cancels its item. The GitHub side is replayed: deliveries and the fake API.
+ */
+
+beforeEach(function () {
+    $this->github = FakeGitHub::connected();
+    $this->lead = User::factory()->create(['name' => 'Mara Feld']);
+    $this->project = Project::factory()->identifier('WEB')->member($this->lead, ProjectRole::Admin)->create(['lead_id' => $this->lead->id]);
+    $this->link = FakeGitHub::link($this->project);
+    $workflow = Workflow::default();
+    $this->states = $workflow->states->pluck('id', 'name');
+    $workflow->forceFill(['agent_states' => [
+        'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'],
+    ]])->save();
+    // a review agent that would review every green PR of a person: never one of Dependabot
+    $reviewer = AgentWorld::agent([$this->project], [], 'Rita');
+    $this->settings = AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'merge_dependabot' => true, 'review_bot_id' => $reviewer->id, 'review_person_prs' => true]);
+});
+
+/** A commit of Dependabot on its branch from `main` updating `pkg-<number>` (and more of a group), as its message names them. */
+$bump = function (TestCase $test, int $number, string ...$types): string {
+    $deps = implode('', array_map(fn (string $type, int $i) => "- dependency-name: pkg-{$number}-{$i}\n  dependency-version: 2.1.0\n  dependency-type: direct:production\n  update-type: version-update:semver-{$type}\n", $types, array_keys($types)));
+
+    return $test->github->commit("Bump pkg-{$number} from 2.0.0 to 2.1.0\n\n---\nupdated-dependencies:\n{$deps}...\n\nSigned-off-by: dependabot[bot] <support@github.com>",
+        "dependabot/npm_and_yarn/pkg-{$number}", [$test->github->branches['main']]);
+};
+
+/** A delivery of Dependabot's PR `$number` at the head of its branch, and the PR as GitHub answers it. */
+$pr = function (TestCase $test, string $action, int $number, array $changes = []): void {
+    $branch = "dependabot/npm_and_yarn/pkg-{$number}";
+    $head = ['ref' => $branch, 'sha' => $test->github->branches[$branch], 'label' => "feldwerk:{$branch}"];
+    FakeGitHub::deliver($test, 'pull_request', FakeGitHub::pullRequest($action, $number, [
+        'author' => 'dependabot[bot]', 'title' => "Bump pkg-{$number} from 2.0.0 to 2.1.0", 'head' => $head, ...$changes,
+    ]))->assertStatus(202);
+    $test->github->pulls[$number] = ['head' => $head, 'base' => ['ref' => 'main']];
+};
+
+$ci = fn (TestCase $test, int $number, string $conclusion) => FakeGitHub::deliver($test, 'check_run',
+    FakeGitHub::checkRun($test->github->branches["dependabot/npm_and_yarn/pkg-{$number}"], 'completed', $conclusion, 3_100_000 + count($test->github->commits)))->assertStatus(202);
+
+$item = fn (int $number): WorkItem => DependabotPullRequest::query()->where('number', $number)->sole()->item;
+
+$said = fn (WorkItem $item): ?string => Comment::query()->where('work_item_id', $item->id)->latest('id')->first()?->body_text;
+
+it('takes a patch update as an item, merges it on green CI without an agent and stands no guard after the merge', function () use ($bump, $pr, $ci, $item) {
+    $head = $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+
+    $taken = $item(7);
+    $link = WorkItemLink::query()->where('work_item_id', $taken->id)->sole();
+    expect($taken->title)->toBe('Bump pkg-7 from 2.0.0 to 2.1.0')
+        ->and($taken->created_by)->toBe(User::defaultBot()->id)
+        ->and($taken->state_id)->toBe($this->states['Pending'])
+        ->and([$link->number, $link->closes, $link->author])->toBe([7, true, 'dependabot[bot]'])
+        ->and($this->github->merges)->toBe([]);
+
+    $ci($this, 7, 'success');
+
+    expect($this->github->merges)->toBe([['number' => 7, 'sha' => $head, 'method' => 'squash']])
+        ->and($taken->fresh()->state_id)->toBe($this->states['Done'])
+        ->and(DependabotPullRequest::query()->sole()->status)->toBe(DependabotPullRequest::MERGED)
+        ->and(AgentRun::query()->count())->toBe(0);
+
+    // the push of the merge to `main` is werkbuch's own, and GitHub's word of the merge changes nothing more
+    FakeGitHub::deliver($this, 'push', FakeGitHub::push($this->github->mergeSha))->assertStatus(202);
+    $pr($this, 'closed', 7, ['state' => 'closed', 'merged' => true, 'merged_at' => '2026-12-11T10:00:00Z', 'closed_at' => '2026-12-11T10:00:00Z', 'updated_at' => '2026-12-11T10:00:00Z']);
+    expect($this->link->fresh()->guarded())->toBeFalse()
+        ->and($taken->fresh()->state_id)->toBe($this->states['Done'])
+        ->and(WorkItem::query()->count())->toBe(1);
+});
+
+it('merges no major update, alone or in a group, and gives its item to the lead with the reason', function () use ($bump, $pr, $ci, $item, $said) {
+    $bump($this, 7, 'major');
+    $pr($this, 'opened', 7);
+    $bump($this, 8, 'patch', 'major', 'minor');
+    $pr($this, 'opened', 8);
+
+    $ci($this, 7, 'success');
+    $ci($this, 8, 'success');
+
+    expect($this->github->merges)->toBe([]);
+    foreach ([7, 8] as $number) {
+        expect($item($number)->assignee_id)->toBe($this->lead->id)
+            ->and($said($item($number)))->toContain('major update')->toContain("feldwerk/website#{$number}")
+            ->and(DependabotPullRequest::query()->where('number', $number)->sole()->only(['status', 'held_reason', 'held_sha']))->toBe(['status' => 'open', 'held_reason' => 'major', 'held_sha' => null]);
+    }
+
+    // a major stays with the lead, also at a new head
+    $bump($this, 7, 'major');
+    $pr($this, 'synchronize', 7);
+    $ci($this, 7, 'success');
+    expect($this->github->merges)->toBe([])->and(Comment::query()->where('work_item_id', $item(7)->id)->count())->toBe(1);
+});
+
+it('merges nothing on red CI, gives the item to the lead and merges a new head of Dependabot once it is green', function () use ($bump, $pr, $ci, $item, $said) {
+    $bump($this, 7, 'minor');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'failure');
+
+    expect($this->github->merges)->toBe([])
+        ->and($item(7)->assignee_id)->toBe($this->lead->id)
+        ->and($said($item(7)))->toContain('CI is red');
+
+    // Dependabot rebased: the new head decides anew
+    $head = $bump($this, 7, 'minor');
+    $pr($this, 'synchronize', 7);
+    $ci($this, 7, 'success');
+    expect($this->github->merges)->toBe([['number' => 7, 'sha' => $head, 'method' => 'squash']])
+        ->and($item(7)->state_id)->toBe($this->states['Done']);
+});
+
+it('gives a PR that conflicts with its base to the lead', function () use ($bump, $pr, $ci, $item, $said) {
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $this->github->pulls[7]['mergeable_state'] = 'dirty';
+    $ci($this, 7, 'success');
+
+    expect($this->github->merges)->toBe([])
+        ->and(DependabotPullRequest::query()->sole()->held_reason)->toBe('conflict')
+        ->and($said($item(7)))->toContain('conflicts with the base branch');
+});
+
+it('cancels the item of a PR Dependabot closed without a merge and lets the next PR merge', function () use ($bump, $pr, $ci, $item) {
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $next = $bump($this, 8, 'patch');
+    $pr($this, 'opened', 8);
+    $ci($this, 8, 'success');
+    expect($this->github->merges)->toBe([]);
+
+    $pr($this, 'closed', 7, ['state' => 'closed', 'closed_at' => '2026-12-11T10:00:00Z', 'updated_at' => '2026-12-11T10:00:00Z']);
+
+    expect($item(7)->state_id)->toBe($this->states['Cancelled'])
+        ->and(DependabotPullRequest::query()->where('number', 7)->sole()->status)->toBe(DependabotPullRequest::CLOSED)
+        ->and($this->github->merges)->toBe([['number' => 8, 'sha' => $next, 'method' => 'squash']]);
+});
+
+it('merges two green PRs of a repo one after the other, the second on the CI of the base with the first in it', function () use ($bump, $pr, $ci, $item) {
+    $first = $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $bump($this, 8, 'minor');
+    $pr($this, 'opened', 8);
+    // the merge of a PR moves `main`
+    $this->github->meanwhile = function (Request $request): void {
+        if ($request->method() === 'PUT' && preg_match('#/pulls/(\d+)/merge$#', $request->url(), $match) === 1) {
+            $this->github->commit("Bump pkg-{$match[1]} (#{$match[1]})", 'main');
+        }
+    };
+
+    // #8 is green first, but #7 goes first and waits for its CI
+    $ci($this, 8, 'success');
+    expect($this->github->merges)->toBe([])->and($this->github->mergedInto)->toBe([]);
+
+    // #7 merges; #8 is behind now: werkbuch brings `main` into its branch, Dependabot may still rebase over it, and #8 waits for that CI
+    $ci($this, 7, 'success');
+    $updated = $this->github->branches['dependabot/npm_and_yarn/pkg-8'];
+    expect($this->github->merges)->toBe([['number' => 7, 'sha' => $first, 'method' => 'squash']])
+        ->and($this->github->mergedInto)->toBe([['base' => 'dependabot/npm_and_yarn/pkg-8', 'head' => 'main', 'sha' => $updated]])
+        ->and($this->github->commits[$updated]['message'])->toBe('Merge main into dependabot/npm_and_yarn/pkg-8 [dependabot skip]')
+        ->and($item(8)->assignee_id)->toBeNull();
+
+    $pr($this, 'synchronize', 8);
+    $ci($this, 8, 'success');
+    expect($this->github->merges)->toBe([['number' => 7, 'sha' => $first, 'method' => 'squash'], ['number' => 8, 'sha' => $updated, 'method' => 'squash']])
+        ->and($item(8)->state_id)->toBe($this->states['Done']);
+});
+
+it('leaves Dependabot PRs alone as before when the project has the setting off, and PRs of others when it is on', function () use ($bump, $pr, $ci) {
+    $this->settings->forceFill(['merge_dependabot' => false])->save();
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'success');
+
+    expect(WorkItem::query()->count())->toBe(0)->and(WorkItemLink::query()->count())->toBe(0)->and($this->github->merges)->toBe([]);
+
+    $this->settings->forceFill(['merge_dependabot' => true])->save();
+    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('opened', 9, ['author' => 'renovate[bot]']))->assertStatus(202);
+    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('opened', 10, ['author' => 'dependabot[bot]', 'base' => ['ref' => 'release', 'sha' => str_repeat('c', 40)]]))->assertStatus(202);
+    expect(WorkItem::query()->count())->toBe(0)->and(DependabotPullRequest::query()->count())->toBe(0);
+});
+
+it('merges nothing while the guard holds the project', function () use ($bump, $pr, $ci) {
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $this->link->forceFill(['guard_detected_at' => now(), 'guard_sha' => str_repeat('a', 40), 'guard_branch' => 'main'])->save();
+
+    $ci($this, 7, 'success');
+
+    expect($this->github->merges)->toBe([])
+        ->and(MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001))->toBe('guarded');
+});
+
+it('answers what stopped it: no project of the repo, GitHub still computing, GitHub at another head, red or running CI at GitHub', function () use ($bump, $pr, $ci, $item) {
+    $act = fn () => MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001);
+    $listed = fn (string $sha, string $status, ?string $conclusion = null) => FakeGitHub::checkRun($sha, $status, $conclusion, 3_000_009, 'lint')['check_run'];
+    expect(MergeDependabotPullRequests::run(Actor::automation('pr_link'), 999))->toBe('off')
+        ->and(TrackDependabotPullRequest::run(Actor::automation('pr_link'), FakeGitHub::pullRequest('opened', 7, ['author' => 'dependabot[bot]'], 999)))->toBeNull();
+
+    $head = $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    // the job comes back while GitHub computes
+    $this->github->pulls[7]['mergeable'] = null;
+    $ci($this, 7, 'success');
+    expect($act())->toBe('pending');
+
+    $this->github->pulls[7]['mergeable'] = true;
+    $this->github->pulls[7]['head']['sha'] = str_repeat('d', 40);
+    expect($act())->toBe('moved');
+
+    $this->github->pulls[7]['head']['sha'] = $head;
+    $this->github->checkRuns[$head] = [$listed($head, 'completed', 'failure')];
+    expect($act())->toBe('idle')
+        ->and(DependabotPullRequest::query()->sole()->only(['held_reason', 'held_sha']))->toBe(['held_reason' => 'ci', 'held_sha' => $head])
+        ->and($item(7)->assignee_id)->toBe($this->lead->id);
+
+    $next = $bump($this, 8, 'patch');
+    $pr($this, 'opened', 8);
+    $this->github->checkRuns[$next] = [$listed($next, 'in_progress')];
+    $ci($this, 8, 'success');
+    expect($this->github->merges)->toBe([])->and($act())->toBe('waiting');
+});
+
+it('hands a PR over when GitHub refuses to bring the base in or to merge, waits for a moved head and throws while GitHub does not answer', function () use ($bump, $pr, $ci) {
+    Queue::fake([MergeDependabotPullRequestsJob::class]);
+    $act = fn () => MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001);
+    $held = fn (int $number) => DependabotPullRequest::query()->where('number', $number)->sole()->held_reason;
+    foreach ([7, 8, 9] as $number) {
+        $bump($this, $number, 'patch');
+        $pr($this, 'opened', $number);
+        $ci($this, $number, 'success');
+    }
+    $from = $this->github->branches['main'];
+    $this->github->commit('Something else', 'main');
+
+    $this->github->refuse = ['/repos/*/*/merges' => 409];
+    $this->github->silent = ['/repos/*/*/pulls/8'];
+    expect($act(...))->toThrow(GitHubUnavailable::class)->and($held(7))->toBe('conflict');
+
+    $this->github->silent = [];
+    $this->github->refuse = ['/repos/*/*/merges' => 403, '/repos/*/*/pulls/9' => 502];
+    expect($act(...))->toThrow(GitHubUnavailable::class)->and($held(8))->toBe('refused');
+
+    $this->github->refuse = [];
+    $this->github->silent = ['/repos/*/*/merges'];
+    expect($act(...))->toThrow(GitHubUnavailable::class);
+
+    // up to date now: the merge itself
+    $this->github->branches['main'] = $from;
+    $this->github->silent = ['/repos/*/*/pulls/9/merge'];
+    expect($act(...))->toThrow(GitHubUnavailable::class);
+    $this->github->silent = [];
+    $this->github->refuse = ['/repos/*/*/pulls/9/merge' => 409];
+    expect($act())->toBe('moved')->and($held(9))->toBeNull();
+    $this->github->refuse = ['/repos/*/*/pulls/9/merge' => 405];
+    expect($act())->toBe('idle')->and($held(9))->toBe('refused')->and($this->github->merges)->toBe([]);
+});
+
+it('merges nothing when a person closes the item while werkbuch asks GitHub, and says nothing at an item closed meanwhile', function () use ($bump, $pr, $ci, $item) {
+    Queue::fake([MergeDependabotPullRequestsJob::class]);
+    $act = fn () => MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001);
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'success');
+    $closing = function (string $path) use ($item): void {
+        $this->github->meanwhile = function (Request $request) use ($path, $item): void {
+            if (str_contains($request->url(), $path)) {
+                $item(7)->forceFill(['state_id' => $this->states['Done']])->save();
+            }
+        };
+    };
+
+    $closing('/check-runs');
+    expect($act())->toBe('moved')->and($this->github->merges)->toBe([]);
+
+    $this->github->meanwhile = null;
+    $item(7)->forceFill(['state_id' => $this->states['Pending']])->save();
+    $bump($this, 7, 'major');
+    $pr($this, 'synchronize', 7);
+    $ci($this, 7, 'success');
+    $closing('/compare/');
+    expect($act())->toBe('idle')
+        ->and(DependabotPullRequest::query()->sole()->held_reason)->toBe('major')
+        ->and(Comment::query()->where('work_item_id', $item(7)->id)->count())->toBe(0)
+        ->and($item(7)->assignee_id)->toBeNull();
+});
+
+it('still says why at the item when the lead may not take it, and makes no item of a type that requires a value', function () use ($bump, $pr, $ci, $item, $said) {
+    $this->project->forceFill(['lead_id' => User::factory()->create()->id])->save();
+    $bump($this, 7, 'major');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'success');
+    expect($item(7)->assignee_id)->toBeNull()->and($said($item(7)))->toContain('major update');
+
+    $type = WorkItemType::query()->findOrFail($this->project->default_type_id);
+    $type->typeProperties()->create(['property_id' => Property::factory()->create()->id, 'required' => true, 'position' => 99]);
+    $bump($this, 8, 'patch');
+    $pr($this, 'opened', 8);
+    expect(DependabotPullRequest::query()->where('number', 8)->exists())->toBeFalse();
+});
+
+it('says so at the item when the workflow forbids the move to merged or to canceled', function () use ($bump, $pr, $ci, $item, $said) {
+    Workflow::default()->forceFill(['is_free' => false])->save();
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $bump($this, 8, 'patch');
+    $pr($this, 'opened', 8);
+
+    $ci($this, 7, 'success');
+    $pr($this, 'closed', 8, ['state' => 'closed', 'closed_at' => '2026-12-11T10:00:00Z', 'updated_at' => '2026-12-11T10:00:00Z']);
+
+    expect($this->github->merges)->toHaveCount(1)
+        ->and($item(7)->state_id)->toBe($this->states['Backlog'])
+        ->and($said($item(7)))->toContain('feldwerk/website#7')->toContain('“Done”')
+        ->and($item(8)->state_id)->toBe($this->states['Backlog'])
+        ->and($said($item(8)))->toContain('feldwerk/website#8')->toContain('“Cancelled”');
+});

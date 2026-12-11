@@ -1185,6 +1185,8 @@ export interface ProjectAgents {
   merge_method: MergeMethod;
   /** Whether a PR behind its base gets the base and green CI before werkbuch merges it (WEBU-211). */
   merge_up_to_date: boolean;
+  /** Whether werkbuch takes Dependabot PRs as items and merges patch and minor updates on green CI (WEBU-215). */
+  merge_dependabot: boolean;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;

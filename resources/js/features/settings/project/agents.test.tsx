@@ -134,6 +134,7 @@ const defaults: ProjectAgents = {
   comment_on_pr: true,
   merge_method: 'squash',
   merge_up_to_date: true,
+  merge_dependabot: false,
   setup_command: null,
   stop_command: null,
   teardown_command: null,
@@ -844,6 +845,7 @@ describe('Agents: settings (WEBU-32)', () => {
     await user.click(screen.getByRole('switch', { name: 'Kommentar am PR' }));
     await user.click(screen.getByRole('switch', { name: 'Neue Sitzung für Korrekturen' }));
     await user.click(screen.getByRole('switch', { name: 'Nur aktuelle PRs mergen' }));
+    await user.click(screen.getByRole('switch', { name: 'Dependabot-PRs mergen' }));
     await user.click(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }));
     await user.click(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }));
     await user.type(screen.getByRole('textbox', { name: /Setup-Befehl/ }), 'ddev start');
@@ -876,6 +878,7 @@ describe('Agents: settings (WEBU-32)', () => {
       comment_on_pr: false,
       merge_method: 'rebase',
       merge_up_to_date: false,
+      merge_dependabot: true,
       setup_command: 'ddev start',
       stop_command: null,
       teardown_command: null,

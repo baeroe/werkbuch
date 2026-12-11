@@ -13,6 +13,7 @@ use App\Models\Workflow;
 use App\Support\ProjectAgentBots;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AgentWorld;
+use Tests\Support\Mcp\McpClient;
 
 /*
  * The agent settings of a project (spec 10.3): the defaults without a row, a whole `PUT` by its admins, the review agent
@@ -77,6 +78,24 @@ it('merges only up-to-date PRs by default, turns it off and keeps it when an old
     $this->putJson('/api/v1/projects/WEB/agents', $body(['merge_up_to_date' => 'maybe']))->assertUnprocessable()->assertJsonPath('errors.merge_up_to_date.0', __('field.boolean'));
 
     expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes['merge_up_to_date'] ?? null)->toBe(['old' => true, 'new' => false]);
+});
+
+it('merges no Dependabot PR by default, turns it on and keeps it when an older call leaves the key out (WEBU-215)', function () use ($body) {
+    $project = Project::factory()->create(['identifier' => 'WEB']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->getJson('/api/v1/projects/WEB/agents')->assertJsonPath('data.merge_dependabot', false);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['merge_dependabot' => true]))->assertOk()->assertJsonPath('data.merge_dependabot', true);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['max_corrections' => 4]))->assertOk()->assertJsonPath('data.merge_dependabot', true);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['merge_dependabot' => 'maybe']))->assertUnprocessable()->assertJsonPath('errors.merge_dependabot.0', __('field.boolean'));
+
+    expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes['merge_dependabot'] ?? null)->toBe(['old' => false, 'new' => true]);
+
+    // over MCP as over REST: the body is open, the answer names it
+    $client = McpClient::for($this, apiToken(User::factory()->admin()->create(), ['mcp', 'read', 'write']));
+    $call = fn (string $tool, array $arguments): array => $client->call($tool, $arguments)['structuredContent'];
+    expect($call('manage-agents', ['action' => 'save-project-agents', 'project' => 'WEB', 'input' => $body(['merge_dependabot' => false])])['data']['merge_dependabot'])->toBeFalse()
+        ->and($call('agents', ['action' => 'get-project-agents', 'project' => 'WEB'])['data']['merge_dependabot'])->toBeFalse();
 });
 
 it('refuses a reviewer that cannot work in the project, a model of no list and every missing key', function () use ($body) {

@@ -14,6 +14,7 @@ use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Jobs\PostPullRequestComment;
 use App\Models\AgentProjectSettings;
+use App\Models\DependabotPullRequest;
 use App\Models\Event;
 use App\Models\Project;
 use App\Models\ProjectRepository;
@@ -54,6 +55,8 @@ use RuntimeException;
  * PR hold writes no field (it only names items, a new link takes the PR as the newest delivery told it), and a merged
  * PR stays merged; it names items, but neither takes a link back (`skip`) nor makes one close. Only links to items of the project the repo belongs to now count: a former project keeps its links
  * untouched.
+ *
+ * A Dependabot PR werkbuch took as an item (TrackDependabotPullRequest, WEBU-215) links that item as one it closes.
  *
  * PRs of agents (AgentPullRequests: the app opened them, or a strand has them) are linked as any other, with their
  * strand; what they set off is the flow's (WEBU-26), which takes them where this answers `agent`. The comment at a PR of
@@ -120,6 +123,8 @@ final class SyncPullRequest
         $numbers = array_map(fn (KeywordHit $hit) => $hit->number, $hits);
         $kinds = array_combine($numbers, array_map(fn (KeywordHit $hit) => $hit->kind, $hits));
         $named = WorkItem::query()->where('project_id', $project->id)->whereIn('number', $numbers)->pluck('id', 'number')->all();
+        // the item werkbuch made for a Dependabot PR (WEBU-215): named by no key, closed by the PR
+        $taken = DependabotPullRequest::query()->where('project_id', $project->id)->where('repository_github_id', $pr['repository_github_id'])->where('number', $pr['number'])->value('work_item_id');
         // only links to items of this project: the repo may have belonged to another project before, whose links stay
         // as they are and never move with this one (nor show in its comment)
         $ofProject = WorkItem::query()->select('id')->where('project_id', $project->id);
@@ -127,12 +132,15 @@ final class SyncPullRequest
             ->whereIn('work_item_id', $ofProject)->pluck('work_item_id')->all();
 
         // the items first, in the order of their IDs, as every change of an item locks them; then the links of the PR
-        $items = WorkItem::query()->whereKey(array_unique([...array_values($named), ...$linked]))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $items = WorkItem::query()->whereKey(array_unique([...array_values($named), ...$linked, ...($taken === null ? [] : [$taken])]))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $links = WorkItemLink::query()->where('repository_github_id', $pr['repository_github_id'])->where('number', $pr['number'])
             ->whereIn('work_item_id', $items->modelKeys())->lockForUpdate()->get()->keyBy('work_item_id');
         $kindOf = [];
         foreach ($named as $number => $itemId) {
             $kindOf[$itemId] = $kinds[$number];
+        }
+        if (is_string($taken)) {
+            $kindOf[$taken] = KeywordHit::CLOSES;
         }
 
         // a delivery older than what the links hold (GitHub sends out of order, and again) writes no field: it only
