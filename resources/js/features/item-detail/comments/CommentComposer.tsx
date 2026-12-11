@@ -1,6 +1,8 @@
 /*
  * Writing a comment (spec 4.10, port of the clickdummy's composer): "Kommentar schreiben …" opens the editor, so does
  * `m` anywhere in the detail (`item.comment`, bound by `ItemDetailProvider`); mod+enter or "Kommentieren" sends.
+ * "Antworten" at a comment opens it too, with the author's mention and a space at the end of the draft (`withMention`,
+ * WEBU-214): the caret stands behind it, nothing goes out.
  * Everybody who sees the project may comment, viewers too; an archived item or project takes no comments, and the
  * composer says why instead.
  *
@@ -40,7 +42,7 @@ import { notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions';
 import { docToText } from '@/lib/richtext';
-import type { RichText, WorkItem } from '@/types';
+import type { RichText, User, WorkItem } from '@/types';
 import { focusWhenLost } from '@/lib/focusOrigin';
 import { useDetail } from '../shared';
 
@@ -125,6 +127,24 @@ export function unsentRest(sent: RichText, now: RichText | null): RichText | nul
   return isEmptyDoc(left) ? null : left;
 }
 
+/**
+ * The draft with a mention of `user` and a space at its end, as `@` in the editor makes it: in its last paragraph, else
+ * in a new one. A draft that ends with this mention already (spaces after it aside) stays as it is.
+ */
+export function withMention(doc: RichText | null, user: Pick<User, 'id' | 'handle'>): RichText {
+  const blocks = doc?.content ?? [];
+  const last = blocks.at(-1);
+  const inline = last?.type === 'paragraph' ? (last.content ?? []) : [];
+  const tail = inline.findLast((node) => node.type !== 'text' || node.text!.trim() !== '');
+  if (tail?.type === 'mention' && tail.attrs?.id === user.id) return doc!;
+  const end = inline.at(-1);
+  const gap: RichText[] = !end || end.type === 'hardBreak' || (end.type === 'text' && /\s$/.test(end.text!)) ? [] : [{ type: 'text', text: ' ' }];
+  const content = [...inline, ...gap, { type: 'mention', attrs: { id: user.id, label: user.handle, mentionSuggestionChar: '@' } }, { type: 'text', text: ' ' }];
+  return last?.type === 'paragraph'
+    ? { ...doc, content: [...blocks.slice(0, -1), { ...last, content }] }
+    : { type: 'doc', ...doc, content: [...blocks, { type: 'paragraph', content }] };
+}
+
 export function CommentComposer({ item }: { item: WorkItem }) {
   const { actions } = useDetail();
   // a project the cached list lacks (just created or joined) loads the list again
@@ -196,8 +216,17 @@ export function CommentComposer({ item }: { item: WorkItem }) {
 
   useEffect(() => {
     const own = actions.current;
-    const write = () => {
+    const write = (replyTo?: User) => {
       if (denied) return void toast({ title: t('items.commands.denied'), description: denied, tone: 'error' });
+      if (replyTo) {
+        const next = withMention(drafts.get(key), replyTo);
+        written.current = next;
+        setText(next);
+        drafts.set(key, next);
+        setProblem(null);
+        // the open editor shows the new text once it rendered (it takes `value` in an effect); a new one opens at its end
+        requestAnimationFrame(focusEditor);
+      }
       setOpen(true);
       // already open: back into the text
       focusEditor();

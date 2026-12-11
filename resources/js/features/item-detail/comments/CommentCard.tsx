@@ -3,6 +3,8 @@
  * with the moment of the edit as tooltip, the text and the reactions; an `article` named "Kommentar von <Name>".
  * - Its actions: "Bearbeiten" only for its author, "Löschen" for its author and project admins (`item.delete` stands in
  *   for the project role admin, A241). An archived item or project takes neither (A240), and no reaction either.
+ * - "Antworten" at a comment of someone else, for whoever may comment: opens the composer with the author's mention at
+ *   the end of the draft (WEBU-214); an author nobody knows any more gets no mention, the composer only opens.
  * - Editing happens in place (`CommentEditor`); an edit waiting as a draft opens the editor again.
  * - Deleting waits for its undo toast (5 s, mod+z): the card goes at once, the focus moves on to the next card below
  *   (the older one: the activity stands newest first), else to the one above, else to the composer on top, the
@@ -10,11 +12,12 @@
  *   way are the module's (`useHiddenComments`), so a view opened again meanwhile leaves them out too.
  */
 
-import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { Ellipsis, Pencil, Reply, Trash2 } from 'lucide-react';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiError } from '@/api/client';
 import { archivedReason, useUserMap } from '@/components/fields/itemData';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/Menu';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -33,6 +36,7 @@ import { focusWhenLost } from '@/lib/focusOrigin';
 import { CommentEditor, hasEditDraft } from './CommentEditor';
 import { Reactions } from './Reactions';
 import { showRun } from '../agents/runFocus';
+import { useDetail } from '../shared';
 
 /* ------------------------------------------------------------------ hidden cards */
 
@@ -62,6 +66,7 @@ export function useHiddenComments(): ReadonlySet<string> {
 
 export function CommentCard({ comment, item, runIds }: { comment: Comment; item: WorkItem; runIds?: ReadonlySet<string> }) {
   const me = useCurrentUser()?.id;
+  const { actions } = useDetail();
   const users = useUserMap();
   const { reason, can } = usePermissions();
   const remove = useDeleteComment();
@@ -81,6 +86,7 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
   const own = comment.author_id === me;
   const canEdit = own && denied === null;
   const canDelete = denied === null && (own || can('item.delete', item.project_id));
+  const canReply = !own && denied === null;
 
   const stopEditing = () => {
     setEditing(false);
@@ -164,23 +170,30 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
             // the run that took the comment is not on the page (not loaded, gone): the note without a jump
             <span className="inline-flex min-h-11 items-center text-sm text-muted md:min-h-0">{t('items.comments.steered')}</span>
           )}
-          {(canEdit || canDelete) && !editing && (
-            <span className="ml-auto self-center">
-              <Menu>
-                <MenuTrigger render={<IconButton ref={actionsButton} icon={Ellipsis} size="sm" label={t('items.comments.actions', { name })} tooltip={false} />} />
-                <MenuContent align="end">
-                  {canEdit && (
-                    <MenuItem icon={Pencil} onClick={() => setEditing(true)}>
-                      {t('items.comments.edit')}
-                    </MenuItem>
-                  )}
-                  {canDelete && (
-                    <MenuItem icon={Trash2} danger onClick={deleteIt}>
-                      {t('items.comments.delete')}
-                    </MenuItem>
-                  )}
-                </MenuContent>
-              </Menu>
+          {(canReply || canEdit || canDelete) && !editing && (
+            <span className="ml-auto flex items-center gap-1 self-center">
+              {canReply && (
+                <Button variant="ghost" size="sm" icon={Reply} onClick={() => actions.current.writeComment?.(author)}>
+                  {t('items.comments.reply')}
+                </Button>
+              )}
+              {(canEdit || canDelete) && (
+                <Menu>
+                  <MenuTrigger render={<IconButton ref={actionsButton} icon={Ellipsis} size="sm" label={t('items.comments.actions', { name })} tooltip={false} />} />
+                  <MenuContent align="end">
+                    {canEdit && (
+                      <MenuItem icon={Pencil} onClick={() => setEditing(true)}>
+                        {t('items.comments.edit')}
+                      </MenuItem>
+                    )}
+                    {canDelete && (
+                      <MenuItem icon={Trash2} danger onClick={deleteIt}>
+                        {t('items.comments.delete')}
+                      </MenuItem>
+                    )}
+                  </MenuContent>
+                </Menu>
+              )}
             </span>
           )}
         </header>

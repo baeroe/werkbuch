@@ -1199,6 +1199,7 @@
     "items.comments.reaction.one": ":emoji, :count reaction: :names",
     "items.comments.reaction.other": ":emoji, :count reactions: :names",
     "items.comments.reactions": "Reactions",
+    "items.comments.reply": "Reply",
     "items.comments.save": "Save",
     "items.comments.saved": "Comment changed",
     "items.comments.send": "Comment",

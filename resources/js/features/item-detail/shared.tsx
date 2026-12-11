@@ -1,7 +1,7 @@
 /*
  * What the building blocks of the item detail share, in the preview (`ItemPeek`) and on the page (`ItemPage`):
  * - `DetailContext`: where the detail is shown and the actions the detail's shortcuts reach (the title registers `e`,
- *   the comment composer `m`, the relations `r`).
+ *   the comment composer `m` and a comment's "Antworten", the relations `r`).
  * - `Section`: a titled part of the detail with actions on the right and a short note beside the heading.
  * - `LinkedItem`: another item in one line (status, key, title), a link that opens it where the detail is.
  * - `useUnsavedGuard`: while text is not saved yet, leaving or reloading the page asks first.
@@ -24,14 +24,15 @@ import { useProjects } from '@/hooks/projects';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { t } from '@/lib/i18n';
 import { useUiStore } from '@/store/ui';
-import type { ListedItem } from '@/types';
+import type { ListedItem, User } from '@/types';
 
 export type DetailSurface = 'peek' | 'page';
 
 /** What the shortcuts of the detail start; each part registers its own while it is mounted. */
 export interface DetailActions {
   editTitle?: () => void;
-  writeComment?: () => void;
+  /** Opens the comment composer; with an author, their mention goes to the end of the draft ("Antworten"). */
+  writeComment?: (replyTo?: User) => void;
   addRelation?: () => void;
 }
 
