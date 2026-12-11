@@ -332,7 +332,7 @@ it('gives the PR of a person no approve of a commit it left, and cancels its rev
         ->and(WorkItemLink::query()->sole()->review)->toBeNull();
 });
 
-it('cancels the reviews of a PR of a person that is merged or closed, and only of it, not for a late close (WEBU-212)', function () use ($claim, $ci) {
+it('cancels the reviews of a PR of a person that is merged or closed, and only of it, not for a late close nor for the link of another project (WEBU-212)', function () use ($claim, $ci) {
     $reviewer = AgentWorld::agent([$this->project], [], 'Rita');
     AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'review_bot_id' => $reviewer->id]);
     $reviews = [];
@@ -349,6 +349,8 @@ it('cancels the reviews of a PR of a person that is merged or closed, and only o
         'body' => 'Fixes', 'head' => ['ref' => "fix/{$number}", 'sha' => $reviews[$number]->head_sha], 'state' => 'closed', 'merged' => $merged,
         'merged_at' => $merged ? $at : null, 'closed_at' => $at, 'updated_at' => $at,
     ]))->assertStatus(202);
+    // #57 was linked to an item of a project the repo belonged to before: that link stays open, it counts nothing here
+    WorkItemLink::factory()->create(['number' => 57, 'head_sha' => $reviews[57]->head_sha]);
     $closed(57, true);
     $closed(58, false);
     // #59 was closed and opened again before: the close comes late (GitHub sends out of order, and again), its PR stays open
