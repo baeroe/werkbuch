@@ -13,6 +13,7 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
 use App\Models\GitHubMerge;
 use App\Models\ProjectRepository;
+use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -30,7 +31,9 @@ use RuntimeException;
  * `ci_pending` or `ci_failure` and the job looks again (WEBU-184, WEBU-190). The merge goes at the head commit decided on (GitHub refuses
  * when the head moved); werkbuch notes it as its own before it asks (OwnMerges, so the push of the merge never wakes the
  * guard) and its commit after. Then the strand is merged (CompleteThread) and the branch goes. A merge GitHub refuses
- * otherwise (a ruleset that wants an approval) pauses the strand for a person (spec Agenten 7.3). The PR of a child of an epic opened into
+ * otherwise (a ruleset that wants an approval) pauses the strand for a person (spec Agenten 7.3). A project that merges
+ * only PRs up to date with their base (WEBU-211) has the base merged into the branch first: a merge commit waits for its CI
+ * (`updated`) with the approve carried on to it, a conflict is a `conflict` run, none to merge goes on as before. The PR of a child of an epic opened into
  * another base than the branch of the epic goes there before it merges (WEBU-71). When the answer to a merge got lost, the
  * next attempt finds the PR merged at that head and finishes (A600). Right before the merge, under the locks of item and
  * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), an epic without an open
@@ -95,10 +98,7 @@ final class MergeThread
         }
 
         if (($pr['mergeable_state'] ?? null) === 'dirty') {
-            self::forget($thread, $sha);
-            WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $sha);
-
-            return 'conflict';
+            return self::conflict($actor, $thread, $sha);
         }
 
         // the CI of the head as GitHub has it now, not only what reached werkbuch (A591): not green, no merge
@@ -114,6 +114,26 @@ final class MergeThread
             HandleCheckResult::run($actor, (int) $thread->repository_github_id, $sha);
 
             return 'ci';
+        }
+
+        // a PR behind its base merges only with the base in it and green CI there (WEBU-211): werkbuch merges the base into
+        // the branch (GitHub does only without a conflict), the approve goes on to that commit, and its CI decides anew
+        if (AgentProjectSettings::of($thread->project_id)->merge_up_to_date && is_string($base)) {
+            try {
+                $updated = GitHubApi::mergeInto($token, $repository, (string) $thread->branch, $base);
+            } catch (GitHubUnavailable $e) {
+                if ($e->transient()) {
+                    throw $e;
+                }
+                if ($e->status !== 409) {
+                    return self::refused($actor, $thread, $sha, $e, __('agents.comment.base_merge_refused', ['pr' => '#'.$thread->pr_number, 'base' => $base, 'status' => (string) $e->status], AgentFlow::locale()));
+                }
+
+                return self::conflict($actor, $thread, $sha);
+            }
+            if ($updated !== null) {
+                return self::updated($thread, $sha, $updated, $base);
+            }
         }
 
         // the last look under the locks of item and strand (Agenten 7.1): a person who moved the item off `review` or took
@@ -167,14 +187,38 @@ final class MergeThread
         return 'merged';
     }
 
+    /** The base came into the branch (WEBU-211): the decision of the old head goes, its approve holds the new one, and the item says why the merge waits. */
+    private static function updated(AgentThread $thread, string $sha, string $updated, string $base): string
+    {
+        DB::transaction(function () use ($thread, $sha, $updated): void {
+            $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
+            $approved = $locked->review_sha === $sha && $locked->review_verdict === 'approve';
+            $locked->forceFill(['merge_sha' => $locked->merge_sha === $sha ? null : $locked->merge_sha, 'review_sha' => $approved ? $updated : $locked->review_sha])->save();
+        }, 3);
+
+        AgentFlow::comment(User::query()->findOrFail($thread->bot_id), WorkItem::query()->findOrFail($thread->work_item_id),
+            __('agents.comment.base_merged', ['base' => $base, 'sha' => substr($updated, 0, 7)], AgentFlow::locale()));
+
+        return 'updated';
+    }
+
+    /** The PR conflicts with its base: the decision goes and a `conflict` run comes (before CI and review). */
+    private static function conflict(Actor $actor, AgentThread $thread, string $sha): string
+    {
+        self::forget($thread, $sha);
+        WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $sha);
+
+        return 'conflict';
+    }
+
     /** The decision of a head commit is void: a new one may come. */
     private static function forget(AgentThread $thread, string $sha): void
     {
         AgentThread::query()->whereKey($thread->id)->where('merge_sha', $sha)->update(['merge_sha' => null]);
     }
 
-    /** GitHub refused the merge: the head moved (409, a new head decides again), or it cannot merge (a comment). */
-    private static function refused(Actor $actor, AgentThread $thread, string $sha, GitHubUnavailable $e): string
+    /** GitHub refused the merge: the head moved (409, a new head decides again), or it cannot merge (a comment, by default the one of the merge). */
+    private static function refused(Actor $actor, AgentThread $thread, string $sha, GitHubUnavailable $e, ?string $said = null): string
     {
         self::forget($thread, $sha);
         if ($e->status === 409) {
@@ -182,7 +226,7 @@ final class MergeThread
         }
 
         // spec Agenten 7.3: `blocked`, to the responsible person of the bot, with the reason
-        PauseThread::run($actor, $thread, Pause::Person, __('agents.comment.merge_refused', ['status' => (string) $e->status], AgentFlow::locale()));
+        PauseThread::run($actor, $thread, Pause::Person, $said ?? __('agents.comment.merge_refused', ['status' => (string) $e->status], AgentFlow::locale()));
 
         return 'refused';
     }

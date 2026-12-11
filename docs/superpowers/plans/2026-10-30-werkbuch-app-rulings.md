@@ -916,3 +916,14 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: nur die Suite derselben App zählen (Name der App am Check-Run); eine fremde Suite lädt dann nicht, aber das spart höchstens eine Abfrage je Suite und braucht einen Vergleich von Namen, die GitHub je Ereignis verschieden liefert (`slug` an der Suite, `name` am Check-Run).
   Grenze: ein Head, dessen Checks werkbuch nie geladen hat (`checks_loaded_sha` ungleich `head_sha`), fragt der Sweep nicht nach (WEBU-210).
   Falls falsch: im Sweep wieder auf `kind` `workflow` und `status` einschränken und den Check-Run nur über `check_suite` nachladen.
+
+- **WEBU-211 · Nur aktuelle PRs mergen: werkbuch holt die Basis per `POST /merges` und trägt das Approve weiter** (2026-12-11):
+  `agent_project_settings.merge_up_to_date`, Standard an, auch für bestehende Projekte: eine rote Basis kostet jeden Strang danach Korrekturen, die Runde mit der Basis kostet nur CI-Zeit und keine Aufträge.
+  Alternative: Standard aus wie bei GitHub; dann bleibt der Fehler aus dem Ticket für jeden, der die Einstellung nicht findet.
+  `MergeThread` ruft nach CI und Konflikt, vor dem letzten Blick unter den Sperren, `POST /repos/{repo}/merges` (base der Branch des PRs, head die Basis des PRs); 204 merged wie bisher, 201 endet mit `updated`, 409 wird ein Konflikt-Auftrag, eine andere Ablehnung pausiert für eine Person.
+  Alternative: `mergeable_state == 'behind'` lesen und `PUT pulls/{n}/update-branch` rufen; `behind` meldet GitHub nur mit der Regel „Require branches to be up to date“, und `update-branch` antwortet nur mit 202 ohne Commit.
+  Kein neues Review: die Antwort nennt den Merge-Commit, `review_sha` wandert auf ihn, `StartReview` startet für einen Head mit gehaltenem Approve keins; die Basis kam ohne Konflikt hinein, der Diff des PRs bleibt, und was nicht zusammenpasst, findet die CI.
+  Alternative: neues Review je Update; bei parallelen Strängen wird nach jedem Merge jeder andere PR neu reviewt, ohne dass ein Reviewer den Fehler aus dem Ticket sicherer fände als die CI.
+  Geht die Antwort von `/merges` verloren, sieht der nächste Versuch einen anderen Head (`moved`), und der neue Head wird normal reviewt.
+  Kinder eines Epics gleichen gegen den Branch des Epics ab, das Epic gegen seine Basis, beides über die Basis des PRs.
+  Falls falsch: in `MergeThread::updated` `review_sha` nicht weitertragen und die Bedingung in `StartReview` streichen, dann reviewt jedes Update neu.

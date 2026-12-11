@@ -144,6 +144,23 @@ final class GitHubApi
         return $answer['sha'];
     }
 
+    /**
+     * Merges a branch or commit (`head`) into a branch (`base`) as a merge commit and answers its sha, null when `base`
+     * has `head` already (204); a conflict is refused with 409.
+     */
+    public static function mergeInto(string $token, string $fullName, string $base, string $head): ?string
+    {
+        $response = self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->post('/repos/'.self::repoPath($fullName).'/merges', ['base' => $base, 'head' => $head]), 'merges');
+        if ($response->status() === 204) {
+            return null;
+        }
+
+        $sha = self::json($response)['sha'] ?? null;
+
+        return is_string($sha) ? $sha : throw new GitHubUnavailable(GitHubUnavailable::GITHUB, 'GitHub answered merges without a sha.', GitHubUnavailable::MALFORMED);
+    }
+
     /** Writes a review of a pull request at a commit: `APPROVE` or `COMMENT` (never `REQUEST_CHANGES`, spec 7.1). */
     public static function createReview(string $token, string $fullName, int $number, string $sha, string $event, string $body): void
     {

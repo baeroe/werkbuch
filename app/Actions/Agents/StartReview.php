@@ -24,7 +24,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * The review agent of the project reviews; without one (or one that cannot work in the project) the bot of the strand
  * does, and PRs of persons are not reviewed. A review of an older commit of the PR that waits or runs is canceled: an
  * approve frees only its own commit. No review while a conflict of the strand waits or runs, nor while the item of the
- * strand is not on `review` with its bot (Agenten 7.1).
+ * strand is not on `review` with its bot (Agenten 7.1), nor for a head whose approve the strand holds (WEBU-211).
  */
 final class StartReview
 {
@@ -37,7 +37,12 @@ final class StartReview
     {
         return DB::transaction(function () use ($actor, $project, $pr, $thread, $item): ?AgentRun {
             // the PR of an agent only while its item stands on `review` with the bot (Agenten 7.1), under the lock of the item
-            if ($thread !== null && ! AgentFlow::onReview($thread->fresh() ?? $thread, ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id)))) {
+            $current = $thread?->fresh() ?? $thread;
+            if ($current !== null && ! AgentFlow::onReview($current, ItemLock::take(WorkItem::query()->findOrFail($current->work_item_id)))) {
+                return null;
+            }
+            // the approve werkbuch carried on to its merge of the base (WEBU-211) holds that head
+            if ($current !== null && $current->review_sha === $pr['head_sha'] && $current->review_verdict === 'approve') {
                 return null;
             }
             $reviewer = self::reviewer($project, $thread);
