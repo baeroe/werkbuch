@@ -63,6 +63,8 @@ If wiki pages refer to an item with a `#` reference, the item shows them in the 
 
 Anyone who can read an item can comment on it, viewers included; bots too, over the API. A comment is [rich text](/en/concepts/rich-text) at the comment level: text, lists, quotes, code, links, mentions, references, images and files. In the interface, `m` opens the comment field at the top of the activity, and `mod+enter` sends; the new comment stands right under the field. A comment that fails to send stays in the field, and text you have not sent stays for this visit even if you close the item.
 
+**Reply** at a comment of someone else opens the comment field with a mention of its author and puts the cursor behind it; text you had begun stays in front of it, and nothing is sent yet. An author the `@` list would not offer (deactivated, no longer a member of the project) gets no mention, the field only opens.
+
 You can edit and delete your own comments. An edited comment says **edited**, and the history keeps the earlier version; once the comment is deleted, the history only says that it was edited and deleted, without its text. Project admins and org admins can delete the comments of others, never edit them. Deleting waits five seconds with **Undo**.
 
 Anyone who may comment can react with any emoji, once per emoji and person; pressing your reaction again takes it back. A skin tone is an emoji of its own.

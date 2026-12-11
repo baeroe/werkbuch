@@ -89,6 +89,7 @@ const FLOWS = [
   'edit a comment', // 4.10
   'delete a comment', // 4.10
   'react to a comment', // 4.10
+  'reply to a comment', // 4.10, WEBU-214
   'paste an image into a comment', // 4.16
   'retry failed jobs', // 5.2 System
   'redeliver a webhook delivery', // 6.3, 5.2 Organisation

@@ -548,6 +548,18 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'comment reply',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    // "Reply" at a comment of the demo team: the composer open with the author's mention (WEBU-214); nothing is sent
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: en('items.comments.reply') }).first());
+      const editor = page.getByRole('textbox', { name: en('editor.label.comment') });
+      await expect(editor).toBeFocused();
+      await expect(editor.locator('.rt-mention')).toHaveCount(1);
+    },
+  }),
+  state({
     name: 'image viewer',
     page: 'Items/Show',
     path: () => '/items/WEB-47',

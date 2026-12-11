@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { api, arrowTo, channelHeld, createE2ePage, createE2eProject, createItem, isPhone, pasteFile, PEOPLE, pngBytes, pressMod, removeE2eProject, runId, tabTo, tr, uploadViaApi, variant } from '../helpers';
+import { allEntries, api, arrowTo, channelHeld, createE2ePage, createE2eProject, createItem, isPhone, pasteFile, PEOPLE, pngBytes, pressMod, removeE2eProject, runId, signedInContext, tabTo, tr, uploadViaApi, variant } from '../helpers';
 
 // Writing comments, signed in as the e2e person (Erik Ende, English). Each test works in a project of its own
 // (`E2E …`, removed in `finally`); its items come over the API.
@@ -9,6 +9,7 @@ const name = (what: string) => `E2E comments ${what} ${variant()} ${runId()}`;
 
 interface StoredComment {
   body: string;
+  body_json: { content: { content: { type: string; attrs?: Record<string, unknown> }[] }[] };
   edited_at: string | null;
   reactions: { emoji: string; user_ids: string[] }[];
 }
@@ -262,6 +263,42 @@ test('reacts with an emoji from the picker and takes it back', async ({ page }) 
     await expect(react).toBeFocused();
     await expect.poll(async () => (await commentsOf(page, item.id))[0]?.reactions).toEqual([]);
   } finally {
+    await removeE2eProject(page, identifier);
+  }
+});
+
+test('replies to a comment of another person with their mention and mod+enter', async ({ page, browser }) => {
+  const { id, identifier } = await createE2eProject(page, name('reply'), { types: ['Task'] });
+  // the comment comes from another person (the own one has no "Reply"): the inbox person of this variant
+  const inbox = PEOPLE.inbox[variant()]!;
+  const person = (await allEntries(page, 'users')).find((entry) => entry.email === inbox.email) as { id: string; handle: string };
+  const added = await api(page, 'POST', `/api/v1/projects/${id}/members`, { user_id: person.id, role: 'member' });
+  expect(added.status(), await added.text()).toBe(201);
+  const other = await signedInContext(browser, inbox);
+  try {
+    const item = await createItem(page, { project_id: id, title: 'E2E Antworten' });
+    const asked = await api(other.page, 'POST', `/api/v1/work-items/${item.id}/comments`, { body: 'Which browser?' });
+    expect(asked.status(), await asked.text()).toBe(201);
+    await page.goto(`/items/${item.key}`);
+    const card = page.getByRole('article', { name: tr('en', 'items.comments.card', { name: inbox.name }) });
+    await expect(card).toContainText('Which browser?');
+
+    // "Reply": the composer opens with the mention and a space, the caret behind it
+    await tabTo(page, card.getByRole('button', { name: tr('en', 'items.comments.reply') }), { max: 120 });
+    await page.keyboard.press('Enter');
+    const editor = page.getByRole('textbox', { name: tr('en', 'editor.label.comment') });
+    await expect(editor).toBeFocused();
+    await expect(editor.locator('.rt-mention')).toHaveText(`@${person.handle}`);
+    await page.keyboard.type('Safari on iOS 18.');
+    await pressMod(page, 'Enter');
+    await expect(page.getByRole('status').filter({ hasText: tr('en', 'items.comments.sent') })).toBeVisible();
+
+    // a mention, not text (only a mention notifies the author)
+    await expect.poll(() => storedComments(page, item.id)).toContain(`@${person.handle} Safari on iOS 18.`);
+    const reply = (await commentsOf(page, item.id)).find((comment) => comment.body.startsWith('@'))!;
+    expect(reply.body_json.content[0]!.content[0]).toMatchObject({ type: 'mention', attrs: { id: person.id } });
+  } finally {
+    await other.context.close();
     await removeE2eProject(page, identifier);
   }
 });

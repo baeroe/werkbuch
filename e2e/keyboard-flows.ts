@@ -203,6 +203,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'edit a comment', file: 'comments.spec.ts', test: 'edits and deletes a comment with undo (mod+z)' },
   { flow: 'delete a comment', file: 'comments.spec.ts', test: 'edits and deletes a comment with undo (mod+z)' },
   { flow: 'react to a comment', file: 'comments.spec.ts', test: 'reacts with an emoji from the picker and takes it back' },
+  { flow: 'reply to a comment', file: 'comments.spec.ts', test: 'replies to a comment of another person with their mention and mod+enter' },
   { flow: 'paste an image into a comment', file: 'comments.spec.ts', test: 'pastes an image into a comment and sends it with mod+enter' },
   { flow: 'paste an image', file: 'editor.spec.ts', test: 'pastes an image into the description and shows it after a reload' },
   { flow: 'upload a file', file: 'attachments.spec.ts', test: 'uploads a file to the list and downloads it' },

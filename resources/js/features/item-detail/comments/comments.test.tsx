@@ -2,7 +2,8 @@
  * Comments against a fake REST API (`mockApi`).
  * - The composer: m opens it and mod+enter sends; what fails stays in the editor, what is typed while sending stays as
  *   the draft, a draft outlives the view, uploads hold the send back, and an archived item says why there is none.
- * - The cards in the activity: editing an own comment, the menu by the rights, deleting with undo, and reactions.
+ * - The cards in the activity: editing an own comment, the menu by the rights, deleting with undo, reactions, and
+ *   "Antworten" with the author's mention.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,13 +17,13 @@ import { preloadEditor } from '@/editor/RichTextEditor';
 import { commentDraft, commentEditDraft, drafts } from '@/lib/drafts';
 import { plainText } from '@/lib/richtext';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
-import { ida, itemEvent, labels, lene, list, makeAttachment, makeComment, mara, organization, project, properties, resolutions, standard, theo, types, web47 } from '@/test/fixtures';
+import { ida, itemEvent, labels, lene, list, makeAttachment, makeComment, mara, organization, person, project, properties, resolutions, standard, theo, types, web47 } from '@/test/fixtures';
 import { FakeXhr, installFakeXhr, restoreFakeXhr } from '@/test/xhr';
-import type { Comment, Project, RichText, WorkItem, WorkItemDetail } from '@/types';
+import type { Comment, Project, RichText, User, WorkItem, WorkItemDetail } from '@/types';
 import { Activity } from '../activity/Activity';
 import { ItemDetailProvider } from '../ItemBody';
 import type { DetailSurface } from '../shared';
-import { CommentComposer, unsentRest } from './CommentComposer';
+import { CommentComposer, unsentRest, withMention } from './CommentComposer';
 import { Reactions } from './Reactions';
 
 vi.mock('@inertiajs/react', () => ({
@@ -527,6 +528,43 @@ describe('unsentRest', () => {
   });
 });
 
+describe('withMention', () => {
+  const kira = { id: 'u_kira', handle: 'kira' };
+  const mention = (id = 'u_kira', label = 'kira'): RichText => ({ type: 'mention', attrs: { id, label, mentionSuggestionChar: '@' } });
+  const space: RichText = { type: 'text', text: ' ' };
+  const para = (...content: RichText[]): RichText => ({ type: 'paragraph', content });
+
+  it('puts the mention and a space at the end of the last paragraph', () => {
+    expect(withMention(null, kira)).toEqual({ type: 'doc', content: [para(mention(), space)] });
+    expect(withMention(doc('Danke.'), kira)).toEqual({ type: 'doc', content: [para({ type: 'text', text: 'Danke.' }, space, mention(), space)] });
+    // no second space after one that is there, a line break or an empty paragraph
+    expect(withMention(doc('Danke. '), kira)).toEqual({ type: 'doc', content: [para({ type: 'text', text: 'Danke. ' }, mention(), space)] });
+    expect(withMention({ type: 'doc', content: [para({ type: 'text', text: 'Danke.' }, { type: 'hardBreak' })] }, kira)).toEqual({
+      type: 'doc',
+      content: [para({ type: 'text', text: 'Danke.' }, { type: 'hardBreak' }, mention(), space)],
+    });
+    expect(withMention({ type: 'doc', content: [para({ type: 'text', text: 'Danke.' }), { type: 'paragraph' }] }, kira)).toEqual({
+      type: 'doc',
+      content: [para({ type: 'text', text: 'Danke.' }), para(mention(), space)],
+    });
+  });
+
+  it('starts a paragraph after a block that holds no mention at its end', () => {
+    const list: RichText = { type: 'bulletList', content: [{ type: 'listItem', content: [doc('Punkt').content![0]!] }] };
+    expect(withMention({ type: 'doc', content: [list] }, kira)).toEqual({ type: 'doc', content: [list, para(mention(), space)] });
+  });
+
+  it('mentions the same author at the end only once', () => {
+    const once = withMention(doc('Danke.'), kira);
+    expect(withMention(once, kira)).toBe(once);
+    expect(withMention({ type: 'doc', content: [para(mention(), { type: 'text', text: '   ' })] }, kira)).toEqual({ type: 'doc', content: [para(mention(), { type: 'text', text: '   ' })] });
+    // another author, or text after the mention: a mention again
+    expect(withMention(once, { id: 'u_mara', handle: 'mara' }).content![0]!.content!.slice(-2)).toEqual([mention('u_mara', 'mara'), space]);
+    const typedOn: RichText = { type: 'doc', content: [para(mention(), { type: 'text', text: ' danke' })] };
+    expect(withMention(typedOn, kira).content![0]!.content!.slice(-2)).toEqual([mention(), space]);
+  });
+});
+
 describe('Reactions', () => {
   it('moves the focus on only for a chip that goes while it has it, not after the focus left (T19-M7)', async () => {
     api?.restore();
@@ -586,6 +624,8 @@ describe('CommentCard', () => {
       'GET /api/v1/properties': () => ({ body: list(properties) }),
       'GET /api/v1/work-items/wi_web_47/history': () => ({ body: list([]) }),
       'GET /api/v1/work-items/wi_web_47/comments': () => ({ body: list(comments) }),
+      // who `@` offers in WEB: its members and the org admin Mara (Theo is none)
+      'GET /api/v1/projects/p_web/members': () => ({ body: list(['u_ida', 'u_lene', 'u_kira'].map((user_id) => ({ project_id: 'p_web', user_id, role: 'member' }))) }),
       ...routes,
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -792,6 +832,114 @@ describe('CommentCard', () => {
     // a project admin deletes any comment, but edits only the own
     renderCards({ role: 'admin' });
     expect(await menuOf('Mara Lindqvist')).toEqual(['Löschen']);
+  });
+
+  it('replies to a comment of a bot with its mention at the end of the draft, and only once', async () => {
+    const kira: User = { ...person('u_kira', 'Kira', 'kira'), type: 'bot' };
+    comments = [makeComment({ id: 'c_kira', author_id: 'u_kira' }), own('c_own', 'Von mir.')];
+    renderCards({
+      routes: {
+        'GET /api/v1/users': () => ({ body: list([mara, ida, theo, lene, kira]) }),
+        'POST /api/v1/work-items/wi_web_47/comments': created,
+      },
+    });
+    const user = userEvent.setup();
+    // nobody answers the own comment
+    expect(within(await card('Lene Vogt')).queryByRole('button', { name: /Antworten/ })).toBeNull();
+
+    await user.click(within(await card('Kira')).getByRole('button', { name: 'Antworten an Kira' }));
+    const editor = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    const mentionOfKira: RichText = { type: 'mention', attrs: { id: 'u_kira', label: 'kira', mentionSuggestionChar: '@' } };
+    expect(drafts.get(commentDraft('wi_web_47'))).toEqual({ type: 'doc', content: [{ type: 'paragraph', content: [mentionOfKira, { type: 'text', text: ' ' }] }] });
+    expect(editor.textContent).toBe('@kira ');
+
+    // a second time: still one mention, the caret at the end of it
+    await user.click(within(await card('Kira')).getByRole('button', { name: 'Antworten an Kira' }));
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    expect(editor.textContent).toBe('@kira ');
+    paste(editor, 'passt so.');
+    send(editor);
+
+    await waitFor(() => expect(sent()).toEqual(['@kira passt so.']));
+    const body = (api!.calls.find((call) => call.method === 'POST')!.body as { body_json: RichText }).body_json;
+    expect(body.content![0]!.content![0]).toEqual(mentionOfKira);
+  });
+
+  it('keeps the draft when replying, and opens the composer without a mention for an unknown author', async () => {
+    const key = commentDraft('wi_web_47');
+    drafts.set(key, doc('Schon begonnen.'));
+    comments = [makeComment({ id: 'c_mara', author_id: 'u_mara' }), makeComment({ id: 'c_gone', author_id: 'u_gone' })];
+    const first = renderCards();
+    const user = userEvent.setup();
+    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten an Mara Lindqvist' }));
+    const editor = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    expect(editor.textContent).toBe('Schon begonnen. @mara ');
+    first.unmount();
+
+    // nobody knows the author any more: the composer opens with the draft as it was
+    drafts.set(key, doc('Schon begonnen.'));
+    renderCards();
+    await user.click(within(await card('Unbekannt')).getByRole('button', { name: 'Antworten an Unbekannt' }));
+    const again = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(again));
+    expect(drafts.get(key)).toEqual(doc('Schon begonnen.'));
+    drafts.set(key, null);
+  });
+
+  it('adds the mention to the open editor as a step of its own: an upload on its way and undo stay', async () => {
+    comments = [makeComment({ id: 'c_mara', author_id: 'u_mara' })];
+    renderCards({ routes: { 'POST /api/v1/attachments': () => ({ status: 201, body: { data: makeAttachment() } }) } });
+    const user = userEvent.setup();
+    await card('Mara Lindqvist');
+    press('m');
+    const editor = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    paste(editor, 'Hier der Screenshot: ');
+    pasteFile(editor, png());
+
+    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten an Mara Lindqvist' }));
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    // the placeholder of the upload stays where it was
+    expect(editor.textContent).toBe('Hier der Screenshot: Bild „screenshot.png“ wird hochgeladen …@mara ');
+    // the upload comes after the mention: its picture still lands in the text
+    await act(async () => FakeXhr.last.answer(201, { data: makeAttachment() }));
+    await waitFor(() => expect(JSON.stringify(drafts.get(commentDraft('wi_web_47')))).toContain('"attachmentId":"att_1"'));
+    expect(plainText(drafts.get(commentDraft('wi_web_47')))).toBe('Hier der Screenshot: screenshot.png @mara');
+
+    drafts.set(commentDraft('wi_web_47'), null);
+  });
+
+  it('takes the mention back with undo and keeps what was typed before', async () => {
+    comments = [makeComment({ id: 'c_mara', author_id: 'u_mara' })];
+    renderCards();
+    const user = userEvent.setup();
+    await card('Mara Lindqvist');
+    press('m');
+    const editor = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    paste(editor, 'Erst das.');
+    // a step of its own in the history: the editor groups steps less than 500 ms apart
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten an Mara Lindqvist' }));
+    await waitFor(() => expect(editor.textContent).toBe('Erst das. @mara '));
+    press('z', { ctrlKey: true }, editor);
+    await waitFor(() => expect(editor.textContent).toBe('Erst das.'));
+    drafts.set(commentDraft('wi_web_47'), null);
+  });
+
+  it('mentions nobody `@` would not offer: a deactivated author, one who is no member', async () => {
+    comments = [makeComment({ id: 'c_theo', author_id: 'u_theo' }), makeComment({ id: 'c_ida', author_id: 'u_ida' })];
+    renderCards({ routes: { 'GET /api/v1/users': () => ({ body: list([mara, { ...ida, disabled_at: '2026-11-01T09:00:00Z' }, theo, lene]) }) } });
+    const user = userEvent.setup();
+    for (const name of ['Theo Okafor', 'Ida Brenner']) {
+      await user.click(within(await card(name)).getByRole('button', { name: `Antworten an ${name}` }));
+      const editor = await commentEditor();
+      await waitFor(() => expect(document.activeElement).toBe(editor));
+      expect(editor.querySelector('.rt-mention')).toBeNull();
+    }
+    expect(drafts.get(commentDraft('wi_web_47'))).toBeNull();
   });
 
   it('shows reactions without buttons and offers no actions on an archived item', async () => {
