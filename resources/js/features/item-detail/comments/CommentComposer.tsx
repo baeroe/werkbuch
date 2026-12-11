@@ -2,7 +2,7 @@
  * Writing a comment (spec 4.10, port of the clickdummy's composer): "Kommentar schreiben …" opens the editor, so does
  * `m` anywhere in the detail (`item.comment`, bound by `ItemDetailProvider`); mod+enter or "Kommentieren" sends.
  * "Antworten" at a comment opens it too, with the author's mention and a space at the end of the draft (`withMention`,
- * WEBU-214): the caret stands behind it, nothing goes out.
+ * WEBU-214): the caret stands behind it, nothing goes out. Only an author `@` would offer gets the mention.
  * Everybody who sees the project may comment, viewers too; an archived item or project takes no comments, and the
  * composer says why instead.
  *
@@ -26,7 +26,7 @@ import type { Editor } from '@tiptap/react';
 import { MessageSquare } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
-import { archivedReason } from '@/components/fields/itemData';
+import { archivedReason, useProjectPeople } from '@/components/fields/itemData';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { Kbd } from '@/components/ui/Kbd';
@@ -128,21 +128,29 @@ export function unsentRest(sent: RichText, now: RichText | null): RichText | nul
 }
 
 /**
- * The draft with a mention of `user` and a space at its end, as `@` in the editor makes it: in its last paragraph, else
- * in a new one. A draft that ends with this mention already (spaces after it aside) stays as it is.
+ * What a reply adds to the end of the draft, as `@` in the editor makes it: the mention of `user` and a space (a space
+ * before it where the text ends without one), in its last paragraph (`inLast`), else in a new one. Null when the draft
+ * ends with this mention already (spaces after it aside).
  */
-export function withMention(doc: RichText | null, user: Pick<User, 'id' | 'handle'>): RichText {
-  const blocks = doc?.content ?? [];
-  const last = blocks.at(-1);
+export function mentionTail(doc: RichText | null, user: Pick<User, 'id' | 'handle'>): { content: RichText[]; inLast: boolean } | null {
+  const last = doc?.content?.at(-1);
   const inline = last?.type === 'paragraph' ? (last.content ?? []) : [];
   const tail = inline.findLast((node) => node.type !== 'text' || node.text!.trim() !== '');
-  if (tail?.type === 'mention' && tail.attrs?.id === user.id) return doc!;
+  if (tail?.type === 'mention' && tail.attrs?.id === user.id) return null;
   const end = inline.at(-1);
   const gap: RichText[] = !end || end.type === 'hardBreak' || (end.type === 'text' && /\s$/.test(end.text!)) ? [] : [{ type: 'text', text: ' ' }];
-  const content = [...inline, ...gap, { type: 'mention', attrs: { id: user.id, label: user.handle, mentionSuggestionChar: '@' } }, { type: 'text', text: ' ' }];
-  return last?.type === 'paragraph'
-    ? { ...doc, content: [...blocks.slice(0, -1), { ...last, content }] }
-    : { type: 'doc', ...doc, content: [...blocks, { type: 'paragraph', content }] };
+  return { content: [...gap, { type: 'mention', attrs: { id: user.id, label: user.handle, mentionSuggestionChar: '@' } }, { type: 'text', text: ' ' }], inLast: last?.type === 'paragraph' };
+}
+
+/** The draft with `mentionTail` at its end; the same draft when it ends with the mention already. */
+export function withMention(doc: RichText | null, user: Pick<User, 'id' | 'handle'>): RichText {
+  const tail = mentionTail(doc, user);
+  if (!tail) return doc!;
+  const blocks = doc?.content ?? [];
+  const last = blocks.at(-1)!;
+  return tail.inLast
+    ? { ...doc, content: [...blocks.slice(0, -1), { ...last, content: [...(last.content ?? []), ...tail.content] }] }
+    : { type: 'doc', ...doc, content: [...blocks, { type: 'paragraph', content: tail.content }] };
 }
 
 export function CommentComposer({ item }: { item: WorkItem }) {
@@ -150,6 +158,7 @@ export function CommentComposer({ item }: { item: WorkItem }) {
   // a project the cached list lacks (just created or joined) loads the list again
   useProjectsWith(item.project_id);
   const { reason, loading } = usePermissions();
+  const { people } = useProjectPeople(item.project_id);
   const add = useAddComment();
   const key = commentDraft(item.id);
   const [open, setOpen] = useState(false);
@@ -218,14 +227,23 @@ export function CommentComposer({ item }: { item: WorkItem }) {
     const own = actions.current;
     const write = (replyTo?: User) => {
       if (denied) return void toast({ title: t('items.commands.denied'), description: denied, tone: 'error' });
-      if (replyTo) {
-        const next = withMention(drafts.get(key), replyTo);
-        written.current = next;
-        setText(next);
-        drafts.set(key, next);
-        setProblem(null);
-        // the open editor shows the new text once it rendered (it takes `value` in an effect); a new one opens at its end
-        requestAnimationFrame(focusEditor);
+      // only who `@` offers (`useProjectPeople`, the rule the server mentions by): anyone else would be saved as text
+      if (replyTo && people?.some((person) => person.id === replyTo.id)) {
+        const current = editor.current;
+        if (current && !current.isDestroyed) {
+          // into the open editor as a step of its own: uploads on their way and the undo history stay
+          const tail = mentionTail(current.getJSON() as RichText, replyTo);
+          const end = current.state.doc.content.size;
+          if (tail) current.commands.insertContentAt(tail.inLast ? end - 1 : end, tail.inLast ? tail.content : { type: 'paragraph', content: tail.content });
+        } else {
+          const next = withMention(drafts.get(key), replyTo);
+          written.current = next;
+          setText(next);
+          drafts.set(key, next);
+          setProblem(null);
+          // the editor opens at the end of the new text; one still loading takes the focus once it is there
+          requestAnimationFrame(focusEditor);
+        }
       }
       setOpen(true);
       // already open: back into the text

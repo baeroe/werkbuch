@@ -63,6 +63,8 @@ Verweisen Wiki-Seiten per `#` auf ein Item, zeigt das Item sie im Abschnitt **Wi
 
 Wer ein Item lesen kann, kann es kommentieren, auch als Viewer; Bots ebenso, über die API. Ein Kommentar ist [Rich Text](/de/concepts/rich-text) der Stufe Kommentar: Text, Listen, Zitate, Code, Links, Erwähnungen, Verweise, Bilder und Dateien. In der Oberfläche öffnet `m` das Kommentarfeld oben in der Aktivität, und `mod+enter` sendet; der neue Kommentar steht direkt unter dem Feld. Ein Kommentar, der beim Senden scheitert, bleibt im Feld, und nicht gesendeter Text bleibt für diesen Besuch erhalten, auch wenn du das Item schließt.
 
+**Antworten** an einem Kommentar einer anderen Person öffnet das Kommentarfeld mit einer Erwähnung des Autors und setzt die Schreibmarke dahinter; schon begonnener Text bleibt davor, abgeschickt wird noch nichts. Ein Autor, den die `@`-Auswahl nicht anbieten würde (deaktiviert, nicht mehr Mitglied des Projekts), bekommt keine Erwähnung, das Feld öffnet nur.
+
 Eigene Kommentare kannst du bearbeiten und löschen. Ein bearbeiteter Kommentar trägt **bearbeitet**, und die History behält die frühere Fassung; ist der Kommentar gelöscht, sagt die History nur noch, dass er bearbeitet und gelöscht wurde, ohne seinen Text. Projekt-Admins und Org-Admins können fremde Kommentare löschen, nie bearbeiten. Löschen wartet fünf Sekunden mit **Rückgängig**.
 
 Wer kommentieren darf, kann mit jedem Emoji reagieren, je Person einmal pro Emoji; ein zweiter Druck auf die eigene Reaktion nimmt sie zurück. Ein Hautton ist ein eigenes Emoji.

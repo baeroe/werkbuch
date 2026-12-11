@@ -624,6 +624,8 @@ describe('CommentCard', () => {
       'GET /api/v1/properties': () => ({ body: list(properties) }),
       'GET /api/v1/work-items/wi_web_47/history': () => ({ body: list([]) }),
       'GET /api/v1/work-items/wi_web_47/comments': () => ({ body: list(comments) }),
+      // who `@` offers in WEB: its members and the org admin Mara (Theo is none)
+      'GET /api/v1/projects/p_web/members': () => ({ body: list(['u_ida', 'u_lene', 'u_kira'].map((user_id) => ({ project_id: 'p_web', user_id, role: 'member' }))) }),
       ...routes,
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -843,9 +845,9 @@ describe('CommentCard', () => {
     });
     const user = userEvent.setup();
     // nobody answers the own comment
-    expect(within(await card('Lene Vogt')).queryByRole('button', { name: 'Antworten' })).toBeNull();
+    expect(within(await card('Lene Vogt')).queryByRole('button', { name: /Antworten/ })).toBeNull();
 
-    await user.click(within(await card('Kira')).getByRole('button', { name: 'Antworten' }));
+    await user.click(within(await card('Kira')).getByRole('button', { name: 'Antworten an Kira' }));
     const editor = await commentEditor();
     await waitFor(() => expect(document.activeElement).toBe(editor));
     const mentionOfKira: RichText = { type: 'mention', attrs: { id: 'u_kira', label: 'kira', mentionSuggestionChar: '@' } };
@@ -853,7 +855,7 @@ describe('CommentCard', () => {
     expect(editor.textContent).toBe('@kira ');
 
     // a second time: still one mention, the caret at the end of it
-    await user.click(within(await card('Kira')).getByRole('button', { name: 'Antworten' }));
+    await user.click(within(await card('Kira')).getByRole('button', { name: 'Antworten an Kira' }));
     await waitFor(() => expect(document.activeElement).toBe(editor));
     expect(editor.textContent).toBe('@kira ');
     paste(editor, 'passt so.');
@@ -870,7 +872,7 @@ describe('CommentCard', () => {
     comments = [makeComment({ id: 'c_mara', author_id: 'u_mara' }), makeComment({ id: 'c_gone', author_id: 'u_gone' })];
     const first = renderCards();
     const user = userEvent.setup();
-    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten' }));
+    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten an Mara Lindqvist' }));
     const editor = await commentEditor();
     await waitFor(() => expect(document.activeElement).toBe(editor));
     expect(editor.textContent).toBe('Schon begonnen. @mara ');
@@ -879,11 +881,65 @@ describe('CommentCard', () => {
     // nobody knows the author any more: the composer opens with the draft as it was
     drafts.set(key, doc('Schon begonnen.'));
     renderCards();
-    await user.click(within(await card('Unbekannt')).getByRole('button', { name: 'Antworten' }));
+    await user.click(within(await card('Unbekannt')).getByRole('button', { name: 'Antworten an Unbekannt' }));
     const again = await commentEditor();
     await waitFor(() => expect(document.activeElement).toBe(again));
     expect(drafts.get(key)).toEqual(doc('Schon begonnen.'));
     drafts.set(key, null);
+  });
+
+  it('adds the mention to the open editor as a step of its own: an upload on its way and undo stay', async () => {
+    comments = [makeComment({ id: 'c_mara', author_id: 'u_mara' })];
+    renderCards({ routes: { 'POST /api/v1/attachments': () => ({ status: 201, body: { data: makeAttachment() } }) } });
+    const user = userEvent.setup();
+    await card('Mara Lindqvist');
+    press('m');
+    const editor = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    paste(editor, 'Hier der Screenshot: ');
+    pasteFile(editor, png());
+
+    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten an Mara Lindqvist' }));
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    // the placeholder of the upload stays where it was
+    expect(editor.textContent).toBe('Hier der Screenshot: Bild „screenshot.png“ wird hochgeladen …@mara ');
+    // the upload comes after the mention: its picture still lands in the text
+    await act(async () => FakeXhr.last.answer(201, { data: makeAttachment() }));
+    await waitFor(() => expect(JSON.stringify(drafts.get(commentDraft('wi_web_47')))).toContain('"attachmentId":"att_1"'));
+    expect(plainText(drafts.get(commentDraft('wi_web_47')))).toBe('Hier der Screenshot: screenshot.png @mara');
+
+    drafts.set(commentDraft('wi_web_47'), null);
+  });
+
+  it('takes the mention back with undo and keeps what was typed before', async () => {
+    comments = [makeComment({ id: 'c_mara', author_id: 'u_mara' })];
+    renderCards();
+    const user = userEvent.setup();
+    await card('Mara Lindqvist');
+    press('m');
+    const editor = await commentEditor();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    paste(editor, 'Erst das.');
+    // a step of its own in the history: the editor groups steps less than 500 ms apart
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    await user.click(within(await card('Mara Lindqvist')).getByRole('button', { name: 'Antworten an Mara Lindqvist' }));
+    await waitFor(() => expect(editor.textContent).toBe('Erst das. @mara '));
+    press('z', { ctrlKey: true }, editor);
+    await waitFor(() => expect(editor.textContent).toBe('Erst das.'));
+    drafts.set(commentDraft('wi_web_47'), null);
+  });
+
+  it('mentions nobody `@` would not offer: a deactivated author, one who is no member', async () => {
+    comments = [makeComment({ id: 'c_theo', author_id: 'u_theo' }), makeComment({ id: 'c_ida', author_id: 'u_ida' })];
+    renderCards({ routes: { 'GET /api/v1/users': () => ({ body: list([mara, { ...ida, disabled_at: '2026-11-01T09:00:00Z' }, theo, lene]) }) } });
+    const user = userEvent.setup();
+    for (const name of ['Theo Okafor', 'Ida Brenner']) {
+      await user.click(within(await card(name)).getByRole('button', { name: `Antworten an ${name}` }));
+      const editor = await commentEditor();
+      await waitFor(() => expect(document.activeElement).toBe(editor));
+      expect(editor.querySelector('.rt-mention')).toBeNull();
+    }
+    expect(drafts.get(commentDraft('wi_web_47'))).toBeNull();
   });
 
   it('shows reactions without buttons and offers no actions on an archived item', async () => {

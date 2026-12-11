@@ -4,7 +4,7 @@
  * - Its actions: "Bearbeiten" only for its author, "Löschen" for its author and project admins (`item.delete` stands in
  *   for the project role admin, A241). An archived item or project takes neither (A240), and no reaction either.
  * - "Antworten" at a comment of someone else, for whoever may comment: opens the composer with the author's mention at
- *   the end of the draft (WEBU-214); an author nobody knows any more gets no mention, the composer only opens.
+ *   the end of the draft (WEBU-214); an author `@` would not offer (unknown, deactivated, no member) gets no mention.
  * - Editing happens in place (`CommentEditor`); an edit waiting as a draft opens the editor again.
  * - Deleting waits for its undo toast (5 s, mod+z): the card goes at once, the focus moves on to the next card below
  *   (the older one: the activity stands newest first), else to the one above, else to the composer on top, the
@@ -173,7 +173,7 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
           {(canReply || canEdit || canDelete) && !editing && (
             <span className="ml-auto flex items-center gap-1 self-center">
               {canReply && (
-                <Button variant="ghost" size="sm" icon={Reply} onClick={() => actions.current.writeComment?.(author)}>
+                <Button variant="ghost" size="sm" icon={Reply} aria-label={t('items.comments.reply_to', { name })} onClick={() => actions.current.writeComment?.(author)}>
                   {t('items.comments.reply')}
                 </Button>
               )}

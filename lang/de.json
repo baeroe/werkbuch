@@ -1200,6 +1200,7 @@
     "items.comments.reaction.other": ":emoji, :count Reaktionen: :names",
     "items.comments.reactions": "Reaktionen",
     "items.comments.reply": "Antworten",
+    "items.comments.reply_to": "Antworten an :name",
     "items.comments.save": "Speichern",
     "items.comments.saved": "Kommentar geändert",
     "items.comments.send": "Kommentieren",
