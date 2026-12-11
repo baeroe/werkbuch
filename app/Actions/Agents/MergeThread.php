@@ -180,12 +180,19 @@ final class MergeThread
         return 'merged';
     }
 
-    /** The base came into the branch (WEBU-211): the decision of the old head goes, its approve holds the new one, and the item says why the merge waits. */
-    private static function updated(AgentThread $thread, string $sha, string $updated, string $base): string
+    /**
+     * The base came into the branch (WEBU-211): the decision of the old head goes and the item says why the merge waits.
+     * The approve holds the merge commit only when GitHub made it on the approved head: `/merges` takes the tip the branch
+     * has, and a commit pushed since would else merge without a review.
+     *
+     * @param  array{sha: string, parent: string|null}  $merge
+     */
+    private static function updated(AgentThread $thread, string $sha, array $merge, string $base): string
     {
-        DB::transaction(function () use ($thread, $sha, $updated): void {
+        $updated = $merge['sha'];
+        DB::transaction(function () use ($thread, $sha, $merge, $updated): void {
             $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
-            $approved = $locked->review_sha === $sha && $locked->review_verdict === 'approve';
+            $approved = $merge['parent'] === $sha && $locked->review_sha === $sha && $locked->review_verdict === 'approve';
             $locked->forceFill(['merge_sha' => $locked->merge_sha === $sha ? null : $locked->merge_sha, 'review_sha' => $approved ? $updated : $locked->review_sha])->save();
         }, 3);
 

@@ -924,6 +924,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: `mergeable_state == 'behind'` lesen und `PUT pulls/{n}/update-branch` rufen; `behind` meldet GitHub nur mit der Regel „Require branches to be up to date“, und `update-branch` antwortet nur mit 202 ohne Commit.
   Kein neues Review: die Antwort nennt den Merge-Commit, `review_sha` wandert auf ihn, `StartReview` startet für einen Head mit gehaltenem Approve keins; die Basis kam ohne Konflikt hinein, der Diff des PRs bleibt, und was nicht zusammenpasst, findet die CI.
   Alternative: neues Review je Update; bei parallelen Strängen wird nach jedem Merge jeder andere PR neu reviewt, ohne dass ein Reviewer den Fehler aus dem Ticket sicherer fände als die CI.
+  Das Approve wandert nur, wenn der erste Elternteil des Merge-Commits der entschiedene Head ist: `/merges` hat keinen Schutz wie `sha` beim Merge des PRs, ein Commit, den jemand inzwischen gepusht hat, wird sonst ohne Review gemergt; sonst wird der neue Head normal reviewt.
   Geht die Antwort von `/merges` verloren, sieht der nächste Versuch einen anderen Head (`moved`), und der neue Head wird normal reviewt.
   Kinder eines Epics gleichen gegen den Branch des Epics ab, das Epic gegen seine Basis, beides über die Basis des PRs.
   Falls falsch: in `MergeThread::updated` `review_sha` nicht weitertragen und die Bedingung in `StartReview` streichen, dann reviewt jedes Update neu.

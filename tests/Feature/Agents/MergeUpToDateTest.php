@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Support\Actor;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
@@ -182,4 +183,30 @@ it('brings no base into the branch of a merge that is held: the item left `revie
         ->and($this->github->mergedInto)->toBe([])->and($this->github->merges)->toBe([])
         ->and($thread->fresh()->only(['merge_sha', 'review_sha']))->toBe(['merge_sha' => null, 'review_sha' => $head])
         ->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe($comments);
+});
+
+it('reviews the merge commit again when the branch moved on before werkbuch brought the base in', function () use ($approved, $pr, $ci, $claim) {
+    Queue::fake([MergeAgentPullRequest::class]);
+    $from = $this->github->branches['main'];
+    $this->github->commit('Change things (#12)', 'main');
+    $head = $approved($this, 13, $from);
+    $thread = AgentThread::query()->sole();
+
+    // a person pushes to the branch after the decision; GitHub merges `main` onto that commit, not onto the approved head
+    $this->github->meanwhile = function (Request $request) use ($thread): void {
+        if (str_ends_with($request->url(), '/merges') && ! isset($this->pushed)) {
+            $this->pushed = $this->github->commit('A commit nobody reviewed', $thread->branch);
+        }
+    };
+    expect(MergeThread::run(Actor::system(User::defaultBot(), 'test'), $thread->id, $head))->toBe('updated');
+    $updated = $this->github->branches[$thread->branch];
+    expect($this->github->commits[$updated]['parents'][0])->toBe($this->pushed)
+        ->and($thread->fresh()->review_sha)->toBe($head);
+
+    // its green CI starts a review of the merge commit and merges nothing
+    $pr($this, 'synchronize', $updated, 13);
+    $ci($this, $updated, 'success', 3_000_100);
+    $review = $claim($this);
+    expect($review['type'])->toBe('review')->and($review['head_sha'])->toBe($updated)
+        ->and($this->github->merges)->toBe([]);
 });

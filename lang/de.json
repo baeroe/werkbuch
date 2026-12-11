@@ -1,6 +1,6 @@
 {
     "agents.comment.base_merge_refused": "werkbuch hat den Pull Request :pr nicht gemergt: GitHub hat abgelehnt, `:base` in seinen Branch zu holen (:status). Hole die Basis selbst in den Branch oder schalte „Nur aktuelle PRs mergen“ in den Projekteinstellungen aus, und weise das Item dem Bot wieder zu.",
-    "agents.comment.base_merged": "Der Pull Request lag hinter `:base`: werkbuch hat `:base` in seinen Branch geholt (:sha). Der Merge wartet auf die CI dieses Commits; das Review gilt weiter, weil die Basis ohne Konflikt hineinkam.",
+    "agents.comment.base_merged": "Der Pull Request lag hinter `:base`: werkbuch hat `:base` in seinen Branch geholt (:sha). Der Merge wartet auf die CI dieses Commits.",
     "agents.comment.bots_limit": "Kommentare von Bots haben die Agenten hier :count-mal gefragt, ohne dass eine Person dazwischen kommentiert hat. Erst nach einem Kommentar einer Person weckt ein Kommentar eines Bots hier wieder einen Agenten.",
     "agents.comment.brake": "Ich habe hier angehalten: der Strang hat seine Grenze an Korrekturen oder Konflikten erreicht. Pull Request, Branch und Session bleiben; weise mich wieder zu, dann geht es weiter. Der letzte Befund:",
     "agents.comment.closed": "Der Pull Request :pr wurde ohne Merge geschlossen; die Arbeit des Agenten an diesem Item ist beendet.",

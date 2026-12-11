@@ -389,7 +389,7 @@ final class FakeGitHub
         $sha = $this->mergeBranch($head, $base, "Merge {$head} into {$base}");
         $this->mergedInto[] = ['base' => $base, 'head' => $head, 'sha' => $sha];
 
-        return Http::response(['sha' => $sha, 'commit' => ['message' => "Merge {$head} into {$base}"]], 201);
+        return Http::response(['sha' => $sha, 'commit' => ['message' => "Merge {$head} into {$base}"], 'parents' => array_map(fn (string $parent) => ['sha' => $parent], $this->commits[$sha]['parents'])], 201);
     }
 
     private function review(string $path, Request $request): mixed

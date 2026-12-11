@@ -1,6 +1,6 @@
 {
     "agents.comment.base_merge_refused": "werkbuch did not merge the pull request :pr: GitHub refused to bring `:base` into its branch (:status). Bring the base into the branch yourself, or switch off „Merge only up-to-date PRs“ in the project settings, and assign the item to the bot again.",
-    "agents.comment.base_merged": "The pull request was behind `:base`: werkbuch brought `:base` into its branch (:sha). The merge waits for the CI of that commit; the review still holds, since the base came in without a conflict.",
+    "agents.comment.base_merged": "The pull request was behind `:base`: werkbuch brought `:base` into its branch (:sha). The merge waits for the CI of that commit.",
     "agents.comment.bots_limit": "Comments of bots asked the agents here :count times without a comment of a person in between. A person has to comment before a comment of a bot wakes an agent here again.",
     "agents.comment.brake": "I stopped here: the strand reached its limit of corrections or conflicts. The pull request, the branch and the session stay; assign me again to go on. The last finding:",
     "agents.comment.closed": "The pull request :pr was closed without a merge; the work of the agent on this item ended.",
