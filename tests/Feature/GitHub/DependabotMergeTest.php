@@ -57,10 +57,10 @@ $bump = function (TestCase $test, int $number, string ...$types): string {
 $pr = function (TestCase $test, string $action, int $number, array $changes = []): void {
     $branch = "dependabot/npm_and_yarn/pkg-{$number}";
     $head = ['ref' => $branch, 'sha' => $test->github->branches[$branch], 'label' => "feldwerk:{$branch}"];
-    FakeGitHub::deliver($test, 'pull_request', FakeGitHub::pullRequest($action, $number, [
-        'author' => 'dependabot[bot]', 'title' => "Bump pkg-{$number} from 2.0.0 to 2.1.0", 'head' => $head, ...$changes,
-    ]))->assertStatus(202);
-    $test->github->pulls[$number] = ['head' => $head, 'base' => ['ref' => 'main']];
+    $payload = FakeGitHub::pullRequest($action, $number, ['author' => 'dependabot[bot]', 'title' => "Bump pkg-{$number} from 2.0.0 to 2.1.0", 'head' => $head, ...$changes]);
+    FakeGitHub::deliver($test, 'pull_request', $payload)->assertStatus(202);
+    // GitHub answers the PR as it delivered it
+    $test->github->pulls[$number] = $payload['pull_request'];
 };
 
 $ci = fn (TestCase $test, int $number, string $conclusion) => FakeGitHub::deliver($test, 'check_run',
@@ -232,10 +232,6 @@ it('answers what stopped it: no project of the repo, GitHub still computing, Git
     expect($act())->toBe('pending');
 
     $this->github->pulls[7]['mergeable'] = true;
-    $this->github->pulls[7]['head']['sha'] = str_repeat('d', 40);
-    expect($act())->toBe('moved');
-
-    $this->github->pulls[7]['head']['sha'] = $head;
     $this->github->checkRuns[$head] = [$listed($head, 'completed', 'failure')];
     expect($act())->toBe('idle')
         ->and(DependabotPullRequest::query()->sole()->only(['held_reason', 'held_sha']))->toBe(['held_reason' => 'ci', 'held_sha' => $head])
@@ -246,6 +242,32 @@ it('answers what stopped it: no project of the repo, GitHub still computing, Git
     $this->github->checkRuns[$next] = [$listed($next, 'in_progress')];
     $ci($this, 8, 'success');
     expect($this->github->merges)->toBe([])->and($act())->toBe('waiting');
+
+    // the delivery of a new head of #8 got lost: GitHub's word links it, and its CI decides
+    $newer = $bump($this, 8, 'patch');
+    $this->github->pulls[8]['head']['sha'] = $newer;
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($next, 'completed', 'success', 3_000_009, 'lint'))->assertStatus(202);
+    expect($this->github->merges)->toBe([])
+        ->and(WorkItemLink::query()->where('number', 8)->sole()->head_sha)->toBe($newer)
+        ->and($this->github->checkRunCalls)->toContain($newer);
+});
+
+it('goes on with the next PR when the delivery of a closed one got lost: GitHub says it is closed', function () use ($bump, $pr, $ci, $item) {
+    Queue::fake([MergeDependabotPullRequestsJob::class]);
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'success');
+    $next = $bump($this, 8, 'patch');
+    $pr($this, 'opened', 8);
+    $ci($this, 8, 'success');
+    // Dependabot closed #7, and werkbuch never heard of it
+    $this->github->pulls[7] = [...$this->github->pulls[7], 'state' => 'closed', 'closed_at' => '2026-12-11T10:00:00Z', 'updated_at' => '2026-12-11T10:00:00Z'];
+
+    expect(MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001))->toBe('idle')
+        ->and($this->github->merges)->toBe([['number' => 8, 'sha' => $next, 'method' => 'squash']])
+        ->and($item(7)->state_id)->toBe($this->states['Cancelled'])
+        ->and(DependabotPullRequest::query()->where('number', 7)->sole()->status)->toBe(DependabotPullRequest::CLOSED)
+        ->and($item(8)->state_id)->toBe($this->states['Done']);
 });
 
 it('hands a PR over when GitHub refuses to bring the base in or to merge, waits for a moved head and throws while GitHub does not answer', function () use ($bump, $pr, $ci) {
@@ -298,7 +320,7 @@ it('merges nothing when a person closes the item while werkbuch asks GitHub, and
     };
 
     $closing('/check-runs');
-    expect($act())->toBe('moved')->and($this->github->merges)->toBe([]);
+    expect($act())->toBe('idle')->and($this->github->merges)->toBe([]);
 
     $this->github->meanwhile = null;
     $item(7)->forceFill(['state_id' => $this->states['Pending']])->save();

@@ -4,6 +4,7 @@ namespace App\Actions\Links;
 
 use App\Actions\Agents\MergeThread;
 use App\Actions\Comments\AddComment;
+use App\Actions\GitHub\HandleGitHubDelivery;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\GitHub\CiState;
 use App\Domain\GitHub\DependabotUpdates;
@@ -39,8 +40,10 @@ use RuntimeException;
  * and waits for the CI of that commit (`updated`): only one PR of the repo at a time runs CI on the new base.
  * Then GitHub's own CI of the head decides (LoadChecks) and the merge goes at that head with the merge method of the project,
  * noted as werkbuch's own (OwnMerges, so the guard stays quiet); the item goes to the step `merged` and the next PR comes.
+ * GitHub's own word of a PR whose delivery got lost (closed, or at another head) goes the way of that delivery, and a PR that
+ * is no longer werkbuch's under the locks makes room: no lost delivery stops the queue.
  * Answers why it stopped: `off`, `guarded`, `idle` (no PR to merge), `waiting` (CI), `pending` (GitHub computes),
- * `updated` or `moved` (a new head or a close is on its way). No HTTP under a lock.
+ * `updated` or `moved` (the CI of a new head decides). No HTTP under a lock.
  */
 final class MergeDependabotPullRequests
 {
@@ -66,9 +69,9 @@ final class MergeDependabotPullRequests
         };
         while (($next = self::next($link, $repositoryGithubId)) !== null) {
             [$row, $pr] = $next;
-            // a PR werkbuch merged or handed over makes room for the next one
+            // a PR werkbuch merged, handed over, found closed or no longer werkbuch's makes room for the next one
             $outcome = self::one($actor, $link, $row, $pr, $tokenOf);
-            if ($outcome !== 'merged' && $outcome !== 'held') {
+            if (! in_array($outcome, ['merged', 'held', 'closed', 'skipped'], true)) {
                 return $outcome;
             }
         }
@@ -109,7 +112,8 @@ final class MergeDependabotPullRequests
         }
 
         $repository = $link->repository->full_name;
-        $refusal = DependabotUpdates::refusal(array_column(GitHubApi::compare($token(), $repository, $link->base_branch, $sha), 'message'));
+        $own = DependabotUpdates::mergeMessage($link->base_branch, $pr->head_branch);
+        $refusal = DependabotUpdates::refusal(array_column(GitHubApi::compare($token(), $repository, $link->base_branch, $sha), 'message'), $own);
         if ($refusal !== null) {
             return self::hold($row, $pr, $refusal, null);
         }
@@ -120,7 +124,7 @@ final class MergeDependabotPullRequests
         $answer = GitHubApi::pullRequest($token(), $repository, $row->number);
         $head = is_array($answer['head'] ?? null) ? ($answer['head']['sha'] ?? null) : null;
         if (($answer['state'] ?? null) !== 'open' || $head !== $sha) {
-            return 'moved';
+            return self::told($actor, $row, $pr, $answer);
         }
         if (! array_key_exists('mergeable', $answer) || $answer['mergeable'] === null) {
             return 'pending';
@@ -131,7 +135,7 @@ final class MergeDependabotPullRequests
 
         // behind its base: the base comes into the branch and its CI decides; Dependabot rebases over a commit with the skip mark
         try {
-            $updated = GitHubApi::mergeInto($token(), $repository, $pr->head_branch, $link->base_branch, "Merge {$link->base_branch} into {$pr->head_branch} [dependabot skip]");
+            $updated = GitHubApi::mergeInto($token(), $repository, $pr->head_branch, $link->base_branch, $own);
         } catch (GitHubUnavailable $e) {
             if ($e->transient()) {
                 throw $e;
@@ -154,7 +158,7 @@ final class MergeDependabotPullRequests
 
         $merge = DB::transaction(fn (): ?GitHubMerge => self::stands($row, $sha) ? OwnMerges::expect($link->repository_id, $row->number) : null, 3);
         if ($merge === null) {
-            return 'moved';
+            return 'skipped';
         }
 
         try {
@@ -164,8 +168,8 @@ final class MergeDependabotPullRequests
                 throw $e;
             }
 
-            // 409: the head moved, its delivery comes
-            return $e->status === 409 ? 'moved' : self::hold($row, $pr, 'refused', $sha);
+            // 409: the head moved, GitHub says where to
+            return $e->status === 409 ? self::told($actor, $row, $pr, GitHubApi::pullRequest($token(), $repository, $row->number)) : self::hold($row, $pr, 'refused', $sha);
         }
 
         DB::transaction(function () use ($merge, $merged, $row, $pr): void {
@@ -179,6 +183,22 @@ final class MergeDependabotPullRequests
         }, 3);
 
         return 'merged';
+    }
+
+    /**
+     * GitHub has the PR otherwise than werkbuch (its delivery got lost): its answer goes the way of a delivery, so a new head
+     * is linked and its checks load, a closed PR ends its row. `closed` lets the next PR come, `moved` waits for the new head.
+     *
+     * @param  array<array-key, mixed>  $answer  the PR as `GET /pulls/{n}` answers it
+     */
+    private static function told(Actor $actor, DependabotPullRequest $row, WorkItemLink $pr, array $answer): string
+    {
+        HandleGitHubDelivery::pullRequest($actor, [
+            'action' => ($answer['state'] ?? null) === 'open' ? 'synchronize' : 'closed', 'pull_request' => $answer,
+            'repository' => ['id' => $pr->repository_github_id, 'full_name' => $pr->repository],
+        ]);
+
+        return DependabotPullRequest::query()->whereKey($row->id)->value('status') === DependabotPullRequest::OPEN ? 'moved' : 'closed';
     }
 
     /** Whether the PR is still werkbuch's to merge at this head, under the locks of its item and its row. */

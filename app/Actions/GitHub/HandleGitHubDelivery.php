@@ -106,11 +106,12 @@ final class HandleGitHubDelivery
     }
 
     /**
-     * A PR of an agent goes on into the flow of the agents (spec 7.2) once it is linked.
+     * A PR of an agent goes on into the flow of the agents (spec 7.2) once it is linked. Also GitHub's own word of a PR
+     * whose delivery got lost (MergeDependabotPullRequests, WEBU-215), as the delivery would have brought it.
      *
      * @param  array<array-key, mixed>  $payload
      */
-    private static function pullRequest(Actor $actor, array $payload): string
+    public static function pullRequest(Actor $actor, array $payload): string
     {
         // a Dependabot PR becomes an item before it is linked (WEBU-215)
         $dependabot = TrackDependabotPullRequest::run($actor, $payload);

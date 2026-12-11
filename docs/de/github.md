@@ -106,7 +106,7 @@ Mit **Projekteinstellungen → Agenten → Dependabot-PRs mergen** wird jeder of
 
 werkbuch mergt je Repo einen Dependabot-Pull-Request zur Zeit, den ältesten zuerst, sobald die CI seines Head-Commits grün ist:
 
-- Nur Patch- und Minor-Updates werden gemergt. Dependabot nennt die Art jedes Updates in seiner Commit-Nachricht (`update-type`); ein Major-Update, auch in einem gruppierten Pull Request, oder ein Pull Request ohne Art wird nie gemergt.
+- Nur Patch- und Minor-Updates werden gemergt. Dependabot nennt die Art jedes Updates in seiner Commit-Nachricht (`update-type`); ein Major-Update, auch in einem gruppierten Pull Request, oder ein Commit ohne Art (den jemand anderes gepusht hat) wird nie gemergt.
 - Liegt der Pull Request hinter dem Basis-Branch (inzwischen wurde ein anderer gemergt), holt werkbuch zuerst die Basis mit einem Merge-Commit in seinen Branch, markiert mit `[dependabot skip]`, damit Dependabot ihn weiter rebasen darf, und wartet die CI dieses Commits ab.
 - Der Merge läuft mit der Merge-Methode des Projekts und zählt als eigener Merge von werkbuch: der [Wächter](#eigenmachtiger-merge) schlägt nicht an. Solange der Wächter das Projekt hält, wird nichts gemergt. Das Item geht auf **Gemergt** und steht wie jedes gemergte Item im nächsten Release.
 

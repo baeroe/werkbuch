@@ -106,7 +106,7 @@ With **Project settings → Agents → Merge Dependabot PRs** on, every open pul
 
 werkbuch merges one Dependabot pull request of the repo at a time, the oldest first, once the CI of its head commit is green:
 
-- Only patch and minor updates merge. Dependabot names the type of each update in its commit message (`update-type`); a major update, also in a grouped pull request, or a pull request without a type is never merged.
+- Only patch and minor updates merge. Dependabot names the type of each update in its commit message (`update-type`); a major update, also in a grouped pull request, or a commit without a type (one someone else pushed) is never merged.
 - Is the pull request behind the base branch (another one merged meanwhile), werkbuch first brings the base into its branch with a merge commit marked `[dependabot skip]`, so Dependabot may still rebase it, and waits for the CI of that commit.
 - The merge goes with the merge method of the project and counts as werkbuch's own: the [guard](#unauthorized-merge) stays quiet. While the guard holds the project, nothing merges. The item goes to **Merged** and appears in the next release like any merged item.
 
