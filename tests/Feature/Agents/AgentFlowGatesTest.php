@@ -332,7 +332,7 @@ it('gives the PR of a person no approve of a commit it left, and cancels its rev
         ->and(WorkItemLink::query()->sole()->review)->toBeNull();
 });
 
-it('cancels the reviews of a PR of a person that is merged or closed, and only of it (WEBU-212)', function () use ($claim, $ci) {
+it('cancels the reviews of a PR of a person that is merged or closed, and only of it, not for a late close (WEBU-212)', function () use ($claim, $ci) {
     $reviewer = AgentWorld::agent([$this->project], [], 'Rita');
     AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'review_bot_id' => $reviewer->id]);
     $reviews = [];
@@ -345,12 +345,14 @@ it('cancels the reviews of a PR of a person that is merged or closed, and only o
     // the review of #57 runs, the others wait
     expect($claim($this)['id'])->toBe($reviews[57]->id);
 
-    $closed = fn (int $number, bool $merged) => FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('closed', $number, [
+    $closed = fn (int $number, bool $merged, string $at = '2026-11-24T09:10:00Z') => FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('closed', $number, [
         'body' => 'Fixes', 'head' => ['ref' => "fix/{$number}", 'sha' => $reviews[$number]->head_sha], 'state' => 'closed', 'merged' => $merged,
-        'merged_at' => $merged ? '2026-11-24T09:10:00Z' : null, 'closed_at' => '2026-11-24T09:10:00Z', 'updated_at' => '2026-11-24T09:10:00Z',
+        'merged_at' => $merged ? $at : null, 'closed_at' => $at, 'updated_at' => $at,
     ]))->assertStatus(202);
     $closed(57, true);
     $closed(58, false);
+    // #59 was closed and opened again before: the close comes late (GitHub sends out of order, and again), its PR stays open
+    $closed(59, false, '2026-11-24T08:59:00Z');
 
     expect($reviews[57]->fresh()->status)->toBe(RunStatus::Canceling)
         ->and($reviews[58]->fresh()->status)->toBe(RunStatus::Canceled)

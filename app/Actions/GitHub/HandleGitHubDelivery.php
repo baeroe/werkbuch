@@ -118,8 +118,10 @@ final class HandleGitHubDelivery
         $link = $outcome === 'ignored' || ! is_int($repositoryId) || ! is_string($sha) ? null
             : ProjectRepository::query()->with('project')->whereHas('repository', fn ($query) => $query->where('github_id', $repositoryId))->first();
 
-        // a merged or closed PR (of a person or an agent) is reviewed no more: its reviews that wait or run cancel (WEBU-212)
-        if ($link !== null && ($pr['state'] ?? null) === 'closed' && is_int($pr['number'] ?? null)) {
+        // a merged or closed PR (of a person or an agent) is reviewed no more: its reviews that wait or run cancel (WEBU-212);
+        // the links decide, a late close of a PR opened again since (A550) leaves them open
+        if ($link !== null && ($pr['state'] ?? null) === 'closed' && is_int($pr['number'] ?? null)
+            && WorkItemLink::query()->where('repository_github_id', $repositoryId)->where('number', $pr['number'])->where('state', WorkItemLink::OPEN)->doesntExist()) {
             StartReview::cancelStale($actor, $repositoryId, $pr['number'], null);
         }
 
