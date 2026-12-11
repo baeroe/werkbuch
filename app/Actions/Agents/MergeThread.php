@@ -37,7 +37,7 @@ use RuntimeException;
  * another base than the branch of the epic goes there before it merges (WEBU-71). When the answer to a merge got lost, the
  * next attempt finds the PR merged at that head and finishes (A600). Right before the merge, under the locks of item and
  * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), an epic without an open
- * child (Agenten 8), else it is `held`. No HTTP
+ * child (Agenten 8), else it is `held`; the same look comes before the base goes into the branch. No HTTP
  * under a lock.
  */
 final class MergeThread
@@ -119,6 +119,10 @@ final class MergeThread
         // a PR behind its base merges only with the base in it and green CI there (WEBU-211): werkbuch merges the base into
         // the branch (GitHub does only without a conflict), the approve goes on to that commit, and its CI decides anew
         if (AgentProjectSettings::of($thread->project_id)->merge_up_to_date && is_string($base)) {
+            // no commit into the branch for a merge that is held: the same look as right before the merge
+            if (! DB::transaction(fn () => self::stands($thread, $sha), 3)) {
+                return self::held($thread, $sha);
+            }
             try {
                 $updated = GitHubApi::mergeInto($token, $repository, (string) $thread->branch, $base);
             } catch (GitHubUnavailable $e) {
@@ -136,21 +140,10 @@ final class MergeThread
             }
         }
 
-        // the last look under the locks of item and strand (Agenten 7.1): a person who moved the item off `review` or took
-        // it holds the merge; the decision of this head is void, a move back decides again
-        $merge = DB::transaction(function () use ($thread, $sha, $link): ?GitHubMerge {
-            $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
-            $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
-
-            // an epic merges only with no child open (spec Agenten 8): a child opened after it got ready holds it
-            $open = $locked->per_child && ! ReadyEpic::done($locked, $item);
-
-            return $locked->merge_sha === $sha && AgentFlow::onReview($locked, $item) && ! $open ? OwnMerges::expect($link->repository_id, (int) $thread->pr_number) : null;
-        }, 3);
+        // the last look under the locks of item and strand (Agenten 7.1)
+        $merge = DB::transaction(fn (): ?GitHubMerge => self::stands($thread, $sha) ? OwnMerges::expect($link->repository_id, (int) $thread->pr_number) : null, 3);
         if ($merge === null) {
-            self::forget($thread, $sha);
-
-            return 'held';
+            return self::held($thread, $sha);
         }
 
         try {
@@ -200,6 +193,27 @@ final class MergeThread
             __('agents.comment.base_merged', ['base' => $base, 'sha' => substr($updated, 0, 7)], AgentFlow::locale()));
 
         return 'updated';
+    }
+
+    /**
+     * Whether the decision of this head still stands, under the locks of item and strand (Agenten 7.1): a person who
+     * moved the item off `review` or took it holds the merge, and an epic merges only with no child open (spec Agenten
+     * 8): a child opened after it got ready holds it. Takes the locks; runs in a transaction.
+     */
+    private static function stands(AgentThread $thread, string $sha): bool
+    {
+        $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
+        $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
+
+        return $locked->merge_sha === $sha && AgentFlow::onReview($locked, $item) && ! ($locked->per_child && ! ReadyEpic::done($locked, $item));
+    }
+
+    /** The merge is held: the decision of this head is void, a move back decides again. */
+    private static function held(AgentThread $thread, string $sha): string
+    {
+        self::forget($thread, $sha);
+
+        return 'held';
     }
 
     /** The PR conflicts with its base: the decision goes and a `conflict` run comes (before CI and review). */

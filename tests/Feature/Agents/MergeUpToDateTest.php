@@ -167,3 +167,19 @@ it('leaves the decision for the next attempt when GitHub does not answer while i
     expect($thread->fresh()->only(['status', 'merge_sha', 'review_sha']))->toBe(['status' => AgentThread::OPEN, 'merge_sha' => $head, 'review_sha' => $head])
         ->and($this->github->merges)->toBe([]);
 });
+
+it('brings no base into the branch of a merge that is held: the item left `review` after the decision', function () use ($approved) {
+    Queue::fake([MergeAgentPullRequest::class]);
+    $from = $this->github->branches['main'];
+    $this->github->commit('Change things (#12)', 'main');
+    $head = $approved($this, 13, $from);
+    $thread = AgentThread::query()->sole();
+    $item = WorkItem::query()->findOrFail($thread->work_item_id);
+    $comments = Comment::query()->where('work_item_id', $item->id)->count();
+    $item->forceFill(['state_id' => $this->states['In Progress']])->save();
+
+    expect(MergeThread::run(Actor::system(User::defaultBot(), 'test'), $thread->id, $head))->toBe('held')
+        ->and($this->github->mergedInto)->toBe([])->and($this->github->merges)->toBe([])
+        ->and($thread->fresh()->only(['merge_sha', 'review_sha']))->toBe(['merge_sha' => null, 'review_sha' => $head])
+        ->and(Comment::query()->where('work_item_id', $item->id)->count())->toBe($comments);
+});
