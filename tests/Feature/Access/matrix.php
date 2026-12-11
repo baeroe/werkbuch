@@ -94,9 +94,11 @@ use App\Actions\Labels\GetLabel;
 use App\Actions\Labels\ListLabels;
 use App\Actions\Labels\SaveLabel;
 use App\Actions\Links\LoadChecks;
+use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Links\PostLinkback;
 use App\Actions\Links\SyncChecks;
 use App\Actions\Links\SyncPullRequest;
+use App\Actions\Links\TrackDependabotPullRequest;
 use App\Actions\McpServers\DeleteMcpServer;
 use App\Actions\McpServers\GetMcpServer;
 use App\Actions\McpServers\ListMcpServers;
@@ -260,6 +262,7 @@ use App\Domain\Agents\RunStatus;
 use App\Domain\Automations\AutomationKey;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
+use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
 use App\Models\Attachment;
 use App\Models\Automation;
@@ -2115,6 +2118,29 @@ return [
             $w->github('project_admin')?->update(['release_mode' => 'tags']);
 
             return SyncReleaseTickets::run($a, $w->project('project_admin')->id);
+        },
+        'system' => true,
+    ],
+    // a Dependabot PR becomes an item of the project with the setting on (WEBU-215)
+    'TrackDependabotPullRequest' => [
+        'action' => TrackDependabotPullRequest::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $w->github('project_admin');
+            AgentProjectSettings::factory()->create(['project_id' => $w->project('project_admin')->id, 'merge_dependabot' => true]);
+
+            return TrackDependabotPullRequest::run($a, FakeGitHub::pullRequest('opened', 503, ['author' => 'dependabot[bot]']));
+        },
+        'system' => true,
+        'event' => EventType::WorkItemCreated,
+    ],
+    // the work of MergeDependabotPullRequestsJob: switched on without a Dependabot PR, nothing to merge
+    'MergeDependabotPullRequests' => [
+        'action' => MergeDependabotPullRequests::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $w->github('project_admin');
+            AgentProjectSettings::factory()->create(['project_id' => $w->project('project_admin')->id, 'merge_dependabot' => true]);
+
+            return MergeDependabotPullRequests::run($a, 700_000_001);
         },
         'system' => true,
     ],
