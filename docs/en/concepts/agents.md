@@ -173,7 +173,7 @@ Pull requests of people go through review too, if the project has a review agent
 - A new commit cancels the review of the old one that still waits or runs; a merged or closed pull request cancels every such review. A finished review stays.
 - werkbuch never wakes an agent for their findings or conflicts and never merges them.
 
-Which states a pull request of a person moves is under [pull requests](/en/concepts/workflows#pull-requests) of the workflows.
+Which states a pull request of a person moves is under [pull requests](/en/concepts/workflows#pull-requests) of the workflows. Pull requests of Dependabot get no review; with **Merge Dependabot PRs** on, werkbuch merges patch and minor updates itself, see [Dependabot](/en/github#dependabot).
 
 ## Prompt and rules
 

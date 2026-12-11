@@ -928,3 +928,13 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Geht die Antwort von `/merges` verloren, sieht der nächste Versuch einen anderen Head (`moved`), und der neue Head wird normal reviewt.
   Kinder eines Epics gleichen gegen den Branch des Epics ab, das Epic gegen seine Basis, beides über die Basis des PRs.
   Falls falsch: in `MergeThread::updated` `review_sha` nicht weitertragen und die Bedingung in `StartReview` streichen, dann reviewt jedes Update neu.
+
+- **WEBU-215 · Dependabot-PRs: eine Warteschlange je Repo, die Basis per `POST /merges` mit `[dependabot skip]`** (2026-12-11):
+  Je Repo mergt werkbuch nur den offenen Dependabot-PR mit der kleinsten Nummer; liegt er hinter der Basis, holt werkbuch sie in seinen Branch und wartet die CI ab, erst dann kommt der nächste.
+  Alternative: jeden grünen PR sofort mergen; nach jedem Merge laufen dann alle übrigen PRs erneut durch die CI (CHRO-39) und gehen auf einer CI gegen die alte Basis durch.
+  Die Basis kommt per `POST /merges` mit `[dependabot skip]` in der Nachricht: Dependabot rebased einen PR nach fremden Commits nur mit dieser Marke weiter.
+  Alternative: auf den Rebase von Dependabot warten oder `@dependabot rebase` kommentieren; Dependabot rebased laut Doku nur bei Konflikten, und ob es Befehle einer App annimmt, ist nicht belegt.
+  Rote CI, Konflikt und eine Ablehnung durch GitHub gehen nur für diesen Head an den Lead; ein neuer Head (Rebase durch Dependabot) wird wieder gemergt, Major und fehlende `update-type` bleiben bei der Person.
+  Alternative: jede Übergabe endgültig; dann landet jeder Lockfile-Konflikt, den Dependabot selbst löst, dauerhaft bei einer Person.
+  Ein ohne Merge geschlossener PR storniert sein Item, egal wer ihn schloss: der PR liefert das Update nicht mehr.
+  Falls falsch: in `TrackDependabotPullRequest::end` nach dem Absender `sender.login` fragen und nur bei Dependabot stornieren.

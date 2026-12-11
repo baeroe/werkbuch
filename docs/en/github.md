@@ -56,6 +56,7 @@ Each project has at most one repo, and a repo belongs to one project at most. Pr
 - **Base branch:** where pull requests go and what werkbuch merges into; empty is the default branch of the repo.
 - **Merge method:** squash (default: one commit per pull request), merge commit or rebase.
 - **Merge only up-to-date PRs:** before the merge, werkbuch brings a newer base branch into the branch of the pull request and waits for the CI of that commit (default on, see [the flow](/en/concepts/agents#the-flow)). Off, werkbuch merges on the CI of the head commit, even when the base branch moved on since. When the base changes files under `.github/workflows/`, this needs the permission **Workflows** (see above).
+- **Merge Dependabot PRs:** werkbuch takes pull requests of Dependabot as items and merges patch and minor updates on green CI, without an agent (default off, see [Dependabot](#dependabot)).
 - **Comment at the PR:** with a new link, the app writes one comment at the pull request with links to the items and keeps it up to date (default on).
 - **Review PRs of people:** see [pull requests of people](/en/concepts/agents#pull-requests-of-people).
 - **Release tickets:** off, tags or branches, see [release tickets](#release-tickets).
@@ -98,6 +99,18 @@ A pull request in the repo of a project links to the items it names, in its titl
 A word may take a colon, several keys go by comma or `and`: `Fixes: WEB-12, WEB-13 and WEB-14`. A key that disappears from title, description and branch keeps its link; only `skip` takes it back. Pull requests of agents carry `Fixes <KEY>` and are linked by their strand anyway.
 
 What a link moves is set in the workflow: [steps of the agents](/en/concepts/workflows#steps-of-the-agents) and [pull requests](/en/concepts/workflows#pull-requests). In short: a draft moves nothing; an open pull request moves its items from Backlog or Unstarted to **In review**; merged into the base branch, it moves the items it closes to **Merged**, unless another pull request at the item is still open. The section **Pull requests** of the item shows each link with its state, the checks of the head commit and the verdict of the review.
+
+## Dependabot
+
+With **Project settings → Agents → Merge Dependabot PRs** on, every open pull request of Dependabot into the base branch becomes an item of the default type with the title of the pull request, made by the default bot and linked as a pull request that closes it. No agent works on it and no review agent reviews it.
+
+werkbuch merges one Dependabot pull request of the repo at a time, the oldest first, once the CI of its head commit is green:
+
+- Only patch and minor updates merge. Dependabot names the type of each update in its commit message (`update-type`); a major update, also in a grouped pull request, or a pull request without a type is never merged.
+- Is the pull request behind the base branch (another one merged meanwhile), werkbuch first brings the base into its branch with a merge commit marked `[dependabot skip]`, so Dependabot may still rebase it, and waits for the CI of that commit.
+- The merge goes with the merge method of the project and counts as werkbuch's own: the [guard](#unauthorized-merge) stays quiet. While the guard holds the project, nothing merges. The item goes to **Merged** and appears in the next release like any merged item.
+
+A major update, red CI, a conflict or a merge GitHub refuses goes to the lead of the project, with a comment that names the reason. Red CI, a conflict and a refused merge hold only that head commit: when Dependabot rebases the pull request and its CI is green, werkbuch merges it after all. A pull request closed without a merge (Dependabot replaced it, or someone closed it) cancels its item, unless a person closed the item before. Off, werkbuch leaves pull requests of Dependabot alone, as without the setting.
 
 ## Release tickets
 

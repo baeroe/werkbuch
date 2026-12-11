@@ -56,6 +56,7 @@ Jedes Projekt hat höchstens ein Repo, und ein Repo gehört höchstens einem Pro
 - **Basis-Branch:** wohin Pull Requests gehen und worein werkbuch mergt; leer ist der Standard-Branch des Repos.
 - **Merge-Methode:** Squash (Standard: ein Commit je Pull Request), Merge-Commit oder Rebase.
 - **Nur aktuelle PRs mergen:** Vor dem Merge holt werkbuch einen neueren Basis-Branch in den Branch des Pull Requests und wartet die CI dieses Commits ab (Standard an, siehe [Der Ablauf](/de/concepts/agents#der-ablauf)). Aus mergt werkbuch auf die CI des Head-Commits, auch wenn der Basis-Branch inzwischen weiter ist. Ändert die Basis Dateien unter `.github/workflows/`, braucht das das Recht **Workflows** (siehe oben).
+- **Dependabot-PRs mergen:** werkbuch nimmt Pull Requests von Dependabot als Items auf und mergt Patch- und Minor-Updates bei grüner CI, ohne Agent (Standard aus, siehe [Dependabot](#dependabot)).
 - **Kommentar am PR:** Bei einer neuen Verknüpfung schreibt die App einen Kommentar am Pull Request mit Links auf die Items und hält ihn aktuell (Standard an).
 - **PRs von Personen reviewen:** siehe [Pull Requests von Personen](/de/concepts/agents#pull-requests-von-personen).
 - **Release-Tickets:** aus, Tags oder Branches, siehe [Release-Tickets](#release-tickets).
@@ -98,6 +99,18 @@ Ein Pull Request im Repo eines Projekts verknüpft sich mit den Items, die er ne
 Ein Wort darf einen Doppelpunkt tragen, mehrere Keys trennen Komma oder `and`: `Fixes: WEB-12, WEB-13 and WEB-14`. Ein Key, der aus Titel, Beschreibung und Branch verschwindet, behält seine Verknüpfung; nur `skip` nimmt sie zurück. Pull Requests der Agenten tragen `Fixes <KEY>` und sind über ihren Strang ohnehin verknüpft.
 
 Was eine Verknüpfung bewegt, legt der Workflow fest: [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten) und [Pull Requests](/de/concepts/workflows#pull-requests). Kurz: Ein Entwurf bewegt nichts; ein offener Pull Request bringt seine Items aus Backlog oder Unstarted auf **In Review**; in den Basis-Branch gemergt bringt er die Items, die er schließt, auf **Gemergt**, außer am Item ist noch ein anderer Pull Request offen. Der Abschnitt **Pull Requests** des Items zeigt jede Verknüpfung mit Zustand, den Checks des Head-Commits und dem Urteil des Reviews.
+
+## Dependabot
+
+Mit **Projekteinstellungen → Agenten → Dependabot-PRs mergen** wird jeder offene Pull Request von Dependabot in den Basis-Branch ein Item des Standardtyps mit dem Titel des Pull Requests, angelegt vom Standard-Bot und verknüpft als Pull Request, der es schließt. Kein Agent arbeitet daran, und kein Review-Agent reviewt ihn.
+
+werkbuch mergt je Repo einen Dependabot-Pull-Request zur Zeit, den ältesten zuerst, sobald die CI seines Head-Commits grün ist:
+
+- Nur Patch- und Minor-Updates werden gemergt. Dependabot nennt die Art jedes Updates in seiner Commit-Nachricht (`update-type`); ein Major-Update, auch in einem gruppierten Pull Request, oder ein Pull Request ohne Art wird nie gemergt.
+- Liegt der Pull Request hinter dem Basis-Branch (inzwischen wurde ein anderer gemergt), holt werkbuch zuerst die Basis mit einem Merge-Commit in seinen Branch, markiert mit `[dependabot skip]`, damit Dependabot ihn weiter rebasen darf, und wartet die CI dieses Commits ab.
+- Der Merge läuft mit der Merge-Methode des Projekts und zählt als eigener Merge von werkbuch: der [Wächter](#eigenmachtiger-merge) schlägt nicht an. Solange der Wächter das Projekt hält, wird nichts gemergt. Das Item geht auf **Gemergt** und steht wie jedes gemergte Item im nächsten Release.
+
+Ein Major-Update, rote CI, ein Konflikt oder ein Merge, den GitHub ablehnt, geht an den Lead des Projekts, mit einem Kommentar, der den Grund nennt. Rote CI, Konflikt und abgelehnter Merge gelten nur für diesen Head-Commit: rebased Dependabot den Pull Request und ist seine CI grün, mergt werkbuch ihn doch. Ein Pull Request, der ohne Merge geschlossen wird (Dependabot hat ihn ersetzt, oder jemand hat ihn geschlossen), storniert sein Item, außer eine Person hat das Item vorher geschlossen. Aus lässt werkbuch Pull Requests von Dependabot in Ruhe, wie ohne die Einstellung.
 
 ## Release-Tickets
 
