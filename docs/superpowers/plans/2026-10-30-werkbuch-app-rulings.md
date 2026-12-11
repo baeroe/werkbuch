@@ -908,3 +908,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Beim Übernehmen enden die anderen Sitzungen (diese bleibt), und die Links von „Passwort vergessen“ der alten Adresse gehen, wie beim neuen Passwort.
   Alternative: Sitzungen behalten; die Adresse ist die Anmeldung, und wer die Änderung nicht selbst gemacht hat, soll nicht angemeldet bleiben.
   Falls falsch: `EndSessions::run` in `ConfirmEmailChange` entfernen.
+
+- **WEBU-209 · Wartende Check-Runs lädt werkbuch nach wie Workflow-Läufe** (2026-12-11):
+  Ging die Zustellung `check_run` `completed` verloren, blieb der Check für immer wartend: das abgeschlossene `check_suite` lud nur bei wartendem Workflow-Lauf, der Sweep nur bei Workflow-Lauf oder Commit-Status.
+  Jetzt lädt ein abgeschlossenes `check_suite` jeder App, wenn am Head ein Check-Run oder Workflow-Lauf wartet, und der Sweep fragt bei jedem wartenden Check mit der Pause aus WEBU-185.
+  Der Sweep fragt nur einen Tag nach `head_seen_at`; vorher galt der Tag ab dem letzten Laden, das jedes Laden erneuerte, ein Check, der nie endet, wurde so alle 15 Minuten ohne Ende gefragt.
+  Alternative: nur die Suite derselben App zählen (Name der App am Check-Run); eine fremde Suite lädt dann nicht, aber das spart höchstens eine Abfrage je Suite und braucht einen Vergleich von Namen, die GitHub je Ereignis verschieden liefert (`slug` an der Suite, `name` am Check-Run).
+  Grenze: ein Head, dessen Checks werkbuch nie geladen hat (`checks_loaded_sha` ungleich `head_sha`), fragt der Sweep nicht nach (WEBU-210).
+  Falls falsch: im Sweep wieder auf `kind` `workflow` und `status` einschränken und den Check-Run nur über `check_suite` nachladen.

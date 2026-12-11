@@ -875,6 +875,72 @@ it('asks GitHub again for the workflow runs of a head when a suite of GitHub Act
     expect(count($this->github->checkRunCalls))->toBe($calls + 1);
 });
 
+it('asks GitHub again for a check run whose end never came when its suite completes (WEBU-209)', function () use ($claim, $finish, $assign, $pr, $listed, $heads) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'queued'))->assertStatus(202);
+    expect(WorkItemLink::query()->sole()->ci())->toBe('pending');
+
+    // the check run passed on GitHub, its `completed` got lost; only the suite comes
+    $this->github->checkRuns[$a] = [$listed($a, 'completed', 'success', 3_000_001, 'tests')];
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a))->assertStatus(202);
+    expect(WorkItemLink::query()->sole()->ci())->toBe('success')->and($heads('review'))->toBe([$a]);
+});
+
+it('asks GitHub for a check run that keeps running with a growing pause for a day and then no more (WEBU-209)', function () use ($claim, $finish, $assign, $pr, $listed) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'queued'))->assertStatus(202);
+    $this->github->checkRuns[$a] = [$listed($a, 'in_progress', null, 3_000_001, 'tests')];
+
+    // an hour of a check that runs: the pause grows as with a workflow run (WEBU-185)
+    $loads = [];
+    foreach (range(1, 60) as $minute) {
+        $this->travel(1)->minutes();
+        if (SweepAgentThreads::run($this->system) > 0) {
+            $loads[] = $minute;
+        }
+    }
+    expect($loads)->toBe([2, 4, 8, 16, 31, 46])->and(WorkItemLink::query()->sole()->ci())->toBe('pending');
+
+    // a day after the head came werkbuch asks no more
+    $this->travel(23 * 60 - 10)->minutes();
+    expect(SweepAgentThreads::run($this->system))->toBe(1);
+    $this->travel(71)->minutes();
+    $this->github->checkRuns[$a] = [$listed($a, 'completed', 'success', 3_000_001, 'tests')];
+    foreach (range(1, SweepAgentThreads::WAIT_MINUTES + 1) as $minute) {
+        $this->travel(1)->minutes();
+        expect(SweepAgentThreads::run($this->system))->toBe(0);
+    }
+    expect(WorkItemLink::query()->sole()->ci())->toBe('pending');
+});
+
+it('finds the end of a check run whose delivery got lost, with no suite either, through the sweep (WEBU-209)', function () use ($claim, $finish, $assign, $pr, $listed, $heads) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a]);
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'queued'))->assertStatus(202);
+    $this->github->checkRuns[$a] = [$listed($a, 'completed', 'success', 3_000_001, 'tests')];
+
+    // no delivery comes at all: the sweep asks once the pause is over
+    $this->travel(1)->minutes();
+    expect(SweepAgentThreads::run($this->system))->toBe(0)->and(WorkItemLink::query()->sole()->ci())->toBe('pending');
+    $this->travel(1)->minutes();
+    expect(SweepAgentThreads::run($this->system))->toBe(1)
+        ->and(WorkItemLink::query()->sole()->ci())->toBe('success')->and($heads('review'))->toBe([$a]);
+});
+
 it('reviews the same head again when the item comes back to review after findings without a new commit', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
     $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
     $property = Property::factory()->create(['key' => 'resolution_proof', 'field_type' => 'rich_text', 'label' => 'Proof']);
