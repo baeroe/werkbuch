@@ -17,6 +17,7 @@ use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Models\WorkItemType;
 use App\Support\Actor;
+use App\Support\OwnMerges;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AgentWorld;
@@ -250,6 +251,35 @@ it('answers what stopped it: no project of the repo, GitHub still computing, Git
     expect($this->github->merges)->toBe([])
         ->and(WorkItemLink::query()->where('number', 8)->sole()->head_sha)->toBe($newer)
         ->and($this->github->checkRunCalls)->toContain($newer);
+});
+
+it('stands no guard when the answer to its merge got lost and GitHub tells of the merge later (A600)', function () use ($bump, $pr, $ci, $item) {
+    Queue::fake([MergeDependabotPullRequestsJob::class]);
+    $act = fn () => MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001);
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'success');
+    // GitHub merges, but its answer never comes
+    $this->github->silent = ['/repos/*/*/pulls/7/merge'];
+    $this->github->meanwhile = function (Request $request): void {
+        if ($request->method() === 'PUT' && str_ends_with($request->url(), '/pulls/7/merge')) {
+            $this->github->pulls[7] = [...$this->github->pulls[7], 'state' => 'closed', 'merged' => true, 'merged_at' => '2026-12-11T10:00:00Z',
+                'closed_at' => '2026-12-11T10:00:00Z', 'updated_at' => '2026-12-11T10:00:00Z', 'merge_commit_sha' => $this->github->mergeSha];
+        }
+    };
+    expect($act(...))->toThrow(GitHubUnavailable::class);
+
+    // the job tries again: GitHub has the PR merged, and the push of the merge, late, is werkbuch's own
+    $this->github->silent = [];
+    expect($act())->toBe('idle');
+    $this->travel(OwnMerges::PENDING_MINUTES + 1)->minutes();
+    FakeGitHub::deliver($this, 'push', FakeGitHub::push($this->github->mergeSha))->assertStatus(202);
+
+    expect($this->link->fresh()->guarded())->toBeFalse()
+        ->and(DependabotPullRequest::query()->sole()->status)->toBe(DependabotPullRequest::MERGED)
+        ->and($item(7)->state_id)->toBe($this->states['Done'])
+        // the merge that lost its answer stays the only one: no second attempt
+        ->and($this->github->merges)->toBe([]);
 });
 
 it('goes on with the next PR when the delivery of a closed one got lost: GitHub says it is closed', function () use ($bump, $pr, $ci, $item) {

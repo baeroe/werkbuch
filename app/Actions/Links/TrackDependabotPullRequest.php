@@ -17,6 +17,7 @@ use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\CatalogLock;
 use App\Support\ItemLock;
+use App\Support\OwnMerges;
 use App\Support\ProjectLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +28,7 @@ use RuntimeException;
  * Takes a Dependabot PR as an item (WEBU-215), before SyncPullRequest links it: with `merge_dependabot` on, an open PR of
  * `dependabot[bot]` into the base branch of the project gets an item of the default type with the title of the PR, made
  * by the default bot (`pr_link`), once per PR (DependabotPullRequest, under the lock of the repo row); SyncPullRequest
- * then links it as a PR that closes it. A PR closed later notes the end: merged, or closed without a merge, which
+ * then links it as a PR that closes it. A merged PR settles a merge of werkbuch whose answer got lost (OwnMerges, A600). A PR closed later notes the end: merged, or closed without a merge, which
  * cancels its item unless it is closed or archived already. Answers `taken` (a new item), `open` (taken before),
  * `merged`, `closed`, or null for a PR werkbuch does not take.
  */
@@ -57,8 +58,13 @@ final class TrackDependabotPullRequest
             $row = DependabotPullRequest::query()->where('project_id', $link->project_id)->where('repository_github_id', $repositoryId)->where('number', $number)->first();
 
             $label = "[{$link->repository->full_name}#{$number}](".(is_string($pr['html_url'] ?? null) ? $pr['html_url'] : '').')';
+            $merged = ($pr['merged'] ?? false) === true || is_string($pr['merged_at'] ?? null);
+            // GitHub tells of a merge werkbuch asked for whose answer got lost (A600): the push of the merge is werkbuch's own
+            if ($merged && is_string($pr['merge_commit_sha'] ?? null)) {
+                OwnMerges::settle($link->repository_id, $number, $pr['merge_commit_sha']);
+            }
 
-            return $row === null ? null : self::end($row, ($pr['merged'] ?? false) === true || is_string($pr['merged_at'] ?? null), $label);
+            return $row === null ? null : self::end($row, $merged, $label);
         }
 
         $base = is_array($pr['base'] ?? null) ? ($pr['base']['ref'] ?? null) : null;
