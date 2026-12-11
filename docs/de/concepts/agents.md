@@ -170,6 +170,7 @@ Pull Requests von Personen gehen ebenfalls durchs Review, wenn das Projekt einen
 
 - Reviewt werden nur Pull Requests, die mit einem Item des Projekts verknüpft sind (über Branch-Namen, Titel oder Beschreibung), sobald CI auf dem Head-Commit grün ist; Entwürfe nicht.
 - Ohne Befunde schreibt die App ein GitHub-Review **Approve**, mit Befunden einen Kommentar mit den Befunden (kein „Request changes“, das den Merge sperren würde). Das Urteil geht auch als Kommentar an die verknüpften Items.
+- Ein neuer Commit bricht das Review des alten ab, das noch wartet oder läuft; ein gemergter oder geschlossener Pull Request jedes. Ein fertiges Review bleibt.
 - werkbuch weckt für ihre Befunde oder Konflikte nie einen Agenten und mergt sie nie.
 
 Welche Status ein Pull Request einer Person bewegt, steht unter [Pull Requests](/de/concepts/workflows#pull-requests) bei den Workflows.
