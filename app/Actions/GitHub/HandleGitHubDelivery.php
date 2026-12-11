@@ -152,10 +152,9 @@ final class HandleGitHubDelivery
 
         HandleCheckResult::run($actor, $repositoryId, $sha);
 
-        // a suite of GitHub Actions completed: its workflow runs, which werkbuch saw waiting, may have ended (A608, A610)
-        $app = is_array($source['app'] ?? null) ? ($source['app']['slug'] ?? null) : null;
-        if ($event === 'check_suite' && $app === 'github-actions' && WorkItemLink::query()->where('repository_github_id', $repositoryId)->where('head_sha', $sha)
-            ->where('state', WorkItemLink::OPEN)->whereHas('checks', fn ($checks) => $checks->where('kind', 'workflow')->where('status', '!=', 'completed')->where('head_sha', $sha))->exists()) {
+        // a suite completed: its check runs and workflow runs, which werkbuch saw waiting, ended, though a delivery of the end may have got lost (A608, A610, WEBU-209)
+        if ($event === 'check_suite' && WorkItemLink::query()->where('repository_github_id', $repositoryId)->where('head_sha', $sha)->where('state', WorkItemLink::OPEN)
+            ->whereHas('checks', fn ($checks) => $checks->whereIn('kind', ['check', 'workflow'])->where('status', '!=', 'completed')->where('head_sha', $sha))->exists()) {
             LoadPullRequestChecks::dispatch($repositoryId, $sha);
         }
 
