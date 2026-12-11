@@ -66,13 +66,14 @@ final class StartReview
 
     /**
      * Cancels the reviews of a PR at other commits that wait or run (A596): a PR moved on, its review of the commit before
-     * would approve what is no longer the PR. Answers how many.
+     * would approve what is no longer the PR. Without a commit all of them: the PR was merged or closed (WEBU-212).
+     * Answers how many.
      */
-    public static function cancelStale(Actor $actor, int $repositoryGithubId, int $number, string $sha): int
+    public static function cancelStale(Actor $actor, int $repositoryGithubId, int $number, ?string $sha): int
     {
         return DB::transaction(function () use ($actor, $repositoryGithubId, $number, $sha): int {
             $stale = AgentRun::query()->lockForUpdate()->where('repository_github_id', $repositoryGithubId)->where('pr_number', $number)
-                ->where('type', RunType::Review->value)->where('head_sha', '!=', $sha)
+                ->where('type', RunType::Review->value)->when($sha !== null, fn ($query) => $query->where('head_sha', '!=', $sha))
                 ->whereIn('status', [RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value])->orderBy('id')->get();
             foreach ($stale as $run) {
                 CancelRun::stop($actor, $run);

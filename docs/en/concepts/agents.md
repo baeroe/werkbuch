@@ -170,6 +170,7 @@ Pull requests of people go through review too, if the project has a review agent
 
 - Only pull requests linked to an item of the project (by branch name, title or description) are reviewed, once CI on the head commit is green; drafts are not.
 - Without findings the app writes a GitHub review **Approve**; with findings a comment with the findings (no "Request changes", which would block the merge). The verdict also goes as a comment to the linked items.
+- A new commit cancels the review of the old one that still waits or runs; a merged or closed pull request cancels every such review. A finished review stays.
 - werkbuch never wakes an agent for their findings or conflicts and never merges them.
 
 Which states a pull request of a person moves is under [pull requests](/en/concepts/workflows#pull-requests) of the workflows.
