@@ -4,9 +4,12 @@ namespace App\Actions\Agents;
 
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\GitHub\CiState;
+use App\Jobs\MergeDependabotPullRequestsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\DependabotPullRequest;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\WorkItem;
@@ -23,7 +26,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * without any check): for every open PR at that commit,
  * - of an agent (a strand at that head commit): red makes a correction with the failed checks (once per commit, the
  *   agent reads their logs, A511), green starts the review (not for a draft) and may merge (ApproveAndMerge);
- * - of a person: green and ready starts the review of the review agent, when the project reviews PRs of persons.
+ * - of a person: green and ready starts the review of the review agent, when the project reviews PRs of persons;
+ * - of Dependabot, taken as an item (WEBU-215): green or red lets the repo merge its Dependabot PRs, never a review.
  * Results of older commits count nothing. While a run of a strand that changes code waits or runs, red CI only leaves
  * its findings at the strand (A593, A607: its end looks again), and nothing at all while an epic still works through
  * its children (A594). Else the PR of an agent counts only while its item stands on `review` with the bot of an open
@@ -54,6 +58,16 @@ final class HandleCheckResult
 
             if ($thread !== null) {
                 $outcome = self::agent($actor, $link->project, $thread, $first, $ci, $pr) ?? $outcome;
+
+                continue;
+            }
+
+            // a Dependabot PR werkbuch took merges without an agent (WEBU-215): finished CI lets the repo look at its PRs
+            if (DependabotPullRequest::query()->where('project_id', $link->project_id)->where('repository_github_id', $repositoryGithubId)->where('number', $number)->exists()) {
+                if (in_array($ci, [CiState::SUCCESS, CiState::FAILURE], true)) {
+                    MergeDependabotPullRequestsJob::dispatch($repositoryGithubId);
+                    $outcome = 'dependabot';
+                }
 
                 continue;
             }

@@ -386,7 +386,7 @@ final class FakeGitHub
             return Http::response(null, 204);
         }
 
-        $sha = $this->mergeBranch($head, $base, "Merge {$head} into {$base}");
+        $sha = $this->mergeBranch($head, $base, (string) ($request->data()['commit_message'] ?? "Merge {$head} into {$base}"));
         $this->mergedInto[] = ['base' => $base, 'head' => $head, 'sha' => $sha];
 
         return Http::response(['sha' => $sha, 'commit' => ['message' => "Merge {$head} into {$base}"], 'parents' => array_map(fn (string $parent) => ['sha' => $parent], $this->commits[$sha]['parents'])], 201);

@@ -173,7 +173,7 @@ Pull Requests von Personen gehen ebenfalls durchs Review, wenn das Projekt einen
 - Ein neuer Commit bricht das Review des alten ab, das noch wartet oder läuft; ein gemergter oder geschlossener Pull Request jedes. Ein fertiges Review bleibt.
 - werkbuch weckt für ihre Befunde oder Konflikte nie einen Agenten und mergt sie nie.
 
-Welche Status ein Pull Request einer Person bewegt, steht unter [Pull Requests](/de/concepts/workflows#pull-requests) bei den Workflows.
+Welche Status ein Pull Request einer Person bewegt, steht unter [Pull Requests](/de/concepts/workflows#pull-requests) bei den Workflows. Pull Requests von Dependabot bekommen kein Review; mit **Dependabot-PRs mergen** mergt werkbuch Patch- und Minor-Updates selbst, siehe [Dependabot](/de/github#dependabot).
 
 ## Prompt und Regeln
 

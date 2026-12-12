@@ -146,14 +146,15 @@ final class GitHubApi
 
     /**
      * Merges a branch or commit (`head`) into a branch (`base`) as a merge commit and answers its sha and its first parent
-     * (the tip of `base` it was made on), null when `base` has `head` already (204); a conflict is refused with 409.
+     * (the tip of `base` it was made on), null when `base` has `head` already (204); a conflict is refused with 409. Without
+     * a message GitHub writes its own.
      *
      * @return array{sha: string, parent: string|null}|null
      */
-    public static function mergeInto(string $token, string $fullName, string $base, string $head): ?array
+    public static function mergeInto(string $token, string $fullName, string $base, string $head, ?string $message = null): ?array
     {
         $response = self::send(fn (PendingRequest $http) => $http->withToken($token)
-            ->post('/repos/'.self::repoPath($fullName).'/merges', ['base' => $base, 'head' => $head]), 'merges');
+            ->post('/repos/'.self::repoPath($fullName).'/merges', ['base' => $base, 'head' => $head, ...($message === null ? [] : ['commit_message' => $message])]), 'merges');
         if ($response->status() === 204) {
             return null;
         }

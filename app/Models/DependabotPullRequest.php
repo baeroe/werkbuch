@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * A Dependabot PR werkbuch took as an item of a project (WEBU-215): `open` while werkbuch may merge it, `merged` or
+ * `closed` after. Handed to a person, it notes why (`held_reason`) and, for a reason of one head only (red CI, a
+ * conflict, GitHub refused), that head (`held_sha`); a new head lets werkbuch look again. Without `held_sha` (a major
+ * update, no update type) it stays with the person.
+ *
+ * @property string $id
+ * @property string $project_id
+ * @property string $work_item_id
+ * @property int $repository_github_id
+ * @property int $number
+ * @property string $status
+ * @property string|null $held_reason
+ * @property string|null $held_sha
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read WorkItem $item
+ */
+#[Fillable(['project_id', 'work_item_id', 'repository_github_id', 'number', 'status', 'held_reason', 'held_sha'])]
+final class DependabotPullRequest extends Model
+{
+    use HasUlids;
+
+    public const OPEN = 'open';
+
+    public const MERGED = 'merged';
+
+    public const CLOSED = 'closed';
+
+    protected function casts(): array
+    {
+        return ['repository_github_id' => 'integer', 'number' => 'integer'];
+    }
+
+    /** Whether werkbuch leaves the PR at this head to the person it handed it to. */
+    public function heldAt(string $head): bool
+    {
+        return $this->held_reason !== null && ($this->held_sha === null || $this->held_sha === $head);
+    }
+
+    /** @return BelongsTo<WorkItem, $this> */
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(WorkItem::class, 'work_item_id');
+    }
+}
