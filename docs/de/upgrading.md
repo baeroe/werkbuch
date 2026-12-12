@@ -55,6 +55,7 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 - **Arbeitsregeln für Agenten:** Der Standard für Arbeit und Review verlangt mehr: eine Liste der Anforderungen, eine Prüfung am laufenden System, einen Nachweis. Selbst geänderte Regeln bleiben, wie sie sind; **Standard wiederherstellen** bringt den neuen ([Agenten](https://werkbuch.dev/de/concepts/agents)).
 - **Zeitlimit im Auftrag:** Ein Agent liest, wie viele Minuten sein Auftrag hat und wann er endet, damit er seine Arbeit rechtzeitig sichert ([Runner](https://werkbuch.dev/de/runner)).
 - **Agenten, behoben:** Ging GitHubs Zustellung zum Ende eines Checks verloren, blieb der Pull Request für immer auf laufender CI; jetzt fragt werkbuch selbst bei GitHub nach. Ein Epic, dessen Pull Request mit seiner Basis in Konflikt steht, weckt seinen Agenten, statt ohne CI ins Review zu gehen. Ein Review zum Pull Request einer Person endet, wenn dieser gemergt oder geschlossen wird.
+- **Sicherheit:** Laravel 13.46.0 und Carbon 3.15.2 schließen bekannte Lücken, darunter eine, bei der eine sehr lange E-Mail-Adresse unter **Passwort vergessen** den Server ohne Anmeldung auslasten konnte.
 - **Runner:** Runner aktualisieren sich selbst auf 0.9.0; an ihrer Arbeit ändert sich nichts.
 - Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
 - Image `baeroe/werkbuch:0.9.0` für `linux/amd64` und `linux/arm64`.

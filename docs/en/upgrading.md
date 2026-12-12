@@ -55,6 +55,7 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 - **Working rules for agents:** the standard for work and review asks for more: a list of requirements, a check on the running system, a proof. Rules you changed yourself stay as they are; **Restore the standard** brings the new one ([Agents](https://werkbuch.dev/en/concepts/agents)).
 - **Time limit in the job:** an agent reads how many minutes its run has and when it ends, so it can save its work in time ([Runner](https://werkbuch.dev/en/runner)).
 - **Agents, fixed:** when GitHub's delivery about the end of a check got lost, the pull request stayed on running CI for good; werkbuch now asks GitHub itself. An epic whose pull request conflicts with its base wakes its agent instead of going to review without CI. A review of a person's pull request ends when that pull request is merged or closed.
+- **Security:** Laravel 13.46.0 and Carbon 3.15.2 close known vulnerabilities, among them one that let a very long email address at **Forgot password** keep the server busy without signing in.
 - **Runners:** runners update themselves to 0.9.0; nothing changed in how they work.
 - The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
 - Image `baeroe/werkbuch:0.9.0` for `linux/amd64` and `linux/arm64`.
