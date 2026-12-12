@@ -46,6 +46,20 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.9.0
+
+- **Dependabot-PRs mergen:** ein neuer Schalter unter **Projekteinstellungen → Agenten**, standardmäßig aus: Jeder offene Pull Request von Dependabot wird ein Item, und werkbuch mergt Patch- und Minor-Updates bei grüner CI, je Repo einen zur Zeit, ohne Agent; ein Major-Update, rote CI oder ein Konflikt geht an den Lead des Projekts ([Dependabot](https://werkbuch.dev/de/github#dependabot)).
+- **Nur aktuelle PRs mergen:** Bevor werkbuch den Pull Request eines Agenten mergt, holt es einen neueren Basis-Branch in dessen Branch und wartet die CI dieses Commits ab. Das ist nach dem Update an, auch für bestehende Projekte, und kostet einen weiteren CI-Lauf, wenn die Basis inzwischen weiter ist; **Projekteinstellungen → Agenten** schaltet es aus ([Der Ablauf](https://werkbuch.dev/de/concepts/agents#der-ablauf)).
+- **Eigene E-Mail-Adresse ändern:** unter **Persönliche Einstellungen → Sicherheit**, bestätigt über einen Link an die neue Adresse; das braucht einen Mailserver ([Einrichtung](https://werkbuch.dev/de/setup)).
+- **Auf Kommentare antworten:** **Antworten** an einem Kommentar einer anderen Person öffnet das Kommentarfeld mit einer Erwähnung des Autors ([Work Items](https://werkbuch.dev/de/concepts/work-items)).
+- **Arbeitsregeln für Agenten:** Der Standard für Arbeit und Review verlangt mehr: eine Liste der Anforderungen, eine Prüfung am laufenden System, einen Nachweis. Selbst geänderte Regeln bleiben, wie sie sind; **Standard wiederherstellen** bringt den neuen ([Agenten](https://werkbuch.dev/de/concepts/agents)).
+- **Zeitlimit im Auftrag:** Ein Agent liest, wie viele Minuten sein Auftrag hat und wann er endet, damit er seine Arbeit rechtzeitig sichert ([Runner](https://werkbuch.dev/de/runner)).
+- **Agenten, behoben:** Ging GitHubs Zustellung zum Ende eines Checks verloren, blieb der Pull Request für immer auf laufender CI; jetzt fragt werkbuch selbst bei GitHub nach. Ein Epic, dessen Pull Request mit seiner Basis in Konflikt steht, weckt seinen Agenten, statt ohne CI ins Review zu gehen. Ein Review zum Pull Request einer Person endet, wenn dieser gemergt oder geschlossen wird.
+- **Sicherheit:** Laravel 13.46.0 und Carbon 3.15.2 schließen bekannte Lücken, darunter eine, bei der eine sehr lange E-Mail-Adresse unter **Passwort vergessen** den Server ohne Anmeldung auslasten konnte.
+- **Runner:** Runner aktualisieren sich selbst auf 0.9.0; an ihrer Arbeit ändert sich nichts.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.9.0` für `linux/amd64` und `linux/arm64`.
+
 ### 0.8.0
 
 - **Bots, die Agenten steuern:** Org-Admins schalten an einem Bot **Darf Agenten wecken** ein (**Einstellungen → Bots → Bearbeiten**, über die API `wakes_agents`); mit eigenem Token startet, fragt und steuert so ein Bot Agenten wie eine Person, durch Zuweisen, Verschieben auf Todo und Kommentare, und zählt gegen Schleifen wie ein Agent. **Erneut starten** an einem angehaltenen Ticket bleibt Personen vorbehalten, für jeden Bot ([Agenten starten](https://werkbuch.dev/de/bots#agenten-starten)).
