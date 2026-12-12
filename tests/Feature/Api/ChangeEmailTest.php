@@ -4,11 +4,14 @@ use App\Events\EventType;
 use App\Models\User;
 use App\Notifications\ConfirmEmailChangeNotification;
 use App\Notifications\EmailChangedNotification;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Testing\TestResponse;
 
 /*
  * Changing the own address (WEBU-54): the new one and the current password ask for a link, which goes to the new
@@ -139,6 +142,23 @@ it('refuses a link that is used, expired, forged or another account\'s', functio
     expect(User::query()->where('email', 'lene.neu@example.com')->exists())->toBeFalse();
     Notification::assertSentOnDemandTimes(EmailChangedNotification::class, 0);
 })->with(['used', 'password changed', 'expired', 'forged', 'another account']);
+
+it('refuses an expired link whose expiry PHP did not parse', function () use ($linkTo) {
+    $lene = User::factory()->create(['email' => 'lene@example.com', 'password' => 'secret-password']);
+    $this->actingAs($lene)->postJson('/api/v1/me/email', ['email' => 'lene.neu@example.com', 'current_password' => 'secret-password']);
+    $link = $linkTo('lene.neu@example.com');
+    $this->travel(61)->minutes();
+    Auth::shouldUse('web');
+    $this->actingAs($lene);
+
+    // GHSA-v5ch-g375-82r6: `signature=` pairs padded in past max_input_vars keep the raw query signed, but PHP parses no `expires`
+    $request = Request::create($link);
+    $request->query->remove('expires');
+    $response = TestResponse::fromBaseResponse(app(HttpKernel::class)->handle($request));
+
+    $response->assertRedirect('/me/security')->assertSessionHas('error', __('email_change.invalid'));
+    expect($lene->fresh()?->email)->toBe('lene@example.com');
+});
 
 it('refuses an address taken since the link was sent', function () use ($linkTo) {
     $lene = User::factory()->create(['email' => 'lene@example.com', 'password' => 'secret-password']);
