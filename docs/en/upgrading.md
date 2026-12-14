@@ -46,6 +46,20 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.9.0
+
+- **Merge Dependabot PRs:** a new switch under **Project settings → Agents**, off by default: every open pull request of Dependabot becomes an item, and werkbuch merges patch and minor updates on green CI, one per repo at a time, without an agent; a major update, red CI or a conflict goes to the lead of the project ([Dependabot](https://werkbuch.dev/en/github#dependabot)).
+- **Merge only up-to-date PRs:** before it merges the pull request of an agent, werkbuch brings a newer base branch into its branch and waits for the CI of that commit. This is on after the update, also for existing projects, and costs one more CI run when the base moved on; **Project settings → Agents** switches it off ([The flow](https://werkbuch.dev/en/concepts/agents#the-flow)).
+- **Change your own email address:** under **Personal settings → Security**, confirmed by a link to the new address; this needs a mail server ([Setup](https://werkbuch.dev/en/setup)).
+- **Reply to comments:** **Reply** at a comment of someone else opens the comment field with a mention of its author ([Work items](https://werkbuch.dev/en/concepts/work-items)).
+- **Working rules for agents:** the standard for work and review asks for more: a list of requirements, a check on the running system, a proof. Rules you changed yourself stay as they are; **Restore the standard** brings the new one ([Agents](https://werkbuch.dev/en/concepts/agents)).
+- **Time limit in the job:** an agent reads how many minutes its run has and when it ends, so it can save its work in time ([Runner](https://werkbuch.dev/en/runner)).
+- **Agents, fixed:** when GitHub's delivery about the end of a check got lost, the pull request stayed on running CI for good; werkbuch now asks GitHub itself. An epic whose pull request conflicts with its base wakes its agent instead of going to review without CI. A review of a person's pull request ends when that pull request is merged or closed.
+- **Security:** Laravel 13.46.0 and Carbon 3.15.2 close known vulnerabilities, among them one that let a very long email address at **Forgot password** keep the server busy without signing in.
+- **Runners:** runners update themselves to 0.9.0; nothing changed in how they work.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.9.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.8.0
 
 - **Bots that steer agents:** org admins switch on **May wake agents** at a bot (**Settings → Bots → Edit**, over the API `wakes_agents`); with its own token such a bot starts, asks and steers agents like a person, by assigning, moving to Todo and commenting, and counts like an agent against loops. **Start again** at a stopped ticket stays with persons, for every bot ([Start agents](https://werkbuch.dev/en/bots#start-agents)).
