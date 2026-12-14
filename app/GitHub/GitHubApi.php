@@ -238,6 +238,25 @@ final class GitHubApi
         }
     }
 
+    /**
+     * The pull request whose merge made a commit (WEBU-221: where red CI on the base branch came from), null when the
+     * commit came without one.
+     *
+     * @return array{number: int, url: string}|null
+     */
+    public static function mergedPullOf(string $token, string $fullName, string $sha): ?array
+    {
+        $pulls = self::json(self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get('/repos/'.self::repoPath($fullName).'/commits/'.rawurlencode($sha).'/pulls', ['per_page' => 100]), 'commits/pulls'));
+        foreach ($pulls as $pull) {
+            if (is_array($pull) && ($pull['merge_commit_sha'] ?? null) === $sha && is_int($pull['number'] ?? null) && is_string($pull['html_url'] ?? null)) {
+                return ['number' => $pull['number'], 'url' => $pull['html_url']];
+            }
+        }
+
+        return null;
+    }
+
     /** The head commit of a branch, null when the repo has no such branch (404). */
     public static function branchSha(string $token, string $fullName, string $branch): ?string
     {

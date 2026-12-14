@@ -49,6 +49,7 @@ describe('agent rules and project agents', () => {
       merge_method: 'squash' as const,
       merge_up_to_date: true,
       merge_dependabot: false,
+      ticket_base_ci: false,
       setup_command: null,
       stop_command: null,
       teardown_command: null,

@@ -97,6 +97,7 @@ interface Fields {
   merge_method: MergeMethod;
   merge_up_to_date: boolean;
   merge_dependabot: boolean;
+  ticket_base_ci: boolean;
   review_bot_id: string;
   review_person_prs: boolean;
   comment_on_pr: boolean;
@@ -162,6 +163,7 @@ const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents, varia
   merge_method: settings.merge_method,
   merge_up_to_date: settings.merge_up_to_date,
   merge_dependabot: settings.merge_dependabot,
+  ticket_base_ci: settings.ticket_base_ci,
   review_bot_id: settings.review_bot_id ?? NO_BOT,
   review_person_prs: settings.review_person_prs,
   comment_on_pr: settings.comment_on_pr,
@@ -671,6 +673,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
               merge_method: value.merge_method,
               merge_up_to_date: value.merge_up_to_date,
               merge_dependabot: value.merge_dependabot,
+              ticket_base_ci: value.ticket_base_ci,
               setup_command: textOrNull(value.setup_command),
               stop_command: textOrNull(value.stop_command),
               teardown_command: textOrNull(value.teardown_command),
@@ -875,6 +878,13 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
           readOnly={!canManage}
           onChange={(merge_dependabot) => edit({ merge_dependabot })}
         />
+        <SwitchRow
+          title={t('settings.project.agents.ticket_base_ci.title')}
+          text={t('settings.project.agents.ticket_base_ci.text')}
+          checked={value.ticket_base_ci}
+          readOnly={!canManage}
+          onChange={(ticket_base_ci) => edit({ ticket_base_ci })}
+        />
         {readOnlyReason !== null ? (
           <ReadOnlyValue
             label={t('settings.project.agents.review_bot.label')}
@@ -1066,7 +1076,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
 }
 
 /** The fields of `PUT …/agents` a 422 is shown at. */
-const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'merge_up_to_date', 'merge_dependabot', 'setup_command', 'stop_command', 'teardown_command'];
+const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'merge_up_to_date', 'merge_dependabot', 'ticket_base_ci', 'setup_command', 'stop_command', 'teardown_command'];
 
 export function Agents({ project, canManage, readOnlyReason }: ProjectSectionProps) {
   const link = useProjectRepository(project.id);
