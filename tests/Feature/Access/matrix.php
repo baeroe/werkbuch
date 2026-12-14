@@ -40,6 +40,7 @@ use App\Actions\Agents\ListProjectVariables;
 use App\Actions\Agents\MarkThreadReady;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Agents\NoteMentionRefusal;
+use App\Actions\Agents\OpenBaseCiTicket;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\PostReviewVerdict;
 use App\Actions\Agents\ReadyEpic;
@@ -2143,6 +2144,20 @@ return [
             return MergeDependabotPullRequests::run($a, 700_000_001);
         },
         'system' => true,
+    ],
+    // the work of OpenBaseCiTicketJob: red CI at the head of the base branch becomes a ticket (WEBU-221)
+    'OpenBaseCiTicket' => [
+        'action' => OpenBaseCiTicket::class,
+        'run' => function (Actor $a, MatrixWorld $w, string $column) {
+            $w->github('project_admin');
+            AgentProjectSettings::factory()->create(['project_id' => $w->project('project_admin')->id, 'ticket_base_ci' => true]);
+            $sha = $w->fakeGitHub->branches['main'];
+            $w->fakeGitHub->checkRuns[$sha] = [['id' => 1, 'name' => 'tests', 'status' => 'completed', 'conclusion' => 'failure', 'app' => ['slug' => 'other-ci']]];
+
+            return OpenBaseCiTicket::run($a, 700_000_001, $sha);
+        },
+        'system' => true,
+        'event' => EventType::WorkItemCreated,
     ],
     'SyncChecks' => [
         'action' => SyncChecks::class,
