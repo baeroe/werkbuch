@@ -47,11 +47,14 @@ use App\Mcp\Tools\WorkItemsTool;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server;
+use Laravel\Mcp\Server\Middleware\ValidateOrigin;
 
 /**
- * The MCP server of werkbuch at /mcp (spec 6.2), served by laravel/mcp 1.1.1 (routes/ai.php). Stateless Streamable
+ * The MCP server of werkbuch at /mcp (spec 6.2), served by laravel/mcp 1.2.1 (routes/ai.php). Stateless Streamable
  * HTTP: the current protocol `2026-07-28` through `server/discover`, the legacy handshake `initialize` with `2025-11-25`,
- * `2025-06-18` and `2025-03-26` (an older version gets `2025-11-25`), as the package answers them.
+ * `2025-06-18` and `2025-03-26` (an older version gets `2025-11-25`), as the package answers them. `initialize` and
+ * `ping` exist only in the legacy handshake (`2026-07-28` answers them 404, method not found), and legacy answers carry
+ * no `resultType` and no `_meta`.
  *
  * Checked against the installed package (phase 13, task 1): `Laravel\Mcp\Server\Registrar::web`, `Tool::toArray`,
  * `Primitive::eligibleForRegistration`, `Middleware\ValidateMcpHeaders`, `Enums\ProtocolVersion`, `Methods\Initialize`
@@ -143,13 +146,15 @@ final class WerkbuchServer extends Server
     /**
      * Serves an MCP server at `$path` behind the door: this one at /mcp (routes/ai.php), a test server at `mcp/_t`. The
      * door is a group around the route, so it runs before the package's middleware; GuardMcpRequest (a foreign Origin,
-     * a body that is no JSON) hangs on the POST route alone, GET and DELETE answer 405.
+     * a body that is no JSON) hangs on the POST route alone, GET and DELETE answer 405. The package's own ValidateOrigin
+     * (since 1.2.0) leaves the POST route: it would refuse before GuardMcpRequest with a JSON-RPC error instead of a
+     * problem, and it lets every localhost origin pass.
      *
      * @param  class-string<Server>  $server
      */
     public static function serve(string $path, string $server = self::class): void
     {
-        Route::middleware(self::DOOR)->group(fn () => Mcp::web($path, $server)->middleware(GuardMcpRequest::class));
+        Route::middleware(self::DOOR)->group(fn () => Mcp::web($path, $server)->middleware(GuardMcpRequest::class)->withoutMiddleware(ValidateOrigin::class));
     }
 
     protected function boot(): void
