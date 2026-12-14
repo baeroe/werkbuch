@@ -33,7 +33,7 @@ use RuntimeException;
 /**
  * Red CI on the base branch becomes a ticket (WEBU-221): with `ticket_base_ci` on, a commit that is still the head of
  * the base branch and whose CI ended red (BaseCi) gets a ticket of the type Bug (else the default type), priority high,
- * in the step `ready`, made by the default bot. It goes to the one agent switched on in the project (with several the
+ * in the step `ready`, made by the default bot (a type Bug that cannot take it, for a required property, gives way to the default type). It goes to the one agent switched on in the project (with several the
  * review agent does not count) and wakes it; else, and when the commit is the merge of the fix of such a ticket (it
  * names that one), to the lead. While such a ticket is open a red commit only comments at it. Once per commit
  * (BaseCiFailure, under the lock of the project). No HTTP under a lock. Answers `off`, `outdated` (a newer commit or no
@@ -91,35 +91,21 @@ final class OpenBaseCiTicket
             .($before === null ? '' : "\n\n".__('agents.base_ci.loop', ['key' => $before->item->key], $locale));
 
         $creator = Actor::automation(self::REASON);
-        $ready = Workflow::query()->find($project->workflow_id)?->agentState(AgentStep::Ready);
+        $input = [
+            'project_id' => $project->id, 'priority' => 'high', 'state_id' => Workflow::query()->find($project->workflow_id)?->agentState(AgentStep::Ready),
+            'assignee_id' => $agent->id ?? $project->lead_id,
+            'title' => __('agents.base_ci.title', ['branch' => $link->base_branch, 'sha' => $short], $locale), 'description' => $description,
+        ];
+        $bug = self::bugType($project);
         try {
-            $prepared = CreateWorkItem::prepare($creator, [
-                'project_id' => $project->id, 'type_id' => self::bugType($project), 'priority' => 'high', 'state_id' => $ready,
-                'assignee_id' => $agent->id ?? $project->lead_id,
-                'title' => __('agents.base_ci.title', ['branch' => $link->base_branch, 'sha' => $short], $locale), 'description' => $description,
-            ]);
-
-            $item = DB::transaction(function () use ($creator, $project, $repositoryGithubId, $sha, $prepared, $facts): WorkItem|string {
-                CatalogLock::share();
-                $locked = ProjectLock::lock($project);
-                if (BaseCiFailure::query()->where('project_id', $locked->id)->where('sha', $sha)->exists()) {
-                    return 'known';
-                }
-
-                $open = BaseCiFailure::query()->where('project_id', $locked->id)
-                    ->whereHas('item', fn ($items) => $items->whereNull('closed_at')->whereNull('archived_at'))->with('item')->orderByDesc('id')->first();
-                $item = $open === null ? CreateWorkItem::insert($creator, $locked, $prepared) : $open->item;
-                BaseCiFailure::query()->create(['project_id' => $locked->id, 'work_item_id' => $item->id, 'repository_github_id' => $repositoryGithubId, 'sha' => $sha]);
-                if ($open !== null) {
-                    AddComment::run($creator, $item, ['body' => __('agents.base_ci.again', [], Locale::default()->value)."\n\n".$facts]);
-
-                    return 'commented';
-                }
-
-                return $item;
-            }, 3);
+            try {
+                $item = self::file($creator, [...$input, 'type_id' => $bug], $repositoryGithubId, $sha, $facts);
+            } catch (Problem|ValidationException $e) {
+                // the type Bug may require a property werkbuch cannot fill: then the default type
+                $item = $bug === null ? throw $e : self::file($creator, $input, $repositoryGithubId, $sha, $facts);
+            }
         } catch (Problem|ValidationException $e) {
-            // a type that requires a property without a default, a lead who may not take items: no ticket
+            // a default type that requires a property without a default, a lead who may not take items: no ticket
             report(new RuntimeException("Red CI at {$sha} of repo {$repositoryGithubId} could not become an item.", 0, $e));
 
             return 'refused';
@@ -133,6 +119,40 @@ final class OpenBaseCiTicket
         }
 
         return 'created';
+    }
+
+    /**
+     * The ticket, or the comment at the open one, under the lock of the project: `known` when another look took the
+     * commit meanwhile, `commented`, or the new item.
+     *
+     * @param  array<string, mixed>  $input  the body of the new item
+     *
+     * @throws Problem
+     * @throws ValidationException
+     */
+    private static function file(Actor $creator, array $input, int $repositoryGithubId, string $sha, string $facts): WorkItem|string
+    {
+        $prepared = CreateWorkItem::prepare($creator, $input);
+
+        return DB::transaction(function () use ($creator, $repositoryGithubId, $sha, $prepared, $facts): WorkItem|string {
+            CatalogLock::share();
+            $locked = ProjectLock::lock($prepared['project']);
+            if (BaseCiFailure::query()->where('project_id', $locked->id)->where('sha', $sha)->exists()) {
+                return 'known';
+            }
+
+            $open = BaseCiFailure::query()->where('project_id', $locked->id)
+                ->whereHas('item', fn ($items) => $items->whereNull('closed_at')->whereNull('archived_at'))->with('item')->orderByDesc('id')->first();
+            $item = $open === null ? CreateWorkItem::insert($creator, $locked, $prepared) : $open->item;
+            BaseCiFailure::query()->create(['project_id' => $locked->id, 'work_item_id' => $item->id, 'repository_github_id' => $repositoryGithubId, 'sha' => $sha]);
+            if ($open !== null) {
+                AddComment::run($creator, $item, ['body' => __('agents.base_ci.again', [], Locale::default()->value)."\n\n".$facts]);
+
+                return 'commented';
+            }
+
+            return $item;
+        }, 3);
     }
 
     /** The one agent that works in the project; with several the review agent does not count. Null for none or several. */

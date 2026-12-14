@@ -10,6 +10,8 @@ use App\Models\AgentThread;
 use App\Models\BaseCiFailure;
 use App\Models\Comment;
 use App\Models\Project;
+use App\Models\Property;
+use App\Models\TypeProperty;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
@@ -205,4 +207,13 @@ it('reports red CI it cannot make a ticket of, and leaves the project as it was'
         ->and(WorkItem::query()->count())->toBe(0)
         ->and(BaseCiFailure::query()->count())->toBe(0);
     Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), 'could not become an item'));
+});
+
+it('takes the default type when the type Bug requires a property werkbuch cannot fill', function () use ($commit, $suite, $ticket) {
+    TypeProperty::query()->create(['type_id' => WorkItemType::query()->where('name', 'Bug')->value('id'), 'property_id' => Property::factory()->create(['label' => 'Umgebung'])->id, 'required' => true, 'position' => 9]);
+
+    $suite($this, $commit($this));
+
+    expect($ticket()->type_id)->toBe($this->project->default_type_id)
+        ->and($ticket()->assignee_id)->toBe($this->kira->id);
 });
