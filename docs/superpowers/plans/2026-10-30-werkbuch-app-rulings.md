@@ -938,3 +938,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: jede Übergabe endgültig; dann landet jeder Lockfile-Konflikt, den Dependabot selbst löst, dauerhaft bei einer Person.
   Ein ohne Merge geschlossener PR storniert sein Item, egal wer ihn schloss: der PR liefert das Update nicht mehr.
   Falls falsch: in `TrackDependabotPullRequest::end` nach dem Absender `sender.login` fragen und nur bei Dependabot stornieren.
+
+- **WEBU-219 · laravel/mcp genau 1.2.1** (2026-12-14):
+  `composer.json` pinnt `laravel/mcp` weiter ohne `^`, jetzt auf 1.2.1, die kleinste Version mit dem Fix der SSRF-Meldung im HTTP-Client (betrifft nur den Client, den werkbuch nicht nutzt).
+  Alternative: `^1.2.1`; dann hebt jedes `composer update` das Paket mit, und 1.2.0 und 1.2.1 haben gezeigt, dass Minor-Versionen das Verhalten am Draht ändern (eigene Origin-Prüfung, kein `ping` in `2026-07-28`, Legacy-Antworten ohne `resultType`).
+  Alternative: 1.3.0 oder 1.4.0 wie der Sammel-PR von Dependabot; das ist mehr Änderung als der Fix verlangt und kommt mit Guzzle 8 als eigene Entscheidung.
+  Das `ValidateOrigin` des Pakets nimmt `WerkbuchServer::serve` von der `POST`-Route, `GuardMcpRequest` bleibt die einzige Prüfung des `Origin`.
+  Alternative: beide laufen lassen; das Paket lehnte dann zuerst ab, als JSON-RPC statt als Problem, und ließe jedes `localhost`-Origin durch, das `GuardMcpRequest` danach doch ablehnt.
+  Falls falsch: `withoutMiddleware` streichen und in `McpRouteTest` die Ablehnung des Pakets erwarten; der Pin wandert mit der nächsten Meldung oder einem Ticket, das eine neue Fähigkeit des Pakets braucht.

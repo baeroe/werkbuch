@@ -48,8 +48,10 @@ it('answers initialize in the legacy handshake', function () use ($token) {
         ->and($mcp->initialize('2024-11-05')['protocolVersion'])->toBe('2025-11-25')
         ->and($mcp->initialize('2025-06-18')['protocolVersion'])->toBe('2025-06-18');
 
-    // a request after the handshake, with the negotiated version as its header
-    $mcp->rpc('ping')->assertOk()->assertJsonPath('result.resultType', 'complete');
+    // a request after the handshake, with the negotiated version as its header; a legacy answer has no fields of 2026-07-28
+    $mcp->rpc('ping')->assertOk()->assertJsonMissingPath('result.resultType')->assertJsonMissingPath('result._meta');
+    // ping is no method of 2026-07-28
+    McpClient::for($this, $token())->rpc('ping')->assertNotFound()->assertJsonPath('error.code', -32601);
 });
 
 it('refuses a call whose Mcp-Name does not match its body', function () use ($token) {
@@ -170,9 +172,11 @@ it('refuses a foreign Origin', function () use ($token, $problem) {
 
     // an opaque origin (a sandboxed frame, a file) is no origin of werkbuch
     $problem($mcp->rpc('ping', [], ['Origin' => 'null']), 403, 'forbidden');
+    // the package's own check would let any localhost origin pass and answer a refusal as JSON-RPC
+    $problem($mcp->rpc('server/discover', [], ['Origin' => 'http://localhost:5173']), 403, 'forbidden');
 
-    $mcp->rpc('ping', [], ['Origin' => $own])->assertOk();
-    $mcp->rpc('ping')->assertOk();
+    $mcp->rpc('server/discover', [], ['Origin' => $own])->assertOk();
+    $mcp->rpc('server/discover')->assertOk();
 });
 
 it('takes the origin of an APP_URL that names the default port of its scheme', function () use ($token, $problem) {
@@ -182,7 +186,7 @@ it('takes the origin of an APP_URL that names the default port of its scheme', f
     config(['app.url' => $url['scheme'].'://'.$url['host'].':'.$default]);
 
     // a browser never names the default port in Origin
-    $mcp->rpc('ping', [], ['Origin' => $url['scheme'].'://'.$url['host']])->assertOk();
+    $mcp->rpc('server/discover', [], ['Origin' => $url['scheme'].'://'.$url['host']])->assertOk();
     $problem($mcp->rpc('ping', [], ['Origin' => $url['scheme'].'://'.$url['host'].':8443']), 403, 'forbidden');
 });
 
@@ -197,18 +201,18 @@ it('throttles per token and keeps the quotas apart', function () use ($problem) 
         $this->getJson('/api/v1/organization', ['Authorization' => 'Bearer '.$first])->assertOk();
     }
 
-    McpClient::for($this, $first)->rpc('ping')->assertOk()->assertHeader('X-RateLimit-Limit', '2')->assertHeader('X-RateLimit-Remaining', '1');
-    McpClient::for($this, $first)->rpc('ping')->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
+    McpClient::for($this, $first)->rpc('server/discover')->assertOk()->assertHeader('X-RateLimit-Limit', '2')->assertHeader('X-RateLimit-Remaining', '1');
+    McpClient::for($this, $first)->rpc('server/discover')->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
     $problem(McpClient::for($this, $first)->rpc('ping'), 429, 'too_many_requests')->assertHeader('Retry-After', '60');
 
     // another token of the same account has its own quota
-    McpClient::for($this, $second)->rpc('ping')->assertOk()->assertHeader('X-RateLimit-Remaining', '1');
+    McpClient::for($this, $second)->rpc('server/discover')->assertOk()->assertHeader('X-RateLimit-Remaining', '1');
 
     // a wrong token counts per address and spends nothing of a valid one
     $problem(McpClient::for($this, 'nope')->rpc('ping'), 401, 'unauthenticated');
     $problem(McpClient::for($this, 'nope')->rpc('ping'), 401, 'unauthenticated');
     $problem(McpClient::for($this, 'nope')->rpc('ping'), 429, 'too_many_requests');
-    McpClient::for($this, $second)->rpc('ping')->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
+    McpClient::for($this, $second)->rpc('server/discover')->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
 });
 
 it('throttles a request with a wrong Mcp-Method header', function () use ($token, $problem) {
