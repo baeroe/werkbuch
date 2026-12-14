@@ -57,6 +57,7 @@ Each project has at most one repo, and a repo belongs to one project at most. Pr
 - **Merge method:** squash (default: one commit per pull request), merge commit or rebase.
 - **Merge only up-to-date PRs:** before the merge, werkbuch brings a newer base branch into the branch of the pull request and waits for the CI of that commit (default on, see [the flow](/en/concepts/agents#the-flow)). Off, werkbuch merges on the CI of the head commit, even when the base branch moved on since. When the base changes files under `.github/workflows/`, this needs the permission **Workflows** (see above).
 - **Merge Dependabot PRs:** werkbuch takes pull requests of Dependabot as items and merges patch and minor updates on green CI, without an agent (default off, see [Dependabot](#dependabot)).
+- **Ticket for red CI on the base branch:** red CI on the newest commit of the base branch becomes a bug ticket for the agent of the project (default off, see [Red CI on the base branch](#red-ci-on-the-base-branch)).
 - **Comment at the PR:** with a new link, the app writes one comment at the pull request with links to the items and keeps it up to date (default on).
 - **Review PRs of people:** see [pull requests of people](/en/concepts/agents#pull-requests-of-people).
 - **Release tickets:** off, tags or branches, see [release tickets](#release-tickets).
@@ -111,6 +112,23 @@ werkbuch merges one Dependabot pull request of the repo at a time, the oldest fi
 - The merge goes with the merge method of the project and counts as werkbuch's own: the [guard](#unauthorized-merge) stays quiet. While the guard holds the project, nothing merges. The item goes to **Merged** and appears in the next release like any merged item.
 
 A major update, red CI, a conflict or a merge GitHub refuses goes to the lead of the project, with a comment that names the reason. Red CI, a conflict and a refused merge hold only that head commit: when Dependabot rebases the pull request and its CI is green, werkbuch merges it after all. A pull request closed without a merge (Dependabot replaced it, or someone closed it) cancels its item, unless a person closed the item before. Off, werkbuch leaves pull requests of Dependabot alone, as without the setting.
+
+## Red CI on the base branch
+
+With **Project settings → Agents → Ticket for red CI on the base branch** on, werkbuch looks at the CI of the base branch each time a check suite of a commit there completes. When the commit is still the newest one of the branch and its CI ended red, werkbuch creates a ticket of the type Bug (without one, of the default type) with high priority, made by the default bot. It names the branch, the commit, the pull request whose merge made the commit, and every failed check with a link. It tells the agent to check first whether the newest commit is still red, then to fix the cause instead of weakening a test.
+
+- With exactly one agent switched on in the project the ticket is the agent's, in the state for **Ready**, and the agent starts at once. With several, the review agent of the project does not count; with none or still several the ticket goes to the lead of the project. While the [guard](#unauthorized-merge) holds the project, the ticket is made, but its run waits.
+- While such a ticket is open, werkbuch makes no second one: a later red commit is added to the open ticket as a comment, once per commit.
+- Is the red commit the merge of a pull request linked to an earlier such ticket (the fix did not make the branch green), the new ticket goes to the lead instead of the agent and names the earlier one.
+
+What counts as red:
+
+- Only checks a push to the base branch started: workflow runs of GitHub Actions with the event `push` on that branch, and their jobs. Runs of a tag or release, a schedule, a start by hand and Dependabot's own runs do not count. Check runs of other apps always count, since werkbuch cannot tell what started them. Commit statuses do not count.
+- Only the newest attempt of each check. While a check that counts still runs, nothing happens; the end of its suite looks again.
+- Red are `failure`, `timed_out` and `startup_failure`. A cancelled run alone is not red.
+- Is there a newer commit on the branch by then, only its CI counts.
+
+Switching it on makes no ticket for older commits; it applies from the next CI result. werkbuch judges at the end of each check suite: if GitHub loses the delivery of the last suite that ends, no ticket is made for that commit, and the next push looks again. The CI of pull requests is handled as before.
 
 ## Release tickets
 

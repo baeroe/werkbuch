@@ -17,6 +17,8 @@ use App\Models\WorkItemLink;
 use App\Models\WorkItemType;
 use App\Support\Actor;
 use App\Support\RunQueue;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
 use Tests\TestCase;
@@ -176,4 +178,31 @@ it('makes the ticket while the guard holds the project, but no agent starts', fu
     expect($ticket()->assignee_id)->toBe($this->kira->id)
         ->and(RunQueue::refreshReasons())->toBe(1)
         ->and(AgentRun::query()->sole()->waiting_reason)->toBe(DetectUnauthorizedPush::WAITING);
+});
+
+it('makes no second ticket when another look at the same commit wrote it while GitHub answered', function () use ($commit) {
+    $sha = $commit($this);
+    $other = WorkItem::factory()->for($this->project)->create();
+    // the last question to GitHub: meanwhile another job took the commit
+    $this->github->meanwhile = function (Request $request) use ($sha, $other) {
+        if (str_contains($request->url(), "/commits/{$sha}/pulls")) {
+            BaseCiFailure::query()->create(['project_id' => $this->project->id, 'work_item_id' => $other->id, 'repository_github_id' => 700_000_001, 'sha' => $sha]);
+        }
+    };
+
+    expect(OpenBaseCiTicket::run(Actor::system(User::defaultBot(), 'test'), 700_000_001, $sha))->toBe('known')
+        ->and(WorkItem::query()->count())->toBe(1)
+        ->and(AgentRun::query()->count())->toBe(0);
+});
+
+it('reports red CI it cannot make a ticket of, and leaves the project as it was', function () use ($commit) {
+    Exceptions::fake();
+    // a lead who left the project may not take items, and no agent works here
+    AgentConfig::query()->update(['enabled' => false]);
+    $this->project->forceFill(['lead_id' => User::factory()->create()->id])->save();
+
+    expect(OpenBaseCiTicket::run(Actor::system(User::defaultBot(), 'test'), 700_000_001, $commit($this)))->toBe('refused')
+        ->and(WorkItem::query()->count())->toBe(0)
+        ->and(BaseCiFailure::query()->count())->toBe(0);
+    Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), 'could not become an item'));
 });

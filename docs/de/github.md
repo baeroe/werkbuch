@@ -57,6 +57,7 @@ Jedes Projekt hat höchstens ein Repo, und ein Repo gehört höchstens einem Pro
 - **Merge-Methode:** Squash (Standard: ein Commit je Pull Request), Merge-Commit oder Rebase.
 - **Nur aktuelle PRs mergen:** Vor dem Merge holt werkbuch einen neueren Basis-Branch in den Branch des Pull Requests und wartet die CI dieses Commits ab (Standard an, siehe [Der Ablauf](/de/concepts/agents#der-ablauf)). Aus mergt werkbuch auf die CI des Head-Commits, auch wenn der Basis-Branch inzwischen weiter ist. Ändert die Basis Dateien unter `.github/workflows/`, braucht das das Recht **Workflows** (siehe oben).
 - **Dependabot-PRs mergen:** werkbuch nimmt Pull Requests von Dependabot als Items auf und mergt Patch- und Minor-Updates bei grüner CI, ohne Agent (Standard aus, siehe [Dependabot](#dependabot)).
+- **Ticket bei roter CI auf dem Basis-Branch:** rote CI auf dem neuesten Commit des Basis-Branches wird ein Bug-Ticket für den Agenten des Projekts (Standard aus, siehe [Rote CI auf dem Basis-Branch](#rote-ci-auf-dem-basis-branch)).
 - **Kommentar am PR:** Bei einer neuen Verknüpfung schreibt die App einen Kommentar am Pull Request mit Links auf die Items und hält ihn aktuell (Standard an).
 - **PRs von Personen reviewen:** siehe [Pull Requests von Personen](/de/concepts/agents#pull-requests-von-personen).
 - **Release-Tickets:** aus, Tags oder Branches, siehe [Release-Tickets](#release-tickets).
@@ -111,6 +112,23 @@ werkbuch mergt je Repo einen Dependabot-Pull-Request zur Zeit, den ältesten zue
 - Der Merge läuft mit der Merge-Methode des Projekts und zählt als eigener Merge von werkbuch: der [Wächter](#eigenmachtiger-merge) schlägt nicht an. Solange der Wächter das Projekt hält, wird nichts gemergt. Das Item geht auf **Gemergt** und steht wie jedes gemergte Item im nächsten Release.
 
 Ein Major-Update, rote CI, ein Konflikt oder ein Merge, den GitHub ablehnt, geht an den Lead des Projekts, mit einem Kommentar, der den Grund nennt. Rote CI, Konflikt und abgelehnter Merge gelten nur für diesen Head-Commit: rebased Dependabot den Pull Request und ist seine CI grün, mergt werkbuch ihn doch. Ein Pull Request, der ohne Merge geschlossen wird (Dependabot hat ihn ersetzt, oder jemand hat ihn geschlossen), storniert sein Item, außer eine Person hat das Item vorher geschlossen. Aus lässt werkbuch Pull Requests von Dependabot in Ruhe, wie ohne die Einstellung.
+
+## Rote CI auf dem Basis-Branch
+
+Mit **Projekteinstellungen → Agenten → Ticket bei roter CI auf dem Basis-Branch** sieht sich werkbuch die CI des Basis-Branches jedes Mal an, wenn dort eine Check-Suite eines Commits endet. Ist der Commit noch der neueste des Branches und endete seine CI rot, legt werkbuch ein Ticket vom Typ Bug an (ohne diesen Typ vom Standardtyp), mit hoher Priorität, angelegt vom Standard-Bot. Es nennt den Branch, den Commit, den Pull Request, aus dessen Merge der Commit kam, und jeden gescheiterten Check mit Link. Dem Agenten sagt es, dass er zuerst prüft, ob der neueste Commit noch rot ist, und dann die Ursache behebt, statt einen Test abzuschwächen.
+
+- Hat das Projekt genau einen eingeschalteten Agenten, gehört ihm das Ticket im Status für **Bereit**, und er beginnt sofort. Bei mehreren zählt der Review-Agent des Projekts nicht mit; bleibt keiner oder bleiben mehrere, geht das Ticket an den Lead des Projekts. Hält der [Wächter](#eigenmachtiger-merge) das Projekt, entsteht das Ticket trotzdem, aber sein Auftrag wartet.
+- Solange so ein Ticket offen ist, legt werkbuch kein zweites an: ein späterer roter Commit kommt als Kommentar an das offene Ticket, einmal je Commit.
+- Ist der rote Commit der Merge eines Pull Requests, der mit einem früheren solchen Ticket verknüpft ist (die Korrektur hat den Branch nicht grün gemacht), geht das neue Ticket an den Lead statt an den Agenten und nennt das frühere.
+
+Was als rot zählt:
+
+- Nur Checks, die ein Push auf den Basis-Branch gestartet hat: Workflow-Läufe von GitHub Actions mit dem Event `push` auf diesem Branch und ihre Jobs. Läufe durch einen Tag oder ein Release, einen Zeitplan, einen Handstart und die Läufe von Dependabot selbst zählen nicht. Check-Runs anderer Apps zählen immer, weil werkbuch nicht erkennen kann, was sie gestartet hat. Commit-Status zählen nicht.
+- Nur der neueste Versuch jedes Checks. Läuft ein Check, der zählt, noch, passiert nichts; das Ende seiner Suite sieht wieder nach.
+- Rot sind `failure`, `timed_out` und `startup_failure`. Ein abgebrochener Lauf allein ist nicht rot.
+- Gibt es inzwischen einen neueren Commit auf dem Branch, zählt nur dessen CI.
+
+Einschalten legt kein Ticket für ältere Commits an; es gilt ab dem nächsten Ergebnis der CI. werkbuch urteilt am Ende jeder Check-Suite: verliert GitHub die Zustellung der letzten Suite, die endet, entsteht für diesen Commit kein Ticket, und der nächste Push sieht wieder nach. Die CI von Pull Requests behandelt werkbuch wie bisher.
 
 ## Release-Tickets
 
