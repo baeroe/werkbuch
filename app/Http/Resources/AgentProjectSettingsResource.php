@@ -40,6 +40,7 @@ final class AgentProjectSettingsResource extends JsonResource
             'merge_method' => $settings->merge_method,
             'merge_up_to_date' => $settings->merge_up_to_date,
             'merge_dependabot' => $settings->merge_dependabot,
+            'ticket_base_ci' => $settings->ticket_base_ci,
             'setup_command' => $settings->setup_command,
             'stop_command' => $settings->stop_command,
             'teardown_command' => $settings->teardown_command,

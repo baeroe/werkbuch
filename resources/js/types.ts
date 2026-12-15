@@ -1187,6 +1187,8 @@ export interface ProjectAgents {
   merge_up_to_date: boolean;
   /** Whether werkbuch takes Dependabot PRs as items and merges patch and minor updates on green CI (WEBU-215). */
   merge_dependabot: boolean;
+  /** Whether red CI on the newest commit of the base branch becomes a bug ticket (WEBU-221). */
+  ticket_base_ci: boolean;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;

@@ -80,23 +80,23 @@ it('merges only up-to-date PRs by default, turns it off and keeps it when an old
     expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes['merge_up_to_date'] ?? null)->toBe(['old' => true, 'new' => false]);
 });
 
-it('merges no Dependabot PR by default, turns it on and keeps it when an older call leaves the key out (WEBU-215)', function () use ($body) {
+it('has a switch off by default, turns it on and keeps it when an older call leaves the key out', function (string $key) use ($body) {
     $project = Project::factory()->create(['identifier' => 'WEB']);
     $this->actingAs(User::factory()->admin()->create());
 
-    $this->getJson('/api/v1/projects/WEB/agents')->assertJsonPath('data.merge_dependabot', false);
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['merge_dependabot' => true]))->assertOk()->assertJsonPath('data.merge_dependabot', true);
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['max_corrections' => 4]))->assertOk()->assertJsonPath('data.merge_dependabot', true);
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['merge_dependabot' => 'maybe']))->assertUnprocessable()->assertJsonPath('errors.merge_dependabot.0', __('field.boolean'));
+    $this->getJson('/api/v1/projects/WEB/agents')->assertJsonPath("data.{$key}", false);
+    $this->putJson('/api/v1/projects/WEB/agents', $body([$key => true]))->assertOk()->assertJsonPath("data.{$key}", true);
+    $this->putJson('/api/v1/projects/WEB/agents', $body(['max_corrections' => 4]))->assertOk()->assertJsonPath("data.{$key}", true);
+    $this->putJson('/api/v1/projects/WEB/agents', $body([$key => 'maybe']))->assertUnprocessable()->assertJsonPath("errors.{$key}.0", __('field.boolean'));
 
-    expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes['merge_dependabot'] ?? null)->toBe(['old' => false, 'new' => true]);
+    expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes[$key] ?? null)->toBe(['old' => false, 'new' => true]);
 
     // over MCP as over REST: the body is open, the answer names it
     $client = McpClient::for($this, apiToken(User::factory()->admin()->create(), ['mcp', 'read', 'write']));
     $call = fn (string $tool, array $arguments): array => $client->call($tool, $arguments)['structuredContent'];
-    expect($call('manage-agents', ['action' => 'save-project-agents', 'project' => 'WEB', 'input' => $body(['merge_dependabot' => false])])['data']['merge_dependabot'])->toBeFalse()
-        ->and($call('agents', ['action' => 'get-project-agents', 'project' => 'WEB'])['data']['merge_dependabot'])->toBeFalse();
-});
+    expect($call('manage-agents', ['action' => 'save-project-agents', 'project' => 'WEB', 'input' => $body([$key => false])])['data'][$key])->toBeFalse()
+        ->and($call('agents', ['action' => 'get-project-agents', 'project' => 'WEB'])['data'][$key])->toBeFalse();
+})->with(['merge Dependabot PRs (WEBU-215)' => 'merge_dependabot', 'ticket for red CI on the base branch (WEBU-221)' => 'ticket_base_ci']);
 
 it('refuses a reviewer that cannot work in the project, a model of no list and every missing key', function () use ($body) {
     $project = Project::factory()->create(['identifier' => 'WEB']);

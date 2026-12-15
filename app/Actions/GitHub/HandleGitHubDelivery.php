@@ -13,6 +13,7 @@ use App\GitHub\GitHubUnavailable;
 use App\Jobs\CheckPullRequestMergeability;
 use App\Jobs\LoadPullRequestChecks;
 use App\Jobs\MergeDependabotPullRequestsJob;
+use App\Jobs\OpenBaseCiTicketJob;
 use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
@@ -34,7 +35,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * where the flow of WEBU-26 takes over), a `check_run` goes to the links of its commit (SyncChecks); a PR of an
  * agent and the CI of a commit go on into the flow of the agents (HandleAgentPullRequest, HandleCheckResult, WEBU-26), a
  * Dependabot PR becomes an item first and its end lets the next one of the repo merge (WEBU-215), a
- * completed `check_suite` too; a push to the base branch has the PRs of agents checked for conflicts, a push that counts
+ * completed `check_suite` too, and one of the base branch may make red CI a ticket (WEBU-221); a push to the base branch has the PRs of agents checked for conflicts, a push that counts
  * for release tickets syncs them (SyncReleaseTicketsJob).
  * The outcome is kept on the row; a delivery worked once is never worked again. A push the guard cannot judge yet
  * (`pending`) stays open: the job looks again later. Answers the outcome, null for a delivery worked already.
@@ -172,6 +173,13 @@ final class HandleGitHubDelivery
         }
 
         HandleCheckResult::run($actor, $repositoryId, $sha);
+
+        // a suite of the base branch completed: red CI there may become a ticket (WEBU-221)
+        $branch = $source['head_branch'] ?? null;
+        $link = $event === 'check_suite' && is_string($branch) ? ProjectRepository::query()->whereHas('repository', fn ($query) => $query->where('github_id', $repositoryId))->first() : null;
+        if ($link !== null && $branch === $link->base_branch && AgentProjectSettings::of($link->project_id)->ticket_base_ci) {
+            OpenBaseCiTicketJob::dispatch($repositoryId, $sha);
+        }
 
         // a suite completed: its check runs and workflow runs, which werkbuch saw waiting, ended, though a delivery of the end may have got lost (A608, A610, WEBU-209)
         if ($event === 'check_suite' && WorkItemLink::query()->where('repository_github_id', $repositoryId)->where('head_sha', $sha)->where('state', WorkItemLink::OPEN)

@@ -939,6 +939,14 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Ein ohne Merge geschlossener PR storniert sein Item, egal wer ihn schloss: der PR liefert das Update nicht mehr.
   Falls falsch: in `TrackDependabotPullRequest::end` nach dem Absender `sender.login` fragen und nur bei Dependabot stornieren.
 
+- **WEBU-221 · Rote CI auf dem Basis-Branch: Auslöser ist das Ende einer Check-Suite, rot nur bei Push-Läufen** (2026-12-14):
+  werkbuch urteilt beim Ende jeder Check-Suite des Basis-Branches neu und fragt GitHub nach Spitze, Workflow-Läufen und Check-Runs; erst wenn kein zählender Check mehr läuft, entscheidet es.
+  Alternative: auch jeden `check_run` auswerten; das wären je Push auf `main` rund 20 Blicke mit je vier Aufrufen bei GitHub, nur um den seltenen Verlust der letzten Zustellung aufzufangen, den die Doku nennt.
+  Check-Runs anderer Apps zählen immer, weil ihr Auslöser nicht erkennbar ist; Commit-Status zählen nicht.
+  Alternative: fremde Apps ganz übergehen; dann bliebe eine CI außerhalb von GitHub Actions stumm.
+  Bei mehreren eingeschalteten Agenten zählt der Review-Agent des Projekts nicht mit, weil er nicht für Tickets da ist.
+  Falls falsch: in `OpenBaseCiTicket::agent` die Zeile mit `review_bot_id` streichen, dann geht das Ticket bei Arbeits- und Review-Agent an den Lead.
+
 - **WEBU-219 · laravel/mcp genau 1.2.1** (2026-12-14):
   `composer.json` pinnt `laravel/mcp` weiter ohne `^`, jetzt auf 1.2.1, die kleinste Version mit dem Fix der SSRF-Meldung im HTTP-Client (betrifft nur den Client, den werkbuch nicht nutzt).
   Alternative: `^1.2.1`; dann hebt jedes `composer update` das Paket mit, und 1.2.0 und 1.2.1 haben gezeigt, dass Minor-Versionen das Verhalten am Draht ändern (eigene Origin-Prüfung, kein `ping` in `2026-07-28`, Legacy-Antworten ohne `resultType`).

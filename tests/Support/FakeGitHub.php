@@ -127,6 +127,9 @@ final class FakeGitHub
     /** @var array<string, list<array<string, mixed>>> the workflow runs of a commit as GET /actions/runs?head_sha= lists them */
     public array $workflowRuns = [];
 
+    /** @var array<string, list<array<string, mixed>>> the PRs of a commit as GET /commits/{sha}/pulls lists them */
+    public array $commitPulls = [];
+
     /** @var array<string, list<array<string, mixed>>> the commit statuses of a commit as GET /commits/{sha}/status lists them */
     public array $statuses = [];
 
@@ -255,6 +258,7 @@ final class FakeGitHub
             Str::is('/repos/*/*/commits/*/check-runs', $path) => $this->checkRunsOf(explode('/', $path)[5], $page),
             Str::is('/repos/*/*/actions/runs', $path) => Http::response(['total_count' => count($this->workflowRuns[(string) ($request->data()['head_sha'] ?? '')] ?? []),
                 'workflow_runs' => $page === 1 ? ($this->workflowRuns[(string) ($request->data()['head_sha'] ?? '')] ?? []) : []], 200),
+            Str::is('/repos/*/*/commits/*/pulls', $path) => Http::response($this->commitPulls[explode('/', $path)[5]] ?? [], 200),
             Str::is('/repos/*/*/commits/*/status', $path) => Http::response(['state' => 'pending', 'total_count' => count($this->statuses[explode('/', $path)[5]] ?? []),
                 'statuses' => $page === 1 ? ($this->statuses[explode('/', $path)[5]] ?? []) : []], 200),
             Str::is('/repos/*/*/pulls/*', $path) && $request->method() === 'PATCH' => $this->retarget($path, $request),
@@ -654,11 +658,11 @@ final class FakeGitHub
      *
      * @return array<string, mixed>
      */
-    public static function checkSuite(string $sha, string $action = 'completed', ?string $conclusion = 'success', int $repositoryId = 700_000_001): array
+    public static function checkSuite(string $sha, string $action = 'completed', ?string $conclusion = 'success', int $repositoryId = 700_000_001, string $branch = 'feature'): array
     {
         return [
             'action' => $action,
-            'check_suite' => ['id' => 4_000_001, 'head_branch' => 'feature', 'head_sha' => $sha, 'status' => $action === 'completed' ? 'completed' : 'queued', 'conclusion' => $conclusion,
+            'check_suite' => ['id' => 4_000_001, 'head_branch' => $branch, 'head_sha' => $sha, 'status' => $action === 'completed' ? 'completed' : 'queued', 'conclusion' => $conclusion,
                 'app' => ['id' => 15_368, 'slug' => 'github-actions', 'name' => 'GitHub Actions'], 'pull_requests' => []],
             'repository' => self::repositoryJson($repositoryId, 'feldwerk/website'),
             'sender' => ['login' => 'github-actions[bot]', 'id' => 41_898_282, 'type' => 'Bot'],
