@@ -103,6 +103,11 @@ it('makes no ticket while the switch is off, for another branch, and for what do
         // a check still runs: the end of its suite looks again
         ->and($look($commit($this, 'failure', [], [['id' => 9, 'name' => 'lint', 'status' => 'in_progress', 'conclusion' => null, 'app' => ['slug' => 'other-ci'], 'check_suite' => ['id' => 9]]])))->toBe('pending');
 
+    // a second workflow pushed there waits for its runner or an approval, without any check run yet
+    $sha = $commit($this);
+    $this->github->workflowRuns[$sha][] = ['id' => 8, 'name' => 'Deploy', 'event' => 'push', 'head_branch' => 'main', 'status' => 'queued', 'conclusion' => null, 'check_suite_id' => 8];
+    expect($look($sha))->toBe('pending');
+
     // a newer commit on main: only its CI counts
     $old = $commit($this);
     $commit($this, 'success');

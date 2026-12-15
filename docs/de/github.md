@@ -124,7 +124,7 @@ Mit **Projekteinstellungen → Agenten → Ticket bei roter CI auf dem Basis-Bra
 Was als rot zählt:
 
 - Nur Checks, die ein Push auf den Basis-Branch gestartet hat: Workflow-Läufe von GitHub Actions mit dem Event `push` auf diesem Branch und ihre Jobs. Läufe durch einen Tag oder ein Release, einen Zeitplan, einen Handstart und die Läufe von Dependabot selbst zählen nicht. Check-Runs anderer Apps zählen immer, weil werkbuch nicht erkennen kann, was sie gestartet hat. Commit-Status zählen nicht.
-- Nur der neueste Versuch jedes Checks. Läuft ein Check, der zählt, noch, passiert nichts; das Ende seiner Suite sieht wieder nach.
+- Nur der neueste Versuch jedes Checks. Läuft oder wartet ein Check oder Workflow-Lauf, der zählt, noch, passiert nichts; das Ende seiner Suite sieht wieder nach. Ein Lauf, der auf die Freigabe einer Umgebung wartet, hält das Urteil auf, bis er endet.
 - Rot sind `failure`, `timed_out` und `startup_failure`. Ein abgebrochener Lauf allein ist nicht rot.
 - Gibt es inzwischen einen neueren Commit auf dem Branch, zählt nur dessen CI.
 

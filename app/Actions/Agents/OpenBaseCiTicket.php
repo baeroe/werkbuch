@@ -99,10 +99,10 @@ final class OpenBaseCiTicket
         $bug = self::bugType($project);
         try {
             try {
-                $item = self::file($creator, [...$input, 'type_id' => $bug], $repositoryGithubId, $sha, $facts);
+                $item = self::file($creator, [...$input, 'type_id' => $bug], $agent, $repositoryGithubId, $sha, $facts);
             } catch (Problem|ValidationException $e) {
                 // the type Bug may require a property werkbuch cannot fill: then the default type
-                $item = $bug === null ? throw $e : self::file($creator, $input, $repositoryGithubId, $sha, $facts);
+                $item = $bug === null ? throw $e : self::file($creator, $input, $agent, $repositoryGithubId, $sha, $facts);
             }
         } catch (Problem|ValidationException $e) {
             // a default type that requires a property without a default, a lead who may not take items: no ticket
@@ -111,30 +111,24 @@ final class OpenBaseCiTicket
             return 'refused';
         }
 
-        if (is_string($item)) {
-            return $item;
-        }
-        if ($agent !== null) {
-            WakeAgent::run($creator, $item, $agent, ['kind' => 'assigned']);
-        }
-
-        return 'created';
+        return is_string($item) ? $item : 'created';
     }
 
     /**
      * The ticket, or the comment at the open one, under the lock of the project: `known` when another look took the
-     * commit meanwhile, `commented`, or the new item.
+     * commit meanwhile, `commented`, or the new item, whose agent wakes in the same transaction (a failed wake leaves
+     * no ticket without its run; the job tries again).
      *
      * @param  array<string, mixed>  $input  the body of the new item
      *
      * @throws Problem
      * @throws ValidationException
      */
-    private static function file(Actor $creator, array $input, int $repositoryGithubId, string $sha, string $facts): WorkItem|string
+    private static function file(Actor $creator, array $input, ?User $agent, int $repositoryGithubId, string $sha, string $facts): WorkItem|string
     {
         $prepared = CreateWorkItem::prepare($creator, $input);
 
-        return DB::transaction(function () use ($creator, $repositoryGithubId, $sha, $prepared, $facts): WorkItem|string {
+        return DB::transaction(function () use ($creator, $agent, $repositoryGithubId, $sha, $prepared, $facts): WorkItem|string {
             CatalogLock::share();
             $locked = ProjectLock::lock($prepared['project']);
             if (BaseCiFailure::query()->where('project_id', $locked->id)->where('sha', $sha)->exists()) {
@@ -149,6 +143,9 @@ final class OpenBaseCiTicket
                 AddComment::run($creator, $item, ['body' => __('agents.base_ci.again', [], Locale::default()->value)."\n\n".$facts]);
 
                 return 'commented';
+            }
+            if ($agent !== null) {
+                WakeAgent::run($creator, $item, $agent, ['kind' => 'assigned']);
             }
 
             return $item;

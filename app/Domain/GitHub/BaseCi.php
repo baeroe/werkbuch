@@ -18,8 +18,8 @@ final class BaseCi
     public const ACTIONS = 'github-actions';
 
     /**
-     * What failed at the commit, `[]` when nothing did, null while a counted check still runs. A workflow run that
-     * failed without a red check run of its own (an invalid workflow file) is named itself.
+     * What failed at the commit, `[]` when nothing did, null while a counted check or workflow run still runs or waits.
+     * A workflow run that failed without a red check run of its own (an invalid workflow file) is named itself.
      *
      * @param  list<array<string, mixed>>  $workflows  the workflow runs of the commit as GitHub lists them
      * @param  list<array<string, mixed>>  $checks  the check runs of the commit as GitHub lists them
@@ -42,14 +42,14 @@ final class BaseCi
         ], $checks));
         $counted = array_filter($rows, fn (array $row) => $row['app'] !== self::ACTIONS || in_array($row['suite'], $suites, true));
 
-        if (array_filter($counted, fn (array $row) => $row['status'] !== 'completed') !== []) {
+        // a workflow run that waits (concurrency, an environment to approve) has no check run yet
+        if (array_filter($counted, fn (array $row) => $row['status'] !== 'completed') !== [] || array_filter($pushed, fn (array $run) => ($run['status'] ?? null) !== 'completed') !== []) {
             return null;
         }
 
         $red = array_values(array_filter($counted, fn (array $row) => in_array($row['conclusion'], self::RED, true)));
         $redSuites = array_column($red, 'suite');
-        $runs = array_filter($pushed, fn (array $run) => ($run['status'] ?? null) === 'completed' && in_array($run['conclusion'] ?? null, self::RED, true)
-            && ! in_array($run['check_suite_id'] ?? null, $redSuites, true));
+        $runs = array_filter($pushed, fn (array $run) => in_array($run['conclusion'] ?? null, self::RED, true) && ! in_array($run['check_suite_id'] ?? null, $redSuites, true));
 
         return [
             ...array_map(fn (array $row) => ['name' => $row['name'], 'conclusion' => (string) $row['conclusion'], 'url' => $row['url']], $red),
