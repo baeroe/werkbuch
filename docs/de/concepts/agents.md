@@ -50,6 +50,8 @@ Solange ein Auftrag, der Code ändert, wartet oder läuft, entscheiden CI und Re
 
 CI, Review und Merge laufen nur weiter, solange das Item auf **In Review** steht und dem Bot des Strangs zugewiesen ist. Ziehst du es auf einen anderen Status oder nimmst es dir, mergt werkbuch nichts, auch wenn die Freigabe schon da ist; ziehst du es zurück auf **In Review**, sieht werkbuch den Pull Request neu an (Konflikt, CI, Urteil) und mergt, sobald alles passt.
 
+Tut sich an einem Pull Request auf **In Review** zehn Minuten lang nichts, obwohl seine CI fertig ist (kein Auftrag wartet oder läuft, kein Check, keine Änderung am Item), sieht werkbuch ihn von selbst neu an, als wäre der letzte Check eben gekommen: grüne CI startet das Review, rote die Korrektur, eine Freigabe den Merge, weiterhin je Head-Commit nur einmal. Im Log der Instanz steht zu jedem solchen Anstoß eine Zeile mit Strang, Item, Pull Request, Commit und dem, was er ausgelöst hat. Bleibt der Pull Request danach am selben Commit weitere zehn Minuten still, hält werkbuch den Agenten an und gibt das Item mit einem Kommentar der verantwortlichen Person des Bots. Entwürfe, Epics mit Kindern in Arbeit, ein Commit des Agenten auf dem Weg, ein schon entschiedener Merge und ein Projekt, das der [Wächter](/de/github#eigenmachtiger-merge) hält, bleiben unberührt.
+
 ## Wenn eine Session endet
 
 werkbuch liest keine Zeile der Antwort des Agenten. Endet eine Session an einem Item mit Strang, sieht werkbuch nach, wie das Item steht:

@@ -25,6 +25,7 @@
     "agents.comment.review.approve": "Review von :pr bei :sha: freigegeben.",
     "agents.comment.review.changes": "Review von :pr bei :sha: Änderungen nötig.",
     "agents.comment.review.held": "Review von :pr bei :sha: freigegeben, während Arbeit am Strang läuft: darauf mergt werkbuch nicht und meldet nichts an GitHub.",
+    "agents.comment.stuck": "werkbuch kommt mit dem Pull Request am Commit :sha nicht weiter: die CI ist fertig, aber weder Review noch Korrektur noch Merge folgten, auch nicht, nachdem werkbuch ihn neu angesehen hat. Schau dir den Pull Request an und weise den Agenten wieder zu, dann geht es weiter.",
     "agents.comment.unfinished.epic": "Die Session am Epic endete, ohne dass klar ist, wie es weitergeht: ein Kind kann beginnen und keins ist in Arbeit, oder alle Kinder sind zu und das Epic steht weder auf In Review noch ist es geschlossen.",
     "agents.comment.unfinished.no_pr": "Die Session endete ohne Pull Request.",
     "agents.comment.unfinished.open": "Die Session endete ohne einen Status, der sagt, wie es weitergeht (In Review mit Pull Request, Pending, Done oder ein anderer Status, den Agenten setzen dürfen).",

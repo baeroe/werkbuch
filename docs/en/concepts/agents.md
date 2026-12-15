@@ -50,6 +50,8 @@ While a run that changes code is waiting or running, CI and review decide nothin
 
 CI, review and merge go on only while the item stands in **In review** and is assigned to the bot of the strand. Move it to another state or take it yourself, and werkbuch merges nothing, also with an approval already there; move it back to **In review** and werkbuch looks at the pull request again (conflict, CI, verdict) and merges once everything fits.
 
+If nothing moves at a pull request in **In review** for ten minutes although its CI is done (no run waits or runs, no check, no change of the item), werkbuch looks at it again on its own, as if the last check had just arrived: green CI starts the review, red CI the correction, an approval the merge, each still only once per head commit. The instance log has a line for each such nudge with the strand, the item, the pull request, the commit and what it started. If the pull request stays quiet for another ten minutes at the same commit, werkbuch stops the agent and gives the item with a comment to the person responsible for the bot. Drafts, epics whose children are still at work, a commit of the agent on its way, a merge already decided and a project held by the [guard](/en/github#unauthorized-merge) are left alone.
+
 ## When a session ends
 
 werkbuch reads no line of the answer of the agent. When a session at an item with a strand ends, it looks at how the item stands:
