@@ -25,6 +25,7 @@
     "agents.comment.review.approve": "Review of :pr at :sha: approved.",
     "agents.comment.review.changes": "Review of :pr at :sha: changes needed.",
     "agents.comment.review.held": "Review of :pr at :sha: approved while work on the strand runs: werkbuch does not merge on it and posts nothing to GitHub.",
+    "agents.comment.stuck": "werkbuch did not get any further with the pull request at :sha: its CI is done, but neither a review, a correction nor a merge followed, not even after werkbuch looked at it again. Look at the pull request and assign the agent again to go on.",
     "agents.comment.unfinished.epic": "The session at the epic ended without it being clear how it goes on: a child can begin and none is at work, or every child is closed and the epic is neither In Review nor closed.",
     "agents.comment.unfinished.no_pr": "The session ended without a pull request.",
     "agents.comment.unfinished.open": "The session ended without a state that says how it goes on (In Review with a pull request, Pending, Done or another state agents may set).",

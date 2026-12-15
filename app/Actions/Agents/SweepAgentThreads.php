@@ -3,23 +3,28 @@
 namespace App\Actions\Agents;
 
 use App\Domain\Agents\Pause;
+use App\Domain\Agents\RunStatus;
+use App\Domain\GitHub\CiState;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\LoadPullRequestChecks;
 use App\Models\AgentThread;
 use App\Models\Project;
+use App\Models\ProjectRepository;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\ItemLock;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work gets its PR or gets ready (AdvanceEpic, WEBU-71); a strand whose run ended two minutes ago with commits but without a PR never got one
  * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose checks still
- * waited when GitHub was last asked (A608, WEBU-209), with a pause that grows with the wait (WEBU-185). Looks back a day at most, the oldest first. Answers how
+ * waited when GitHub was last asked (A608, WEBU-209), with a pause that grows with the wait (WEBU-185); a strand on `review` that
+ * stayed quiet is nudged once per head, then held for a person (`quiet`, WEBU-222). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
  * many it handled.
  */
 final class SweepAgentThreads
@@ -91,11 +96,81 @@ final class SweepAgentThreads
             $count++;
         }
 
+        // a strand on `review` that stayed quiet: no run waits or runs, nothing of it moved, though werkbuch may be at its turn (WEBU-222)
+        $quiet = now()->subMinutes(self::QUIET_MINUTES);
+        foreach (AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('pr_number')->whereNotNull('head_sha')->where('updated_at', '<=', $quiet)
+            ->where('pr_draft', false)->whereNull('pushed_sha')->where(fn ($undecided) => $undecided->whereNull('merge_sha')->orWhereColumn('merge_sha', '!=', 'head_sha'))
+            ->whereIn('project_id', Project::query()->whereNull('deleting_at')->select('id'))
+            ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
+            ->whereExists(fn ($item) => $item->selectRaw('1')->from('work_items')->whereColumn('work_items.id', 'agent_threads.work_item_id')
+                ->whereColumn('work_items.assignee_id', 'agent_threads.bot_id')->where('work_items.updated_at', '<=', $quiet))
+            ->whereNotExists(fn ($run) => $run->selectRaw('1')->from('agent_runs')->whereColumn('agent_runs.thread_id', 'agent_threads.id')
+                ->where(fn ($busy) => $busy->whereIn('agent_runs.status', [RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value, RunStatus::Canceling->value])
+                    ->orWhere('agent_runs.updated_at', '>', $quiet)))
+            ->whereNotExists(fn ($check) => $check->selectRaw('1')->from('work_item_link_checks')
+                ->join('work_item_links', 'work_item_links.id', '=', 'work_item_link_checks.work_item_link_id')
+                ->whereColumn('work_item_links.repository_github_id', 'agent_threads.repository_github_id')->whereColumn('work_item_links.number', 'agent_threads.pr_number')
+                ->where(fn ($moving) => $moving->where('work_item_link_checks.updated_at', '>', $quiet)
+                    ->orWhere(fn ($waiting) => $waiting->whereColumn('work_item_link_checks.head_sha', 'work_item_links.head_sha')->where('work_item_link_checks.status', '!=', 'completed'))))
+            ->orderBy('updated_at')->orderBy('id')->limit(200)->get() as $thread) {
+            $count += self::quiet($actor, $thread);
+        }
+
         return $count;
+    }
+
+    /**
+     * A strand on `review` that stayed quiet (WEBU-222): when its CI finished at its head, the first time it is looked at
+     * again as the delivery of its last check would (HandleCheckResult: green starts the review, red the correction, an
+     * approve the merge, each once per head); quiet again at the same head, it holds for a person with a comment. Not a
+     * draft, an epic at its children, a guarded project, a commit on its way, a merge decided. Read again under its lock;
+     * every nudge and hold goes to the log.
+     */
+    public static function quiet(Actor $actor, AgentThread $thread): int
+    {
+        // most of them wait for a person or a blocker: no lock for those
+        if (! AgentFlow::onReview($thread, WorkItem::query()->findOrFail($thread->work_item_id))) {
+            return 0;
+        }
+
+        $step = DB::transaction(function () use ($actor, $thread): ?array {
+            $item = ItemLock::take(WorkItem::query()->findOrFail($thread->work_item_id));
+            [$runs, $locked] = AgentFlow::lockStrand($thread);
+            $link = AgentFlow::linkOf($locked);
+            if ($runs->isNotEmpty() || ! AgentFlow::onReview($locked, $item) || $link === null || $link->state !== WorkItemLink::OPEN || $link->head_sha !== $locked->head_sha
+                || $locked->pr_draft || $locked->pushed_sha !== null || $locked->merge_sha === $locked->head_sha
+                || ! in_array(AgentFlow::ci($link), [CiState::SUCCESS, CiState::FAILURE], true) || AgentFlow::epicPending($locked) || AgentFlow::guarded($locked->project_id)) {
+                return null;
+            }
+
+            $head = (string) $locked->head_sha;
+            $at = "Strand {$locked->id} ({$item->key}, PR {$locked->pr_number})";
+            if ($locked->nudged_sha !== $head) {
+                $locked->forceFill(['nudged_sha' => $head])->save();
+
+                return [$at, $head, true];
+            }
+
+            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.stuck', ['sha' => substr($head, 0, 7)], AgentFlow::locale()));
+
+            return [$at, $head, false];
+        }, 3);
+        if ($step === null) {
+            return 0;
+        }
+
+        [$at, $head, $nudge] = $step;
+        Log::warning($nudge ? "{$at}: nudged at ".substr($head, 0, 7).' ('.HandleCheckResult::run($actor, (int) $thread->repository_github_id, $head).').'
+            : "{$at}: still quiet at ".substr($head, 0, 7).' after its nudge, held for a person.');
+
+        return 1;
     }
 
     /** The longest pause before the sweep asks GitHub again for the checks of a head that still wait (WEBU-185). */
     public const WAIT_MINUTES = 15;
+
+    /** How long a strand on `review` stays quiet before the sweep nudges it, and again before it goes to a person (WEBU-222). */
+    public const QUIET_MINUTES = 10;
 
     /** How long a commit a run reported may take to reach the PR. */
     public const PUSH_MINUTES = 5;
