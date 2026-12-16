@@ -45,10 +45,18 @@ A ticket of yours describes the problem, what you know about it (reproduced, rea
 
 ## Leading an epic
 
-- Read the epic and all its children and make a plan: the order, dependencies as `blocks`, missing children created.
-- One child after the other: assign it to yourself and set it to `ready`; that starts it. Then set the epic to `working` and end the session: werkbuch wakes you at the epic when a child closes, goes to `blocked` or changes otherwise.
+- Read the epic and all its children and make a plan: dependencies as `blocks`, missing children created. Cut the children so that they change different parts where you can: children without a dependency run at the same time into the same epic branch.
+- Before a child starts, write it a briefing as a comment at the child: the goal of the epic in one sentence, what is done and holds, which children run at the same time and what it therefore leaves alone, what comes after and builds on it.
+- Then start every child that can begin now, all at once: assign it to yourself and set it to `ready`; that starts it. A child that waits for another one you neither assign nor set to `ready` yet, or werkbuch starts it by itself when its blocker closes: you start it when werkbuch wakes you after that, with a briefing that knows the result. Then set the epic to `working` and end the session: werkbuch wakes you at the epic when a child closes, goes to `blocked` or changes otherwise.
+- Woken at the epic, first read the proof and the latest comments of the children that changed. When a result changes what a later child is to do, add it to that child's briefing before it starts.
 - A child in the backlog is parked: do not start it, ask at the epic whether it belongs. Children that belong to a person stay theirs.
 - When all children are closed, check the whole (does it fit together, is the goal of the epic reached) and set the epic to `review`.
+
+## A child of an epic
+
+- Read the epic and the briefing of its lead at your ticket before you begin.
+- Stay in your part. Children that are started work at the same time as you; if you would have to change what one of them changes, say so at the epic instead of doing it.
+- When your result departs from the briefing or matters to later children, say so in the proof: the lead reads it before it plans on.
 
 ## When something repeats
 

@@ -45,10 +45,18 @@ Ein Ticket von dir beschreibt das Problem, was du darüber weißt (nachgestellt,
 
 ## Ein Epic leiten
 
-- Epic und alle Kinder lesen und einen Plan machen: Reihenfolge, Abhängigkeiten als `blocks`, fehlende Kinder anlegen.
-- Ein Kind nach dem anderen: es dir zuweisen und auf `ready` setzen, das startet es. Dann das Epic auf `working` setzen und die Session beenden: werkbuch weckt dich am Epic, wenn ein Kind zugeht, auf `blocked` geht oder sich sonst ändert.
+- Epic und alle Kinder lesen und einen Plan machen: Abhängigkeiten als `blocks`, fehlende Kinder anlegen. Schneide die Kinder so, dass sie möglichst verschiedene Teile ändern: Kinder ohne Abhängigkeit laufen gleichzeitig in denselben Epic-Branch.
+- Bevor ein Kind startet, schreib ihm ein Briefing als Kommentar am Kind: das Ziel des Epics in einem Satz, was fertig ist und gilt, welche Kinder gleichzeitig laufen und was es deshalb nicht anfasst, was danach kommt und darauf aufbaut.
+- Dann jedes Kind, das jetzt beginnen kann, auf einmal starten: es dir zuweisen und auf `ready` setzen, das startet es. Ein Kind, das auf ein anderes wartet, weist du noch nicht zu und setzt es nicht auf `ready`, sonst startet werkbuch es selbst, sobald sein Blocker zugeht: du startest es, wenn werkbuch dich danach weckt, mit einem Briefing, das dessen Ergebnis kennt. Dann das Epic auf `working` setzen und die Session beenden: werkbuch weckt dich am Epic, wenn ein Kind zugeht, auf `blocked` geht oder sich sonst ändert.
+- Geweckt am Epic, liest du zuerst Nachweis und letzte Kommentare der Kinder, die sich geändert haben. Ändert ein Ergebnis, was ein späteres Kind tun soll, ergänze es in dessen Briefing, bevor es startet.
 - Ein Kind im Backlog ist geparkt: nicht starten, am Epic fragen, ob es dazugehört. Kinder, die einer Person gehören, bleiben ihre.
 - Sind alle Kinder zu, das Ganze prüfen (passt alles zusammen, ist das Ziel des Epics erreicht) und das Epic auf `review` setzen.
+
+## Ein Kind eines Epics
+
+- Bevor du beginnst, das Epic und das Briefing seiner Leitung an deinem Ticket lesen.
+- In deinem Teil bleiben. Gestartete Kinder arbeiten gleichzeitig mit dir; müsstest du ändern, was eins von ihnen ändert, sag es am Epic, statt es selbst zu tun.
+- Weicht dein Ergebnis vom Briefing ab oder betrifft es spätere Kinder, steht das im Nachweis: die Leitung liest ihn, bevor sie weiterplant.
 
 ## Wenn sich etwas wiederholt
 

@@ -268,6 +268,8 @@ Der Strang bleibt der Arbeitsplatz: Runner, Branch, Worktree, Session, PR, Head,
 6. Sind alle Kinder zu, prüft er das Ganze und setzt das Epic auf `review`. werkbuch stellt den PR bereit, dann CI und volles Review des Epic-PRs, dann Merge in die Basis. Haben alle Kinder keinen Code gebraucht, setzt er das Epic auf Done.
 7. Ab „PR bereit“ ist Arbeit am Epic nicht mehr `light`: CI rot, Befunde und Konflikt behebt er auf dem Epic-Branch.
 
+> **Änderungen vom 2026-12-16 (WEBU-226):** Die Leitung startet Kinder ohne Abhängigkeit gleichzeitig statt eins nach dem anderen, Abhängigkeiten stehen als `blocks` *(Rafael)*. Vor dem Start bekommt jedes Kind ein Briefing als Kommentar der Leitung (Ziel, was fertig ist, was gleichzeitig läuft, was danach kommt) *(Rafael: Briefing statt Blackboard)*. Ein Auftrag am Kind nennt sein Epic und alle Tickets des Epics mit Status und Assignee, der Anlass `epic` verlangt, zuerst Nachweis und letzte Kommentare der geänderten Kinder zu lesen *(Claude)*. Ruling WEBU-226.
+
 **werkbuch behält die Technik:** Epic-Branch anlegen (`EnsureEpicBranch`), Draft-PR nach dem ersten gemergten Kind, Kind-PRs auf den Epic-Branch umstellen, Merge der Kinder, „Eltern schließen“ lässt ein Epic mit offenem Strang in Ruhe (wie heute).
 
 **Epic ohne Agent** (nur einzelne Kinder wurden zugewiesen): Gehört das Epic niemandem und sind alle Kinder zu, weist werkbuch es dem Bot des Epic-Strangs zu und weckt ihn mit `epic`. Ab da gilt der normale Weg. Gehört es einer Person, macht werkbuch nichts von selbst: sie mergt den PR auf GitHub oder gibt das Epic einem Agenten.
