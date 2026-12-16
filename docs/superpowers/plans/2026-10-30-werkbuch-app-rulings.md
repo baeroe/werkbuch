@@ -957,7 +957,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
 
 - **WEBU-226 · Kinder eines Epics gleichzeitig, mit Briefing** (2026-12-16):
   Die Arbeitsregel lässt die Leitung jedes Kind, das jetzt beginnen kann, auf einmal starten; ein Kind, das wartet, startet sie erst, wenn werkbuch sie nach dem Ende seines Blockers weckt.
-  Alternative: alle Kinder sofort auf `ready`, werkbuch startet die wartenden selbst mit dem letzten Blocker (`FollowEvent`); dann kennt deren Briefing das Ergebnis des Blockers nicht.
+  Alternative: alle Kinder sofort auf `ready`, werkbuch startet die wartenden selbst mit dem letzten Blocker (`FollowEvent::freed`); dann kennt deren Briefing das Ergebnis des Blockers nicht, darum weist die Leitung ein wartendes Kind noch nicht zu.
+  Wartet ein Kind auf ein Ticket außerhalb des Epics, weckt dessen Ende die Leitung erst, wenn kein Kind in Arbeit ist (`ReadyEpic::atWork`); das spätere Starten nehmen wir hin.
   Was nebenher läuft, erfährt ein Kind aus dem Briefing und der Liste der Tickets im Prompt, nicht aus einem Blackboard mit Dateien.
   Alternative: ein Blackboard, das Agenten selbst führen oder der Runner aus dem Worktree füllt; Textkonflikte waren seit zwei Plätzen je Repo selten und billig (3 Aufträge, 4 Minuten vom 10. bis 16.12.), und fast jedes Ticket ändert dieselben Sammeldateien.
   Der Text des Epics und das Briefing stehen nicht im Prompt, nur der Hinweis, sie zu lesen.

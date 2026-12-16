@@ -294,8 +294,8 @@ final class RunPrompts
         $epic = WorkItem::query()->findOrFail($child->parent_id);
 
         return self::t($locale,
-            "Your ticket is a child of the epic {$epic->key}. Before you begin, read the epic and the comments at your ticket: its lead leaves you a briefing there (the goal, what is done, what runs beside you, what comes after). Children on a started state work at the same time as you: stay out of their part, and if you would have to change what one of them changes, say so at the epic. The tickets of the epic, yours among them (key · state · assignee · title):",
-            "Dein Ticket ist ein Kind des Epics {$epic->key}. Lies vor dem Beginn das Epic und die Kommentare an deinem Ticket: seine Leitung hinterlässt dir dort ein Briefing (das Ziel, was fertig ist, was neben dir läuft, was danach kommt). Kinder auf einem gestarteten Status arbeiten gleichzeitig mit dir: bleib aus ihrem Teil, und müsstest du ändern, was eins von ihnen ändert, sag es am Epic. Die Tickets des Epics, deins darunter (Key · Status · Assignee · Titel):",
+            "Your ticket is a child of the epic {$epic->key}. Before you begin, read the epic and the comments at your ticket: when an agent leads the epic, it leaves you a briefing there (the goal, what is done, what runs beside you, what comes after). Children on a started state work at the same time as you: stay out of their part, and if you would have to change what one of them changes, say so at the epic. The tickets of the epic, yours among them (key · state · assignee · title):",
+            "Dein Ticket ist ein Kind des Epics {$epic->key}. Lies vor dem Beginn das Epic und die Kommentare an deinem Ticket: leitet ein Agent das Epic, hinterlässt er dir dort ein Briefing (das Ziel, was fertig ist, was neben dir läuft, was danach kommt). Kinder auf einem gestarteten Status arbeiten gleichzeitig mit dir: bleib aus ihrem Teil, und müsstest du ändern, was eins von ihnen ändert, sag es am Epic. Die Tickets des Epics, deins darunter (Key · Status · Assignee · Titel):",
         )."\n\n".RunPrompt::quote(self::tickets($epic, $locale))."\n\n";
     }
 

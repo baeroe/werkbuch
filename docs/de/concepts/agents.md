@@ -206,7 +206,7 @@ Für Agenten mit Claude Code wählst du außerdem, wie viel es nachdenkt, den **
 
 ## Plätze und Reihenfolge
 
-Ein Runner nimmt so viele Aufträge, wie seine Plätze erlauben (**Einstellungen → Runner**: 2 gesamt, 1 je Repo, 2 leicht). Leichte Aufträge (Reviews, Fragen an Items ohne Strang, Planung am Epic) zählen nur in ihrem eigenen Topf. Reviews und Arbeit an einem Pull Request (CI, Befunde, Konflikte) kommen zuerst; danach zählt die Priorität des Items, dann das Alter des Auftrags. Ein Strang bleibt auf seinem Runner; ein Auftrag des Strangs wartet, solange der Runner belegt ist, und zieht nach 30 Minuten offline auf einen anderen Runner des Pools um. Die Kinder eines Epics laufen gleichzeitig, soweit sie nicht aufeinander warten.
+Ein Runner nimmt so viele Aufträge, wie seine Plätze erlauben (**Einstellungen → Runner**: 2 gesamt, 1 je Repo, 2 leicht). Leichte Aufträge (Reviews, Fragen an Items ohne Strang, Planung am Epic) zählen nur in ihrem eigenen Topf. Reviews und Arbeit an einem Pull Request (CI, Befunde, Konflikte) kommen zuerst; danach zählt die Priorität des Items, dann das Alter des Auftrags. Ein Strang bleibt auf seinem Runner; ein Auftrag des Strangs wartet, solange der Runner belegt ist, und zieht nach 30 Minuten offline auf einen anderen Runner des Pools um. Die Kinder eines Epics laufen gleichzeitig, soweit sie nicht aufeinander warten und die Plätze je Repo reichen.
 
 ## Am Item
 

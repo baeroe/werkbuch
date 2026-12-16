@@ -118,7 +118,7 @@ it('lets the agent lead an epic with three children from the plan to the merge',
     $woke = $claim($this);
     expect($woke['item']['key'])->toBe($epic->key)->and($woke['light'])->toBeTrue()
         ->and(AgentRun::query()->findOrFail($woke['id'])->causes)->toBe([['kind' => 'epic', 'keys' => [$form->key]]])
-        ->and($woke['prompt'])->toContain("Children of your epic changed ({$form->key}).");
+        ->and($woke['prompt'])->toContain("Children of your epic changed ({$form->key}): read their proof and latest comments first");
     AgentWorld::acts($woke, $map, ['assignee_id' => $this->kira->id]);
     $finish($this, $woke);
 

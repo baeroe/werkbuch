@@ -200,7 +200,7 @@ it('names its epic, the briefing and the tickets of the epic to work at a child,
     WorkItem::factory()->for($this->project)->childOf($epic)->create(['archived_at' => now()]);
     $list = "```text\n- {$child->key} · {$child->state->name} · Kira · Form\n- {$beside->key} · {$beside->state->name} · ";
 
-    expect($prompts($child)['prompt'])->toContain("Your ticket is a child of the epic {$epic->key}. Before you begin, read the epic and the comments at your ticket: its lead leaves you a briefing there")
+    expect($prompts($child)['prompt'])->toContain("Your ticket is a child of the epic {$epic->key}. Before you begin, read the epic and the comments at your ticket: when an agent leads the epic, it leaves you a briefing there")
         ->toContain("The tickets of the epic, yours among them (key · state · assignee · title):\n\n{$list}nobody · Mail with a break\n```")
         ->not->toContain('The children of the epic (key')
         // the call that reads the ticket stays the only one spelled out (A770)

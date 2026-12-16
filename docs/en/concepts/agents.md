@@ -206,7 +206,7 @@ For agents with Claude Code you also choose how much it thinks, the **effort** (
 
 ## Places and order
 
-A runner takes as many runs as its places allow (**Settings → Runners**: 2 in all, 1 per repo, 2 light). Light runs (reviews, questions at items without a strand, planning at an epic) count only in their own pot. Reviews and work at a pull request (CI, findings, conflicts) go first, then by priority of the item, then by age. A strand stays on its runner; a run of it waits while the runner is busy, and moves to another runner of the pool after 30 minutes offline. The children of an epic run at the same time, as far as they do not wait for each other.
+A runner takes as many runs as its places allow (**Settings → Runners**: 2 in all, 1 per repo, 2 light). Light runs (reviews, questions at items without a strand, planning at an epic) count only in their own pot. Reviews and work at a pull request (CI, findings, conflicts) go first, then by priority of the item, then by age. A strand stays on its runner; a run of it waits while the runner is busy, and moves to another runner of the pool after 30 minutes offline. The children of an epic run at the same time, as far as they do not wait for each other and the places per repo reach.
 
 ## At the item
 
