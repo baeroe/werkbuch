@@ -46,6 +46,16 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.10.0
+
+- **Rote CI auf dem Basis-Branch wird ein Ticket:** ein neuer Schalter unter **Projekteinstellungen → Agenten**, standardmäßig aus: Endet die CI des neuesten Commits auf dem Basis-Branch rot, legt werkbuch ein Bug-Ticket mit den gescheiterten Checks an, und der Agent des Projekts behebt es; solange es offen ist, kommen spätere rote Commits als Kommentar ([Rote CI auf dem Basis-Branch](https://werkbuch.dev/de/github#rote-ci-auf-dem-basis-branch)).
+- **Die Kinder eines Epics laufen gleichzeitig:** Der Agent, der ein Epic leitet, startet jedes Kind, das auf kein anderes wartet, auf einmal, soweit die Plätze je Repo reichen, und hinterlässt jedem ein Briefing als Kommentar. Ein Auftrag an einem Kind nennt sein Epic und alle Tickets des Epics. Selbst geänderte Arbeitsregeln bleiben, wie sie sind; **Standard wiederherstellen** bringt den neuen ([Epics](https://werkbuch.dev/de/concepts/agents#epics)).
+- **Agenten, behoben:** Einen Pull Request auf **In Review** mit fertiger CI, an dem zehn Minuten nichts passiert, sieht werkbuch jetzt selbst neu an (Review, Korrektur oder Merge); bleibt er still, hält werkbuch den Agenten an und gibt das Item der verantwortlichen Person ([Der Ablauf](https://werkbuch.dev/de/concepts/agents#der-ablauf)).
+- **Sicherheit:** Guzzle 7.17.4, league/commonmark 2.10.9, web-auth/webauthn-lib 5.3.13, laravel/mcp 1.2.1 und Symfony 8.1.12 schließen bekannte Lücken.
+- **Runner:** Runner aktualisieren sich selbst auf 0.10.0; an ihrer Arbeit ändert sich nichts.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.10.0` für `linux/amd64` und `linux/arm64`.
+
 ### 0.9.0
 
 - **Dependabot-PRs mergen:** ein neuer Schalter unter **Projekteinstellungen → Agenten**, standardmäßig aus: Jeder offene Pull Request von Dependabot wird ein Item, und werkbuch mergt Patch- und Minor-Updates bei grüner CI, je Repo einen zur Zeit, ohne Agent; ein Major-Update, rote CI oder ein Konflikt geht an den Lead des Projekts ([Dependabot](https://werkbuch.dev/de/github#dependabot)).

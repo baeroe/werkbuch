@@ -46,6 +46,16 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.10.0
+
+- **Red CI on the base branch becomes a ticket:** a new switch under **Project settings → Agents**, off by default: when the CI of the newest commit on the base branch ends red, werkbuch opens a bug ticket with the failed checks, and the agent of the project fixes it; while it is open, later red commits come as comments ([Red CI on the base branch](https://werkbuch.dev/en/github#red-ci-on-the-base-branch)).
+- **The children of an epic run at the same time:** the agent that leads an epic starts every child that does not wait for another at once, as far as the places per repo reach, and leaves each a briefing as a comment. A run at a child names its epic and all tickets of the epic. Working rules you changed yourself stay as they are; **Restore the standard** brings the new one ([Epics](https://werkbuch.dev/en/concepts/agents#epics)).
+- **Agents, fixed:** a pull request on **In Review** with finished CI that nothing happened at for ten minutes is now looked at again by werkbuch itself (review, correction or merge); if it stays quiet, werkbuch stops the agent and hands the item to the responsible person ([The flow](https://werkbuch.dev/en/concepts/agents#the-flow)).
+- **Security:** Guzzle 7.17.4, league/commonmark 2.10.9, web-auth/webauthn-lib 5.3.13, laravel/mcp 1.2.1 and Symfony 8.1.12 close known vulnerabilities.
+- **Runners:** runners update themselves to 0.10.0; nothing changed in how they work.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.10.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.9.0
 
 - **Merge Dependabot PRs:** a new switch under **Project settings → Agents**, off by default: every open pull request of Dependabot becomes an item, and werkbuch merges patch and minor updates on green CI, one per repo at a time, without an agent; a major update, red CI or a conflict goes to the lead of the project ([Dependabot](https://werkbuch.dev/en/github#dependabot)).
