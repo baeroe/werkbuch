@@ -79,7 +79,7 @@ it('tells the cause of the run in one line', function (string $type, array $caus
     'comments' => ['correction', [['kind' => 'pull_request', 'reason' => 'comments', 'pr_number' => null, 'head_sha' => null]], 'Comments of people at the ticket of the pull request #7.'],
     'other reason' => ['correction', [['kind' => 'pull_request', 'reason' => 'guard', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 needs you (`guard`).'],
     'other kind' => ['task', [['kind' => 'unfinished', 'reason' => 'later']], 'werkbuch woke you (`unfinished`).'],
-    'epic' => ['task', [['kind' => 'epic', 'keys' => ['WEBU-3']]], 'Children of your epic changed (WEBU-3).'],
+    'epic' => ['task', [['kind' => 'epic', 'keys' => ['WEBU-3']]], 'Children of your epic changed (WEBU-3): read their proof and latest comments first, what they did decides the next step.'],
     'epic of before' => ['task', [['kind' => 'epic', 'keys' => []]], 'You lead this epic now: read it and its children and plan the next step.'],
     'unfinished epic' => ['task', [['kind' => 'unfinished', 'reason' => 'epic']], 'Your last session at the epic ended without it being clear how it goes on: a child can begin and none is at work, or every child is closed and the epic is neither on `review` nor closed. Start the next child, set the epic to `review`, or say why it waits.'],
     'unblocked' => ['task', [['kind' => 'unblocked', 'keys' => ['WEBU-3', 'WEBU-4']]], 'What your ticket waited for is done (WEBU-3, WEBU-4): go on.'],
@@ -191,6 +191,27 @@ it('lists the children of an epic with state and assignee to work at it, titles 
     Organization::current()->update(['locale' => 'de']);
     expect($prompts($epic, 'task', ['light' => true])['prompt'])->toContain("Die Kinder des Epics (Key · Status · Assignee · Titel):\n\n```text\n- {$child->key} · {$child->state->name} · Kira · Form with a break\n```")
         ->and($prompts($child)['prompt'])->not->toContain('Kinder des Epics');
+});
+
+it('names its epic, the briefing and the tickets of the epic to work at a child, titles as data (WEBU-226)', function () use ($prompts, $review) {
+    $epic = WorkItem::factory()->for($this->project)->epic()->create();
+    $child = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => 'Form', 'assignee_id' => $this->kira->id]);
+    $beside = WorkItem::factory()->for($this->project)->childOf($epic)->create(['title' => "Mail\nwith a break"]);
+    WorkItem::factory()->for($this->project)->childOf($epic)->create(['archived_at' => now()]);
+    $list = "```text\n- {$child->key} · {$child->state->name} · Kira · Form\n- {$beside->key} · {$beside->state->name} · ";
+
+    expect($prompts($child)['prompt'])->toContain("Your ticket is a child of the epic {$epic->key}. Before you begin, read the epic and the comments at your ticket: its lead leaves you a briefing there")
+        ->toContain("The tickets of the epic, yours among them (key · state · assignee · title):\n\n{$list}nobody · Mail with a break\n```")
+        ->not->toContain('The children of the epic (key')
+        // the call that reads the ticket stays the only one spelled out (A770)
+        ->and(substr_count($prompts($child)['prompt'], '{"action"'))->toBe(1)
+        // a review reads the pull request, an item without an epic has none
+        ->and($prompts($child, 'review', $review)['prompt'])->not->toContain('child of the epic')
+        ->and($prompts(WorkItem::factory()->for($this->project)->create())['prompt'])->not->toContain('child of the epic');
+
+    Organization::current()->update(['locale' => 'de']);
+    expect($prompts($beside, 'comment', ['light' => true])['prompt'])->toContain("Dein Ticket ist ein Kind des Epics {$epic->key}. Lies vor dem Beginn das Epic")
+        ->toContain("Die Tickets des Epics, deins darunter (Key · Status · Assignee · Titel):\n\n{$list}niemand · Mail with a break\n```");
 });
 
 it('names the time limit of every kind of run and when it ends, moved by a pause (WEBU-207)', function (string $type, int $minutes, string $end) use ($prompts, $review) {

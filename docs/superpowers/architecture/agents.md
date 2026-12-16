@@ -260,6 +260,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Ende einer Session in der Planung: `blocked`/`working` sind klar nur bei `settled` (ein Kind bei einem Agenten oder keins startbar), sonst `unfinished` mit Grund `epic`.
   Steht das Epic dabei noch auf `ready` und hat ein Kind einen offenen Strang (`ReadyEpic::atWork`), setzt werkbuch es auf `working` statt `unfinished` (WEBU-195).
   `RunPrompts::children` listet an jedem Auftrag am Epic die Kinder (Key · Status · Assignee · Titel).
+  An jedem Auftrag (außer Review) an einem Kind nennt `RunPrompts::siblings` das Epic, das Briefing der Leitung am Kind und alle Tickets des Epics in derselben Form; die Arbeitsregel lässt die Leitung unabhängige Kinder gleichzeitig starten (WEBU-226).
   `include=agent` nennt am Epic `thread.child` `{id, key}`.
   Migration `…_2026_12_04_000900_let_agents_lead_epics`: Regel A (ein Strang für alle Kinder) ist weg, ihre Stränge geschlossen; ihr Merker für den Sweep, offene Epic-Stränge einmal mit `epic` zu wecken, ist seit WEBU-182 weg (Updates von vor 0.6 gehen über 0.6.x).
   `FakeGitHub` kennt `branches`, `createdBranches`, `openedPulls`, `retargets`, `nothingToCompare`.

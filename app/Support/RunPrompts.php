@@ -109,6 +109,9 @@ final class RunPrompts
         if (! $review && $item !== null && $item->type->is_epic) {
             $job .= self::children($item, $locale);
         }
+        if (! $review && $item?->parent_id !== null) {
+            $job .= self::siblings($item, $locale);
+        }
 
         if ($review) {
             $job .= $t('The runner put the diff of the pull request against its base (`pull-request.diff`) and the log of its commits (`pull-request-log.txt`) into the private folder it names at the head of this prompt; read them and the files of the worktree you are given (checked out at that commit). You have no shell and no `gh`: everything you need is in those files, the worktree and `'.Protocol::MCP_SERVER.'`.',
@@ -152,7 +155,8 @@ final class RunPrompts
                 'Deine letzte Session am Epic endete, ohne dass klar ist, wie es weitergeht: ein Kind kann beginnen und keins ist in Arbeit, oder alle Kinder sind zu und das Epic steht weder auf `review` noch ist es geschlossen. Starte das nächste Kind, setz das Epic auf `review` oder sag, warum es wartet.'),
             ['epic', null] => ($cause['keys'] ?? []) === []
                 ? $t('You lead this epic now: read it and its children and plan the next step.', 'Du leitest dieses Epic jetzt: lies es und seine Kinder und plane den nächsten Schritt.')
-                : $t('Children of your epic changed ('.implode(', ', (array) $cause['keys']).').', 'Kinder deines Epics haben sich geändert ('.implode(', ', (array) $cause['keys']).').'),
+                : $t('Children of your epic changed ('.implode(', ', (array) $cause['keys']).'): read their proof and latest comments first, what they did decides the next step.',
+                    'Kinder deines Epics haben sich geändert ('.implode(', ', (array) $cause['keys']).'): lies zuerst ihren Nachweis und ihre letzten Kommentare, was sie getan haben, entscheidet den nächsten Schritt.'),
             ['unfinished', 'open'] => $t('Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).',
                 'Deine letzte Session endete ohne einen Status, der sagt, wie es mit dem Ticket weitergeht: bring die Arbeit zu Ende und setz den Status (`review` mit Pull Request, `blocked`, `merged` oder einen anderen Status, den du setzen darfst).'),
             ['pull_request', 'ci'] => $t("CI is red at the pull request {$pr}{$at}.", "Die CI ist rot am Pull Request {$pr}{$at}."),
@@ -267,11 +271,32 @@ final class RunPrompts
     /** The children of an epic with state and assignee (spec Agenten 9.4): the agent leads it (8). Titles as data. */
     private static function children(WorkItem $epic, string $locale): string
     {
-        $children = WorkItem::query()->with(['state', 'assignee'])->where('parent_id', $epic->id)->whereNull('archived_at')->orderBy('rank')->orderBy('id')->get()
-            ->map(fn (WorkItem $child) => "- {$child->key} · {$child->state->name} · ".($child->assignee->name ?? self::t($locale, 'nobody', 'niemand')).' · '.self::line($child))->implode("\n");
+        $children = self::tickets($epic, $locale);
 
         return self::t($locale, 'The children of the epic (key · state · assignee · title):', 'Die Kinder des Epics (Key · Status · Assignee · Titel):')."\n\n"
             .RunPrompt::quote($children === '' ? self::t($locale, 'none yet', 'noch keine') : $children)."\n\n";
+    }
+
+    /** The children of an epic that are not archived, one line each: key · state · assignee · title. */
+    private static function tickets(WorkItem $epic, string $locale): string
+    {
+        return WorkItem::query()->with(['state', 'assignee'])->where('parent_id', $epic->id)->whereNull('archived_at')->orderBy('rank')->orderBy('id')->get()
+            ->map(fn (WorkItem $child) => "- {$child->key} · {$child->state->name} · ".($child->assignee->name ?? self::t($locale, 'nobody', 'niemand')).' · '.self::line($child))->implode("\n");
+    }
+
+    /**
+     * A child of an epic knows the whole (WEBU-226): its epic, the briefing its lead leaves at the child, and the tickets of the
+     * epic with state and assignee, so that children at work beside it stay apart. Titles as data, the texts stay out.
+     */
+    private static function siblings(WorkItem $child, string $locale): string
+    {
+        // the parent goes with its row (`nullOnDelete`): a child that has a parent_id has its epic
+        $epic = WorkItem::query()->findOrFail($child->parent_id);
+
+        return self::t($locale,
+            "Your ticket is a child of the epic {$epic->key}. Before you begin, read the epic and the comments at your ticket: its lead leaves you a briefing there (the goal, what is done, what runs beside you, what comes after). Children on a started state work at the same time as you: stay out of their part, and if you would have to change what one of them changes, say so at the epic. The tickets of the epic, yours among them (key · state · assignee · title):",
+            "Dein Ticket ist ein Kind des Epics {$epic->key}. Lies vor dem Beginn das Epic und die Kommentare an deinem Ticket: seine Leitung hinterlässt dir dort ein Briefing (das Ziel, was fertig ist, was neben dir läuft, was danach kommt). Kinder auf einem gestarteten Status arbeiten gleichzeitig mit dir: bleib aus ihrem Teil, und müsstest du ändern, was eins von ihnen ändert, sag es am Epic. Die Tickets des Epics, deins darunter (Key · Status · Assignee · Titel):",
+        )."\n\n".RunPrompt::quote(self::tickets($epic, $locale))."\n\n";
     }
 
     /** A title on one line. */
