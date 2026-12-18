@@ -4112,6 +4112,8 @@
     "settings.workflows.view": "Ansehen",
     "shell.live.paused_description": "Änderungen anderer erscheinen erst nach dem Neuladen.",
     "shell.live.paused_title": "Live-Updates pausiert",
+    "shell.narrow.description": "Öffne es auf einem Tablet oder Computer.",
+    "shell.narrow.title": "werkbuch ist für kleine Bildschirme nicht gemacht",
     "shell.nav.all_projects": "Alle Projekte",
     "shell.nav.all_views": "Alle Views",
     "shell.nav.create_project": "Projekt anlegen",

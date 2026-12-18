@@ -346,6 +346,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 
   // the states of the screens
   state({
+    name: 'narrow window',
+    page: 'Items/MyItems',
+    path: () => '/my-items',
+    // below 768 px the notice covers every page (shell/PageStates.tsx)
+    state: async (page) => {
+      await page.setViewportSize({ width: 600, height: 800 });
+      await expect(page.getByRole('heading', { level: 1, name: en('shell.narrow.title') })).toBeVisible();
+    },
+  }),
+  state({
     name: 'palette',
     page: 'Items/MyItems',
     path: () => '/my-items',
