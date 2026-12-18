@@ -322,7 +322,7 @@ WEB-47 ist offen und lässt sich nicht archivieren, also behält es auch seine P
 }
 ```
 
-Die Typen sind `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` und `deleted`, dazu `comment.updated` (mit altem und neuem Text in `changes.body`) und `comment.deleted` (ohne Text). Eine Datei der Dateiliste erscheint als `attachments` mit `{id, filename}`. Eine Property erscheint als `values.<key>`, eine Beschreibung als Tiptap-JSON. Eine Relation nennt das andere Item mit seinem aktuellen Key, wenn du es siehst, und sonst nur `{"label": "…", "hidden": true}`.
+Die Typen sind `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` und `deleted`, dazu `comment.updated` (mit altem und neuem Text in `changes.body`) und `comment.deleted` (ohne Text), außerdem `question.asked`, `question.answered` und `question.withdrawn` mit der Rückfrage in `question_id` (`reason` sagt, warum werkbuch eine zurückzog: `item_closed`, `item_archived`). Eine Datei der Dateiliste erscheint als `attachments` mit `{id, filename}`. Eine Property erscheint als `values.<key>`, eine Beschreibung als Tiptap-JSON. Eine Relation nennt das andere Item mit seinem aktuellen Key, wenn du es siehst, und sonst nur `{"label": "…", "hidden": true}`.
 
 ### Frühere Keys
 
