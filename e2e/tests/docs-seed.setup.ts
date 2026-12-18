@@ -13,7 +13,7 @@ import { artisan, docsAuthFile, login, schedulerDaemon, syncMutagen, type DocsLo
  * of read notifications (older than 30 and 90 days, the demo lives in October 2026), a template at its time. Stopped, the
  * seed times stay as they are: they fit the browser's clock of the shots (2026-10-28), and nothing prunes them.
  *
- * No helper that reads `variant()` or `PEOPLE` here or in docs-screenshots.spec.ts: they know only the four e2e projects.
+ * No helper that reads `variant()` or `PEOPLE` here or in docs-screenshots.spec.ts: they know only the two e2e projects.
  */
 
 /** Mara of each demo: she speaks the language of her data (PeopleSeeder), the password is DemoSeeder::PASSWORD. */
