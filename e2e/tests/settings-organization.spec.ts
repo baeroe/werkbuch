@@ -202,8 +202,9 @@ test('creates a bot, a token for it, and revokes it', async ({ page }) => {
   expect((await revoked).status()).toBe(204);
   await expect(card).toContainText(tr('en', 'settings.tokens.bot_empty'));
 
-  // deactivated bots move to the end of the list, so the list a later run tabs through stays short
-  await tabTo(page, card.getByRole('button', { name: `${tr('en', 'settings.bots.deactivate')} ${bot}` }));
+  // deactivated bots move to the end of the list, so the list a later run tabs through stays short; the focus is on
+  // the main area after the revoke, and every active bot before this one has its buttons (agent, projects, edit, …)
+  await tabTo(page, card.getByRole('button', { name: `${tr('en', 'settings.bots.deactivate')} ${bot}` }), { max: 120 });
   await page.keyboard.press('Enter');
   await expect(page.getByText(tr('en', 'settings.bots.deactivated', { name: bot }))).toBeVisible();
   await expect(card).toContainText(tr('en', 'settings.bots.disabled'));
