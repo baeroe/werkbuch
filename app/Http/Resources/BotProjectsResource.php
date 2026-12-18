@@ -25,6 +25,7 @@ final class BotProjectsResource extends JsonResource
         return [
             'all' => $bot->all_projects,
             'role' => $bot->projects_role,
+            /** @var list<string> */
             'project_ids' => $bot->activeProjectIds(),
         ];
     }
