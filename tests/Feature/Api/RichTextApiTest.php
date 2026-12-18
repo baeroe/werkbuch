@@ -74,6 +74,22 @@ it('answers 422 for an attachment of another project', function () use ($world) 
         ->and($w['item']->fresh()?->description)->toBeNull();
 });
 
+it('writes and reads a compare block as Markdown, and answers 422 for half of one (WEBU-269)', function () use ($world) {
+    $w = $world();
+    [$before, $after] = Attachment::factory()->count(2)->create(['project_id' => $w['web']->id, 'uploaded_by' => $w['mara']->id])->all();
+    $markdown = "Vorher und nachher:\n\n```compare\n![Vorher](attachment:{$before->id})\n![Nachher](attachment:{$after->id})\n```";
+
+    $this->actingAs($w['mara'])->patchJson("/api/v1/work-items/{$w['item']->key}", ['description' => $markdown])->assertOk()
+        ->assertJsonPath('data.description', $markdown)
+        ->assertJsonPath('data.description_json.content.1', F::compare($before->id, 'Vorher', $after->id, 'Nachher'));
+    $this->actingAs($w['mara'])->patchJson("/api/v1/work-items/{$w['item']->key}", [
+        'description_json' => F::doc(['type' => 'compare', 'attrs' => ['beforeAttachmentId' => $before->id, 'beforeAlt' => 'Vorher']]),
+    ])->assertUnprocessable()->assertJsonPath('errors', ['description_json' => [__('field.rich_text.invalid')]]);
+
+    // the text owns both pictures
+    expect([$before->fresh()?->attachable_id, $after->fresh()?->attachable_id])->toBe([$w['item']->id, $w['item']->id]);
+});
+
 it('writes a hidden reference as [hidden](item:…) for a reader who does not see it and as the key for one who does', function () use ($world) {
     $w = $world();
     $property = Property::factory()->create(['key' => 'notes', 'label' => 'Notizen', 'field_type' => FieldType::RichText]);

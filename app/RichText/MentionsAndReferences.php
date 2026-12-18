@@ -7,6 +7,7 @@ use App\Domain\Ulid;
 use App\Domain\WorkItems\ItemKey;
 use League\CommonMark\Environment\EnvironmentBuilderInterface;
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\ExtensionInterface;
@@ -19,7 +20,9 @@ use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
+use League\CommonMark\Util\Html5EntityDecoder;
 use League\CommonMark\Util\HtmlElement;
+use League\CommonMark\Util\RegexHelper;
 use League\CommonMark\Util\Xml;
 
 /**
@@ -34,7 +37,9 @@ use League\CommonMark\Util\Xml;
  *   the item or the page or the text referred to it before (MarkdownContext::$keptRefs); otherwise its text stays (the
  *   ULID in either case, stored in lower case);
  * - `![alt](attachment:<ulid>)` is an image and `[name](attachment:<ulid>)` a file, whose attachment the rules check
- *   when the text is saved; an image from anywhere else is no node, its alt text stays as text (P5).
+ *   when the text is saved; an image from anywhere else is no node, its alt text stays as text (P5);
+ * - a code block fenced with the info `compare` of exactly two lines `![caption](attachment:<ulid>)` is a compare block
+ *   (WEBU-269), before and after; any other code block stays one.
  *
  * Without a lookup, mentions and keys stay text and an `item:` or `page:` link becomes a reference only when it was
  * kept. Nothing in code or the text of a link or an image (autolinks too) is read: no mention, no key, no link in the
@@ -53,6 +58,9 @@ final class MentionsAndReferences implements ExtensionInterface, InlineParserInt
      */
     private const SHELTERS = [Link::class, Image::class];
 
+    /** A line of a compare block: an image of an attachment and nothing else; the caption as Markdown writes it. */
+    private const COMPARE_LINE = '/\A!\[((?:\\\\.|[^\\\\\]])*)\]\((attachment:\w{26})\)\z/';
+
     public function __construct(private readonly MarkdownContext $ctx) {}
 
     public function register(EnvironmentBuilderInterface $environment): void
@@ -62,6 +70,7 @@ final class MentionsAndReferences implements ExtensionInterface, InlineParserInt
         // before commonmark's backslash escapes (80), which would join the character with the text around it
         $environment->addInlineParser($this, 90);
         $environment->addRenderer(MarkdownAtom::class, $this);
+        $environment->addRenderer(MarkdownBlock::class, $this);
         $environment->addRenderer(EscapedCharacter::class, $this);
     }
 
@@ -83,8 +92,10 @@ final class MentionsAndReferences implements ExtensionInterface, InlineParserInt
         if ($node instanceof EscapedCharacter) {
             return Xml::escape($node->getLiteral());
         }
-        MarkdownAtom::assertInstanceOf($node);
-        /** @var MarkdownAtom $node checked above; commonmark only hands it the nodes it was registered for */
+        if (! $node instanceof MarkdownBlock) {
+            MarkdownAtom::assertInstanceOf($node);
+        }
+        /** @var MarkdownAtom|MarkdownBlock $node checked above; commonmark only hands it the nodes it was registered for */
 
         // commonmark escapes the attributes; the element stays empty, so tiptap-php gives the node no content
         return new HtmlElement($node->tag, $node->attributes, '', $node->tag === 'img');
@@ -93,13 +104,14 @@ final class MentionsAndReferences implements ExtensionInterface, InlineParserInt
     private function resolve(DocumentParsedEvent $parsed): void
     {
         // collected first: replacing nodes while walking would skip some
-        $texts = $images = $links = [];
+        $texts = $images = $links = $codes = [];
         $walker = $parsed->getDocument()->walker();
         while ($event = $walker->next()) {
             $node = $event->getNode();
             match (true) {
                 $node instanceof Text => $texts[] = $node,
                 $node instanceof Image && $event->isEntering() => $images[] = $node,
+                $node instanceof FencedCode => $codes[] = $node,
                 // a link in the alt text of an image is its text, never a reference or a file
                 $node instanceof Link && $event->isEntering() && ! self::sheltered($node) => $links[] = $node,
                 default => null,
@@ -116,6 +128,33 @@ final class MentionsAndReferences implements ExtensionInterface, InlineParserInt
         foreach ($links as $link) {
             $this->link($link);
         }
+        foreach ($codes as $code) {
+            self::compare($code);
+        }
+    }
+
+    /** A code block `compare` of two images of attachments, before and after, as a compare block (WEBU-269). */
+    private static function compare(FencedCode $code): void
+    {
+        $lines = explode("\n", rtrim($code->getLiteral(), "\n"));
+        if ($code->getInfo() !== 'compare' || count($lines) !== 2) {
+            return;
+        }
+        $attributes = ['data-type' => 'compare'];
+        foreach (array_combine(['before', 'after'], $lines) as $side => $line) {
+            $id = preg_match(self::COMPARE_LINE, trim($line), $match) === 1 ? self::target($match[2], 'attachment') : null;
+            if ($id === null) {
+                return;
+            }
+            // backslash escapes and entities in one pass, as commonmark reads the alt text of an image
+            $caption = (string) preg_replace_callback(
+                '/\\\\('.RegexHelper::PARTIAL_ESCAPABLE.')|'.RegexHelper::PARTIAL_ENTITY.'/i',
+                fn (array $escape) => ($escape[1] ?? '') !== '' ? $escape[1] : Html5EntityDecoder::decode($escape[0]),
+                $match[1],
+            );
+            $attributes += ["data-{$side}-attachment-id" => $id, "data-{$side}-alt" => $caption];
+        }
+        $code->replaceWith(new MarkdownBlock('div', $attributes));
     }
 
     /**

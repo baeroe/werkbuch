@@ -150,6 +150,18 @@ it('prunes images no text names any more and keeps those still named', function 
         ->and(Event::query()->count())->toBe($events);
 });
 
+it('keeps both images of a compare block (WEBU-269)', function () use ($web, $upload, $system) {
+    [$project, $mara] = $web();
+    $item = WorkItem::factory()->for($project)->create();
+    $before = $upload($mara, 'vorher.png', '40 days')->forItem($item)->create();
+    $after = $upload($mara, 'nachher.png', '40 days')->forItem($item)->create();
+    $gone = $upload($mara, 'weg.png', '40 days')->forItem($item)->create();
+    $item->update(['description' => F::doc(F::compare($before->id, 'Vorher', $after->id, 'Nachher'))]);
+
+    expect(array_column(PruneAttachments::run($system(), 30, false), 'id'))->toBe([$gone->id])
+        ->and(Attachment::query()->orderBy('filename')->pluck('filename')->all())->toBe(['nachher.png', 'vorher.png']);
+});
+
 it('keeps everything in a dry run', function () use ($texts, $path, $system) {
     $a = $texts();
 

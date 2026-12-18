@@ -2205,6 +2205,8 @@
     "reset_password.submit": "Set password",
     "reset_password.tab": "Password",
     "reset_password.title": "New password",
+    "richtext.compare.after": "After",
+    "richtext.compare.before": "Before",
     "richtext.hidden": "hidden",
     "richtext.image": "Image: :name",
     "roles.org.admin": "Admin",
