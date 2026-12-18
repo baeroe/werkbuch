@@ -50,7 +50,7 @@ final class ArchiveProject
                 // the schedules of its templates count from now: no term of the archive is caught up (A339)
                 RescheduleTemplates::run($actor, $organization->timezone, $project->id);
                 // the bots in all projects come back into it (WEBU-273)
-                SaveBotProjects::joinProject($actor, $project);
+                SaveBotProjects::join($actor, $project);
             }
         });
 

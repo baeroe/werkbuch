@@ -103,6 +103,41 @@ it('leaves out a deactivated bot and keeps a bot that is a member already', func
     $this->actingAs($admin)->putJson("/api/v1/bots/{$off->id}/projects", ['all' => true])->assertConflict()->assertJsonPath('reason', 'disabled');
 });
 
+it('brings a reactivated bot in all projects into the projects made or restored while it was deactivated', function () use ($roleIn) {
+    $admin = User::factory()->admin()->create();
+    // archived before the bot came, so it never was a member there
+    $old = ArchiveProject::run(actor($admin), CreateProject::run(actor($admin), ['name' => 'Alt', 'identifier' => 'OLD']));
+    $lotse = User::factory()->bot($admin)->create(['all_projects' => true, 'projects_role' => 'viewer']);
+    $web = CreateProject::run(actor($admin), ['name' => 'Web', 'identifier' => 'WEB']);
+    $this->actingAs($admin)->postJson("/api/v1/users/{$lotse->id}/deactivate")->assertOk();
+
+    $new = CreateProject::run(actor($admin), ['name' => 'Neu', 'identifier' => 'NEW']);
+    ArchiveProject::run(actor($admin), $old, false);
+    $gone = ArchiveProject::run(actor($admin), CreateProject::run(actor($admin), ['name' => 'Weg', 'identifier' => 'GONE']));
+
+    expect($roleIn($lotse, $new))->toBeNull()->and($roleIn($lotse, $old))->toBeNull();
+
+    $this->postJson("/api/v1/users/{$lotse->id}/reactivate")->assertOk();
+
+    // the projects it lacks, with its role; the one it kept stays, an archived one waits for its restore
+    expect($roleIn($lotse, $web))->toBe('viewer')
+        ->and($roleIn($lotse, $new))->toBe('viewer')
+        ->and($roleIn($lotse, $old))->toBe('viewer')
+        ->and($roleIn($lotse, $gone))->toBeNull()
+        ->and(eventsOf(EventType::ProjectMemberAdded, $new)->sole()->changes['member']['new'])->toBe(['user_id' => $lotse->id, 'role' => 'viewer'])
+        ->and(eventsOf(EventType::ProjectMemberAdded, $web))->toHaveCount(1);
+});
+
+it('brings a reactivated bot without all projects into no project', function () use ($roleIn) {
+    $admin = User::factory()->admin()->create();
+    $kira = User::factory()->bot($admin)->disabled()->create();
+    $web = CreateProject::run(actor($admin), ['name' => 'Web', 'identifier' => 'WEB']);
+
+    $this->actingAs($admin)->postJson("/api/v1/users/{$kira->id}/reactivate")->assertOk();
+
+    expect($roleIn($kira, $web))->toBeNull();
+});
+
 it('lets only org admins keep the projects of a bot, and only of a bot', function () {
     $admin = User::factory()->admin()->create();
     $person = User::factory()->create();

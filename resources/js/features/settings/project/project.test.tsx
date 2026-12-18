@@ -513,6 +513,25 @@ describe('Members', () => {
     expect(await screen.findByRole('option', { name: 'Lene Vogt' })).toBeTruthy();
   });
 
+  it('says a bot in all projects comes from the setting at the bot, and links there only for org admins', async () => {
+    const everywhere = { 'GET /api/v1/users': () => ({ body: list([mara, ida, theo, lene, { ...kira, all_projects: true }]) }) };
+    // Ida is admin of WEB but a member of the organization: the section Bots is closed to her
+    const { unmount } = renderSettings('members', everywhere);
+    await screen.findByRole('list', { name: 'Mitglieder von WEB' });
+    const kiraRow = () => rows().find((row) => row.textContent!.includes('@kira'))!;
+    expect(kiraRow().textContent).toContain('In allen Projekten über die Einstellung am Bot. Das ändert ein Org-Admin.');
+    expect(within(kiraRow()).queryByRole('link')).toBeNull();
+    const remove = within(kiraRow()).getByRole('button', { name: 'Kira entfernen' });
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(described(remove)).toContain('Dieser Bot ist in allen Projekten. Das ändert ein Org-Admin am Bot unter Bots.');
+    unmount();
+
+    signedIn = mara;
+    renderSettings('members', everywhere);
+    await screen.findByRole('list', { name: 'Mitglieder von WEB' });
+    expect(within(kiraRow()).getByRole('link', { name: 'Unter Bots ändern' }).getAttribute('href')).toBe('/settings/bots');
+  });
+
   it('marks the default bot', async () => {
     renderSettings('members', { 'GET /api/v1/projects/p_web/members': () => ({ body: list([member('u_automation', 'member')]) }) });
     expect(await screen.findByText('Standard-Bot')).toBeTruthy();

@@ -159,9 +159,14 @@ function MemberList({ project, canManage, readOnlyReason, members, users }: Proj
                     {user.all_projects && (
                       <p className="text-sm text-pretty text-muted">
                         {t('settings.project.members.all_projects')}{' '}
-                        <Link href={paths.settings('bots')} className="font-medium text-accent-text underline-offset-2 hover:underline">
-                          {t('settings.project.members.all_projects_link')}
-                        </Link>
+                        {/* the section Bots is for org admins only; everyone else learns who changes it */}
+                        {me?.org_role === 'admin' ? (
+                          <Link href={paths.settings('bots')} className="font-medium text-accent-text underline-offset-2 hover:underline">
+                            {t('settings.project.members.all_projects_link')}
+                          </Link>
+                        ) : (
+                          t('settings.project.members.all_projects_org_admin')
+                        )}
                       </p>
                     )}
                   </div>

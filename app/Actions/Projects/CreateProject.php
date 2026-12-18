@@ -94,7 +94,7 @@ final class CreateProject
 
             ImageInput::apply($project, 'image', $valid['image_url'] ?? null, null);
             EventRecorder::record(EventType::ProjectCreated, $actor, $project, $project, ['identifier' => ['old' => null, 'new' => $project->identifier]]);
-            SaveBotProjects::joinProject($actor, $project);
+            SaveBotProjects::join($actor, $project);
 
             return $project;
         });

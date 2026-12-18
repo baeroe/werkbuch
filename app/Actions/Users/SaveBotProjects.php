@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Support\Actor;
 use App\Support\CatalogLock;
 use App\Support\Ids;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * Keeps the projects of a bot at the bot (org admins, WEBU-273): `all` makes it a member of every project that is not
- * archived, also of the ones created or restored later (`joinProject`); otherwise `project_ids` are exactly its projects,
+ * archived, also of the ones created or restored later and, once it is reactivated, of the ones it missed (`join`); otherwise `project_ids` are exactly its projects,
  * an empty list none. Every chosen project gets `role`. Archived projects are left as they are. The memberships change
  * through AddMember, UpdateMemberRole and RemoveMember, with their events and what follows them (a run of the bot in a
  * project it leaves ends as when a member is removed).
@@ -121,21 +122,27 @@ final class SaveBotProjects
     }
 
     /**
-     * Makes every active bot that is in all projects a member of a project that was just created or restored, with its
-     * role (CreateProject, ArchiveProject; inside their transaction, after the lock of the organisation).
+     * Makes the active bots that are in all projects members, with their role, of the projects that are not archived and
+     * lack them: of a project just created or restored (CreateProject, ArchiveProject), or of every project for a bot
+     * just reactivated (ReactivateUser). Inside their transaction, after the lock of the organisation.
      */
-    public static function joinProject(Actor $actor, Project $project): void
+    public static function join(Actor $actor, ?Project $project = null, ?User $bot = null): void
     {
-        $roles = app(RoleAssignments::class);
         $bots = User::query()->where('all_projects', true)->whereNull('disabled_at')
-            ->whereNotIn('id', ProjectMember::query()->where('project_id', $project->id)->select('user_id'))
-            ->orderBy('id')->get();
+            ->when($bot, fn (Builder $query, User $bot) => $query->whereKey($bot->id))->orderBy('id')->get();
+        $projects = Project::query()->whereNull('archived_at')->whereNull('deleting_at')
+            ->when($project, fn (Builder $query, Project $project) => $query->whereKey($project->id))->orderBy('id')->get();
+        $members = ProjectMember::query()->whereIn('user_id', $bots->modelKeys())->whereIn('project_id', $projects->modelKeys())->get()
+            ->mapWithKeys(fn (ProjectMember $member) => ["{$member->project_id}/{$member->user_id}" => true]);
+        $roles = app(RoleAssignments::class);
 
-        foreach ($bots as $bot) {
-            $roles->setProjectRole($bot, $project, ProjectRole::from($bot->projects_role));
-            EventRecorder::record(EventType::ProjectMemberAdded, $actor, $project, $project, [
-                'member' => ['old' => null, 'new' => ['user_id' => $bot->id, 'role' => $bot->projects_role]],
-            ]);
+        foreach ($projects as $each) {
+            foreach ($bots->reject(fn (User $candidate) => $members->has("{$each->id}/{$candidate->id}")) as $joining) {
+                $roles->setProjectRole($joining, $each, ProjectRole::from($joining->projects_role));
+                EventRecorder::record(EventType::ProjectMemberAdded, $actor, $each, $each, [
+                    'member' => ['old' => null, 'new' => ['user_id' => $joining->id, 'role' => $joining->projects_role]],
+                ]);
+            }
         }
     }
 }

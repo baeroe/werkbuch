@@ -967,7 +967,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   `users.all_projects` und `users.projects_role` halten nur „alle Projekte“ und die Rolle; eine Auswahl wird nicht gespeichert, sie sind die Mitgliedschaften des Bots in nicht archivierten Projekten.
   Alternative: eine eigene Tabelle der gewählten Projekte; sie hätte neben den Mitgliedschaften eine zweite Wahrheit gehalten, die ein Projekt-Admin mit `add-member` sofort verfälscht.
   Eine leere Auswahl heißt keine Projekte, nicht „alle“: sonst landete der Bot beim Abwählen des letzten Projekts überall.
-  Archivierte Projekte fasst das Speichern in beiden Fällen nicht an; bei „alle“ bekommt ein Projekt den Bot beim Anlegen und beim Wiederherstellen.
+  Archivierte Projekte fasst das Speichern in beiden Fällen nicht an; bei „alle“ bekommt ein Projekt den Bot beim Anlegen und beim Wiederherstellen, ein deaktivierter Bot nach dem Reaktivieren die Projekte, die ihm dazwischen fehlen.
   Einen Bot mit „alle“ entfernt ein Projekt nicht von Hand (409 `bot_all_projects`), sonst stimmte „alle“ nicht mehr; seine Rolle im Projekt bleibt dort änderbar.
   Falls falsch: die Prüfung in `RemoveMember` streichen; dann gilt „alle“ nur bis zum nächsten Entfernen von Hand, bis zum nächsten Speichern am Bot.
 
