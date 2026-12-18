@@ -129,9 +129,14 @@ export function fitDoc(value: RichText | null, schema: Schema): RichText {
   return content.length > 0 ? { ...value, content } : EMPTY_DOC;
 }
 
-/** Whether the editor shows this document already (both read through the schema, so defaults do not count). */
+/**
+ * Whether the editor shows this document already (both read through the schema, so defaults do not count). The editor
+ * is read as it reports itself, without the compare blocks that miss a picture: a form passing back what it saved
+ * (a save of the text around such a block) must not replace the block that was never part of it.
+ */
 export function showsDoc(editor: Editor, doc: RichText): boolean {
-  return JSON.stringify(editor.schema.nodeFromJSON(doc).toJSON()) === JSON.stringify(editor.state.doc.toJSON());
+  const read = (value: RichText) => JSON.stringify(editor.schema.nodeFromJSON(value).toJSON());
+  return read(doc) === read(fitDoc(withoutHalfCompares(editor.state.doc.toJSON() as RichText), editor.schema));
 }
 
 /** Whether a document is what null shows: one paragraph without anything in it. */

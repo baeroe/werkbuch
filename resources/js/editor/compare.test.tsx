@@ -214,6 +214,35 @@ describe('a compare block while reading', () => {
 });
 
 describe('a compare block in the editor', () => {
+  it('keeps half a block when the form passes back what it saved without it (a save of the text around it)', async () => {
+    api = mockApi(routes);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
+    const editorRef = createRef<Editor | null>();
+    const onChange = vi.fn();
+    const tree = (value: RichText | null) => (
+      <QueryClientProvider client={client}>
+        <RichTextEditor value={value} onChange={onChange} preset="description" projectId="p_web" editorRef={editorRef} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree(doc(paragraph('Siehe:'))));
+    act(() => {
+      editorRef.current!.chain().focus('end').insertContent(newCompare()).run();
+    });
+    // a new block misses both pictures
+    expect(await screen.findAllByText('Bild hierher ziehen')).toHaveLength(2);
+    const reported = onChange.mock.lastCall![0] as RichText;
+    expect((reported.content ?? []).some((node) => node.type === 'compare')).toBe(false);
+
+    // the description saved what the editor reported and renders the stored text: a new object, without the block
+    rerender(tree(structuredClone(reported)));
+    expect(screen.getAllByText('Bild hierher ziehen')).toHaveLength(2);
+
+    // a text that really changed still replaces it
+    rerender(tree(doc(paragraph('Anders'))));
+    expect(screen.queryByText('Bild hierher ziehen')).toBeNull();
+    expect(screen.getByText('Anders')).toBeTruthy();
+  });
+
   it('is inserted from the / menu with both captions and stays out of the text until both pictures are there', async () => {
     const user = userEvent.setup();
     const chosen = chosenInputs();

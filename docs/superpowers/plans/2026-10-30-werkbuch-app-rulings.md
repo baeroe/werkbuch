@@ -979,5 +979,6 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
 - **WEBU-270 · Ein halber Vorher/Nachher-Block bleibt ein Entwurf im Editor** (2026-12-18):
   Fehlt einem Block `compare` ein Bild, lässt ihn der Editor aus dem Dokument, das er an sein Formular meldet (`withoutHalfCompares`); der Block sagt im Editor, dass er erst mit beiden Bildern gespeichert wird.
   So speichert keins der Formulare einen halben Block, auch die, die ohne Knopf speichern (Beschreibung, Lösung, Wiki), und kein Formular braucht einen eigenen Zweig.
+  Gibt ein Formular nach dem Speichern den gespeicherten Text zurück, ersetzt er den Block nicht: `showsDoc` vergleicht mit dem Editor so, wie er sich meldet, ohne halbe Blöcke.
   Alternative: das Speichern sperren wie bei laufenden Uploads (`useUploadsPending`); das hätte jedes Formular einzeln gebraucht und hilft beim Speichern ohne Knopf nicht.
   Falls falsch: ein Zähler halber Blöcke neben `UploadCounter`, den die Formulare zum Sperren lesen; verlässt jemand den Editor mit einem halben Block, geht der Block heute verloren.
