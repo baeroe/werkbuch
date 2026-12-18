@@ -283,4 +283,5 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Texte unter `commands.*`, `palette.*`, `items.commands.*`.
   Tests: `lib/commands.test.tsx`, `features/palette/{model.test.ts,palette.test.tsx}`, `components/fields/commands/commands.test.tsx` (warten vor dem Tippen, bis das Feld der Palette den Fokus hat; `ListScreen` mit Cursor als State und `moveCursor`), `e2e/tests/palette.spec.ts`.
 - **Layouts**: persistentes Layout als Pfeilfunktion (`Page.layout = shellLayout`, `shell/layout.tsx`); Fehlerseiten nutzen `ErrorLayout` (Shell nur mit angemeldeter Person).
-  Unter `md` (768 px) zeigt jede Seite nur `NarrowNotice` (`shell/PageStates.tsx`, in `app.tsx` neben der Seite): eine Regel in `app.css` blendet alle anderen Kinder von `body` und `#app` aus, also auch Portale; eine neue Oberfläche braucht unter `md` nichts.
+  Unter `md` (768 px) zeigt jede Seite nur `NarrowNotice` (`shell/PageStates.tsx`, in `app.tsx` neben der Seite): eine Regel in `app.css` blendet alle anderen Kinder von `body` und `#app` aus, also auch Portale, und das Register der Kürzel nimmt dann keine Taste an; eine neue Oberfläche braucht unter `md` nichts.
+  `/api/docs` (`api-docs.blade.php`, ohne `app.tsx`) bekommt den Hinweis mit Absicht nicht: eine Referenz für Entwickler, die Stoplight selbst anpasst.
