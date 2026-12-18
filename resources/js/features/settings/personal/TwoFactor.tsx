@@ -22,7 +22,6 @@ import { qk } from '@/hooks/keys';
 import { useConfirmTwoFactor, useDisableTwoFactor, useDiscardTwoFactorSetup, useEnableTwoFactor, useRegenerateRecoveryCodes, useTwoFactor } from '@/hooks/security';
 import { fieldMessage, notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
-import { isWide } from '@/lib/media';
 import type { TwoFactorSetup, User } from '@/types';
 import { useFieldErrors } from '../frame/form';
 import { formatDate } from '../frame/format';
@@ -110,8 +109,7 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
   // after a step, the focus goes to where the next one is (never on the first draw)
   useEffect(() => {
     if (!moved.current) return;
-    // from md on the code field may take the focus on its own; on a phone that would open the keyboard over the QR code
-    const target = phase === 'setup' ? (isWide() ? codeField.current : steps.current) : phase === 'codes' ? codeList.current : on ? statusText.current : startButton.current;
+    const target = phase === 'setup' ? codeField.current : phase === 'codes' ? codeList.current : on ? statusText.current : startButton.current;
     // a closing dialog gives its focus back first
     const frame = requestAnimationFrame(() => target?.focus());
     return () => cancelAnimationFrame(frame);

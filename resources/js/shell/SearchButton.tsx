@@ -1,7 +1,7 @@
 /*
  * The way into the search with the pointer: the command palette searches items, projects, people and views. `full` is
  * the field at the head of the sidebar ("Suchen …" with ⌘K, as in the clickdummy), `rail` the icon of the collapsed
- * sidebar. The phone bar has its own icon (`MobileBar`), the 404 page a button (`NotFound`).
+ * sidebar. The 404 page has a button (`NotFound`).
  */
 
 import { Search } from 'lucide-react';

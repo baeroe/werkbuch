@@ -34,7 +34,6 @@ import { useProperties } from '@/hooks/properties';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { whenRendered } from '@/lib/focusOrigin';
 import { t } from '@/lib/i18n';
-import { useIsWide } from '@/lib/media';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
@@ -48,8 +47,8 @@ import { useRefusals } from './cells/PropertyCells';
 import { tableColumns, typeHasProperty, type Column } from './columns';
 import { useGridKeys } from './useGridKeys';
 
-/** How tall a row is before it has measured itself: 40 px and its line, 44 px on phones (touch targets). */
-const ROW_HEIGHT = { wide: 41, narrow: 45 };
+/** How tall a row is before it has measured itself: 40 px and its line. */
+const ROW_HEIGHT = 41;
 
 /** The sort field a column shows in its heading (`aria-sort`); the first column is the key. */
 const SORTED_BY: Record<string, string> = { state: 'state_category' };
@@ -147,20 +146,17 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
     [cursorIndex],
   );
 
-  const wide = useIsWide();
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => (wide ? ROW_HEIGHT.wide : ROW_HEIGHT.narrow),
+    estimateSize: () => ROW_HEIGHT,
     overscan: 10,
     getItemKey: (index) => rowKey(rows[index]!),
     rangeExtractor,
     // the sticky header covers the first 40 px of the box
-    scrollPaddingStart: ROW_HEIGHT.wide,
+    scrollPaddingStart: ROW_HEIGHT,
     useFlushSync: false,
   });
-  // across the md line the rows change their height: measure them again
-  useEffect(() => virtualizer.measure(), [wide, virtualizer]);
   const virtualRows = virtualizer.getVirtualItems();
   // the rows stand in the flow of the table: what is not rendered keeps its height in spacer rows, before the first
   // rendered row, between two that do not follow each other (the cursor row kept while it scrolled away) and after the

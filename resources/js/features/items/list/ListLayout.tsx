@@ -3,7 +3,7 @@
  * fold away, with the count of the server; children right below their parent, indented; the display fields as chips.
  *
  * - Virtualized against the page's scroll (`useWindowVirtualizer`): only the rows in view are mounted, each with its
- *   pickers. Rows measure themselves, so a row whose chips wrap (phones) takes the room it needs. The cursor row and the
+ *   pickers. Rows measure themselves, so a row whose chips wrap takes the room it needs. The cursor row and the
  *   row or heading with the focus stay rendered while they scroll away (`rangeExtractor`), so the focus is not lost
  *   (13c).
  * - Loading group by group: a group asks for its first page once its heading is rendered and open (`enable`), for the
@@ -28,7 +28,6 @@ import { cx } from '@/components/ui/cx';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { whenRendered } from '@/lib/focusOrigin';
 import { t } from '@/lib/i18n';
-import { useIsWide } from '@/lib/media';
 import { useUiStore } from '@/store/ui';
 import type { LayoutProps } from '../layouts';
 import { revealBelowToolbar, useSelection } from '../selection/useSelection';
@@ -36,8 +35,8 @@ import { useDocumentTop } from '../useDocumentTop';
 import { GroupHeader } from './GroupHeader';
 import { listRows, rowKey, type ListRow } from './rows';
 
-/** How tall a row is before it has measured itself: 36 px, 44 px on phones (touch targets). */
-const ROW_HEIGHT = { wide: 36, narrow: 44 };
+/** How tall a row is before it has measured itself. */
+const ROW_HEIGHT = 36;
 const HEADING_HEIGHT = 48;
 /** Frames to wait for a focus on its way back to the list before its row is let go. */
 const SETTLE_FRAMES = 5;
@@ -50,7 +49,6 @@ export function ListLayout({ groups, groupBy, display, selection, onSelect, onSe
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const peekItemId = useUiStore((state) => state.peekItemId);
   const flashIds = useUiStore((state) => state.flashIds);
-  const wide = useIsWide();
   const grouped = groupBy !== 'none';
 
   const rows = useMemo(() => listRows(groups, grouped, collapsed), [groups, grouped, collapsed]);
@@ -78,7 +76,7 @@ export function ListLayout({ groups, groupBy, display, selection, onSelect, onSe
   }, [groups, rows, grouped, collapsed]);
 
   // the list starts below the bars of the screen; their height changes with the filter chips
-  const scrollMargin = useDocumentTop(container, [rows.length, wide]);
+  const scrollMargin = useDocumentTop(container, [rows.length]);
 
   // the cursor row and the row with the focus stay rendered while they scroll away, so the focus is not lost (13c): the
   // focus may sit on a heading, or on the second row of an item with two labels, which the cursor does not name
@@ -96,10 +94,9 @@ export function ListLayout({ groups, groupBy, display, selection, onSelect, onSe
     [cursorIndex, focusedIndex],
   );
 
-  const rowHeight = wide ? ROW_HEIGHT.wide : ROW_HEIGHT.narrow;
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
-    estimateSize: (index) => (rows[index]?.kind === 'group' ? HEADING_HEIGHT : rowHeight),
+    estimateSize: (index) => (rows[index]?.kind === 'group' ? HEADING_HEIGHT : ROW_HEIGHT),
     overscan: 12,
     scrollMargin,
     getItemKey: (index) => rowKey(rows[index]!),

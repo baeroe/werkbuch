@@ -19,7 +19,6 @@ import { useShellBindings } from './bindings';
 import { CreateHost } from './CreateHost';
 import { LiveHost } from './LiveHost';
 import { LiveIndicator } from './LiveIndicator';
-import { MobileBar } from './MobileBar';
 import { PaletteHost } from './PaletteHost';
 import { PeekHost } from './PeekHost';
 import { Sidebar } from './Sidebar';
@@ -59,7 +58,6 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         {t('shell.skip_to_content')}
       </InPageLink>
-      <MobileBar />
       <Sidebar />
       <main
         id="main"
