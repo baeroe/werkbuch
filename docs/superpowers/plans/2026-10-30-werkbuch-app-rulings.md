@@ -963,3 +963,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: ein Blackboard, das Agenten selbst führen oder der Runner aus dem Worktree füllt; Textkonflikte waren seit zwei Plätzen je Repo selten und billig (3 Aufträge, 4 Minuten vom 10. bis 16.12.), und fast jedes Ticket ändert dieselben Sammeldateien.
   Der Text des Epics und das Briefing stehen nicht im Prompt, nur der Hinweis, sie zu lesen.
   Falls falsch: die Regel „Ein Epic leiten“ auf „ein Kind nach dem anderen“ zurückstellen; der Prompt des Kindes schadet auch dann nicht.
+
+- **WEBU-217 · e2e in zwei Shards je Projekt** (2026-12-18):
+  Jedes Playwright-Projekt läuft in der CI in zwei Jobs mit `--shard=<n>/2`; ein Shard brauchte auf dem PR 15 bis 21 Minuten (Lauf 50371776938), auf dem langsamsten Runner wären es rund 30, das Limit bleibt bei 60.
+  Ein ganzes Projekt brauchte 28 bis 53 Minuten; im langsamsten Lauf (49919609790) war fast jeder Test 1,2- bis 1,6-mal so langsam wie im Schwesterjob desselben Commits, die Zeit hängt also am Runner und wächst mit der Suite.
+  Alternative: ein Projekt je Job mit 90 Minuten Limit; das hielte heute, aber jedes Ticket verlängert die Suite, und ein PR wartet länger auf seine e2e.
+  Playwright teilt nach Dateien und Zahl der Tests; jeder Shard seedet seine eigene Datenbank, eine Datei darf sich also nicht auf Daten einer anderen verlassen.
+  Falls falsch: Matrix `shard` streichen, `--shard` und die Namen mit Shard in `tests.yml` und `WorkflowsTest` zurücknehmen und das Limit anheben.

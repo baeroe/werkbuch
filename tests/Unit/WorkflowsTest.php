@@ -450,22 +450,25 @@ it('runs the image and the load suite only for what concerns them, and always on
     }
 });
 
-it('runs the e2e suite once per Playwright project', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
+it('runs each Playwright project in two shards', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
     $jobs = RepoFiles::yaml('.github/workflows/tests.yml')['jobs'];
     $e2e = $jobs['e2e'];
 
+    // a project alone ran up to 53 of its 60 minutes on a slow runner (WEBU-217)
     expect($e2e['strategy']['matrix']['project'])->toBe($playwrightProjects())
+        ->and($e2e['strategy']['matrix']['shard'])->toBe([1, 2])
         ->and($e2e['strategy']['fail-fast'])->toBeFalse()
         ->and($e2e['timeout-minutes'])->toBeLessThanOrEqual(60)
         ->and($e2e['needs'])->toBe(['e2e-build', 'pest'])
         ->and($e2e['if'])->toBe("!cancelled() && needs.e2e-build.result == 'success'".$mainOnly)
-        ->and($e2e['env']['E2E_PROJECT'])->toBe('${{ matrix.project }}');
+        ->and($e2e['env']['E2E_PROJECT'])->toBe('${{ matrix.project }}')
+        ->and($e2e['env']['E2E_SHARD'])->toBe('${{ matrix.shard }}');
 
     // the build of the job e2e-build, never one of its own
     expect($stepUsing($e2e, 'actions/download-artifact', ['name' => 'e2e-build'])['with']['path'])->toBe('public/build');
 
     $tests = collect($e2e['steps'])->first(fn (array $step): bool => str_contains((string) ($step['run'] ?? ''), 'pnpm --dir e2e test'));
-    expect($tests['run'])->toBe('pnpm --dir e2e test --project=setup --project="$E2E_PROJECT"')
+    expect($tests['run'])->toBe('pnpm --dir e2e test --project=setup --project="$E2E_PROJECT" --shard="$E2E_SHARD/2"')
         ->and($tests['env']['E2E_MERGE'])->toBe('0')
         ->and($tests['id'])->toBe('tests');
 
@@ -482,23 +485,23 @@ it('runs the e2e suite once per Playwright project', function () use ($playwrigh
     }
 });
 
-it('uploads one remapped coverage file per project', function () use ($stepUsing) {
+it('uploads one remapped coverage file per shard', function () use ($stepUsing) {
     $e2e = RepoFiles::yaml('.github/workflows/tests.yml')['jobs']['e2e'];
 
     $remap = collect($e2e['steps'])->first(fn (array $step): bool => str_contains((string) ($step['run'] ?? ''), '--remap-only'));
-    expect($remap['run'])->toBe('node scripts/coverage-merge.mjs --remap-only --out "coverage/e2e-$E2E_PROJECT.json"')
+    expect($remap['run'])->toBe('node scripts/coverage-merge.mjs --remap-only --out "coverage/e2e-$E2E_PROJECT-$E2E_SHARD.json"')
         ->and($remap['if'])->toBe("!cancelled() && steps.tests.outcome != 'skipped'");
 
-    $upload = $stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-coverage-${{ matrix.project }}']);
-    // the one mapped file, never the raw files of coverage/e2e (hundreds of MB per project)
-    expect($upload['with']['path'])->toBe('coverage/e2e-${{ matrix.project }}.json')
+    $upload = $stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-coverage-${{ matrix.project }}-${{ matrix.shard }}']);
+    // the one mapped file, never the raw files of coverage/e2e (hundreds of MB per shard)
+    expect($upload['with']['path'])->toBe('coverage/e2e-${{ matrix.project }}-${{ matrix.shard }}.json')
         ->and($upload['with']['if-no-files-found'])->toBe('error')
         ->and($upload['if'])->toBe($remap['if']);
 
-    expect($stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-results-${{ matrix.project }}'])['if'])->toBe('failure()');
+    expect($stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-results-${{ matrix.project }}-${{ matrix.shard }}'])['if'])->toBe('failure()');
 });
 
-it('merges the coverage of every project by name with the gate', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
+it('merges the coverage of every shard by name with the gate', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
     $merge = RepoFiles::yaml('.github/workflows/tests.yml')['jobs']['e2e-coverage'];
 
     // needs.e2e-build is only readable for a job that needs it
@@ -509,7 +512,8 @@ it('merges the coverage of every project by name with the gate', function () use
     expect($stepUsing($merge, 'actions/download-artifact', ['pattern' => 'e2e-coverage-*'])['with'])
         ->toMatchArray(['path' => 'coverage/e2e', 'merge-multiple' => false]);
 
-    expect($runs($merge))->toContain('pnpm coverage:merge --expect-shards='.implode(',', $playwrightProjects()));
+    $shards = collect($playwrightProjects())->crossJoin([1, 2])->map(fn (array $shard): string => implode('-', $shard));
+    expect($runs($merge))->toContain('pnpm coverage:merge --expect-shards='.$shards->implode(','));
 
     $report = $stepUsing($merge, 'actions/upload-artifact', ['name' => 'frontend-coverage']);
     expect($report['with']['path'])->toBe('coverage/merged')
@@ -552,7 +556,7 @@ it('names the e2e jobs for what they do and none of them like the required check
     $jobs = RepoFiles::yaml('.github/workflows/tests.yml')['jobs'];
 
     expect($jobs['e2e-build']['name'])->toBe('e2e build (coverage build, Vitest)')
-        ->and($jobs['e2e']['name'])->toBe('e2e (${{ matrix.project }})')
+        ->and($jobs['e2e']['name'])->toBe('e2e (${{ matrix.project }} ${{ matrix.shard }}/2)')
         ->and($jobs['e2e-coverage']['name'])->toBe('e2e coverage (merge, 100 % lines)');
 
     foreach ($jobs as $id => $job) {
