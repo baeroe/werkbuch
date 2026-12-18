@@ -381,4 +381,22 @@ describe('withoutHalfCompares', () => {
     const quote: RichText = { type: 'blockquote', content: [compare({ afterAttachmentId: null }), paragraph('Zitat')] };
     expect(withoutHalfCompares(doc(whole, newCompare(), quote))).toEqual(doc(whole, { type: 'blockquote', content: [paragraph('Zitat')] }));
   });
+
+  it('gives a quote or a cell whose only block was half a compare an empty paragraph, as the server needs one', () => {
+    const quote: RichText = { type: 'blockquote', content: [newCompare()] };
+    const cell: RichText = { type: 'tableCell', content: [newCompare()] };
+    const table: RichText = { type: 'table', content: [{ type: 'tableRow', content: [cell] }] };
+    expect(withoutHalfCompares(doc(quote, table))).toEqual(
+      doc({ type: 'blockquote', content: [{ type: 'paragraph' }] }, { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph' }] }] }] }),
+    );
+  });
+
+  it('reports a quote whose empty line became half a block with a line again (the block replaced it)', () => {
+    const { editorRef, lastDoc } = renderEditor(doc({ type: 'blockquote', content: [{ type: 'paragraph' }] }));
+    act(() => {
+      editorRef.current!.chain().focus('start').insertContent(newCompare()).run();
+    });
+    expect(editorRef.current!.getJSON().content![0].content!.map((node) => node.type)).toEqual(['compare']);
+    expect(lastDoc()!.content![0]).toEqual({ type: 'blockquote', content: [{ type: 'paragraph' }] });
+  });
 });

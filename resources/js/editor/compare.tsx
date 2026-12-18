@@ -39,10 +39,14 @@ export function newCompare(): RichText {
 
 const isHalf = (node: RichText): boolean => node.type === 'compare' && SIDES.some((side) => !node.attrs?.[`${side}AttachmentId`]);
 
-/** The document without the blocks that miss a picture: what the editor reports (see above). */
+/**
+ * The document without the blocks that miss a picture: what the editor reports (see above). A quote or a cell whose only
+ * block that was keeps an empty paragraph: the server needs a block there, and the block took the place of that line.
+ */
 export function withoutHalfCompares(doc: RichText): RichText {
   if (!doc.content) return doc;
-  return { ...doc, content: doc.content.filter((node) => !isHalf(node)).map(withoutHalfCompares) };
+  const content = doc.content.filter((node) => !isHalf(node)).map(withoutHalfCompares);
+  return { ...doc, content: content.length === 0 && doc.type !== 'doc' ? [{ type: 'paragraph' }] : content };
 }
 
 /* ---------------------------------------------------------------------------- reading */
