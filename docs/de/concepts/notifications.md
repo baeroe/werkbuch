@@ -36,7 +36,7 @@ Bots haben keine Inbox und keine Einstellungen; sie bekommen nie Benachrichtigun
 
 ## Inbox
 
-Die Inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) gruppiert die Benachrichtigungen nach Item, die neuesten zuerst, und zeigt die neuesten 50; ältere rücken nach, sobald du neuere löschst. Jede Zeile sagt, wer was getan hat, mit einem kurzen Auszug aus dem Kommentar oder der Beschreibung, in der du erwähnt wurdest, und wann. Das Badge neben **Inbox** in der Seitenleiste, der eingeklappten Seitenleiste und der Leiste am Handy zählt die ungelesenen Benachrichtigungen und folgt ihnen live.
+Die Inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) gruppiert die Benachrichtigungen nach Item, die neuesten zuerst, und zeigt die neuesten 50; ältere rücken nach, sobald du neuere löschst. Jede Zeile sagt, wer was getan hat, mit einem kurzen Auszug aus dem Kommentar oder der Beschreibung, in der du erwähnt wurdest, und wann. Das Badge neben **Inbox** in der Seitenleiste und der eingeklappten Seitenleiste zählt die ungelesenen Benachrichtigungen und folgt ihnen live.
 
 - **Filter:** **Ungelesen** und **Erwähnungen**, auch zusammen; sie stehen in der Adresse.
 - **Öffnen liest.** Ein Klick auf eine Zeile oder <kbd>↵</kbd> öffnet das Item in der Vorschau und markiert die Benachrichtigung als gelesen; ein Klick mit <kbd>⌘ / Strg</kbd> oder der mittleren Taste öffnet es in einem neuen Tab und liest sie ebenfalls. Eine Benachrichtigung ohne Item öffnet ihre Seite. **Als ungelesen markieren** (<kbd>U</kbd>) nimmt das zurück.
@@ -111,7 +111,7 @@ curl -H "Authorization: Bearer <token>" \
       "work_item_id": "01m6akyecnp503vn6jmb8sp249",
       "actor_id": "01m6akw3g1r5t8v2x4z7b9d3fh",
       "data": { "source": "comment", "comment_id": "01m6b2q7g5k8n2q4s7v9x1z3bd" },
-      "excerpt": "@Mara Lindqvist kannst du das zweite Absenden am Handy prüfen?",
+      "excerpt": "@Mara Lindqvist kannst du das zweite Absenden im dunklen Theme prüfen?",
       "read_at": null,
       "mailed_at": null,
       "created_at": "2026-11-04T08:12:31.204517Z",

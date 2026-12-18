@@ -32,7 +32,7 @@ People and bots are found only while their account is active. Views are searched
 
 ## Command palette
 
-<kbd>⌘ / Ctrl</kbd>+<kbd>K</kbd> opens the palette on every screen. <kbd>/</kbd> opens it too, except in item lists, where <kbd>/</kbd> searches the title of the list instead. The button **Search …** at the top of the sidebar, the search icon of the folded sidebar and of the bar on a phone, and **Search** on the page "not found" open it as well.
+<kbd>⌘ / Ctrl</kbd>+<kbd>K</kbd> opens the palette on every screen. <kbd>/</kbd> opens it too, except in item lists, where <kbd>/</kbd> searches the title of the list instead. The button **Search …** at the top of the sidebar, the search icon of the folded sidebar and **Search** on the page "not found" open it as well.
 
 What you type first matches the commands (by their name, group and keywords), then the search results follow in sections: **Items** (up to 8), **Pages**, **Projects**, **People** and **Views** (up to 4 each). A page shows its emoji, title and project and opens in the wiki. The search starts 150 ms after your last key; while it runs, the palette says "Searching …". <kbd>↑</kbd> and <kbd>↓</kbd> choose a hit, <kbd>↵</kbd> opens it, <kbd>Esc</kbd> closes the palette.
 

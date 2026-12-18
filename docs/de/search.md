@@ -32,7 +32,7 @@ Personen und Bots werden nur gefunden, solange ihr Konto aktiv ist. Views sucht 
 
 ## Befehlspalette
 
-<kbd>⌘ / Strg</kbd>+<kbd>K</kbd> öffnet die Palette auf jedem Bildschirm. <kbd>/</kbd> öffnet sie auch, außer in Item-Listen: Dort sucht <kbd>/</kbd> im Titel der Liste. Ebenso öffnen sie der Knopf **Suchen …** oben in der Seitenleiste, das Such-Icon der eingeklappten Seitenleiste und der Leiste am Handy und **Suchen** auf der Seite „nicht gefunden“.
+<kbd>⌘ / Strg</kbd>+<kbd>K</kbd> öffnet die Palette auf jedem Bildschirm. <kbd>/</kbd> öffnet sie auch, außer in Item-Listen: Dort sucht <kbd>/</kbd> im Titel der Liste. Ebenso öffnen sie der Knopf **Suchen …** oben in der Seitenleiste, das Such-Icon der eingeklappten Seitenleiste und **Suchen** auf der Seite „nicht gefunden“.
 
 Was du tippst, trifft zuerst die Befehle (über Name, Gruppe und Stichwörter), danach folgen die Suchtreffer in Abschnitten: **Items** (bis zu 8), **Seiten**, **Projekte**, **Personen** und **Views** (je bis zu 4). Eine Seite zeigt Emoji, Titel und Projekt und öffnet sich im Wiki. Die Suche startet 150 ms nach der letzten Taste; solange sie läuft, sagt die Palette „Suche läuft …“. <kbd>↑</kbd> und <kbd>↓</kbd> wählen einen Treffer, <kbd>↵</kbd> öffnet ihn, <kbd>Esc</kbd> schließt die Palette.
 
