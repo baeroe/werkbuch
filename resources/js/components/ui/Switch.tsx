@@ -26,8 +26,8 @@ export function Switch({ label, onCheckedChange, onKeyDown, disabled, className,
       }}
       className={cx(
         'relative inline-flex h-5 w-9 shrink-0 rounded-full bg-line-input transition-colors duration-160 data-checked:bg-accent',
-        // without a label row the track gets a larger hit area: 44 px high on phones, 24 px on desktop
-        !label && 'after:absolute after:-inset-3 md:after:inset-x-0 md:after:-inset-y-0.5',
+        // without a label row the track gets a larger hit area: 24 px high
+        !label && 'after:absolute after:inset-x-0 after:-inset-y-0.5',
       )}
       {...rest}
     >
@@ -37,7 +37,7 @@ export function Switch({ label, onCheckedChange, onKeyDown, disabled, className,
 
   if (!label) return control;
   return (
-    <label className={cx('flex min-h-11 items-center gap-3 text-ui text-ink md:min-h-8', disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', className)}>
+    <label className={cx('flex min-h-8 items-center gap-3 text-ui text-ink', disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', className)}>
       {control}
       {label}
     </label>

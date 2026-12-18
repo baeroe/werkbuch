@@ -31,7 +31,7 @@ export function TitleSearch({ value, onCommit, inputRef }: TitleSearchProps) {
   };
 
   return (
-    <div className="relative flex h-11 min-w-0 flex-1 basis-40 items-center sm:max-w-64 md:h-7">
+    <div className="relative flex h-7 max-w-64 min-w-0 flex-1 basis-40 items-center">
       <Search className="pointer-events-none absolute left-2 size-3.5 text-muted" aria-hidden="true" />
       <input
         ref={inputRef}
@@ -60,7 +60,7 @@ export function TitleSearch({ value, onCommit, inputRef }: TitleSearchProps) {
             } else event.currentTarget.blur();
           }
         }}
-        className={cx(fieldClass(false), 'h-full rounded-ctl pr-8 pl-7 text-input md:text-sm [&::-webkit-search-cancel-button]:hidden')}
+        className={cx(fieldClass(false), 'h-full rounded-ctl pr-8 pl-7 text-sm [&::-webkit-search-cancel-button]:hidden')}
       />
       {text !== '' ? (
         <IconButton
@@ -76,7 +76,7 @@ export function TitleSearch({ value, onCommit, inputRef }: TitleSearchProps) {
           }}
         />
       ) : (
-        <Kbd keys={SHORTCUTS['list.search'].keys} className="pointer-events-none absolute right-1.5 max-md:hidden" aria-hidden="true" />
+        <Kbd keys={SHORTCUTS['list.search'].keys} className="pointer-events-none absolute right-1.5" aria-hidden="true" />
       )}
     </div>
   );

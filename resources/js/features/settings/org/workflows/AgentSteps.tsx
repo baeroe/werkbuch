@@ -129,7 +129,7 @@ export function AgentSteps({ draft, saved, readOnly, errorOf, onChange, onExtraC
                     ? t('settings.workflows.agents.needs_second', { categories })
                     : t('settings.workflows.agents.no_fitting', { categories });
           return (
-            <div key={step} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:items-start">
+            <div key={step} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] items-start gap-2 px-4 py-3">
               <div>
                 <p className="text-ui font-medium text-ink">{t(STEP_NAMES[step])}</p>
                 <p className="text-sm text-pretty text-muted">
@@ -139,7 +139,7 @@ export function AgentSteps({ draft, saved, readOnly, errorOf, onChange, onExtraC
               <Select
                 id={agentStepId(step)}
                 aria-label={t('settings.workflows.agents.status_for', { step: t(STEP_NAMES[step]) })}
-                className="min-w-0 sm:max-w-sm"
+                className="min-w-0 max-w-sm"
                 disabled={readOnly}
                 value={removedName !== null ? null : (value ?? 'none')}
                 placeholder={removedName !== null ? t('settings.workflows.agents.removed_placeholder', { name: removedName }) : undefined}
@@ -173,7 +173,7 @@ export function AgentSteps({ draft, saved, readOnly, errorOf, onChange, onExtraC
           {t('settings.workflows.agents.allowed.title')}
         </p>
         <p className="max-w-[65ch] text-sm text-pretty text-muted">{t('settings.workflows.agents.allowed.description')}</p>
-        <div className="mt-2 grid gap-x-6 sm:grid-cols-2">
+        <div className="mt-2 grid grid-cols-2 gap-x-6">
           {draft.states.map((state) => {
             const fixed = always.has(state.id);
             return (

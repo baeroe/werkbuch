@@ -1,8 +1,8 @@
 /*
  * Rich text, as the editor writes it and the viewer reads it (DESIGN.md): ink on calm paper, mentions and references as
- * ink-blue chips, code in the UI face, the highlighter only for a selection. Panel text is 14/20, pages 15/24; while
- * editing on a phone the text is 16 px, so iOS does not zoom. Images keep their place while they load; files are chips;
- * an upload stands as a box with a progress bar until its node takes its place.
+ * ink-blue chips, code in the UI face, the highlighter only for a selection. Panel text is 14/20, pages 15/24. Images
+ * keep their place while they load; files are chips; an upload stands as a box with a progress bar until its node
+ * takes its place.
  */
 
 .rt {
@@ -51,12 +51,6 @@
 }
 .rt-editor[data-preset='page'] .ProseMirror {
   min-height: 16rem;
-}
-@media (max-width: 47.99rem) {
-  .rt-editor .ProseMirror {
-    font-size: 1rem;
-    line-height: 1.5rem;
-  }
 }
 
 /* blocks: text stays within a readable measure, code, tables and images may use the width */
@@ -191,16 +185,11 @@
   padding-top: 0.125rem;
   user-select: none;
 }
-/* the box is 16 px; its label reaches 24 px around it, 44 px on phones */
+/* the box is 16 px; its label reaches 24 px around it */
 .rt ul[data-type='taskList'] li > label::after {
   content: '';
   position: absolute;
   inset: -0.25rem;
-}
-@media (max-width: 47.99rem) {
-  .rt ul[data-type='taskList'] li > label::after {
-    inset: -0.875rem;
-  }
 }
 .rt ul[data-type='taskList'] li > div {
   min-width: 0;
@@ -244,14 +233,9 @@
   text-align: left;
 }
 /* room above every table of an editable text for the tab of the table menu (tables.tsx): it never covers text, and
-   nothing moves when it comes; 44 px on phones */
+   nothing moves when it comes */
 .rt-editor .ProseMirror[contenteditable='true'] .tableWrapper {
-  margin-top: 2.75rem;
-}
-@media (min-width: 48rem) {
-  .rt-editor .ProseMirror[contenteditable='true'] .tableWrapper {
-    margin-top: 1.5rem;
-  }
+  margin-top: 1.5rem;
 }
 .rt .selectedCell::after {
   content: '';

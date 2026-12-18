@@ -128,7 +128,7 @@ function useClock(): Date {
 /** Two switches that may both be on: only unread, only mentions, or unread mentions. */
 function FilterToggles({ value, onChange }: { value: FilterValue[]; onChange: (next: FilterValue[]) => void }) {
   const toggle = cx(
-    'inline-flex h-11 cursor-pointer items-center rounded-chip px-2.5 text-ui font-medium text-muted transition-colors duration-120 hover:text-ink md:h-8',
+    'inline-flex h-8 cursor-pointer items-center rounded-chip px-2.5 text-ui font-medium text-muted transition-colors duration-120 hover:text-ink',
     'data-pressed:bg-surface data-pressed:text-ink data-pressed:shadow-elev-1',
   );
   return (

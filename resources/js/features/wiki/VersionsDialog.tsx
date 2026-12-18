@@ -149,8 +149,8 @@ export function VersionsDialog({ page, open, onOpenChange, restoreReason, before
     );
   } else {
     body = (
-      <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-        <div role="radiogroup" aria-label={t('wiki.versions.choose')} className="flex max-h-72 flex-col gap-1 overflow-y-auto overscroll-contain md:max-h-[min(26rem,55dvh)]">
+      <div className="grid grid-cols-[14rem_minmax(0,1fr)] gap-4">
+        <div role="radiogroup" aria-label={t('wiki.versions.choose')} className="flex max-h-[min(26rem,55dvh)] flex-col gap-1 overflow-y-auto overscroll-contain">
           {list.map((version) => (
             <label
               key={version.id}
@@ -182,7 +182,7 @@ export function VersionsDialog({ page, open, onOpenChange, restoreReason, before
         {chosen && (
           <section aria-label={t('wiki.versions.preview')} className="min-w-0 rounded-card border border-line bg-surface px-4 py-3 shadow-elev-1">
             <p className="font-display text-lg font-bold tracking-title break-words text-ink">{chosen.title}</p>
-            <div className="mt-2 max-h-72 overflow-y-auto overscroll-contain md:max-h-[min(22rem,48dvh)]">
+            <div className="mt-2 max-h-[min(22rem,48dvh)] overflow-y-auto overscroll-contain">
               <VersionText key={chosen.id} page={page} version={chosen} />
             </div>
           </section>

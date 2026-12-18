@@ -67,7 +67,7 @@ export function Skills({ projectId }: { projectId: string }) {
                     </div>
                     <Switch
                       label={<span className="sr-only">{skill.name}</span>}
-                      className="min-w-11 justify-center md:min-w-0"
+                      className="min-w-0 justify-center"
                       aria-describedby={id}
                       checked={pending ? pending.has(skill.id) : skill.enabled}
                       onCheckedChange={(on) => pending || toggle(list, skill, on)}

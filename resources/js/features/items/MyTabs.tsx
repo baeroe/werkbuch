@@ -27,7 +27,7 @@ export function MyTabs({ preset }: { preset: MyPreset }) {
             <Link
               href={tab.href}
               aria-current={tab.preset === preset ? 'page' : undefined}
-              className="-mb-px inline-flex h-11 items-center border-b-2 border-transparent px-2.5 text-ui font-medium whitespace-nowrap text-muted transition-colors duration-120 [--focus-offset:-2px] hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink md:h-9"
+              className="-mb-px inline-flex h-9 items-center border-b-2 border-transparent px-2.5 text-ui font-medium whitespace-nowrap text-muted transition-colors duration-120 [--focus-offset:-2px] hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
             >
               {t(tab.label)}
             </Link>

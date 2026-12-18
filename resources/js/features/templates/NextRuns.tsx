@@ -87,7 +87,7 @@ export function NextRuns({ schedule, runCount, title = '' }: NextRunsProps) {
   }
 
   return (
-    <div className="border-t border-line px-4 py-4 md:px-5">
+    <div className="border-t border-line px-5 py-4">
       <h3 id={headingId} className="font-display text-md font-bold tracking-title text-ink">
         {t('schedule.next.title')}
       </h3>

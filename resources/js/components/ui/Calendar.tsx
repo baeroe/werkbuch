@@ -163,7 +163,7 @@ export function Calendar({ value, onChange, today = deviceToday(), weekStartsOn 
                         onChange(day);
                       }}
                       className={cx(
-                        'inline-flex size-11 cursor-pointer items-center justify-center rounded-ctl text-ui tabular-nums transition-colors duration-120 md:size-9',
+                        'inline-flex size-9 cursor-pointer items-center justify-center rounded-ctl text-ui tabular-nums transition-colors duration-120',
                         selected ? 'bg-accent font-semibold text-on-accent' : cx('hover:bg-hover', inMonth ? 'text-ink' : 'text-muted'),
                       )}
                     >

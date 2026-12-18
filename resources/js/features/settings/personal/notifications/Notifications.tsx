@@ -102,16 +102,16 @@ export function Notifications({ user }: { user: User }) {
             {t('settings.notifications.no_mail')}
           </p>
         )}
-        <div className="-mx-4 overflow-x-auto md:-mx-5">
+        <div className="-mx-5 overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <caption className="sr-only">{t('settings.notifications.caption')}</caption>
             <thead>
               <tr className="border-y border-line text-sm text-muted">
-                <th scope="col" className="px-4 py-2 font-medium md:px-5">
+                <th scope="col" className="px-5 py-2 font-medium">
                   {t('settings.notifications.event_column')}
                 </th>
                 {CHANNELS.map((channel) => (
-                  <th key={channel.id} scope="col" className="w-20 px-1 py-2 text-center font-medium md:w-24">
+                  <th key={channel.id} scope="col" className="w-24 px-1 py-2 text-center font-medium">
                     {t(channel.label)}
                     {/* the reason of the locked column where the column is named, not only under the boxes (T18-M1) */}
                     {channel.id === 'mail' && !mailOn && <span className="block text-xs font-normal">{t('settings.notifications.channel.mail_off')}</span>}
@@ -122,7 +122,7 @@ export function Notifications({ user }: { user: User }) {
             <tbody className="divide-y divide-line border-b border-line">
               {events.map((event) => (
                 <tr key={event}>
-                  <th scope="row" className="px-4 py-3 text-left font-normal md:px-5">
+                  <th scope="row" className="px-5 py-3 text-left font-normal">
                     <span className="block text-md font-medium text-ink">{t(EVENT_TEXT[event].label)}</span>
                     <span className="mt-0.5 block max-w-[52ch] text-sm text-pretty text-muted">{t(EVENT_TEXT[event].hint)}</span>
                   </th>

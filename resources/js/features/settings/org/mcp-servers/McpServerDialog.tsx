@@ -134,7 +134,7 @@ export function McpServerDialog({ open, onOpenChange, server, finalFocus }: McpS
         <p>{t('settings.mcp_servers.dialog.readable.body')}</p>
         {!http && <p className="mt-1">{t('settings.mcp_servers.dialog.local_note')}</p>}
       </Banner>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <Input id="mcp-name" name="name" label={t('settings.mcp_servers.dialog.name')} autoComplete="off" value={name} error={nameError} onChange={(event) => setName(event.target.value)} />
         <Input
           id="mcp-slug"
@@ -180,7 +180,7 @@ export function McpServerDialog({ open, onOpenChange, server, finalFocus }: McpS
           onChange={(event) => setUrl(event.target.value)}
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-4">
           <Input
             id="mcp-target"
             name="command"

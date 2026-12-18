@@ -44,7 +44,7 @@ export function SideLink({ href, children, leading, end = false, also = [], inde
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'flex h-11 min-w-0 items-center gap-2 rounded-ctl px-2 text-ui transition-colors duration-120 md:h-8',
+        'flex h-8 min-w-0 items-center gap-2 rounded-ctl px-2 text-ui transition-colors duration-120',
         indent && 'pl-9',
         strong && 'font-medium',
         active ? 'bg-raised text-ink shadow-elev-1 ring-1 ring-line-input ring-inset' : cx('hover:bg-hover', quiet ? 'text-muted hover:text-ink' : 'text-ink'),
@@ -79,7 +79,7 @@ export function AddLink({ href, label, reason }: { href: string; label: string; 
       <Link
         href={href}
         aria-label={label}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink md:size-6"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink"
       >
         <Plus className="size-3.5" aria-hidden="true" />
       </Link>
@@ -113,7 +113,7 @@ export function SectionError({ message, onRetry }: { message: string; onRetry: (
             onRetry();
             refetchFailed();
           }}
-          className="inline-flex h-11 cursor-pointer items-center rounded-chip font-semibold text-accent-text underline-offset-2 hover:underline md:h-6"
+          className="inline-flex h-6 cursor-pointer items-center rounded-chip font-semibold text-accent-text underline-offset-2 hover:underline"
         >
           {t('common.retry')}
         </button>

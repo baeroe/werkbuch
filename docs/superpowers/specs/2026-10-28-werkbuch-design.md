@@ -805,7 +805,7 @@ Gemeinsam haben alle Stufen: `/`-Menü, Markdown-Kürzel beim Tippen, Code-Blöc
 - **Rückgängig statt Rückfrage:** Löschen und Archivieren zeigen 5 Sekunden einen Toast mit Rückgängig. Bestätigungsdialoge gibt es nur bei großen Folgen, etwa Projekt löschen, Workflow wechseln oder eine Wiki-Seite löschen.
 - **Hell und Dunkel** nach System, umschaltbar.
 - **Barrierefreiheit:** WCAG 2.2 AA mit Kontrasten, Fokusführung und Ansagen für Screenreader. Wie bei openbill geht Barrierefreiheit vor Gestaltung.
-- **Responsiv:** Am Desktop ist alles möglich. Am Handy (390 px) kann man lesen, kommentieren und Status oder Assignee ändern.
+- **Desktop:** werkbuch ist eine Desktop-Anwendung ab 768 px Fensterbreite (iPad hochkant eingeschlossen); darunter deckt ein Hinweis jede Seite ab (Änderungen vom 2026-12-18).
 
 ### 5.2 Aufbau
 
@@ -1090,7 +1090,7 @@ Die anderen Container starten ohne Migration.
 - **PHP:** Pest mit 100 % Zeilenabdeckung als harte Grenze im CI (PCOV, `--min=100`), dazu Larastan (mindestens Level 8), Pint und Architekturtests.
 - **Frontend:**
   - Vitest für `lib/`, Stores, Hooks, Filter- und Kürzel-Logik und Editor-Helfer.
-  - Playwright deckt jede Seite und jeden Ablauf ab: nur mit Tastatur, hell und dunkel, 1440 und 390 px.
+  - Playwright deckt jede Seite und jeden Ablauf ab: nur mit Tastatur, hell und dunkel, 1440 px (Änderungen vom 2026-12-18).
   - Live-Updates werden mit zwei Browser-Kontexten getestet, Webhooks gegen einen lokalen Empfänger, Mails über die Mailpit-API.
 - **Frontend-Abdeckung:** Ein Coverage-Build instrumentiert mit Istanbul. Playwright sammelt `window.__coverage__`, das Ergebnis wird mit der Vitest-Abdeckung zusammengeführt. Grenze: 100 % Zeilen. Ausnahmen nur mit Begründung im Kommentar.
 - **Querschnittstests wie in openbill:** Rechte-Matrix, Datenlecks, Übersetzungen, Doku (gleiche Struktur in en/de, Links, Screenshots), Docker-Setup, OpenAPI-Vollständigkeit, MCP (Namen, Annotationen, Doku), Release-Notizen.

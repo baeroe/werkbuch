@@ -56,7 +56,7 @@ export function artisan(...args: string[]): void {
 
 /**
  * Empties the cache of the app under test: the limits of sign-in, password reset and invitation (they count per address
- * and account and would strike with four projects within a minute; Pest tests the limits) and the codes of the second
+ * and account and would strike with the projects within a minute; Pest tests the limits) and the codes of the second
  * factor used so far. Only a spec that signs in or resets a lot calls it (`beforeAll`), `global-setup.ts` once per run and
  * `signedInContext()` before a first sign-in; the other specs never need it, and it must not run while another spec
  * works (a project running parallel loses its throttle state, nothing else).
@@ -139,7 +139,7 @@ const DEMO_PASSWORD = 'werkbuch-demo';
 const E2E_PASSWORD = 'e2e-password';
 const TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
-const VARIANTS = ['desktop-light', 'desktop-dark', 'phone-light', 'phone-dark'];
+const VARIANTS = ['desktop-light', 'desktop-dark'];
 
 /** E2eSeeder::recoveryCodes(): eight codes `xxxxxxxxxx-xxxxxxxxxx`, derived from the name of the Playwright project. */
 function recoveryCodes(project: string): string[] {
@@ -405,11 +405,6 @@ export const mailpit = {
   },
 };
 
-/** Below md the sidebar lives in the drawer of the top bar. */
-export function isPhone(page: Page): boolean {
-  return (page.viewportSize()?.width ?? 1440) < 768;
-}
-
 /**
  * The page ends at most 1rem below `last`, the last box of a layout that scrolls in itself (board, table, timeline): only
  * the layout scrolls (WEBU-106, WEBU-154). With `still` the page is no higher than the window, so it has nowhere to scroll.
@@ -420,13 +415,8 @@ export async function expectPageEndsWith(page: Page, last: Locator, { still }: {
   expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
 }
 
-/** Opens the profile menu of `name` with the keyboard (on the phone through the drawer). */
-export async function openProfileMenu(page: Page, locale: Locale, name: string): Promise<Locator> {
-  if (isPhone(page)) {
-    await tabTo(page, page.getByRole('button', { name: tr(locale, 'shell.mobile.open_navigation') }));
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: tr(locale, 'shell.mobile.navigation') })).toBeVisible();
-  }
+/** Opens the profile menu of `name` with the keyboard. */
+export async function openProfileMenu(page: Page, name: string): Promise<Locator> {
   await tabTo(page, page.getByRole('button', { name, exact: true }));
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu');
@@ -436,7 +426,7 @@ export async function openProfileMenu(page: Page, locale: Locale, name: string):
 
 /** Signs out through the profile menu, with the keyboard only. */
 export async function signOut(page: Page, locale: Locale, name: string): Promise<void> {
-  const menu = await openProfileMenu(page, locale, name);
+  const menu = await openProfileMenu(page, name);
   await arrowTo(page, menu.getByRole('menuitem', { name: tr(locale, 'shell.profile.logout') }));
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/login$/);
@@ -486,7 +476,7 @@ export async function removeCatalogEntries(page: Page, path: string, field: 'nam
 }
 
 /** A short code per Playwright project: keeps the identifiers of `createE2eProject()` within ten characters. */
-const VARIANT_CODE: Record<string, string> = { 'desktop-light': 'A', 'desktop-dark': 'B', 'phone-light': 'C', 'phone-dark': 'D' };
+const VARIANT_CODE: Record<string, string> = { 'desktop-light': 'A', 'desktop-dark': 'B' };
 
 /** Makes sure the context of the page has the CSRF cookie `api()` reads: a spec that has not loaded a page yet starts without it. */
 async function ensureCsrfCookie(page: Page): Promise<void> {
@@ -715,17 +705,9 @@ export async function removeE2eWebhook(page: Page, id: string): Promise<void> {
   expect([204, 404], await response.text()).toContain(response.status());
 }
 
-/**
- * Opens the drawer of the top bar on the phone, where the sidebar lives; on the desktop the sidebar is there already.
- * `backwards` tabs up to the menu from a place further down the page.
- */
-export async function openNavigation(page: Page, locale: Locale, { backwards = false } = {}): Promise<Locator> {
-  if (!isPhone(page)) return page.getByRole('navigation', { name: tr(locale, 'shell.sidebar.label') });
-  await tabTo(page, page.getByRole('button', { name: tr(locale, 'shell.mobile.open_navigation') }), { backwards, max: 150 });
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog', { name: tr(locale, 'shell.mobile.navigation') });
-  await expect(drawer).toBeVisible();
-  return drawer;
+/** The sidebar, the navigation of the app. */
+export function openNavigation(page: Page, locale: Locale): Locator {
+  return page.getByRole('navigation', { name: tr(locale, 'shell.sidebar.label') });
 }
 
 /**
@@ -734,7 +716,7 @@ export async function openNavigation(page: Page, locale: Locale, { backwards = f
  * e2e seeder removes those projects before every run.
  */
 export async function createProjectFromSidebar(page: Page, name: string): Promise<string> {
-  const navigation = await openNavigation(page, 'en');
+  const navigation = openNavigation(page, 'en');
   await tabTo(page, navigation.getByRole('link', { name: tr('en', 'shell.nav.create_project') }));
   await page.keyboard.press('Enter');
 

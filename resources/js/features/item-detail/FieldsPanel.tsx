@@ -54,7 +54,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** The label of a property in the grid, with "Pflicht" under it when the type requires it. */
 function PropertyLabel({ property, required }: { property: Property; required: boolean }) {
   return (
-    <dt className="pt-2.5 text-muted md:pt-2">
+    <dt className="pt-2 text-muted">
       {property.label}
       {required && <span className="block text-sm">{t('items.fields.property.required')}</span>}
     </dt>
@@ -256,14 +256,14 @@ function Stamps({ item }: { item: WorkItem }) {
   return (
     <>
       <Row label={t('items.detail.fields.created')}>
-        <span className="flex min-h-11 min-w-0 items-center gap-1.5 text-ink md:min-h-7">
+        <span className="flex min-h-7 min-w-0 items-center gap-1.5 text-ink">
           {creator && <Avatar user={creator} size="sm" decorative />}
           <span className="truncate">{creator?.name ?? t('items.fields.property.unknown_person')}</span>
           <span className="shrink-0 text-muted tabular-nums">{day(item.created_at)}</span>
         </span>
       </Row>
       <Row label={t('items.detail.fields.changed')}>
-        <span className="flex min-h-11 items-center text-ink tabular-nums md:min-h-7">{day(item.updated_at)}</span>
+        <span className="flex min-h-7 items-center text-ink tabular-nums">{day(item.updated_at)}</span>
       </Row>
     </>
   );
@@ -285,7 +285,7 @@ export function FieldsPanel({ detail }: { detail: WorkItemDetail }) {
         </Row>
         {isClosedCategory(state.category) && resolution && (
           <Row label={t('items.detail.fields.resolution')}>
-            <span className="flex min-h-11 items-center text-ink md:min-h-7">{resolution.label}</span>
+            <span className="flex min-h-7 items-center text-ink">{resolution.label}</span>
           </Row>
         )}
         <Row label={t('items.detail.fields.assignee')}>

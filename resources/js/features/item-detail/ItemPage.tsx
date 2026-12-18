@@ -41,7 +41,7 @@ function ItemPageContent({ detail }: { detail: WorkItemDetail }) {
               <TypeTab tone={type.tone} icon={type.icon} label={item.key} />
             </CopyKey>
           </span>
-          <div className="px-4 pt-4 pb-6 md:px-6 md:pt-5">
+          <div className="px-6 pt-5 pb-6">
             <ItemBody detail={detail} surface="page" />
           </div>
         </div>

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render as renderDom, screen, waitFor, within } from '@testing-library/react';
+import { act, render as renderDom, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -140,49 +140,6 @@ describe('Shell', () => {
     expect(gear().getAttribute('aria-current')).toBe('page');
   });
 
-  it('keeps the drawer open when only the query of the address changes, and closes it on a new path', async () => {
-    url = '/projects/WEB?layout=board';
-    const { rerender } = render(<Shell>Inhalt</Shell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Navigation öffnen' }));
-    expect(await screen.findByRole('dialog', { name: 'Navigation' })).toBeTruthy();
-
-    // the list writes its state into the query (a canonical address, a parameter taken out): the drawer stays
-    url = '/projects/WEB?layout=table';
-    rerender(<Shell>Inhalt</Shell>);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(screen.getByRole('dialog', { name: 'Navigation' })).toBeTruthy();
-
-    // a link to another page closes it
-    url = '/inbox';
-    rerender(<Shell>Inhalt</Shell>);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).toBeNull());
-  });
-
-  it('closes the drawer on a link chosen in it, also one to the page it is on', async () => {
-    url = '/my-items';
-    render(<Shell>Inhalt</Shell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Navigation öffnen' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' });
-    fireEvent.click(within(drawer).getByRole('link', { name: 'Meine Items' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).toBeNull());
-  });
-
-  it('keeps the drawer open on a link opened in a new tab or window (20b-M6)', async () => {
-    url = '/my-items';
-    render(<Shell>Inhalt</Shell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Navigation öffnen' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' });
-    const link = within(drawer).getByRole('link', { name: 'Meine Items' });
-    fireEvent.click(link, { ctrlKey: true });
-    fireEvent.click(link, { metaKey: true });
-    fireEvent.click(link, { button: 1 });
-    await act(async () => {});
-    expect(screen.getByRole('dialog', { name: 'Navigation' }).hasAttribute('data-ending-style')).toBe(false);
-    // a plain click still closes it
-    fireEvent.click(link);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).toBeNull());
-  });
-
   it('keeps the sidebar inert behind the preview, full or as a rail, also when toggled while it is open', () => {
   render(<Shell>Inhalt</Shell>);
   expect(sidebar().hasAttribute('inert')).toBe(false);
@@ -211,20 +168,16 @@ describe('Inbox badge', () => {
   };
   const inboxLinks = () => screen.getAllByRole('link', { name: /^Inbox/ });
 
-  it('shows the unread count on the inbox in the sidebar, the rail and the mobile bar', async () => {
+  it('shows the unread count on the inbox in the sidebar and the rail', async () => {
     unread(3);
     render(<Shell>Inhalt</Shell>);
-    const header = screen.getByRole('banner');
 
-    // the sidebar and the phone bar: the name says it, the badge shows it
+    // the sidebar: the name says it, the badge shows it
     const full = await within(sidebar()).findByRole('link', { name: 'Inbox, 3 ungelesen' });
     // the word and the count stay two words for anyone reading the text (WCAG 2.5.3)
     expect(full.textContent).toBe('Inbox 3');
     expectLabelInName(full);
     expect(full.getAttribute('href')).toBe('/inbox');
-    const bar = within(header).getByRole('link', { name: 'Inbox, 3 ungelesen' });
-    expect(bar.textContent).toBe('3');
-    expectLabelInName(bar);
     // the badge is a picture of the name: read once, through the link
     expect(full.querySelector('[data-inbox-badge]')?.getAttribute('aria-hidden')).toBe('true');
 
@@ -238,7 +191,6 @@ describe('Inbox badge', () => {
     unread(4);
     await act(() => client.invalidateQueries({ queryKey: ['notifications'] }));
     expect(await within(sidebar()).findByRole('link', { name: 'Inbox, 4 ungelesen' })).toBe(within(sidebar()).getByRole('link', { name: /^Inbox/ }));
-    expect(within(header).getByRole('link', { name: 'Inbox, 4 ungelesen' }).textContent).toBe('4');
     expect(api!.calls.filter((call) => call.url.startsWith('/api/v1/notifications')).map((call) => call.url)).toContain('/api/v1/notifications?per_page=1&filter%5Bunread%5D=1');
   });
 
@@ -246,7 +198,7 @@ describe('Inbox badge', () => {
     render(<Shell>Inhalt</Shell>);
     await waitFor(() => expect(api!.calls.some((call) => call.url.startsWith('/api/v1/notifications'))).toBe(true));
     // nothing unread: no badge, the plain name
-    await waitFor(() => expect(inboxLinks().map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Inbox', 'Inbox']));
+    await waitFor(() => expect(inboxLinks().map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Inbox']));
     expect(document.querySelector('[data-inbox-badge]')).toBeNull();
 
     unread(120);
@@ -256,9 +208,6 @@ describe('Inbox badge', () => {
     const full = await within(sidebar()).findByRole('link', { name: many });
     expect(full.querySelector('[data-inbox-badge]')?.textContent).toBe('99+');
     expectLabelInName(full);
-    const bar = within(screen.getByRole('banner')).getByRole('link', { name: many });
-    expect(bar.textContent).toBe('99+');
-    expectLabelInName(bar);
     act(() => useUiStore.getState().toggleSidebar());
     const rail = await within(sidebar()).findByRole('link', { name: many });
     expect(rail.textContent).toBe('99+');
@@ -276,7 +225,7 @@ describe('Search', () => {
     expect(await screen.findByRole('dialog', { name: 'Befehlspalette' })).toBeTruthy();
   });
 
-  it('opens the palette from the search button of the sidebar, of the rail and of the phone bar', async () => {
+  it('opens the palette from the search button of the sidebar and of the rail', async () => {
     render(<Shell>Inhalt</Shell>);
     const close = () => act(() => useUiStore.getState().setPaletteOpen(false));
 
@@ -286,32 +235,11 @@ describe('Search', () => {
     expect(useUiStore.getState().paletteOpen).toBe(true);
     close();
 
-    // the phone bar: the one way into the palette there
-    const header = screen.getByRole('banner');
-    await userEvent.click(within(header).getByRole('button', { name: 'Suchen' }));
-    expect(useUiStore.getState().paletteOpen).toBe(true);
-    close();
-
     act(() => useUiStore.getState().toggleSidebar());
     const rail = within(sidebar()).getByRole('button', { name: 'Suchen' });
     expect(rail.getAttribute('aria-keyshortcuts')).toBe(ariaKeyshortcuts('mod+k'));
     await userEvent.click(rail);
     expect(useUiStore.getState().paletteOpen).toBe(true);
-  });
-
-  it('closes the drawer before the palette opens over the page', async () => {
-    render(<Shell>Inhalt</Shell>);
-    const menu = screen.getByRole('button', { name: 'Navigation öffnen' });
-    await userEvent.click(menu);
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' });
-
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Suchen …' }));
-
-    // one modal dialog at a time: the palette, never over the drawer
-    const palette = await screen.findByRole('dialog', { name: 'Befehlspalette' });
-    // (the palette hides the rest of the page from the tree: count the hidden too)
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation', hidden: true })).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(within(palette).getByRole('combobox')));
   });
 
   it('lists Alle Tastaturkürzel and the sidebar toggle in the palette', () => {
@@ -324,19 +252,13 @@ describe('Search', () => {
     expect(useUiStore.getState().helpOpen).toBe(true);
 
     expect(command('shell.sidebar').label).toBe('Seitenleiste einklappen');
-    expect(command('shell.sidebar').when!()).toBe(true);
     act(() => command('shell.sidebar').run());
     expect(useUiStore.getState().sidebarCollapsed).toBe(true);
     expect(command('shell.sidebar').label).toBe('Seitenleiste ausklappen');
-
-    // below md the sidebar is a drawer behind the menu button: no toggle in the palette
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
-    expect(command('shell.sidebar').when!()).toBe(false);
   });
 });
 
-/** The sidebar of the desktop (the drawer of the phone holds the same content, but only while open). */
-const sidebar = () => screen.getAllByRole('navigation', { name: 'Seitenleiste' })[0]!;
+const sidebar = () => screen.getByRole('navigation', { name: 'Seitenleiste' });
 
 describe('Sidebar projects', () => {
   it('lists the starred projects in the order of the favorites, without archived ones, and opens the current one', async () => {

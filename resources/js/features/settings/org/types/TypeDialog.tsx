@@ -146,7 +146,7 @@ export function TypeDialog({ open, onOpenChange, type, properties, finalFocus }:
           </span>
         </div>
       </FieldGroup>
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-2 items-start gap-4">
         <Textarea
           label={t('settings.types.dialog.description_label')}
           name="description"

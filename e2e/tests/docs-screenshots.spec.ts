@@ -16,7 +16,7 @@ import { allEntries, api, pressMod, tr, type DocsLocale } from '../helpers';
  * computes from now (the next runs of a schedule, the title of the next run) is answered for that day in the spec.
  *
  * Only helpers without `variant()` and `PEOPLE` (VARIANT_CODE, PEOPLE.inbox[variant()], createE2eProject …): they know
- * the four e2e projects, not docs-screenshots-<language>. A type check cannot tell; keep to `api`, `allEntries`, `tr`,
+ * the two e2e projects, not docs-screenshots-<language>. A type check cannot tell; keep to `api`, `allEntries`, `tr`,
  * `pressMod`.
  */
 

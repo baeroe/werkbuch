@@ -9,7 +9,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   /** Accessible name; also the tooltip text. */
   label: string;
   shortcut?: string;
-  /** 44 px on phones; on desktop sm is 24 px (inline add buttons), md 28 px (toolbars, panel header). */
+  /** sm is 24 px (inline add buttons), md 28 px (toolbars, panel header). */
   size?: 'sm' | 'md';
   variant?: 'ghost' | 'secondary';
   /** As in Button: pass it on every render of a button that can be blocked (also as null), so the element stays. */
@@ -19,8 +19,8 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
 };
 
 const SIZES = {
-  sm: 'size-11 md:size-6 [&>svg]:size-3.5',
-  md: 'size-11 md:size-7 [&>svg]:size-4',
+  sm: 'size-6 [&>svg]:size-3.5',
+  md: 'size-7 [&>svg]:size-4',
 };
 
 export function IconButton(props: IconButtonProps) {

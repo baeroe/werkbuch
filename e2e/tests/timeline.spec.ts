@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { createE2eProject, createItem, expectPageEndsWith, isPhone, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { createE2eProject, createItem, expectPageEndsWith, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 import { plus, range, shown, stateId, today, typeId } from '../timelineHelpers';
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -163,8 +163,7 @@ test('scrolls only the timeline and the side list, not the page (WEBU-154)', asy
     await expect(page.getByRole('group', { name: / Dated 1, / })).toBeVisible();
     const side = page.getByRole('complementary', { name: tr('en', 'items.timeline.unplanned.title') });
     await expect(side.getByText('Undated 1', { exact: true })).toBeVisible();
-    // on a phone the side list stands below the timeline: the page scrolls to it, and no further
-    await expectPageEndsWith(page, isPhone(page) ? side : page.getByRole('region', { name: tr('en', 'items.timeline.title'), exact: true }), { still: !isPhone(page) });
+    await expectPageEndsWith(page, page.getByRole('region', { name: tr('en', 'items.timeline.title'), exact: true }), { still: true });
   } finally {
     await removeE2eProject(page, project.identifier);
   }

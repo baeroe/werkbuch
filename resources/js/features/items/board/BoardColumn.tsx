@@ -125,8 +125,8 @@ export function BoardColumn({ column, groupBy, keepIndex, sortable, drag, reveal
   });
 
   return (
-    <section ref={setNodeRef} aria-labelledby={headingId} data-column-key={column.key} className="flex h-full w-[min(85vw,18rem)] shrink-0 snap-start flex-col sm:w-64">
-      <header className={cx('flex h-11 shrink-0 items-center gap-1.5 px-1.5 transition-opacity duration-160 md:h-9', dim && 'opacity-40')}>
+    <section ref={setNodeRef} aria-labelledby={headingId} data-column-key={column.key} className="flex h-full w-64 shrink-0 flex-col">
+      <header className={cx('flex h-9 shrink-0 items-center gap-1.5 px-1.5 transition-opacity duration-160', dim && 'opacity-40')}>
         <GroupIcon groupBy={groupBy} groupKey={column.key} />
         <h2 id={headingId} className="min-w-0 truncate text-ui font-semibold text-ink">
           {column.label}

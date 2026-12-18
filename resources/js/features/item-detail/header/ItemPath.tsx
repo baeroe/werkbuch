@@ -1,14 +1,12 @@
 /*
  * Where an item stands, on its page: the project, the parent item, the key. Two levels (spec 4.8): an item has at most
  * one parent, an epic, so the chain is the project and at most that epic; its key and title come with the item
- * (`item.parent`). Below md only the parent's key shows and the project shrinks to its badge (the name stays for screen
- * readers), so each crumb keeps a 44 px target.
+ * (`item.parent`).
  */
 
 import { Link } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 import { ItemKey } from '@/components/items/ItemKey';
-import { cx } from '@/components/ui/cx';
 import { ProjectBadge } from '@/components/ui/ProjectBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { t } from '@/lib/i18n';
@@ -24,13 +22,10 @@ export function ItemPath({ item, project }: { item: WorkItem; project: Project |
           {project ? (
             <Link
               href={paths.project(project.identifier)}
-              className={cx(
-                'relative flex min-h-11 items-center gap-1.5 rounded-chip hover:text-ink md:min-h-6',
-                parent && 'max-md:after:absolute max-md:after:inset-y-0 max-md:after:-inset-x-3',
-              )}
+              className="flex min-h-6 items-center gap-1.5 rounded-chip hover:text-ink"
             >
               <ProjectBadge project={project} />
-              <span className={cx('max-w-40 truncate', parent && 'max-md:sr-only')}>{project.name}</span>
+              <span className="max-w-40 truncate">{project.name}</span>
             </Link>
           ) : (
             <Skeleton className="h-4 w-28" />
@@ -39,9 +34,9 @@ export function ItemPath({ item, project }: { item: WorkItem; project: Project |
         </li>
         {parent && (
           <li className="flex min-w-0 items-center gap-1.5">
-            <Link href={paths.item(parent.key)} className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-chip text-muted hover:text-ink md:min-h-6">
-              <ItemKey value={parent.key} className="min-w-0 truncate md:shrink-0" />
-              <span className="hidden min-w-0 truncate md:inline">{parent.title}</span>
+            <Link href={paths.item(parent.key)} className="flex min-h-6 min-w-0 items-center gap-1.5 rounded-chip text-muted hover:text-ink">
+              <ItemKey value={parent.key} className="shrink-0 truncate" />
+              <span className="min-w-0 truncate">{parent.title}</span>
             </Link>
             <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
           </li>

@@ -78,7 +78,7 @@ export function InlineInput({ name, label, value, parse, onCommit, autoFocus, nu
           }
         }}
         className={cx(
-          'h-11 rounded-chip bg-transparent px-1.5 text-input text-ink outline-none md:h-6 md:text-sm',
+          'h-6 rounded-chip bg-transparent px-1.5 text-sm text-ink outline-none',
           numeric ? 'w-20 tabular-nums' : 'w-36',
           error ? 'shadow-[inset_0_-1.5px_0_var(--danger)]' : 'shadow-[inset_0_-1.5px_0_var(--line-input)] focus:shadow-[inset_0_-2px_0_var(--focus-ring)]',
         )}

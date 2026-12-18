@@ -81,7 +81,7 @@ export function NotificationCard({ group, ctx, types, current, tabStop, previewe
       // the item's page, here or in a new tab, reads all of the card's notifications (Alt alone saves the link)
       const openItem = (event: MouseEvent) => onOpenItem(group, document.activeElement === event.currentTarget);
       title = (
-        // the padding makes the target taller without moving anything: 24 px on desktop, 44 px on a phone
+        // the padding makes the target 24 px tall without moving anything
         <Link
           href={paths.item(item.key)}
           onClick={(event: MouseEvent) => {
@@ -90,7 +90,7 @@ export function NotificationCard({ group, ctx, types, current, tabStop, previewe
           onAuxClick={(event: MouseEvent) => {
             if (event.button === 1) openItem(event);
           }}
-          className="rounded-chip py-3.5 text-inherit no-underline hover:underline md:py-1"
+          className="rounded-chip py-1 text-inherit no-underline hover:underline"
         >
           <span className="sr-only">{item.key}:</span> {item.title}
         </Link>

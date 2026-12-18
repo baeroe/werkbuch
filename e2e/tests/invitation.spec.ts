@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 // The e2e person (an org admin, signed in by the setup project) invites through the API; the invited person then opens the
 // link without a session, in the same context (so the coverage of its pages is collected as usual).
 
-// The four projects accept a handful of invitations within a minute: emptying the cache resets the limit per IP
+// The projects accept a handful of invitations within a minute: emptying the cache resets the limit per IP
 // (10 a minute, config/werkbuch.php), once per project; the limit itself is tested in Pest.
 test.beforeAll(() => flushCache());
 

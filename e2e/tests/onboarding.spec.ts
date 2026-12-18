@@ -3,7 +3,7 @@ import { api, createProjectFromSidebar, openNavigation, pressMod, runId, tabTo, 
 
 // The main flow of Phase 2, with the keyboard only (master plan, acceptance): the e2e person (Erik Ende, org admin)
 // invites somebody, copies the link, the invited person accepts it in a browser of their own, Erik creates a project
-// and adds the new person to it, who then finds it among their projects. Light and dark, desktop and phone.
+// and adds the new person to it, who then finds it among their projects. Light and dark.
 
 test('invites a person who joins, gets a project and finds it', async ({ page, browser }) => {
   const run = runId().toLowerCase();
@@ -55,7 +55,7 @@ test('invites a person who joins, gets a project and finds it', async ({ page, b
     await expect(card.getByRole('button', { name: tr('en', 'ui.favorite_star.remove', { name: projectName }) })).toBeFocused();
 
     try {
-      const navigation = await openNavigation(page, 'en', { backwards: true });
+      const navigation = openNavigation(page, 'en');
       const entry = navigation.getByRole('button', { name: tr('en', 'shell.nav.project_parts', { name: projectName }) });
       await tabTo(page, entry, { backwards: true, max: 150 });
       await page.keyboard.press('Enter');

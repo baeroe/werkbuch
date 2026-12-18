@@ -159,8 +159,7 @@ export function CommentEditor({ comment, projectId, onDone }: { comment: Comment
           </p>
         )}
       </div>
-      {/* on the phone every button is a 44 px target (spec 5.1) */}
-      <div className="mt-2 flex flex-wrap justify-end gap-2 max-sm:[&_button]:min-h-11">
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" shortcut="escape" onClick={close}>
           {t('common.cancel')}
         </Button>

@@ -9,11 +9,11 @@ export function fieldClass(invalid: boolean): string {
   );
 }
 
-/** Single-line control height: 44 px touch target on phones, 36 px from md on; 16 px text avoids iOS zoom. */
-export const fieldSize = 'h-11 px-3 text-input md:h-9 md:text-md';
+/** Single-line control height: 36 px. */
+export const fieldSize = 'h-9 px-3 text-md';
 
 /** `fieldSize` for a field whose value may wrap (chips): at least as tall, one line keeps the same air above and below. */
-export const fieldMinSize = 'min-h-11 px-3 py-2 text-input md:min-h-9 md:py-1 md:text-md';
+export const fieldMinSize = 'min-h-9 px-3 py-1 text-md';
 
 /** Floating list surface (menus, select, combobox, popover): strong tracing paper, elevation 2. */
 export const popupSurface = 'tracing-strong popup-motion rounded-card text-ui text-ink outline-none [--glass-shadow:var(--elev-2)]';
@@ -32,7 +32,7 @@ export const keptSide = { side: 'none', align: 'none' } as const;
  * carries the state, because white on tracing paper alone is too faint.
  */
 export const optionClass = cx(
-  'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-ink outline-none select-none md:min-h-8',
+  'flex min-h-8 cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-ink outline-none select-none',
   'highlighted:bg-raised highlighted:shadow-elev-1 highlighted:ring-1 highlighted:ring-line-input highlighted:ring-inset',
   'data-disabled:cursor-not-allowed data-disabled:opacity-50',
 );

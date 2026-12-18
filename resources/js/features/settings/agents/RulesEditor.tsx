@@ -37,7 +37,7 @@ export function RulesEditor({ value, rules, onChange, readOnly, errors = {}, tab
   const ruleOf = (type: RunType) => rules.find((rule) => rule.type === type)!;
   return (
     <Tabs value={tab} onValueChange={(next) => onTabChange(next as RunType)}>
-      <TabsList aria-label={t('settings.agent_rules.tabs')} className="-mx-4 px-4 md:mx-0 md:px-0">
+      <TabsList aria-label={t('settings.agent_rules.tabs')}>
         {RUN_TYPES.map((type) => (
           <Tab key={type} value={type} data-error={errors[`rules.${type}`] ? '' : undefined} className="data-error:text-danger">
             {runName(type)}
@@ -59,7 +59,7 @@ export function RulesEditor({ value, rules, onChange, readOnly, errors = {}, tab
               </span>
             </div>
             <details className="group rounded-card border border-line bg-sunken">
-              <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-card px-3 py-2 text-ui font-medium text-ink md:min-h-9">
+              <summary className="flex min-h-9 cursor-pointer items-center gap-2 rounded-card px-3 py-2 text-ui font-medium text-ink">
                 <span aria-hidden="true" className="inline-block text-muted transition-transform duration-160 group-open:rotate-90">
                   ›
                 </span>

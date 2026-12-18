@@ -74,7 +74,7 @@ function TypeRow({ type, on, group, isDefault, onDefault, last, canManage, onTog
         )}
       </div>
       {canManage ? (
-        <label className={cx('flex min-h-11 items-center gap-2 text-ui text-ink md:min-h-8', choosable ? 'cursor-pointer' : 'cursor-not-allowed opacity-50')}>
+        <label className={cx('flex min-h-8 items-center gap-2 text-ui text-ink', choosable ? 'cursor-pointer' : 'cursor-not-allowed opacity-50')}>
           <input
             type="radio"
             name={group}

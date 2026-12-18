@@ -190,7 +190,7 @@ describe('SectionNav', () => {
     expect(screen.getByRole('navigation').querySelector('p')).toBeNull();
   });
 
-  it('scrolls the current section into view where the browser can (the row of a phone), and copes where it cannot', () => {
+  it('scrolls the current section into view where the browser can (the row below lg), and copes where it cannot', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     try {

@@ -2,8 +2,8 @@
  * The pointer on the timeline, ported from the clickdummy:
  *
  * - A bar: dragged it moves, dragged at its ends it changes the start or the due date, a day at a time; let go, its
- *   dates are saved (`save`). A press without a move is a click: the preview. Touch scrolls the axis instead (on a
- *   phone the timeline is for reading); a tap opens the preview. A bar the person may not change does not move.
+ *   dates are saved (`save`). A press without a move is a click: the preview. Touch scrolls the axis instead (on
+ *   touch the timeline is for reading); a tap opens the preview. A bar the person may not change does not move.
  * - A card of "Ohne Datum": dragged onto the axis it starts on the day under the pointer (`plan`); let go anywhere
  *   else it springs back into the list.
  * - Escape cancels a drag that runs (13c): the bar takes its saved dates again, the card goes back. That Escape is the

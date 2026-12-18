@@ -80,7 +80,7 @@ export function ToastCard({ item, className, ...rest }: { item: Omit<Toast, 'kee
 /** The action of a toast: a button, or a link that opens a page outside the app in a new tab and says so. */
 function ToastActionButton({ id, action, className }: { id: number; action: ToastAction; className?: string }) {
   const look = cx(
-    'inline-flex h-11 shrink-0 cursor-pointer items-center rounded-ctl px-2 text-ui font-semibold text-accent-text transition-colors duration-120 hover:bg-hover md:h-7',
+    'inline-flex h-7 shrink-0 cursor-pointer items-center rounded-ctl px-2 text-ui font-semibold text-accent-text transition-colors duration-120 hover:bg-hover',
     className,
   );
   if (action.href) {

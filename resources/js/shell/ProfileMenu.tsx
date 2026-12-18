@@ -82,7 +82,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
     <button
       ref={opener}
       type="button"
-      className="flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-ctl px-2 text-left text-ui transition-colors duration-120 hover:bg-hover data-popup-open:bg-hover md:h-9"
+      className="flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-ctl px-2 text-left text-ui transition-colors duration-120 hover:bg-hover data-popup-open:bg-hover"
     >
       <Avatar user={me} decorative />
       <span className="min-w-0 flex-1 truncate font-medium text-ink">{me.name}</span>

@@ -161,14 +161,14 @@ export function CommentCard({ comment, item, runIds }: { comment: Comment; item:
             <button
               type="button"
               onClick={() => showRun(run.id)}
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-chip text-sm text-muted underline-offset-2 hover:text-ink hover:underline md:min-h-0"
+              className="inline-flex cursor-pointer items-center rounded-chip text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
             >
               {run.label}
             </button>
           )}
           {comment.steered_run_id && !runIds?.has(comment.steered_run_id) && (
             // the run that took the comment is not on the page (not loaded, gone): the note without a jump
-            <span className="inline-flex min-h-11 items-center text-sm text-muted md:min-h-0">{t('items.comments.steered')}</span>
+            <span className="inline-flex items-center text-sm text-muted">{t('items.comments.steered')}</span>
           )}
           {(canReply || canEdit || canDelete) && !editing && (
             <span className="ml-auto flex items-center gap-1 self-center">

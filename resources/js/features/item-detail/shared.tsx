@@ -89,7 +89,7 @@ export function Section({ title, actions, aside, children, className }: SectionP
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className={cx('mt-4 border-t border-edge pt-3', className)}>
-      {/* actions that do not fit beside the heading (the four filters of the activity on a phone) wrap below it */}
+      {/* actions that do not fit beside the heading wrap below it */}
       <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
         <SectionHeading id={headingId}>{title}</SectionHeading>
         {aside && <div className="min-w-0 text-sm text-muted">{aside}</div>}
@@ -130,7 +130,7 @@ export function LinkedItem({ item, trailing }: LinkedItemProps) {
   const { workflow } = useItemWorkflow(item);
   const state = workflow?.states.find((entry) => entry.id === item.state_id);
   return (
-    <div className={cx('relative flex min-h-11 min-w-0 items-center gap-2 rounded-ctl px-2 transition-colors duration-120 hover:bg-hover md:min-h-8', linkFocusRing)}>
+    <div className={cx('relative flex min-h-8 min-w-0 items-center gap-2 rounded-ctl px-2 transition-colors duration-120 hover:bg-hover', linkFocusRing)}>
       {state ? (
         <StatusIcon icon={state.icon} category={state.category} label={t('items.blocked.state', { state: state.name })} className="size-3.5 shrink-0" />
       ) : (

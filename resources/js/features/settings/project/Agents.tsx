@@ -262,12 +262,12 @@ function MergeGuardBanner({ project, guard, canManage, unprotected, pending, onC
 function StepRow({ step, workflow }: { step: AgentStep; workflow: Workflow }) {
   const state = workflow.states.find((entry) => entry.id === workflow.agent_states[step]);
   return (
-    <div className="grid items-start gap-x-4 gap-y-1 md:grid-cols-[12rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-[12rem_minmax(0,1fr)] items-start gap-x-4 gap-y-1">
       <dt className="min-w-0">
         <span className="block text-ui font-semibold text-ink">{t(STEP_NAMES[step])}</span>
         <span className="block text-sm text-pretty text-muted">{t('settings.project.agents.step_line', { hint: t(STEP_HINTS[step]), categories: categoriesText(STEP_CATEGORIES[step]) })}</span>
       </dt>
-      <dd className="flex items-center gap-2 text-ui text-ink md:pt-0.5">
+      <dd className="flex items-center gap-2 pt-0.5 text-ui text-ink">
         {state ? (
           <>
             <StatusIcon icon={state.icon} category={state.category} label={state.name} aria-hidden="true" />
@@ -335,7 +335,7 @@ function SwitchRow({ title, text, checked, readOnly, reason = null, onChange }: 
           {reason && <span className="mt-1 block font-medium text-ink">{reason}</span>}
         </p>
       </div>
-      <Switch label={<span className="sr-only">{title}</span>} className="min-w-11 justify-center md:min-w-0" aria-describedby={id} checked={checked} disabled={readOnly || reason !== null} onCheckedChange={onChange} />
+      <Switch label={<span className="sr-only">{title}</span>} className="min-w-0 justify-center" aria-describedby={id} checked={checked} disabled={readOnly || reason !== null} onCheckedChange={onChange} />
     </div>
   );
 }
@@ -510,10 +510,8 @@ function Variables({ rows, canManage, errors, onChange }: { rows: VariableRow[];
             {rows.map((row, index) => {
               const position = { n: index + 1 };
               return (
-                // on a phone the name takes a line, the value and its button the next: the order of the page is the
-                // order of the keyboard on every width
-                <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" data-variable-row="">
-                  <div className="col-span-2 sm:col-span-1">
+                <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2" data-variable-row="">
+                  <div className="col-span-1">
                     <Input
                       aria-label={t('settings.project.agents.variables.name', position)}
                       autoComplete="off"
@@ -538,7 +536,7 @@ function Variables({ rows, canManage, errors, onChange }: { rows: VariableRow[];
                     spellCheck={false}
                     translate="no"
                     placeholder={row.stored ? t('settings.project.agents.variables.value_kept') : ''}
-                    className="min-h-11! font-mono md:min-h-9!"
+                    className="min-h-9! font-mono"
                     value={row.value}
                     error={errors[`variables.${row.key}.value`]}
                     onChange={(event) => change(row.key, { value: event.target.value })}
@@ -812,7 +810,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
               : t('settings.project.agents.github_off.reader')}
           </Banner>
         )}
-        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_12rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)_12rem] items-start gap-4">
           {readOnlyReason !== null ? (
             <ReadOnlyValue label={t('settings.project.agents.repo')} value={repoOptions.find((option) => option.value === value.repository_id)?.label ?? link?.repository.full_name ?? ''} reason={readOnlyReason} />
           ) : (
@@ -932,7 +930,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
       />
 
       <SettingsCard title={t('settings.project.agents.worktree.title')} description={t('settings.project.agents.worktree.description')}>
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 items-start gap-4">
           <Textarea
             label={t('settings.project.agents.worktree.setup')}
             rows={2}
@@ -985,7 +983,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
       </SettingsCard>
 
       <SettingsCard title={t('settings.project.agents.brakes.title')} description={t('settings.project.agents.brakes.description')}>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 items-start gap-4">
           {(['max_corrections', 'max_conflicts'] as const).map((brake) => (
             <Input
               key={brake}
@@ -1015,7 +1013,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
         <ModelLabels labels={labels.filter(isModelLabel)} canManage={catalog} />
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <p className={labelClass}>{t('settings.project.agents.models.per_type')}</p>
-          <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             {RUN_TYPES.map((type) => (
               <ModelChoice
                 key={type}
@@ -1033,7 +1031,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <p className={labelClass}>{t('settings.project.agents.efforts.per_type')}</p>
           <p className="text-sm text-muted">{t('settings.project.agents.efforts.hint')}</p>
-          <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             {RUN_TYPES.map((type) => (
               <EffortField
                 key={type}

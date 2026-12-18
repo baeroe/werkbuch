@@ -22,7 +22,6 @@ import { qk } from '@/hooks/keys';
 import { useConfirmTwoFactor, useDisableTwoFactor, useDiscardTwoFactorSetup, useEnableTwoFactor, useRegenerateRecoveryCodes, useTwoFactor } from '@/hooks/security';
 import { fieldMessage, notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
-import { isWide } from '@/lib/media';
 import type { TwoFactorSetup, User } from '@/types';
 import { useFieldErrors } from '../frame/form';
 import { formatDate } from '../frame/format';
@@ -69,7 +68,6 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
 
   const form = useRef<HTMLFormElement>(null);
   const codeList = useRef<HTMLUListElement>(null);
-  const steps = useRef<HTMLOListElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const statusText = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
@@ -110,8 +108,7 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
   // after a step, the focus goes to where the next one is (never on the first draw)
   useEffect(() => {
     if (!moved.current) return;
-    // from md on the code field may take the focus on its own; on a phone that would open the keyboard over the QR code
-    const target = phase === 'setup' ? (isWide() ? codeField.current : steps.current) : phase === 'codes' ? codeList.current : on ? statusText.current : startButton.current;
+    const target = phase === 'setup' ? codeField.current : phase === 'codes' ? codeList.current : on ? statusText.current : startButton.current;
     // a closing dialog gives its focus back first
     const frame = requestAnimationFrame(() => target?.focus());
     return () => cancelAnimationFrame(frame);
@@ -253,7 +250,7 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
         )}
 
         {phase === 'setup' && setup && (
-          <ol ref={steps} tabIndex={-1} data-focus-ring="none" className="flex flex-col gap-6 outline-none">
+          <ol className="flex flex-col gap-6">
             <Step number={1} title={t('settings.two_factor.scan.title')}>
               <p className="mt-0.5 max-w-[65ch] text-ui text-pretty text-muted">{t('settings.two_factor.scan.text')}</p>
               <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-3">
@@ -302,7 +299,7 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
               role="list"
               aria-label={t('settings.two_factor.codes.label')}
               tabIndex={-1}
-              className="grid gap-x-6 gap-y-2 rounded-ctl bg-sunken p-4 sm:grid-cols-2"
+              className="grid gap-x-6 gap-y-2 rounded-ctl bg-sunken p-4 grid-cols-2"
             >
               {codes.map((code) => (
                 <li key={code} translate="no" className="text-md font-semibold [overflow-wrap:anywhere] tabular-nums">

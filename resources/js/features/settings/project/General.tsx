@@ -119,7 +119,7 @@ function GeneralForm({ project, canManage, readOnlyReason, people }: ProjectSect
             ) : undefined
           }
         >
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_13rem]">
+          <div className="grid grid-cols-[minmax(0,1fr)_13rem] items-start gap-4">
             <Input
               label={t('settings.project.general.name')}
               name="name"
@@ -179,7 +179,7 @@ function GeneralForm({ project, canManage, readOnlyReason, people }: ProjectSect
               onChange={(image) => edit({ image_url: image })}
             />
           )}
-          <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-2 items-start gap-4">
             {readOnlyReason !== null ? (
               <>
                 <ReadOnlyValue

@@ -12,7 +12,7 @@ export function SkillText({ description, body }: { description: string; body: st
       <dd className="text-pretty whitespace-pre-line text-ink">{description}</dd>
       <dt className="text-sm font-medium text-muted">{t('settings.skills.dialog.body')}</dt>
       <dd>
-        <pre className="max-h-72 overflow-y-auto overscroll-contain rounded-ctl border border-line bg-sunken px-3 py-2 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-ink md:max-h-[min(22rem,48dvh)]">
+        <pre className="max-h-[min(22rem,48dvh)] overflow-y-auto overscroll-contain rounded-ctl border border-line bg-sunken px-3 py-2 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
           {body}
         </pre>
       </dd>

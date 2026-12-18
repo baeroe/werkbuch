@@ -141,7 +141,7 @@ function StickyToolbar({ children }: { children: ReactNode }) {
   return (
     <>
       <div ref={sentinel} aria-hidden="true" className="h-px" />
-      <div ref={bar} data-items-toolbar="" className={cx('sticky top-14 z-10 -mx-4 px-4 py-2 md:top-0', stuck && 'bg-paper [box-shadow:0_1px_0_var(--border)]')}>
+      <div ref={bar} data-items-toolbar="" className={cx('sticky top-0 z-10 -mx-4 px-4 py-2', stuck && 'bg-paper [box-shadow:0_1px_0_var(--border)]')}>
         {children}
       </div>
     </>
@@ -352,8 +352,8 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
                 properties={properties}
                 {...(!view && { onSaveAs: () => setSavingAs(true), saveAsReason })}
               />
-              <Button variant="primary" size="sm" icon={SquarePen} shortcut={SHORTCUTS['item.create'].keys} disabledReason={createReason} onClick={create} className="max-sm:[&_kbd]:hidden">
-                <span className="max-sm:sr-only">{t('commands.create.label')}</span>
+              <Button variant="primary" size="sm" icon={SquarePen} shortcut={SHORTCUTS['item.create'].keys} disabledReason={createReason} onClick={create}>
+                {t('commands.create.label')}
               </Button>
             </>
           }
@@ -402,7 +402,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
             type="button"
             data-show-deferred=""
             onClick={() => setState({ ...state, display: { ...state.display, show_deferred: true } })}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl text-sm text-muted underline-offset-2 hover:text-ink hover:underline md:min-h-6"
+            className="inline-flex min-h-6 cursor-pointer items-center gap-2 rounded-ctl text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
           >
             <Hourglass className="size-3.5 shrink-0" aria-hidden="true" />
             {tn('items.screen.deferred', data.deferred)}

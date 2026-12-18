@@ -1,6 +1,6 @@
 /*
  * The values of a choice ("Status ist Todo, In Progress"): the shared picker with search, several values at once.
- * The chip shows the first name and "+N", so it fits a phone; a value the reader does not know reads "Verborgen".
+ * The chip shows the first name and "+N"; a value the reader does not know reads "Verborgen".
  */
 
 import type { ReactNode } from 'react';
@@ -22,7 +22,7 @@ function chosenDisplay(options: PickerOption[], values: string[], nameOf: (value
             {first.icon}
           </span>
         )}
-        <span className="max-w-24 truncate sm:max-w-40">{nameOf(values[0]!)}</span>
+        <span className="max-w-40 truncate">{nameOf(values[0]!)}</span>
       </span>
       {values.length > 1 && <span className="shrink-0 text-muted tabular-nums">+{values.length - 1}</span>}
     </span>
@@ -37,7 +37,7 @@ export function EnumValue({ condition, def, label, onChange, open, onOpenChange,
   return (
     <Picker
       look="bare"
-      className="px-1 md:min-h-6"
+      className="min-h-6 px-1"
       label={label}
       display={chosenDisplay(shown, values, nameOf)}
       displayText={values.length === 0 ? t('items.filter.value.none') : values.map(nameOf).join(', ')}

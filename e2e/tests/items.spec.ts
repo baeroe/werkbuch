@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, createE2eProject, createItem, isPhone, PEOPLE, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, arrowTo, createE2eProject, createItem, PEOPLE, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 import { typeId } from '../timelineHelpers';
 
 // The page of an item with the keyboard only, signed in as the e2e person (playwright.config.ts), in English. Each test
@@ -116,25 +116,6 @@ test('changes assignee and priority with a and p', async ({ page }) => {
     const item = await createItem(page, { project_id: id, title: 'E2E Formular prüfen' });
     const { fields } = await openItem(page, item.key, 'E2E Formular prüfen');
     const assignee = tr('en', 'items.fields.assignee.label');
-
-    if (isPhone(page)) {
-      // on the phone through the fields (spec 5.1): the status, then the assignee
-      await tabTo(page, field(fields, tr('en', 'items.fields.state.label'), 'Backlog'), { max: 80 });
-      await page.keyboard.press('Enter');
-      // typed only once the search field has the focus: before, the letters would be the page's shortcuts
-      await expect(page.getByRole('combobox', { name: tr('en', 'items.fields.state.placeholder') })).toBeFocused();
-      await page.keyboard.type('in progress');
-      await page.keyboard.press('Enter');
-      await expect(field(fields, tr('en', 'items.fields.state.label'), 'In Progress')).toBeVisible();
-
-      await tabTo(page, field(fields, assignee, tr('en', 'items.fields.assignee.nobody')), { max: 20 });
-      await page.keyboard.press('Enter');
-      await expect(page.getByRole('combobox', { name: tr('en', 'items.fields.assignee.placeholder') })).toBeFocused();
-      await page.keyboard.type(PEOPLE.e2e.name);
-      await page.keyboard.press('Enter');
-      await expect(field(fields, assignee, PEOPLE.e2e.name)).toBeVisible();
-      return;
-    }
 
     const people = await subList(page, 'a', 'shortcuts.item.assignee');
     await page.keyboard.type(PEOPLE.e2e.name);

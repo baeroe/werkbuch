@@ -28,13 +28,13 @@ export function Banner({ tone = 'neutral', icon, title, action, className, child
   const look = TONES[tone];
   const Icon = icon ?? look.defaultIcon;
   return (
-    <div className={cx('flex flex-wrap items-start gap-x-2.5 gap-y-1.5 rounded-ctl px-3 py-2 sm:flex-nowrap', look.box, className)} {...rest}>
+    <div className={cx('flex items-start gap-x-2.5 gap-y-1.5 rounded-ctl px-3 py-2', look.box, className)} {...rest}>
       <Icon className={cx('mt-0.5 size-4 shrink-0', look.icon)} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className={cx('text-sm font-semibold break-words text-pretty', look.title)}>{title}</p>
         {children && <div className="mt-0.5 text-ui break-words text-ink text-pretty">{children}</div>}
       </div>
-      {action && <div className="shrink-0 self-center max-sm:basis-full max-sm:pl-6.5">{action}</div>}
+      {action && <div className="shrink-0 self-center">{action}</div>}
     </div>
   );
 }

@@ -995,9 +995,8 @@ describe('Picker', () => {
   it('lets a form field grow with chips that wrap, at least as tall as a single-line field', () => {
     for (const readOnly of [false, true]) {
       const classes = triggerClass('form', { readOnly }).split(' ');
-      expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-9', 'py-2', 'md:py-1', 'items-center']));
-      expect(classes).not.toContain('h-11');
-      expect(classes).not.toContain('md:h-9');
+      expect(classes).toEqual(expect.arrayContaining(['min-h-9', 'py-1', 'items-center']));
+      expect(classes).not.toContain('h-9');
     }
   });
 

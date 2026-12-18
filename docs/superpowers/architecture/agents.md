@@ -392,7 +392,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Test `tests/Feature/Skills/SkillProposalsTest.php`.
 - **Skills in der Oberfläche** (WEBU-169, Spec Skills 4 bis 6): API `api/skills.ts`, Hooks `hooks/skills.ts`, alles unter `qk.skills` (eine Änderung macht Listen, Texte, Versionen, Vorschläge und die Skills der Projekte zusammen veraltet).
   Abschnitt `skills` der Organisation (`features/settings/org/skills/`, `org.manage`, Mitglieder `blocked`): oben die offenen Vorschläge neuer Skills, dann die Skills mit Zustand, Version und „Offener Vorschlag“ aus `GET /skill-proposals?filter[status]=open`.
-  `SkillDialog` legt an, ändert (liest erst den gültigen Text) und übernimmt einen Vorschlag mit Änderungen (Freigabe mit `description` und `body`); `ProposalDialog` zeigt Vorschlag und gültige Version nebeneinander, auf dem Handy untereinander, und fragt den Grund einer Ablehnung im selben Dialog.
+  `SkillDialog` legt an, ändert (liest erst den gültigen Text) und übernimmt einen Vorschlag mit Änderungen (Freigabe mit `description` und `body`); `ProposalDialog` zeigt Vorschlag und gültige Version nebeneinander und fragt den Grund einer Ablehnung im selben Dialog.
   `VersionsDialog` liest je Version den Text einzeln und stellt eine alte wieder her, ohne Vergleich; ein Text ist Markdown und steht als Text da, nicht gerendert.
   Projekt → Agenten → Skills (`features/settings/project/Skills.tsx`) für Org-Admins und Admins des Projekts, je Skill ein Schalter, der sofort `PUT …/skills` schickt.
   Tests `features/settings/org/skills/skills.test.tsx`, `features/settings/project/agents.test.tsx`, e2e `skills.spec.ts`, a11y-Einträge „skill…“, Doku-Bilder `skills`, `skill-proposal`, `project-skills`.

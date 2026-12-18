@@ -32,7 +32,7 @@ export function GroupHeader({ group, groupBy, expanded, onToggle, tabStop, onKey
         data-group-key={group.key}
         onClick={onToggle}
         onKeyDown={onKeyDown}
-        className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-ctl px-2 text-left text-ui transition-colors duration-120 hover:bg-hover sm:h-9"
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-ctl px-2 text-left text-ui transition-colors duration-120 hover:bg-hover"
       >
         <ChevronDown className={cx('size-3.5 shrink-0 text-muted transition-transform duration-160', !expanded && '-rotate-90')} aria-hidden="true" />
         <GroupIcon groupBy={groupBy} groupKey={group.key} />

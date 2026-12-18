@@ -110,7 +110,7 @@ export function FilterBar({ filter, onChange, project, actions, searchRef }: Fil
     <div className="flex flex-wrap items-center gap-2">
       <AddFilterMenu open={adding} onOpenChange={setAdding} properties={known} inProject={project !== undefined} onAdd={add} triggerRef={addButton} />
       <TitleSearch value={titleValue} onCommit={setTitle} inputRef={search} />
-      {actions && <div className="ml-auto flex items-center gap-1.5 sm:order-last">{actions}</div>}
+      {actions && <div className="order-last ml-auto flex items-center gap-1.5">{actions}</div>}
       {(chipIndexes.length > 0 || draft) && (
         <ul ref={chips} aria-label={t('items.filter.conditions')} className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:flex-1">
           {[

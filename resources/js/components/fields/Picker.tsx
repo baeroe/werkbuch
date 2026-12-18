@@ -48,8 +48,8 @@ export interface PickerLoad {
 }
 
 const LOOKS: Record<Exclude<PickerLook, 'form'>, string> = {
-  // the ghost button of the moodboard's panel; 44 px tall on phones, taller when its chips wrap
-  field: '-mx-2 min-h-11 max-w-[calc(100%+1rem)] gap-1.5 rounded-ctl px-2 text-ui md:min-h-7',
+  // the ghost button of the moodboard's panel; taller when its chips wrap
+  field: '-mx-2 min-h-7 max-w-[calc(100%+1rem)] gap-1.5 rounded-ctl px-2 text-ui',
   chip: 'h-6 max-w-full gap-1 rounded-chip border border-line bg-surface px-1.5 text-sm',
   avatar: 'size-6 justify-center rounded-full',
   bare: 'min-h-6 max-w-full flex-wrap gap-1 rounded-chip',
@@ -399,7 +399,7 @@ export function Picker(props: PickerProps) {
                 data-focus-ring="none"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-11 min-w-0 flex-1 bg-transparent text-input text-ink outline-none placeholder:text-muted md:h-9 md:text-ui"
+                className="h-9 min-w-0 flex-1 bg-transparent text-ui text-ink outline-none placeholder:text-muted"
               />
             </div>
             {body}

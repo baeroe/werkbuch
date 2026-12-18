@@ -97,7 +97,7 @@ export function Profile({ user }: { user: User }) {
           />
         }
       >
-        <dl className="grid gap-x-6 gap-y-1 text-ui sm:grid-cols-[auto_minmax(0,1fr)]">
+        <dl className="grid gap-x-6 gap-y-1 text-ui grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-muted">{t('settings.personal.profile.email')}</dt>
           <dd className="min-w-0 truncate font-medium text-ink">{user.email}</dd>
           <dt className="text-muted">{t('settings.personal.profile.role')}</dt>
@@ -111,7 +111,7 @@ export function Profile({ user }: { user: User }) {
           error={problems.errors.avatar_url}
           onChange={(image) => edit({ avatar_url: image })}
         />
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 items-start gap-4">
           <Input
             label={t('settings.personal.profile.name')}
             name="name"
@@ -133,7 +133,7 @@ export function Profile({ user }: { user: User }) {
             onChange={(event) => edit({ handle: event.target.value.toLowerCase() })}
           />
         </div>
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 items-start gap-4">
           <Select
             label={t('settings.personal.profile.locale')}
             hint={t('settings.personal.profile.locale_hint')}

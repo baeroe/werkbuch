@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { artisanEval, createE2eProject, createE2eWebhook, createItem, isPhone, pressMod, removeE2eProject, removeE2eWebhook, runId, tabTo, tr, variant, waitForNotification } from '../helpers';
+import { artisanEval, createE2eProject, createE2eWebhook, createItem, pressMod, removeE2eProject, removeE2eWebhook, runId, tabTo, tr, variant, waitForNotification } from '../helpers';
 import { startReceiver, type ReceivedRequest } from '../webhookReceiver';
 
 // Settings → Webhooks (spec 6.3) as the e2e person (Erik Ende, org admin), in English. The receiver is a small server on
@@ -232,28 +232,6 @@ test('sends a delivery of the log again with the keyboard', async ({ page }) => 
   } finally {
     await removeE2eWebhook(page, hook.id);
     await removeE2eProject(page, project.identifier);
-    await receiver.close();
-  }
-});
-
-test('lists the webhooks on the phone and pings with a tap', async ({ page }) => {
-  test.skip(!isPhone(page), 'the touch screen');
-  const receiver = await startReceiver();
-  const { id } = await createE2eWebhook(page, { name: 'phone', url: receiver.url, events: ['work_item.*', 'bot.assigned'] });
-  const hook = name('phone');
-  try {
-    await page.goto('/settings/webhooks');
-    const card = page.getByRole('article', { name: hook });
-    await expect(card).toBeVisible();
-    await expect(card).toContainText(receiver.url);
-    // nothing runs off the screen
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-
-    await card.getByRole('button', { name: label('settings.webhooks.ping_named', { name: hook }) }).click();
-    await expect(page.getByText(label('settings.webhooks.toast.arrived', { subject: label('settings.webhooks.log.subject_ping'), name: hook }))).toBeVisible({ timeout: WEBHOOK });
-    expect(receiver.requests.filter((request) => request.headers['x-werkbuch-event'] === 'ping')).toHaveLength(1);
-  } finally {
-    await removeE2eWebhook(page, id);
     await receiver.close();
   }
 });

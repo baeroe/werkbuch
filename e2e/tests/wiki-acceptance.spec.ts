@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, channelHeld, createE2ePage, createE2eProject, isPhone, pasteFile, PEOPLE, pngBytes, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, channelHeld, createE2ePage, createE2eProject, pasteFile, PEOPLE, pngBytes, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
 
 // The acceptance of phase 9 (Flow 5, success criterion 5): two people on the same wiki page, the e2e person (Erik Ende,
 // English, org admin, who makes the project) and Mara Lindqvist (German, a member over the API, a browser context of
@@ -247,12 +247,10 @@ test('a viewer reads the page and its versions and cannot edit', async ({ page, 
     await expect(main.locator('[data-save-status]')).toHaveCount(0);
     await expect(main.getByRole('button', { name: tr('de', 'wiki.page.more') })).toHaveCount(0);
     await expect(main.getByRole('button', { name: tr('de', 'wiki.new'), exact: true })).toHaveAttribute('aria-disabled', 'true');
-    if (!isPhone(view)) {
-      // the tree lists the pages, without a handle to drag them
-      const tree = view.getByRole('tree', { name: tr('de', 'wiki.tree.label') });
-      await expect(tree.getByRole('treeitem', { name: 'Glossar', exact: true })).toBeVisible();
-      await expect(tree.locator('[data-drag-handle]')).toHaveCount(0);
-    }
+    // the tree lists the pages, without a handle to drag them
+    const tree = view.getByRole('tree', { name: tr('de', 'wiki.tree.label') });
+    await expect(tree.getByRole('treeitem', { name: 'Glossar', exact: true })).toBeVisible();
+    await expect(tree.locator('[data-drag-handle]')).toHaveCount(0);
 
     // the versions read like for anybody; restoring is locked, and says why
     await tabTo(view, main.getByRole('button', { name: tr('de', 'wiki.versions.open') }), { max: 120 });
@@ -316,7 +314,7 @@ test('a page deleted by someone else says so and keeps unsaved text to copy', as
     expect((await answered).status()).toBe(404);
     await expect(page.getByText(tr('en', 'wiki.save.not_saved', { title: 'Release notes' }))).toHaveCount(0);
     await expect(parked).toContainText('Nicht gespeichert. Erster Stand.');
-    if (!isPhone(page)) await expect(page.getByRole('tree', { name: tr('en', 'wiki.tree.label') }).getByRole('treeitem', { name: 'Release notes', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tree', { name: tr('en', 'wiki.tree.label') }).getByRole('treeitem', { name: 'Release notes', exact: true })).toHaveCount(0);
 
     // "Copy" puts the title and the text on the clipboard
     await tabTo(page, parked.getByRole('button', { name: tr('en', 'common.copy') }), { max: 120 });

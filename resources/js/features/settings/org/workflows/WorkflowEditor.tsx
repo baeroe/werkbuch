@@ -348,7 +348,7 @@ function EditorForm({ initial, existing, projects, readOnlyReason, focusTitle, m
       <IssueList ref={issueList} issues={issues} states={draft.states} attempted={attempted} />
 
       <Panel title={t('settings.workflows.editor.general')}>
-        <div className="grid gap-4 p-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 gap-4 p-4">
           <Input
             id="workflow-name"
             name="name"
@@ -373,7 +373,7 @@ function EditorForm({ initial, existing, projects, readOnlyReason, focusTitle, m
               icon: <StatusIcon icon={state.icon} category={state.category} label={state.name} aria-hidden="true" />,
             }))}
           />
-          <div className="md:col-span-2">
+          <div className="col-span-2">
             <Textarea
               label={t('settings.workflows.editor.description')}
               name="description"

@@ -32,8 +32,7 @@ type ChipProps = {
 /** Chip for status, priority, label and option values: 6 px radius, line, surface. */
 export function Chip({ children, icon, dot, onRemove, removeLabel, className }: ChipProps) {
   return (
-    // removable chips grow to 44 px on phones, so the remove button is a real touch target
-    <span className={cx('inline-flex max-w-full min-w-0 items-center gap-1 rounded-chip border border-line bg-surface px-1.5 text-sm text-ink', onRemove ? 'h-11 pr-0 md:h-6' : 'h-6', className)}>
+    <span className={cx('inline-flex max-w-full min-w-0 items-center gap-1 rounded-chip border border-line bg-surface px-1.5 text-sm text-ink', 'h-6', onRemove && 'pr-0', className)}>
       {dot && <ToneDot tone={dot} />}
       {icon && (
         <span className="inline-flex shrink-0" aria-hidden="true">
@@ -46,7 +45,7 @@ export function Chip({ children, icon, dot, onRemove, removeLabel, className }: 
           type="button"
           onClick={onRemove}
           aria-label={removeLabel}
-          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink md:size-6"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink"
         >
           <X className="size-3" aria-hidden="true" />
         </button>

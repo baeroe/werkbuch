@@ -15,7 +15,6 @@ import { useApplyTemplateCommand } from '@/features/templates/applyTemplate';
 import { registerCommand, SHELL_COMMAND_GROUPS, useCommand } from '@/lib/commands';
 import { paths } from '@/lib/links';
 import { t, type TranslationKey } from '@/lib/i18n';
-import { isWide } from '@/lib/media';
 import { usePermissions } from '@/lib/permissions';
 import { SHORTCUTS, type ShortcutId } from '@/lib/shortcuts/catalog';
 import { useShortcut } from '@/lib/shortcuts/useShortcut';
@@ -108,8 +107,6 @@ export function useShellBindings(): void {
     group: t(ACTIONS),
     icon: <PanelLeft />,
     run: () => ui().toggleSidebar(),
-    // below md the sidebar is a drawer behind the menu button
-    when: isWide,
   });
   useCommand({
     id: 'shell.help',

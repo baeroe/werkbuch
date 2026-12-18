@@ -183,7 +183,7 @@ export function RunLine({ run, runs, item, thread }: { run: AgentRun; runs: read
         </header>
 
         <div className="mt-1.5 flex flex-wrap items-start gap-x-3 gap-y-1">
-          <dl className="flex min-w-0 flex-1 basis-full flex-wrap gap-x-5 gap-y-1 pt-1 text-sm sm:basis-0">
+          <dl className="flex min-w-0 flex-1 basis-0 flex-wrap gap-x-5 gap-y-1 pt-1 text-sm">
             <Fact term={t('items.agents.run.model')}>
               <span className="font-medium" translate="no">
                 {run.model}

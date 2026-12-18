@@ -102,7 +102,7 @@ export function EntryRow({ entry, terms, lookups }: { entry: PaletteEntry; terms
             <Highlight text={item.title} terms={terms} />
           </Label>
           {state && (
-            <Meta className="max-sm:hidden">
+            <Meta>
               <StatusIcon icon={state.icon} category={state.category} label={state.name} className="size-3.5" aria-hidden="true" />
               {state.name}
             </Meta>

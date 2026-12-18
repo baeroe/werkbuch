@@ -305,8 +305,7 @@ function AutomationRow({ canManage, automation }: RowProps) {
         </div>
         <Switch
           label={<span className="sr-only">{title}</span>}
-          // a hit area of 44 px on the phone, in width as well
-          className="min-w-11 justify-center md:min-w-0"
+          className="min-w-0 justify-center"
           aria-describedby={descriptionId}
           aria-busy={saving || undefined}
           checked={enabled}
@@ -315,7 +314,7 @@ function AutomationRow({ canManage, automation }: RowProps) {
         />
       </div>
       {enabled && isNightly(key) && (
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 items-start gap-4">
           <Input
             label={t(key === 'auto_archive' ? 'automations.days.auto_archive' : 'automations.days.auto_close')}
             hint={t(key === 'auto_archive' ? 'automations.days.auto_archive_hint' : 'automations.days.auto_close_hint')}

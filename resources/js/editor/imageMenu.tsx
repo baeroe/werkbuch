@@ -120,8 +120,8 @@ export function ImageMenu({ editor, frame }: { editor: Editor; frame: RefObject<
         aria-label={t('editor.image.menu')}
         aria-keyshortcuts={ariaKeyshortcuts(IMAGE_MENU_KEYS)}
         className={cx(
-          'absolute z-10 inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-chip border border-line bg-raised px-2.5 text-sm font-medium text-muted shadow-sm',
-          'transition-colors duration-120 hover:bg-hover hover:text-ink data-popup-open:text-ink md:h-6 md:px-2',
+          'absolute z-10 inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-chip border border-line bg-raised px-2 text-sm font-medium text-muted shadow-sm',
+          'transition-colors duration-120 hover:bg-hover hover:text-ink data-popup-open:text-ink',
           !place && 'invisible',
         )}
         style={place ? { top: place.top, right: place.right } : undefined}

@@ -21,8 +21,8 @@ describe('IconButton', () => {
       </>,
     );
 
-    expect(screen.getByRole('button', { name: 'Klein' }).className).toContain('md:size-6');
-    expect(screen.getByRole('button', { name: 'Zweitrangig' }).className).toContain('md:size-7');
+    expect(screen.getByRole('button', { name: 'Klein' }).className).toContain('size-6');
+    expect(screen.getByRole('button', { name: 'Zweitrangig' }).className).toContain('size-7');
     expect(screen.getByRole('button', { name: 'Zweitrangig' }).className).toContain('border-line');
     expect(screen.getByRole('button', { name: 'Klein' }).className).toContain('hover:bg-hover');
   });
