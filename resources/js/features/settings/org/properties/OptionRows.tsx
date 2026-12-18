@@ -83,7 +83,7 @@ export function OptionRows({ options, onChange, labelError }: OptionRowsProps) {
                   aria-describedby={error ? errorId : undefined}
                   placeholder={t('settings.properties.options.placeholder')}
                   onChange={(event) => patch(option.id, { label: event.target.value })}
-                  className={cx(fieldClass(Boolean(error)), 'h-11 min-w-0 flex-1 basis-36 px-3 text-input md:h-9 md:text-md', archived && 'bg-sunken text-muted')}
+                  className={cx(fieldClass(Boolean(error)), 'h-9 min-w-0 flex-1 basis-36 px-3 text-md', archived && 'bg-sunken text-muted')}
                 />
                 {archived && <Badge tone="quiet">{t('settings.properties.options.archived')}</Badge>}
                 {option.saved && (

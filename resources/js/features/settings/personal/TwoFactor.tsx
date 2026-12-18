@@ -300,7 +300,7 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
               role="list"
               aria-label={t('settings.two_factor.codes.label')}
               tabIndex={-1}
-              className="grid gap-x-6 gap-y-2 rounded-ctl bg-sunken p-4 sm:grid-cols-2"
+              className="grid gap-x-6 gap-y-2 rounded-ctl bg-sunken p-4 grid-cols-2"
             >
               {codes.map((code) => (
                 <li key={code} translate="no" className="text-md font-semibold [overflow-wrap:anywhere] tabular-nums">

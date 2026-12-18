@@ -240,7 +240,7 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
           </div>
           <Switch
             label={<span className="sr-only">{t('settings.bot_agent.enabled')}</span>}
-            className="min-w-11 justify-center md:min-w-0"
+            className="min-w-0 justify-center"
             aria-describedby={enabledHint}
             aria-invalid={problems.errors.enabled ? true : undefined}
             checked={value.enabled}
@@ -375,7 +375,7 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
           onValueChange={(model) => model && edit({ model }, 'model')}
         />
         <FieldGroup legend={t('settings.bot_agent.models.legend')} hint={t('settings.bot_agent.models.hint')}>
-          <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             {RUN_TYPES.map((type) => (
               <ModelField
                 key={type}
@@ -401,7 +401,7 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
               onChange={(effort) => edit({ effort }, 'effort')}
             />
             <FieldGroup legend={t('settings.bot_agent.efforts.legend')} hint={t('settings.bot_agent.efforts.hint')}>
-              <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 {RUN_TYPES.map((type) => (
                   <EffortField
                     key={type}

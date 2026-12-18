@@ -182,7 +182,7 @@ export function PageSheet({ page, projectId, identifier, ancestors, rights, focu
       </PageHeader>
       <VersionsDialog page={page} open={versionsOpen} onOpenChange={setVersionsOpen} restoreReason={rights.denied} beforeRestore={beforeRestore} />
 
-      <div className="mt-5 flex items-start gap-2 md:mt-7 md:gap-3">
+      <div className="mt-7 flex items-start gap-3">
         {canEdit ? (
           <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
             <PopoverTrigger
@@ -190,7 +190,7 @@ export function PageSheet({ page, projectId, identifier, ancestors, rights, focu
                 <button
                   type="button"
                   aria-label={draft.emoji ? t('wiki.page.emoji.change') : t('wiki.page.emoji.choose')}
-                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-ctl text-[1.75rem] leading-none transition-colors duration-120 hover:bg-hover md:size-12 md:text-[2rem]"
+                  className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-ctl text-[2rem] leading-none transition-colors duration-120 hover:bg-hover"
                 />
               }
             >
@@ -208,7 +208,7 @@ export function PageSheet({ page, projectId, identifier, ancestors, rights, focu
           </Popover>
         ) : (
           page.emoji && (
-            <span aria-hidden="true" className="inline-flex size-11 shrink-0 items-center justify-center text-[1.75rem] leading-none md:size-12 md:text-[2rem]">
+            <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center text-[2rem] leading-none">
               {page.emoji}
             </span>
           )
@@ -232,12 +232,12 @@ export function PageSheet({ page, projectId, identifier, ancestors, rights, focu
                 onKeyDown={onTitleKeyDown}
                 onBlur={() => void save()}
                 className={cx(
-                  'block w-full resize-none rounded-ctl bg-transparent px-1 py-0.5 font-display text-2xl font-extrabold tracking-display text-balance text-ink [field-sizing:content] placeholder:text-muted md:text-3xl',
+                  'block w-full resize-none rounded-ctl bg-transparent px-1 py-0.5 font-display text-3xl font-extrabold tracking-display text-balance text-ink [field-sizing:content] placeholder:text-muted',
                   titleError && 'shadow-[inset_0_-1.5px_0_var(--danger)]',
                 )}
               />
             ) : (
-              <span className="block px-1 py-0.5 font-display text-2xl font-extrabold tracking-display text-balance break-words text-ink md:text-3xl">{page.title}</span>
+              <span className="block px-1 py-0.5 font-display text-3xl font-extrabold tracking-display text-balance break-words text-ink">{page.title}</span>
             )}
           </h1>
           <div aria-live="polite">
@@ -278,7 +278,7 @@ export function PageSheet({ page, projectId, identifier, ancestors, rights, focu
         data-wiki-body=""
         // the editor of a page has no frame: its focus ring keeps a little air around the text, which stays on the
         // line of the title
-        className="mt-6 md:mt-8 [&_.ProseMirror]:-mx-3 [&_.ProseMirror]:-my-2 [&_.ProseMirror]:rounded-ctl [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2"
+        className="mt-8 [&_.ProseMirror]:-mx-3 [&_.ProseMirror]:-my-2 [&_.ProseMirror]:rounded-ctl [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void save();
         }}

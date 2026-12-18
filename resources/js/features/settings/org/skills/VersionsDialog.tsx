@@ -79,8 +79,8 @@ export function VersionsDialog({ skill, open, onOpenChange }: { skill: Skill; op
     body = <TextSkeleton label={t('settings.skills.versions_dialog.loading')} />;
   } else {
     body = (
-      <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-        <div role="radiogroup" aria-label={t('settings.skills.versions_dialog.choose')} className="flex max-h-60 flex-col gap-1 overflow-y-auto overscroll-contain md:max-h-[min(26rem,55dvh)]">
+      <div className="grid grid-cols-[14rem_minmax(0,1fr)] gap-4">
+        <div role="radiogroup" aria-label={t('settings.skills.versions_dialog.choose')} className="flex max-h-[min(26rem,55dvh)] flex-col gap-1 overflow-y-auto overscroll-contain">
           {list.map((version) => (
             <label
               key={version.id}

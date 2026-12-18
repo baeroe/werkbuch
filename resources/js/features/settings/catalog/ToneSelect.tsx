@@ -29,7 +29,7 @@ export function ToneSelect({ value, onChange, label, disabled, invalid = false }
         aria-label={t('settings.catalog.tone_named', { label, tone: t(TONE_LABELS[value]) })}
         aria-invalid={invalid || undefined}
         className={cx(
-          'inline-flex size-11 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface shadow-elev-1 transition-colors duration-120 aria-invalid:border-danger md:size-9',
+          'inline-flex size-9 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface shadow-elev-1 transition-colors duration-120 aria-invalid:border-danger',
           disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-line-input hover:bg-sunken',
         )}
       >

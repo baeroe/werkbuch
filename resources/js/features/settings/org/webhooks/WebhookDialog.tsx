@@ -131,7 +131,7 @@ export function WebhookDialog({ open, onOpenChange, webhook, projects, bots, onC
       finalFocus={handedOver ? false : finalFocus}
       onSubmit={submit}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <Input id="webhook-name" name="name" label={t('settings.webhooks.dialog.name')} autoComplete="off" value={name} error={nameError} onChange={(event) => setName(event.target.value)} />
         <Input
           id="webhook-url"

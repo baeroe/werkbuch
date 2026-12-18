@@ -63,7 +63,7 @@ function postToGitHub(url: string, manifest: Record<string, unknown>): void {
   form.submit();
 }
 
-const externalLink = 'inline-flex h-11 items-center gap-1.5 rounded-ctl px-2.5 text-ui font-medium text-accent-text hover:bg-hover md:h-8';
+const externalLink = 'inline-flex h-8 items-center gap-1.5 rounded-ctl px-2.5 text-ui font-medium text-accent-text hover:bg-hover';
 
 /* -------------------------------------------------------------------------- connect */
 
@@ -143,7 +143,7 @@ function AccountFields({ prefix, connection }: { prefix: string; connection: Con
         <legend className="mb-1.5 text-sm font-medium text-ink">{t('settings.github.connect.owner_type')}</legend>
         <div role="radiogroup" aria-label={t('settings.github.connect.owner_type')} className="flex flex-wrap gap-x-5 gap-y-1">
           {kinds.map(({ value, label, icon: Icon }) => (
-            <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 text-ui text-ink md:min-h-8">
+            <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2 text-ui text-ink">
               <input
                 id={`${prefix}-type-${value}`}
                 type="radio"

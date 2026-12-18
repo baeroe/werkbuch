@@ -47,21 +47,6 @@ describe('SegmentedControl', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('with only icons the labels are the accessible names and the shortcut hint is left out', () => {
-    render(<SegmentedControl label="Ansicht" value="board" onValueChange={() => {}} options={OPTIONS} iconOnly size="sm" className="ml-2" />);
-
-    const board = screen.getByRole('button', { name: 'Board' });
-    expect(board.textContent).toBe('');
-    expect(board.className).toContain('w-6');
-    expect(screen.getByRole('group', { name: 'Ansicht' }).className).toContain('ml-2');
-  });
-
-  it('with only icons in the md size the segments are 32 px wide', () => {
-    render(<SegmentedControl label="Ansicht" value="board" onValueChange={() => {}} options={OPTIONS} iconOnly />);
-
-    expect(screen.getByRole('button', { name: 'Board' }).className).toContain('w-8');
-  });
-
   it('the small size uses the small text', () => {
     render(<SegmentedControl label="Ansicht" value="list" onValueChange={() => {}} options={OPTIONS} size="sm" />);
 

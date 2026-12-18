@@ -40,7 +40,7 @@ function ListSkeleton() {
             <Skeleton className="h-3.5 w-1/3" />
             <Skeleton className="h-3 w-1/2" />
           </div>
-          <Skeleton className="hidden h-8 w-40 md:block" />
+          <Skeleton className="h-8 w-40" />
         </div>
       ))}
     </SkeletonGroup>

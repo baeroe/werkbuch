@@ -545,7 +545,7 @@ describe('CreateItemDialog', () => {
     await choose(user, within(dialog).getByRole('combobox', { name: 'Assignee: Nicht zugewiesen' }), 'Ida Brenner');
     const labelsField = within(dialog).getByRole('combobox', { name: 'Labels: keine' });
     // chips that wrap make the field grow, single-line fields keep their height
-    expect(labelsField.className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-7', 'flex-wrap']));
+    expect(labelsField.className.split(' ')).toEqual(expect.arrayContaining(['min-h-7', 'flex-wrap']));
     expect(within(dialog).getByRole('combobox', { name: 'Priorität: High' }).className.split(' ')).not.toContain('flex-wrap');
     await choose(user, labelsField, 'UX');
     await user.keyboard('{Escape}');
@@ -822,7 +822,7 @@ describe('CreateItemDialog', () => {
     await user.clear(url);
     await user.type(url, 'https://tickets.example.com/42');
     await waitFor(() => expect(within(dialog).queryByText('Noch nicht angelegt')).toBeNull());
-    expect(within(dialog).getByRole('textbox', { name: 'Notizen' }).closest('.md\\:col-span-2')).toBeTruthy();
+    expect(within(dialog).getByRole('textbox', { name: 'Notizen' }).closest('.col-span-2')).toBeTruthy();
   });
 
   it('shows another refusal on top and offers a retry when the server did not answer', async () => {

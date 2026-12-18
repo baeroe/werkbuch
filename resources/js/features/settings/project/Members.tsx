@@ -104,7 +104,7 @@ function MemberList({ project, canManage, readOnlyReason, members, users }: Proj
             aria-label={t('settings.project.members.add_label')}
             noValidate
             onSubmit={(event) => void addMember(event)}
-            className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_9rem_auto]"
+            className="grid grid-cols-[minmax(0,1fr)_9rem_auto] items-end gap-3"
           >
             <Combobox
               id={personFieldId}

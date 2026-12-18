@@ -118,7 +118,7 @@ export function ApiAndMcp({ user }: { user: User }) {
         {content}
       </SettingsCard>
       <SettingsCard title={t('settings.api.connect.title')} description={t('settings.api.connect.description')}>
-        <dl className="grid gap-x-6 gap-y-1 text-ui sm:grid-cols-[auto_minmax(0,1fr)]">
+        <dl className="grid gap-x-6 gap-y-1 text-ui grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-muted">{t('settings.api.connect.mcp')}</dt>
           <dd translate="no" className="min-w-0 font-medium [overflow-wrap:anywhere] text-ink">{`${origin}/mcp`}</dd>
           <dt className="text-muted">{t('settings.api.connect.rest')}</dt>

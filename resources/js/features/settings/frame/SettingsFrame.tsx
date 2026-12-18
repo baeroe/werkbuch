@@ -1,7 +1,7 @@
 /*
  * The frame every settings screen sits in (organisation, personal, project; R26): the title with what the page is about
  * (the project header with its tabs on a project, WEBU-13), the list of sections on the left, the chosen section on the
- * right. Below the lg breakpoint (a phone, a tablet beside the sidebar) the list is a row of links above the section, so
+ * right. Below the lg breakpoint (a tablet beside the sidebar) the list is a row of links above the section, so
  * the section keeps the room.
  */
 
@@ -102,7 +102,7 @@ function groupsOf(items: readonly SectionItem[]): { heading: string | undefined;
 export function SectionNav({ label, items, current, hrefFor }: SectionNavProps) {
   const active = useRef<HTMLAnchorElement>(null);
 
-  // on a phone the row scrolls: the current section has to be in view
+  // below lg the row scrolls: the current section has to be in view
   useEffect(() => {
     active.current?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }, [current]);

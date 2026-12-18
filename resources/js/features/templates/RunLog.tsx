@@ -121,7 +121,7 @@ export function RunLog({ templateId, className }: { templateId: string; classNam
   }
 
   return (
-    <section aria-labelledby={headingId} className={cx('rounded-card border border-line bg-surface px-4 py-4 shadow-elev-1 md:px-5', className)}>
+    <section aria-labelledby={headingId} className={cx('rounded-card border border-line bg-surface px-5 py-4 shadow-elev-1', className)}>
       <h2 id={headingId} className="font-display text-lg font-bold tracking-title text-ink">
         {t('templates.runs.title')}
       </h2>

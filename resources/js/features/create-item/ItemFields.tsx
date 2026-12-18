@@ -123,7 +123,7 @@ export function ItemFields({ draft, update, errors, clearError, workflow }: Item
   };
 
   return (
-    <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 text-ui md:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
+    <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 text-ui">
       <FieldRow label={t('items.detail.fields.state')} error={errors.state_id} errorId={errorId('state_id')}>
         {state && (
           <Picker

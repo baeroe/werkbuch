@@ -153,7 +153,7 @@ export function AddFilterMenu({ open, onOpenChange, properties, inProject, onAdd
       >
         <ListFilter className="size-4 text-muted" aria-hidden="true" />
         {t('items.filter.add.label')}
-        <Kbd keys={keys} aria-hidden="true" className="max-sm:hidden" />
+        <Kbd keys={keys} aria-hidden="true" />
       </Combobox.Trigger>
       <Combobox.Portal>
         <Combobox.Positioner align="start" sideOffset={6} className="z-50 outline-none">
@@ -172,7 +172,7 @@ export function AddFilterMenu({ open, onOpenChange, properties, inProject, onAdd
                 data-focus-ring="none"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-11 min-w-0 flex-1 bg-transparent text-input text-ink outline-none placeholder:text-muted md:h-9 md:text-ui"
+                className="h-9 min-w-0 flex-1 bg-transparent text-ui text-ink outline-none placeholder:text-muted"
               />
             </div>
             <Combobox.Empty className="px-3 py-2.5 text-ui text-pretty text-muted empty:hidden">{t('items.filter.add.empty')}</Combobox.Empty>

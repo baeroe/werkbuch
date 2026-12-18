@@ -479,9 +479,8 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
       >
         <div className={cx('sticky left-0 z-10 flex w-(--label-w) shrink-0 items-center gap-2 bg-paper px-4', look)}>
           <TypeGlyph type={type} />
-          <ItemKey value={item.key} className="shrink-0 text-sm text-muted max-sm:hidden" />
+          <ItemKey value={item.key} className="shrink-0 text-sm text-muted" />
           <ItemLink item={item} onOpen={onPeek} tabIndex={-1} className="min-w-0 truncate text-ui text-ink">
-            <span className="sr-only sm:hidden">{item.key} </span>
             <span className={cx(selected && 'hl')}>{item.title}</span>
           </ItemLink>
         </div>
@@ -536,7 +535,7 @@ export function TimelineLayout({ groups, groupBy, project, createDefaults, filte
         <div
           ref={scroller}
           data-timeline-scroller=""
-          className="relative overflow-auto overscroll-contain [--label-w:8.5rem] sm:[--label-w:14.5rem]"
+          className="relative overflow-auto overscroll-contain [--label-w:14.5rem]"
           // + 1: the border of the section below the box
           style={{ maxHeight: fillHeight(top + 1, '16rem') }}
         >

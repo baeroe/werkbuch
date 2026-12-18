@@ -572,16 +572,10 @@ describe('ListLayout', () => {
     expect(rowOf('a3')!.className).not.toContain('bg-pressed');
   });
 
-  it('measures where it starts again when the window changes its size, and on phones starts with taller rows', async () => {
-    const matchMedia = window.matchMedia;
-    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
-    try {
-      renderList({ groups: [group('all', items('a', 30))], groupBy: 'none' });
-      act(() => window.dispatchEvent(new Event('resize')));
-      expect(rowOf('a1')).not.toBeNull();
-    } finally {
-      window.matchMedia = matchMedia;
-    }
+  it('measures where it starts again when the window changes its size', () => {
+    renderList({ groups: [group('all', items('a', 30))], groupBy: 'none' });
+    act(() => window.dispatchEvent(new Event('resize')));
+    expect(rowOf('a1')).not.toBeNull();
   });
 
   it('hangs children below their parent in a group', () => {

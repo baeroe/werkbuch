@@ -44,12 +44,7 @@ export function ListHeader({ preset, project, view, layout, onLayout }: ListHead
     icon: LAYOUT_ICONS[option.value],
   }));
 
-  const layoutSwitch = (
-    <>
-      <SegmentedControl label={t('items.screen.layout')} size="sm" value={layout} onValueChange={onLayout} options={options} className="max-sm:hidden" />
-      <SegmentedControl label={t('items.screen.layout')} size="sm" iconOnly value={layout} onValueChange={onLayout} options={options} className="sm:hidden" />
-    </>
-  );
+  const layoutSwitch = <SegmentedControl label={t('items.screen.layout')} size="sm" value={layout} onValueChange={onLayout} options={options} />;
 
   // a project: the header every part of it shares (WEBU-13), the project itself as the h1
   if (project) {
@@ -72,7 +67,7 @@ export function ListHeader({ preset, project, view, layout, onLayout }: ListHead
             <>
               <Link
                 href={paths.views()}
-                className="inline-flex min-h-11 shrink-0 items-center text-ui font-medium text-muted underline-offset-2 hover:text-ink hover:underline md:min-h-6"
+                className="inline-flex min-h-6 shrink-0 items-center text-ui font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
               >
                 {t('items.screen.views')}
               </Link>

@@ -18,6 +18,6 @@ export type ValueEditorProps = {
   project?: Project;
 };
 
-/** The parts of a chip that open something: quiet until hovered; 44 px tall on phones. */
+/** The parts of a chip that open something: quiet until hovered. */
 export const chipPart =
-  'inline-flex h-11 min-w-0 shrink-0 cursor-pointer items-center gap-1 rounded-chip px-1.5 text-sm transition-colors duration-120 hover:bg-hover data-popup-open:bg-hover md:h-6';
+  'inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center gap-1 rounded-chip px-1.5 text-sm transition-colors duration-120 hover:bg-hover data-popup-open:bg-hover';

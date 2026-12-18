@@ -96,7 +96,7 @@ function Load({ runner }: { runner: Runner }) {
   if (!load) return <span className="text-muted">{t('settings.runners.no_report')}</span>;
   return (
     <span className="flex flex-col gap-1">
-      <span className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+      <span className="grid grid-cols-2 gap-x-6 gap-y-1">
         <Meter label={t('settings.runners.load.cpu')} share={load.cpu / 100} text={percent(load.cpu)} />
         <Meter label={t('settings.runners.load.gpu')} share={load.gpu === null ? null : load.gpu / 100} text={load.gpu === null ? t('settings.runners.load.unavailable') : percent(load.gpu)} />
         <Meter label={t('settings.runners.load.ram')} share={shareOf(load.ram_used, load.ram_total)} text={t('settings.runners.load.ram_used', { used: gigabytes(load.ram_used), total: gigabytes(load.ram_total) })} />
@@ -133,7 +133,7 @@ function Usage({ runner }: { runner: Runner }) {
   return (
     <span className="flex flex-col gap-1">
       {known ? (
-        <span className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <span className="grid grid-cols-2 gap-x-6 gap-y-1">
           {meter(t('settings.runners.usage.session'), usage.session)}
           {meter(t('settings.runners.usage.week'), usage.week)}
         </span>

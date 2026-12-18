@@ -158,12 +158,12 @@ export function StateMappingDialog({ open, onClose, title, description, submitLa
           {rows.map((row) => {
             const mark = answered.has(row.state.id) ? undefined : marks[row.state.id];
             return (
-              <li key={row.state.id} className="grid items-start gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
+              <li key={row.state.id} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
                 <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-md font-medium text-ink">
                   <StateLabel state={row.state} />
                   <span className="text-sm font-normal text-muted tabular-nums">{tn('settings.state_mapping.items', row.items)}</span>
                 </div>
-                <ArrowRight className="mt-2.5 hidden size-4 text-muted md:block" aria-hidden="true" />
+                <ArrowRight className="mt-2.5 block size-4 text-muted" aria-hidden="true" />
                 <Select
                   id={choiceId(row.state.id)}
                   aria-label={t('settings.state_mapping.target', { name: row.state.name })}

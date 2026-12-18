@@ -261,14 +261,14 @@ export function ListLayout({ groups, groupBy, display, selection, onSelect, onSe
           return (
             <li key={virtual.key} {...place} className="absolute inset-x-0 top-0 py-px">
               {row.kind === 'error' ? (
-                <div role="alert" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 text-ui text-muted sm:min-h-9">
+                <div role="alert" className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 px-2 text-ui text-muted">
                   {t('items.list.not_loaded')}
                   <Button variant="secondary" size="sm" onClick={() => group.retry()}>
                     {t('common.retry')}
                   </Button>
                 </div>
               ) : (
-                <SkeletonGroup className="flex min-h-11 items-center gap-2 px-2 sm:min-h-9">
+                <SkeletonGroup className="flex min-h-9 items-center gap-2 px-2">
                   <Skeleton className="size-4" />
                   <Skeleton className="h-3 w-48" />
                 </SkeletonGroup>

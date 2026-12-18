@@ -76,7 +76,7 @@ export function McpServers({ projectId }: { projectId: string }) {
                     </div>
                     <Switch
                       label={<span className="sr-only">{server.name}</span>}
-                      className="min-w-11 justify-center md:min-w-0"
+                      className="min-w-0 justify-center"
                       aria-describedby={id}
                       checked={pending ? pending.has(server.id) : server.enabled}
                       disabled={!orgAdmin}

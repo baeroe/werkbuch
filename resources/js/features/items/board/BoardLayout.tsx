@@ -758,7 +758,7 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
         aria-label={t('items.board.label')}
         aria-describedby={hintId}
         // relative: what is positioned inside (sr-only texts) stays inside the scroll box instead of widening the page
-        className="relative h-full overflow-x-auto overscroll-x-contain px-4 max-sm:snap-x max-sm:snap-proximity max-sm:scroll-px-4"
+        className="relative h-full overflow-x-auto overscroll-x-contain px-4"
       >
         <p id={hintId} hidden>
           {hint}
@@ -836,8 +836,8 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
               );
             })}
             {hiddenGroups.length > 0 && onDisplayChange && (
-              <section aria-labelledby={hiddenId} className="flex h-full w-[min(70vw,14rem)] shrink-0 snap-start flex-col sm:w-52">
-                <header className="flex h-11 shrink-0 items-center gap-1.5 px-1.5 md:h-9">
+              <section aria-labelledby={hiddenId} className="flex h-full w-52 shrink-0 flex-col">
+                <header className="flex h-9 shrink-0 items-center gap-1.5 px-1.5">
                   <EyeOff className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
                   <h2 id={hiddenId} className="min-w-0 truncate text-ui font-semibold text-ink">
                     {t('items.board.hidden_columns')}
@@ -851,7 +851,7 @@ export function BoardLayout({ groups, groupBy, display, project, createDefaults,
                         data-show-column={group.key}
                         aria-label={tn('items.board.show_column', group.count, { column: group.label })}
                         onClick={() => showColumn(group)}
-                        className="flex h-11 w-full cursor-pointer items-center gap-1.5 rounded-ctl border border-dashed border-line-strong px-2 text-left text-ui text-ink transition-colors duration-120 hover:bg-hover md:h-8"
+                        className="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-ctl border border-dashed border-line-strong px-2 text-left text-ui text-ink transition-colors duration-120 hover:bg-hover"
                       >
                         <GroupIcon groupBy={groupBy} groupKey={group.key} />
                         <span className="min-w-0 truncate font-semibold">{group.label}</span>{' '}

@@ -38,8 +38,7 @@ export function TemplateRow({ template, href, type, onDelete }: TemplateRowProps
   return (
     <li
       className={cx(
-        'relative grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-ctl bg-surface px-3 py-3 shadow-elev-1 transition-colors duration-120 hover:bg-sunken',
-        'md:grid-cols-[2rem_minmax(0,1fr)_13rem_auto]',
+        'relative grid grid-cols-[2rem_minmax(0,1fr)_13rem_auto] items-start gap-x-3 gap-y-2 rounded-ctl bg-surface px-3 py-3 shadow-elev-1 transition-colors duration-120 hover:bg-sunken',
         linkFocusRing,
       )}
     >
@@ -67,14 +66,14 @@ export function TemplateRow({ template, href, type, onDelete }: TemplateRowProps
           </span>
         </p>
       </div>
-      <div className="col-start-2 text-sm md:col-start-3 md:text-right">
+      <div className="col-start-3 text-right text-sm">
         <p className="text-muted">{t('templates.row.next')}</p>
         <p className="font-medium text-ink tabular-nums">
           {next ? <time dateTime={next}>{times.moment(next)}</time> : schedule?.paused ? t('templates.paused') : t('templates.row.none_planned')}
         </p>
       </div>
       {onDelete && (
-        <div className="relative z-10 col-start-2 flex items-center justify-end md:col-start-4 md:self-center">
+        <div className="relative z-10 col-start-4 flex items-center justify-end self-center">
           <IconButton icon={Trash2} label={t('templates.row.delete', { name: template.name })} onClick={() => onDelete(template)} />
         </div>
       )}

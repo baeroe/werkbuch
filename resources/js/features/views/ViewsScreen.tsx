@@ -43,8 +43,8 @@ function ViewsSkeleton() {
             <Skeleton className="h-3.5 w-1/3" />
             <Skeleton className="h-3 w-1/4" />
           </div>
-          <Skeleton className="hidden h-6 w-24 md:block" />
-          <Skeleton className="hidden h-5 w-36 md:block" />
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-5 w-36" />
         </div>
       ))}
     </SkeletonGroup>
