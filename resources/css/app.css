@@ -277,6 +277,15 @@
   transition: none !important;
 }
 
+/* Below md only the narrow notice (shell/PageStates.tsx) shows: the page, its layers and portals leave the layout,
+   the tab order and the accessibility tree. */
+body > :not(#app),
+#app > :not([data-narrow-notice]) {
+  @variant max-md {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

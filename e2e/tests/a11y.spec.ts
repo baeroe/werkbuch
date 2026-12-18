@@ -75,7 +75,7 @@ async function reached(page: Page, entry: A11yEntry): Promise<void> {
 /** Waits until the page has drawn what it loads: no skeleton (`Skeleton`), nothing busy, the fonts there. */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState();
-  await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('h1:visible').first()).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => page.locator('[aria-busy="true"], span.rounded-chip.bg-line[aria-hidden="true"]').count(), { timeout: 15_000 }).toBe(0);
   await page.evaluate(async () => {
     await document.fonts.ready;

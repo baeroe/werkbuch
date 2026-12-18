@@ -4112,6 +4112,8 @@
     "settings.workflows.view": "View",
     "shell.live.paused_description": "Changes by others only appear after a reload.",
     "shell.live.paused_title": "Live updates paused",
+    "shell.narrow.description": "Open it on a tablet or a computer.",
+    "shell.narrow.title": "werkbuch is not made for small screens",
     "shell.nav.all_projects": "All projects",
     "shell.nav.all_views": "All views",
     "shell.nav.create_project": "Create project",

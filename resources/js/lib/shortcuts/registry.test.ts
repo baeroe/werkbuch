@@ -186,6 +186,23 @@ describe('shortcut registry', () => {
     expect([next, editTitle, create].map((entry) => entry.run.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
+  it('runs nothing while the narrow notice covers the page, and again once it is gone', () => {
+    const { run } = shortcut('c');
+    const notice = document.createElement('div');
+    notice.dataset.narrowNotice = '';
+    document.body.append(notice);
+    // jsdom has no layout: what app.css decides below md stands in here
+    let visible = true;
+    notice.checkVisibility = () => visible;
+
+    press('c');
+    expect(run).not.toHaveBeenCalled();
+
+    visible = false;
+    press('c');
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   it('ignores a held key, unless the shortcut asks for repeats', () => {
     const palette = shortcut('mod+k');
     const nextItem = shortcut('j', { scope: 'list', repeat: true });
