@@ -26,8 +26,10 @@ final class ReactivateUser
         Authorize::check($actor, 'reactivate', $user);
 
         DB::transaction(function () use ($actor, $user): void {
-            // a project created at the same time waits, then sees the bot active (the order organisation, then account)
-            CatalogLock::share();
+            // exclusive: a project created or restored at the same time (they hold it exclusively or shared) and this
+            // reactivation run one after the other, so the later one sees the bot active and the project there; the order
+            // organisation, then account
+            CatalogLock::take();
 
             if (User::query()->whereKey($user->id)->lockForUpdate()->value('disabled_at') === null) {
                 $user->refresh();

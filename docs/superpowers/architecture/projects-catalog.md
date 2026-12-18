@@ -36,7 +36,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   und alle rufen danach `Visibility::forget()` (P33).
   Events `project.member_added|member_role_changed|member_removed` mit `changes.member = {old, new}` (`{user_id, role}` oder `null`; die Rolle ändert nichts, wenn sie gleich bleibt: kein Event).
   Die Projekte eines Bots pflegt man am Bot (WEBU-273): `GET`/`PUT /api/v1/bots/{user}/projects` (Org-Admins), `SaveBotProjects` gleicht unter `CatalogLock::take()` die nicht archivierten Projekte per `AddMember`, `UpdateMemberRole` und `RemoveMember` ab.
-  Aktive Bots mit `all_projects` kommen über `SaveBotProjects::join` in jedes neue (`CreateProject`) und wiederhergestellte Projekt und nach `ReactivateUser` (unter `CatalogLock::share()`) in jedes, das ihnen fehlt.
+  Aktive Bots mit `all_projects` kommen über `SaveBotProjects::join` in jedes neue (`CreateProject`) und wiederhergestellte Projekt und nach `ReactivateUser` (unter `CatalogLock::take()`, damit es mit dem Wiederherstellen unter `share()` nicht gleichzeitig läuft) in jedes, das ihnen fehlt.
   `RemoveMember` lehnt sie mit 409 `bot_all_projects` ab.
   Favoriten: `App\Actions\Favorites\ListFavorites` (eigene Projekte und Views zusammen, nach `position` und ULID; Projekte nur, solange das Konto sie sieht: wer ein privates Projekt verliert, verliert den Favoriten sofort, die Zeile bleibt und kommt mit dem Zugriff zurück;
   Views, solange es sie gibt) und `ToggleFavorite` (`kind` `project` oder `view` (Phase 5), sonst 422 `field.kind.unknown` an `kind`; `id` fehlend 422 `field.id.required`, kein Text `field.id.invalid`; `id` die ULID, ein unsichtbares oder unbekanntes Projekt und eine unbekannte View 404; die Position beginnt bei 0 und ist max + 1 über beide Arten;

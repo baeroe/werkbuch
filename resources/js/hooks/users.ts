@@ -93,7 +93,7 @@ export function useUpdateUser() {
 
 /** The projects of a bot; waits without an id. */
 export function useBotProjects(botId: string | null | undefined) {
-  return useQuery({ queryKey: qk.users.detail(`${botId ?? ''}/projects`), queryFn: () => getBotProjects(botId!), enabled: !!botId });
+  return useQuery({ queryKey: [...qk.users.detail(botId ?? ''), 'projects'], queryFn: () => getBotProjects(botId!), enabled: !!botId });
 }
 
 /** Variables: `{ botId, input }`; the memberships of projects change with it. */
