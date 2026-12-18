@@ -538,10 +538,14 @@ test('inserts a before and after block over /, chooses both images and saves it 
     const item = await createItem(page, { project_id: id, title: 'E2E Formular vergleichen' });
     const { section, editor } = await editDescription(page, item.key, 'E2E Formular vergleichen');
 
+    await page.keyboard.type('See:');
+    await page.keyboard.press('Enter');
     await page.keyboard.type('/before');
     await expect(page.getByRole('option', { name: tr('en', 'editor.slash.compare') })).toBeVisible();
     await page.keyboard.press('Enter');
-    // half a block is no part of the text yet: nothing is saved
+    // half a block is no part of the text yet: the text around it is saved, and the block stays when it comes back
+    await expect(section.getByText(tr('en', 'editor.compare.incomplete'))).toBeVisible();
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toBe('See:');
     await expect(section.getByText(tr('en', 'editor.compare.incomplete'))).toBeVisible();
 
     for (const [side, file] of [
@@ -559,7 +563,7 @@ test('inserts a before and after block over /, chooses both images and saves it 
     await tabTo(page, editor, { max: 20, backwards: true });
     await expect
       .poll(() => storedDescription(page, item.id), SAVED)
-      .toMatch(/^```compare\n!\[Before\]\(attachment:[0-9a-z]{26}\)\n!\[After\]\(attachment:[0-9a-z]{26}\)\n```$/);
+      .toMatch(/^See:\n\n```compare\n!\[Before\]\(attachment:[0-9a-z]{26}\)\n!\[After\]\(attachment:[0-9a-z]{26}\)\n```$/);
   } finally {
     await page.goto('/my-items');
     await removeE2eProject(page, identifier);
