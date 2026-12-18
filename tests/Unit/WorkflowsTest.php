@@ -250,7 +250,7 @@ it('syncs the description only while the repository exists', function () use ($s
 /** @return list<string> the Playwright projects of e2e/playwright.config.ts, `setup` left out, in their order */
 $playwrightProjects = function (): array {
     preg_match_all("/\\['([\\w-]+)',\\s*\\w+,\\s*'(?:light|dark)'\\]/", RepoFiles::text('e2e/playwright.config.ts'), $matches);
-    expect($matches[1])->toHaveCount(4, 'e2e/playwright.config.ts names other than four projects');
+    expect($matches[1])->toHaveCount(2, 'e2e/playwright.config.ts names other than two projects');
 
     return $matches[1];
 };
