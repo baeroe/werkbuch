@@ -156,6 +156,9 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'editor:image_menu': { file: 'editor.spec.ts', test: 'shows a pasted image large with Enter and edits its alternative text from its menu' },
   'viewer:browse': { file: 'editor.spec.ts', test: 'shows the images of a comment large and goes through them with the arrows' },
   'viewer:close': { file: 'editor.spec.ts', test: 'shows the images of a comment large and goes through them with the arrows' },
+  'compare:move': { file: 'editor.spec.ts', test: 'compares two images of a block written as Markdown with the slider and by toggling' },
+  'compare:ends': { file: 'editor.spec.ts', test: 'compares two images of a block written as Markdown with the slider and by toggling' },
+  'compare:toggle': { file: 'editor.spec.ts', test: 'compares two images of a block written as Markdown with the slider and by toggling' },
 };
 
 /**

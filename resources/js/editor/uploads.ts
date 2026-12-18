@@ -37,7 +37,7 @@ import { announce } from './announcer';
 import type { EditorEnv, EditorEnvRef } from './EditorEnv';
 
 /** What a browser may show as a picture (`Attachment::inline` on the server, by content); the placeholder guesses by type. */
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'];
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'];
 
 /* ---------------------------------------------------------------------------- session */
 
@@ -151,9 +151,7 @@ export function uploadFiles(editor: Editor, files: readonly File[], pos: number,
     const image = IMAGE_TYPES.includes(file.type);
     const element = placeholderElement(file.name, image);
     editor.view.dispatch(editor.state.tr.setMeta(uploadKey, { add: { id, pos, element } } satisfies PlaceholderMeta));
-    session.track(1);
-    session.running.set(id, file.name);
-    const release = drafts.hold();
+    const end = begin(session, id, file.name);
     announce(editor.view.dom, t(image ? 'editor.upload.image' : 'editor.upload.file', { name: file.name }));
 
     uploadAttachment(projectId, file, null, 'inline', { onProgress: (fraction) => setProgress(element, fraction), signal: session.signal })
@@ -184,11 +182,50 @@ export function uploadFiles(editor: Editor, files: readonly File[], pos: number,
           else notifyError(t('editor.upload.failed', { name: file.name }), error, () => uploadFiles(editor, [file], Math.min(at, editor.state.doc.content.size), env));
         },
       )
-      .finally(() => {
-        session.running.delete(id);
-        session.track(-1);
-        release();
-      });
+      .finally(end);
+  }
+}
+
+/** An upload starts: the form counts it, leaving the page asks, closing the session names it; the result ends it. */
+function begin(session: UploadSession, id: string, name: string): () => void {
+  session.track(1);
+  session.running.set(id, name);
+  const release = drafts.hold();
+  return () => {
+    session.running.delete(id);
+    session.track(-1);
+    release();
+  };
+}
+
+/**
+ * Uploads one picture for a node that holds it itself (a side of a compare block, compare.tsx): counted, held and
+ * announced like any upload, a failure reported as there (`retry` tries again). Null when it failed, the editor went
+ * away or the text has no project.
+ */
+export async function uploadImage(editor: Editor, file: File, env: EditorEnv, onProgress: (fraction: number) => void, retry: () => void): Promise<Attachment | null> {
+  const { projectId, uploads: session } = env;
+  if (editor.isDestroyed || session === undefined || session.closed) return null;
+  if (projectId === null) {
+    noProject(editor);
+    return null;
+  }
+  const end = begin(session, `upload-${(uploadCounter += 1)}`, file.name);
+  announce(editor.view.dom, t('editor.upload.image', { name: file.name }));
+  try {
+    const attachment = await uploadAttachment(projectId, file, null, 'inline', { onProgress, signal: session.signal });
+    session.prime(attachment);
+    if (!editor.isDestroyed) announce(editor.view.dom, t('editor.upload.done', { name: file.name }));
+    return attachment;
+  } catch (error) {
+    // the editor went away and stopped it: its toast said so
+    if (session.closed || editor.isDestroyed) return null;
+    announce(editor.view.dom, t('editor.upload.failed', { name: file.name }));
+    if (env.onUploadError) env.onUploadError(file, error);
+    else notifyError(t('editor.upload.failed', { name: file.name }), error, retry);
+    return null;
+  } finally {
+    end();
   }
 }
 
@@ -199,11 +236,12 @@ function noProject(editor: Editor): void {
   announce(editor.view.dom, text);
 }
 
-/** Opens the browser's file choice (several files at once) and hands over what was chosen. */
-export function pickFiles(editor: Editor, onPick: (files: File[]) => void): void {
+/** Opens the browser's file choice (several files at once, or one picture with `accept`) and hands over what was chosen. */
+export function pickFiles(editor: Editor, onPick: (files: File[]) => void, accept?: string): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.multiple = true;
+  input.multiple = accept === undefined;
+  if (accept !== undefined) input.accept = accept;
   input.tabIndex = -1;
   input.setAttribute('aria-hidden', 'true');
   // rendered but out of sight: a file input that is not rendered at all opens no file choice in every browser
