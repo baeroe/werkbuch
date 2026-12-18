@@ -511,6 +511,7 @@
     "field.question.no_options": "Diese Rückfrage hat keine Optionen.",
     "field.question.option_id": "Die ID einer Option besteht aus Kleinbuchstaben, Ziffern, - und _, höchstens 32 Zeichen.",
     "field.question.option_unknown": "Die Option ist eine von :allowed.",
+    "field.question.secret_alone": "Ein Geheimnis steht ohne Optionen: seine Antwort ist immer der Wert.",
     "field.question.variable_required": "Ein Geheimnis nennt die Projekt-Variable, die seine Antwort setzt.",
     "field.question.variable_secret_only": "Nur ein Geheimnis nennt eine Projekt-Variable.",
     "field.rank.invalid": "Der Rang ist ungültig.",

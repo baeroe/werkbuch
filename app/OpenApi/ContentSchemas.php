@@ -88,7 +88,7 @@ final class ContentSchemas
                     'properties' => [
                         'kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS, 'description' => '`text` one line, `textarea` several, `secret` a value that becomes the project variable `variable` and is never stored in the question.'],
                         'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
-                        'variable' => self::questionVariable('For `secret` (required there, else 422 at `input.variable`): the name of the project variable the answer sets, as `PUT /projects/{project}/variables` takes it.'),
+                        'variable' => self::questionVariable('For `secret` (required there, else 422 at `input.variable`): the name of the project variable the answer sets, as `PUT /projects/{project}/variables` takes it (not `WERKBUCH_…` or `GIT_…`). A secret takes no `options` (else 422 at `options`): an answered secret is always a variable set.'),
                     ],
                     'required' => ['kind', 'label'],
                 ],

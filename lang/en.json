@@ -511,6 +511,7 @@
     "field.question.no_options": "This question has no options.",
     "field.question.option_id": "An option ID is lower case letters, digits, - and _, at most 32 characters.",
     "field.question.option_unknown": "The option is one of :allowed.",
+    "field.question.secret_alone": "A secret stands without options: its answer is always the value.",
     "field.question.variable_required": "A secret names the project variable its answer sets.",
     "field.question.variable_secret_only": "Only a secret names a project variable.",
     "field.rank.invalid": "The rank is invalid.",

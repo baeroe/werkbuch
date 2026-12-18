@@ -25,7 +25,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Asks a person a question at a work item (`POST /api/v1/work-items/{item}/questions`, WEBU-244, spec Zu tun 6.1):
  * whoever may change the item (`item.edit`, a run token too). The addressee is an active person who sees the project;
  * the answer takes 0 to 6 options and/or one input, at least one of them. An input of the kind `secret` names the project
- * variable its answer is set to (`input.variable`, a name SetProjectVariables takes). An archived project or item and a closed item
+ * variable its answer is set to (`input.variable`, a name SetProjectVariables takes) and stands without options, so an
+ * answered secret is always a variable set. An archived project or item and a closed item
  * take no question (409). `question.asked` hangs on the item with `meta.question_id` and `meta.addressee_id`; a question
  * through the token of a run names it (`run_id`, never from the input).
  */
@@ -64,7 +65,7 @@ final class AskQuestion
         $valid = Validator::make($input, [
             'addressee_id' => ['required', 'string'],
             'summary' => ['required', 'string', 'max:'.self::SUMMARY_MAX],
-            'options' => ['nullable', 'list', 'max:'.self::OPTIONS_MAX],
+            'options' => ['nullable', 'list', 'max:'.self::OPTIONS_MAX, 'prohibited_if:input.kind,'.self::SECRET],
             'options.*' => ['array:id,label'],
             'options.*.id' => ['required', 'string', 'regex:'.self::OPTION_ID, 'distinct'],
             'options.*.label' => ['required', 'string', 'max:'.self::LABEL_MAX],
@@ -75,6 +76,7 @@ final class AskQuestion
         ], [
             'options.*.id.regex' => __('field.question.option_id'),
             'input.kind.in' => __('field.question.input_kind', ['allowed' => implode(', ', self::INPUT_KINDS)]),
+            'options.prohibited_if' => __('field.question.secret_alone'),
             'input.variable.required_if' => __('field.question.variable_required'),
             'input.variable.prohibited_unless' => __('field.question.variable_secret_only'),
             'input.variable.regex' => __('field.variable.name_invalid', ['max' => SetProjectVariables::NAME_MAX]),

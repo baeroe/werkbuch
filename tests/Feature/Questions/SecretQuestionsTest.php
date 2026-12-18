@@ -109,6 +109,19 @@ it('refuses a secret without a valid variable', function (array $input, string $
     'a variable on a text' => [['kind' => 'text', 'variable' => 'STRIPE_SECRET'], 'input.variable'],
 ]);
 
+it('takes a secret only without options, so an answered secret is always a variable set', function () use ($world, $secret) {
+    [$web, $mara, $lene] = $world();
+
+    $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', [...$secret($mara), 'options' => [['id' => 'none', 'label' => 'Kein Zugang']]])
+        ->assertUnprocessable()->assertJsonValidationErrors(['options' => __('field.question.secret_alone')]);
+    $id = $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', [...$secret($mara), 'options' => []])->assertCreated()->json('data.id');
+
+    $this->actingAs($mara)->postJson("/api/v1/questions/{$id}/answer", ['note' => 'Ich habe keinen Zugang.'])->assertUnprocessable()
+        ->assertJsonValidationErrors(['value' => __('field.question.answer_required')]);
+    expect(Question::query()->findOrFail($id)->state)->toBe('open')
+        ->and(ProjectVariable::query()->where('project_id', $web->id)->count())->toBe(0);
+});
+
 it('refuses a secret the variables cannot take', function () use ($world, $secret) {
     [$web, $mara, $lene] = $world();
     $ask = fn (): string => $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', $secret($mara))->json('data.id');
