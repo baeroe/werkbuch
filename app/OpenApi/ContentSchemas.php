@@ -2,6 +2,7 @@
 
 namespace App\OpenApi;
 
+use App\Actions\Agents\SetProjectVariables;
 use App\Actions\Questions\AnswerQuestion;
 use App\Actions\Questions\AskQuestion;
 use App\Domain\Emoji;
@@ -85,8 +86,9 @@ final class ContentSchemas
                 'input' => [
                     'type' => ['object', 'null'], 'description' => 'A field to type the answer into.',
                     'properties' => [
-                        'kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS, 'description' => '`text` one line, `textarea` several.'],
+                        'kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS, 'description' => '`text` one line, `textarea` several, `secret` a value that becomes the project variable `variable` and is never stored in the question.'],
                         'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
+                        'variable' => self::questionVariable('For `secret` (required there, else 422 at `input.variable`): the name of the project variable the answer sets, as `PUT /projects/{project}/variables` takes it.'),
                     ],
                     'required' => ['kind', 'label'],
                 ],
@@ -106,10 +108,20 @@ final class ContentSchemas
             'The answer: one of the options (`option_id`) and/or the input (`value`), as the question offers them, at least one (else 422 `field.question.answer_required`).',
             [
                 'option_id' => ['type' => ['string', 'null'], 'description' => 'The `id` of an option of the question.'],
-                'value' => ['type' => ['string', 'null'], 'maxLength' => AnswerQuestion::VALUE_MAX['textarea'], 'description' => 'The input: at most '.AnswerQuestion::VALUE_MAX['text'].' characters for `text`, '.AnswerQuestion::VALUE_MAX['textarea'].' for `textarea`.'],
+                'value' => ['type' => ['string', 'null'], 'maxLength' => AnswerQuestion::VALUE_MAX['textarea'], 'description' => 'The input: at most '.AnswerQuestion::VALUE_MAX['text'].' characters for `text`, '.AnswerQuestion::VALUE_MAX['textarea'].' for `textarea`, '.AnswerQuestion::VALUE_MAX[AskQuestion::SECRET].' without NUL for `secret`. A secret is set as the project variable and never stored or answered (`project.variables_updated` names it); one more than the project takes is 422 at `value`.'],
                 'note' => ['type' => ['string', 'null'], 'maxLength' => AnswerQuestion::NOTE_MAX, 'description' => 'A short note to the answer; trimmed.'],
             ],
         );
+    }
+
+    /**
+     * The project variable of a secret question.
+     *
+     * @return array<string, mixed>
+     */
+    private static function questionVariable(string $description): array
+    {
+        return ['type' => 'string', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]*$', 'maxLength' => SetProjectVariables::NAME_MAX, 'description' => $description];
     }
 
     /**
@@ -244,12 +256,13 @@ final class ContentSchemas
                 'background' => ['type' => ['string', 'null'], 'description' => 'The background as Markdown for the reader; `null` without one.'],
                 'background_json' => ['anyOf' => [self::ref('RichTextDocument'), ['type' => 'null']], 'description' => 'The background as stored.'],
                 'options' => ['type' => 'array', 'items' => self::questionOption(AskQuestion::LABEL_MAX)],
-                'input' => ['type' => ['object', 'null'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS], 'label' => ['type' => 'string']], 'required' => ['kind', 'label']],
+                'input' => ['type' => ['object', 'null'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS], 'label' => ['type' => 'string'], 'variable' => self::questionVariable('Only for `secret`: the project variable its answer sets.')], 'required' => ['kind', 'label']],
                 'state' => ['type' => 'string', 'enum' => Question::STATES],
                 'option_id' => ['type' => ['string', 'null'], 'description' => 'The option chosen in the answer.'],
-                'value' => ['type' => ['string', 'null'], 'description' => 'The input of the answer.'],
+                'value' => ['type' => ['string', 'null'], 'description' => 'The input of the answer; always `null` for a `secret` (the answer set the variable `input.variable`).'],
                 'note' => ['type' => ['string', 'null']],
                 'answered_by' => ['type' => ['string', 'null']],
+                'answer_refusal' => ['type' => ['string', 'null'], 'enum' => ['question_addressee_only', 'question_secret_forbidden', null], 'description' => 'Why the reader may not answer it, the reason a `POST /questions/{question}/answer` would get: asked of somebody else, or a `secret` without the right to set the variables of the project; `null` when they may (whether it is still open says `state`).'],
                 'answered_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
                 'withdrawn_at' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When its asker or werkbuch (the item closed, was archived or deleted) withdrew it.'],
                 'created_at' => $time,

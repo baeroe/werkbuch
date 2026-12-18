@@ -102,7 +102,7 @@ it('refuses forms of an answer that are not valid', function (array $body, strin
     'an id with capitals' => [['options' => [['id' => 'Ja', 'label' => 'Ja']]], 'options.0.id'],
     'an option without label' => [['options' => [['id' => 'a']]], 'options.0.label'],
     'options as an object' => [['options' => ['a' => ['id' => 'a', 'label' => 'A']]], 'options'],
-    'a secret' => [['input' => ['kind' => 'secret', 'label' => 'Token']], 'input.kind'],
+    'an unknown kind' => [['input' => ['kind' => 'password', 'label' => 'Token']], 'input.kind'],
     'an input without label' => [['input' => ['kind' => 'text']], 'input.label'],
     'an empty input' => [['options' => null, 'input' => []], 'input'],
     'no summary' => [['summary' => ''], 'summary'],
