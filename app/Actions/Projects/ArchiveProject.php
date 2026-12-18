@@ -5,6 +5,7 @@ namespace App\Actions\Projects;
 use App\Access\Authorize;
 use App\Access\Visibility;
 use App\Actions\Templates\RescheduleTemplates;
+use App\Actions\Users\SaveBotProjects;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Models\Project;
@@ -17,7 +18,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Archives a project (its admins): it becomes read-only and leaves navigation and views; `false` restores it (spec 4.4).
  * Restoring is its own event, `project.restored` (P11), and makes the schedules of its templates count anew from now
  * (RescheduleTemplates: no term of the archive is caught up, A339). Archiving an archived project keeps its time and
- * records nothing.
+ * records nothing. Restoring makes the bots in all projects members again (WEBU-273).
  */
 final class ArchiveProject
 {
@@ -48,6 +49,8 @@ final class ArchiveProject
             if ($organization !== null) {
                 // the schedules of its templates count from now: no term of the archive is caught up (A339)
                 RescheduleTemplates::run($actor, $organization->timezone, $project->id);
+                // the bots in all projects come back into it (WEBU-273)
+                SaveBotProjects::join($actor, $project);
             }
         });
 

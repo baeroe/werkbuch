@@ -160,6 +160,7 @@ Accounts: people and bots, open invitations, API tokens (your own; org admins al
 | `list-users` | The accounts, people before bots (`filter.type` takes `person` and `bot`). | – | `GET /users` |
 | `get-user` | One account. | `id` | `GET /users/{user}` |
 | `list-bots` | The bots. | – | `GET /bots` |
+| `get-bot-projects` | The projects of a bot: `all`, or `project_ids`, and the role it gets there (org admins). | `id` | `GET /bots/{user}/projects` |
 | `list-invitations` | The open invitations. | – | `GET /invitations` |
 | `list-tokens` | The API tokens of the own account, or of the account in `filter.user_id`. | – | `GET /tokens` |
 | `mentionable` | Who can be mentioned in a project. | `project` | `GET /mentions` |
@@ -175,6 +176,7 @@ Changes accounts; most actions are for org admins. A new e-mail address of a per
 | `deactivate` | Deactivates an account; its tokens and sessions end. | `id` | `POST /users/{user}/deactivate` |
 | `reactivate` | Reactivates an account; tokens do not come back. | `id` | `POST /users/{user}/reactivate` |
 | `create-bot` | Creates a bot. | `input` | `POST /bots` |
+| `set-bot-projects` | Sets the projects of a bot: `all` (also later ones) or exactly `project_ids`, with `role`. | `id`, `input` | `PUT /bots/{user}/projects` |
 | `invite` | Invites an address; answers `{link, invitation}`. | `input` | `POST /invitations` |
 | `revoke-token` | Revokes an API token. | `id` | `DELETE /tokens/{token}` |
 

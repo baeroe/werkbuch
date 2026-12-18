@@ -263,6 +263,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   // beyond the list of Task 17b: more of chapters 4 and 5.2 that a keyboard-only test already goes through
   { flow: 'invite a person', file: 'settings-organization.spec.ts', test: 'invites a person, copies the link and shows it in the list' },
   { flow: 'create a bot with a token', file: 'settings-organization.spec.ts', test: 'creates a bot, a token for it, and revokes it' },
+  { flow: 'put a bot in all projects', file: 'settings-organization.spec.ts', test: 'puts a bot in all projects with the keyboard, and a new project gets it' },
   { flow: 'change the profile', file: 'settings-personal.spec.ts', test: 'changes name and handle in the profile' },
   { flow: 'create a label', file: 'catalogs.spec.ts', test: 'creates, renames and deletes a label with undo' },
   { flow: 'create a relation type', file: 'catalogs.spec.ts', test: 'creates a symmetric relation type and cannot delete a built-in one' },

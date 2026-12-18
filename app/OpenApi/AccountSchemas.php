@@ -126,6 +126,26 @@ final class AccountSchemas
     }
 
     /**
+     * `PUT /bots/{user}/projects` (WEBU-273).
+     *
+     * @return array<string, mixed>
+     */
+    public static function botProjects(): array
+    {
+        return [
+            'type' => 'object',
+            'x-werkbuch-open' => true,
+            'description' => 'The projects of a bot as a whole; every error comes in one 422.',
+            'properties' => [
+                'all' => ['type' => 'boolean', 'description' => 'In every project that is not archived, also in the ones created or restored later.'],
+                'role' => ['type' => 'string', 'enum' => array_column(ProjectRole::cases(), 'value'), 'description' => 'The role in every chosen project; by default `member`.'],
+                'project_ids' => ['type' => 'array', 'maxItems' => 1000, 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'With `all: false`: exactly the projects of the bot, none archived; an empty list is none. Ignored with `all: true`.'],
+            ],
+            'required' => ['all'],
+        ];
+    }
+
+    /**
      * `POST /bots`.
      *
      * @return array<string, mixed>
