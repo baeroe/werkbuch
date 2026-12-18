@@ -98,6 +98,19 @@ Für Markdown und JSON gelten dieselben Regeln, geprüft für das Konto, das sch
 
 In Code-Blöcken, Code im Text, Linktexten und Alternativtexten wird nichts als Erwähnung oder Verweis gelesen: `` `@mara` `` und `[WEB-123](https://example.com)` bleiben, wie sie sind. Ein Backslash hält Text davon ab, eins zu werden: `\@mara`, `WEB\-123`. Schreibt werkbuch Markdown, setzt es diesen Backslash vor Text, der auf dem Rückweg sonst zur Erwähnung oder zum Verweis würde.
 
+### Vorher und nachher
+
+Zwei Bilder zum Vergleichen, etwa Screenshots vor und nach einer Änderung, stehen in einem Code-Block mit der Info `compare` und genau zwei Bildzeilen, erst vorher, dann nachher:
+
+````markdown
+```compare
+![Vorher](attachment:<ulid>)
+![Nachher](attachment:<ulid>)
+```
+````
+
+Der Alternativtext ist die Beschriftung des Bilds; ohne einen zeigt werkbuch „Vorher“ bzw. „Nachher“. Für beide Bilder gelten die Regeln oben. Ein Code-Block `compare` mit etwas anderem als genau zwei solchen Zeilen bleibt ein Code-Block. Im PDF einer Wiki-Seite stehen beide Bilder nebeneinander, eine Mail verlinkt sie. Als JSON ist der Block ein Knoten `compare` mit `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` und `afterAlt`; fehlt eins der beiden Bilder, antwortet werkbuch mit `422`.
+
 ### Tabellen
 
 Markdown kennt eine Art Tabelle: die erste Zeile ist die Kopfzeile, keine Spalte ist eine Kopfspalte. So schreibt werkbuch jede Tabelle. Schickst du Markdown zurück, behält jede Tabelle Kopfzeile und Kopfspalte, die der Text vorher hatte. Hat dein Markdown so viele Tabellen wie der gespeicherte Text, übernimmt die erste Tabelle sie von der ersten gespeicherten, die zweite von der zweiten und so weiter, solange beide gleich viele Spalten haben. Fügst du eine Tabelle ein oder entfernst eine, ordnet werkbuch Tabellen nur vom Anfang und vom Ende des Texts her zu, und nur solange eine Tabelle gleich viele Spalten und denselben Text in der ersten Zeile hat wie die gespeicherte; an der ersten Tabelle, die abweicht, hört es auf, und die Tabellen dazwischen gelten so, wie Markdown sie schreibt. Ein Layout wandert so nie auf eine andere Tabelle, aber eine Tabelle, die du zwischen andere einfügst oder deren erste Zeile du in derselben Anfrage änderst, kommt mit Kopfzeile und ohne Kopfspalte zurück. Neue oder entfernte Zeilen ändern am Layout nichts; mit einer anderen Zahl Spalten oder in einem neuen Text gilt die Tabelle so, wie Markdown sie schreibt. Eine Tabelle ohne Kopfzeile bekommt deshalb über Markdown nie eine: Kopfzeile und Kopfspalte schaltest du im Editor oder per JSON um. Einzelne Kopfzellen und Zellen über mehrere Zeilen oder Spalten trägt Markdown nicht; sie gehen verloren, wenn Markdown zurückkommt. JSON (`*_json`) behält alles.

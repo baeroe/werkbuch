@@ -263,7 +263,7 @@ curl -X POST https://werkbuch.example.com/api/v1/attachments \
   -F file=@angebot.pdf
 ```
 
-`kind=file` legt die Datei in die Dateiliste des Items. Für ein Bild im Text lädst du mit `kind=inline` hoch und nennst es im Text als `![alt](attachment:<ulid>)` ([Rich Text](/de/concepts/rich-text#eine-datei-hochladen)).
+`kind=file` legt die Datei in die Dateiliste des Items. Für ein Bild im Text lädst du mit `kind=inline` hoch und nennst es im Text als `![alt](attachment:<ulid>)` ([Rich Text](/de/concepts/rich-text#eine-datei-hochladen)); zwei Bilder vorher und nachher stehen in einem Code-Block `compare` ([Vorher und nachher](/de/concepts/rich-text#vorher-und-nachher)).
 
 ### Eine Grenze prüfen
 

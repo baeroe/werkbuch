@@ -14,11 +14,13 @@ namespace App\RichText;
  * title: `mention` (a person: `id`, the `label` the handle had when it was written), `reference` (an item or a
  * wiki page: `id`, `kind`; the editor's label is never stored), `image` (a block: `attachmentId`, `alt`) and
  * `attachment` (a file in the text: `attachmentId`, `filename`). An image with a `src` (pasted HTML, `![](https://…)`)
- * becomes no node.
+ * becomes no node. `compare` (WEBU-269) is a block of two images to compare, before and after: an image each
+ * (`beforeAttachmentId`, `afterAttachmentId`, both required) with its caption, which is its alt text too
+ * (`beforeAlt`, `afterAlt`).
  */
 final class Schema
 {
-    public const NODES = ['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'codeBlock', 'hardBreak', 'horizontalRule', 'table', 'tableRow', 'tableHeader', 'tableCell', 'mention', 'reference', 'image', 'attachment'];
+    public const NODES = ['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'codeBlock', 'hardBreak', 'horizontalRule', 'table', 'tableRow', 'tableHeader', 'tableCell', 'mention', 'reference', 'image', 'attachment', 'compare'];
 
     public const MARKS = ['bold', 'italic', 'strike', 'code', 'link'];
 
@@ -37,7 +39,7 @@ final class Schema
     public const MAX_DEPTH = 32;
 
     /** Nodes that stand between other blocks. */
-    public const BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule', 'table', 'image'];
+    public const BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule', 'table', 'image', 'compare'];
 
     /** Nodes inside a line of text that hold nothing (Tiptap's `atom`); like text they may carry marks. */
     public const INLINE_ATOMS = ['mention', 'reference', 'attachment'];
@@ -112,6 +114,7 @@ final class Schema
         'reference' => ['id' => [null, 'ulid'], 'label' => [null, 'fixed'], 'mentionSuggestionChar' => ['#', 'fixed'], 'kind' => ['item', 'kind']],
         'image' => ['attachmentId' => [null, 'ulid'], 'alt' => [null, 'text']],
         'attachment' => ['attachmentId' => [null, 'ulid'], 'filename' => [null, 'text']],
+        'compare' => ['beforeAttachmentId' => [null, 'ulid'], 'beforeAlt' => [null, 'text'], 'afterAttachmentId' => [null, 'ulid'], 'afterAlt' => [null, 'text']],
         'link' => ['href' => [null, 'text'], 'target' => ['_blank', 'fixed'], 'rel' => ['noopener noreferrer nofollow', 'fixed'], 'class' => [null, 'fixed'], 'title' => [null, 'text']],
     ];
 

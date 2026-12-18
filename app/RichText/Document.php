@@ -5,6 +5,7 @@ namespace App\RichText;
 use App\Domain\Ulid;
 use App\RichText\Nodes\AttachmentFile;
 use App\RichText\Nodes\AttachmentImage;
+use App\RichText\Nodes\CompareImages;
 use App\RichText\Nodes\Mention;
 use App\RichText\Nodes\Reference;
 use Tiptap\Core\Mark;
@@ -27,10 +28,16 @@ final class Document
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 
     /** Nodes that are content on their own, without any text (`isEmptyDoc` in the editor). */
-    private const CONTENT_ATOMS = ['horizontalRule', 'table', 'image', ...Schema::INLINE_ATOMS];
+    private const CONTENT_ATOMS = ['horizontalRule', 'table', 'image', 'compare', ...Schema::INLINE_ATOMS];
 
     /** The nodes that stand for something outside the text; withNodes() maps them. */
-    private const OUTSIDE = ['image', ...Schema::INLINE_ATOMS];
+    private const OUTSIDE = ['image', 'compare', ...Schema::INLINE_ATOMS];
+
+    /** Blocks without content and marks. */
+    private const BLOCK_ATOMS = ['image', 'compare'];
+
+    /** The sides of a compare block and the caption each has when its own is empty. */
+    private const SIDES = ['before' => 'richtext.compare.before', 'after' => 'richtext.compare.after'];
 
     /** Marks that the nodes of OUTSIDE lose in Markdown (toMarkdown()). */
     private const MARKDOWN_UNMARKED = ['code', 'link'];
@@ -148,14 +155,17 @@ final class Document
      * sees as a link to the item with its key and title, to a page the reader sees as a link to its wiki address
      * (`/projects/<IDENTIFIER>/wiki/<id>`, A316) with its title, any other as `richtext.hidden` (no key, no title, no
      * ID), an image as a link
-     * `richtext.image` to the file (never embedded), a file as a link with its name. Images and files take their alt
-     * text or file name, else the name the caller gives for the attachment's ID, else the ID. Everything is text of
-     * the standard nodes, so tiptap-php escapes it. The caller sets the reader's language.
+     * `richtext.image` to the file (never embedded), a compare block as the two of them, a file as a link with its
+     * name. Images and files take their alt text or file name (a side of a compare block its caption,
+     * `richtext.compare.*` without one), else the name the caller gives for the attachment's ID, else the ID.
+     * Everything is text of the standard nodes, so tiptap-php escapes it. The caller sets the reader's language.
      */
     public function toMailHtml(RichTextNames $names, string $appUrl): string
     {
         $base = rtrim($appUrl, '/');
-        $mail = self::mapped($this->json, fn (array $node) => self::forMail($node, $names, $base));
+        $mail = self::mapped($this->json, fn (array $node) => $node['type'] === 'compare'
+            ? array_map(fn (array $side) => self::forMail($side, $names, $base), self::sides($node, true))
+            : self::forMail($node, $names, $base));
 
         // no size check: the mail is never stored, and keys and titles make it longer than the text
         return (new self(self::node($mail, 'doc', 0)))->toHtml();
@@ -165,18 +175,24 @@ final class Document
      * The HTML of a printed page (a wiki page as PDF, WEBU-4): mentions, references and files as in a mail
      * (toMailHtml: the current names for the reader, hidden references without key or title), but an image whose
      * attachment `$images` names (ID → `data:` URL) stays a picture with that URL as its source; any other image is the
-     * line `richtext.image` with its name, linked to its file. The data URLs come from the caller, never from the text.
+     * line `richtext.image` with its name, linked to its file. A compare block is a table of one row: each side a
+     * cell with its picture and caption, side by side. The data URLs come from the caller, never from the text.
      *
      * @param  array<string, string>  $images
      */
     public function toPrintHtml(RichTextNames $names, string $appUrl, array $images): string
     {
         $base = rtrim($appUrl, '/');
-        $print = self::mapped($this->json, function (array $node) use ($names, $base, $images) {
+        $printed = function (array $node) use ($names, $base, $images): array {
             $id = $node['type'] === 'image' ? (string) $node['attrs']['attachmentId'] : null;
 
             return $id !== null && isset($images[$id]) ? $node : self::forMail($node, $names, $base);
-        });
+        };
+        $print = self::mapped($this->json, fn (array $node) => $node['type'] !== 'compare' ? $printed($node) : ['type' => 'table', 'content' => [
+            ['type' => 'tableRow', 'content' => array_map(fn (array $side) => ['type' => 'tableCell', 'content' => isset($images[$side['attrs']['attachmentId']])
+                ? [$side, ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $side['attrs']['alt']]]]]
+                : [$printed($side)]], self::sides($node, true))],
+        ]]);
         $html = (new self(self::node($print, 'doc', 0)))->toHtml();
 
         // the renderer writes an image without source (AttachmentImage); the source goes in here, by its ULID
@@ -198,13 +214,16 @@ final class Document
     }
 
     /**
-     * The attachments of the images and files of the text, without repeats, in the order of the text.
+     * The attachments of the images (both of a compare block) and files of the text, without repeats, in the order of
+     * the text.
      *
      * @return list<string>
      */
     public function attachmentIds(): array
     {
-        return self::ids(self::nodesOf($this->json, ['image', 'attachment']), 'attachmentId');
+        $nodes = array_map(fn (array $node) => $node['type'] === 'compare' ? self::sides($node) : [$node], self::nodesOf($this->json, ['image', 'compare', 'attachment']));
+
+        return self::ids(array_merge([], ...$nodes), 'attachmentId');
     }
 
     /**
@@ -230,8 +249,9 @@ final class Document
     /**
      * A new document in which `$map` replaces each mention, reference, image and file: with the node it returns, with
      * a text (it takes the node's marks; an image's text becomes a paragraph, an image being a block), or with nothing
-     * for `null` or an empty text. The result is read like any document (fromJson): neighbouring texts are joined, and
-     * what does not fit is refused.
+     * for `null` or an empty text. A compare block comes as its two images (sides()): it stays when both come back as
+     * images, else what came back for them takes its place. The result is read like any document (fromJson):
+     * neighbouring texts are joined, and what does not fit is refused.
      *
      * @param  callable(array<string, mixed>): (array<string, mixed>|string|null)  $map
      *
@@ -239,7 +259,21 @@ final class Document
      */
     public function withNodes(callable $map): self
     {
-        return self::fromJson(self::mapped($this->json, $map));
+        return self::fromJson(self::mapped($this->json, function (array $node) use ($map): array|string|null {
+            if ($node['type'] !== 'compare') {
+                return $map($node);
+            }
+            [$before, $after] = array_map($map, self::sides($node));
+
+            return ($before['type'] ?? null) === 'image' && ($after['type'] ?? null) === 'image'
+                ? ['type' => 'compare', 'attrs' => [
+                    'beforeAttachmentId' => $before['attrs']['attachmentId'] ?? null,
+                    'beforeAlt' => $before['attrs']['alt'] ?? null,
+                    'afterAttachmentId' => $after['attrs']['attachmentId'] ?? null,
+                    'afterAlt' => $after['attrs']['alt'] ?? null,
+                ]]
+                : [$before, $after];
+        }));
     }
 
     /**
@@ -254,7 +288,7 @@ final class Document
         $allowed = match (true) {
             $type === 'text' => ['type', 'marks', 'text'],
             in_array($type, Schema::INLINE_ATOMS, true) => ['type', 'attrs', 'marks'],
-            $type === 'image' => ['type', 'attrs'],
+            in_array($type, self::BLOCK_ATOMS, true) => ['type', 'attrs'],
             default => ['type', 'attrs', 'content'],
         };
         if (array_diff(array_keys($node), $allowed) !== []) {
@@ -486,8 +520,10 @@ final class Document
 
             return;
         }
-        if ($node['type'] === 'image') {
-            $lines[] = (string) $node['attrs']['alt'];
+        if (in_array($node['type'], self::BLOCK_ATOMS, true)) {
+            foreach ($node['type'] === 'compare' ? self::sides($node) : [$node] as $image) {
+                $lines[] = (string) $image['attrs']['alt'];
+            }
 
             return;
         }
@@ -566,10 +602,11 @@ final class Document
     }
 
     /**
-     * The node with `$map` applied to each node of OUTSIDE below it (see withNodes()).
+     * The node with `$map` applied to each node of OUTSIDE below it (see withNodes()); a list `$map` returns takes the
+     * node's place as several.
      *
      * @param  array<string, mixed>  $node
-     * @param  callable(array<string, mixed>): (array<string, mixed>|string|null)  $map
+     * @param  callable(array<string, mixed>): (array<string, mixed>|list<array<string, mixed>|string|null>|string|null)  $map
      * @return array<string, mixed>
      */
     private static function mapped(array $node, callable $map): array
@@ -586,11 +623,13 @@ final class Document
                 continue;
             }
             $replaced = $map($child);
-            if (is_array($replaced)) {
-                $content[] = $replaced;
-            } elseif ($replaced !== null && $replaced !== '') {
-                $text = ['type' => 'text', 'marks' => $child['marks'] ?? [], 'text' => $replaced];
-                $content[] = $child['type'] === 'image' ? ['type' => 'paragraph', 'content' => [$text]] : $text;
+            foreach (is_array($replaced) && array_is_list($replaced) ? $replaced : [$replaced] as $one) {
+                if (is_array($one)) {
+                    $content[] = $one;
+                } elseif ($one !== null && $one !== '') {
+                    $text = ['type' => 'text', 'marks' => $child['marks'] ?? [], 'text' => $one];
+                    $content[] = in_array($child['type'], self::BLOCK_ATOMS, true) ? ['type' => 'paragraph', 'content' => [$text]] : $text;
+                }
             }
         }
         $node['content'] = $content;
@@ -641,6 +680,27 @@ final class Document
             $node['type'] === 'attachment' => self::mailText($file, $node, "{$base}/attachments/{$id}"),
             default => self::mailText(__('richtext.hidden'), $node),
         };
+    }
+
+    /**
+     * The two images of a compare block, before and after, with their captions as alt texts; `$captioned` gives a side
+     * without one its default caption (SIDES) in the current language.
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<array<string, mixed>>
+     */
+    private static function sides(array $node, bool $captioned = false): array
+    {
+        $sides = [];
+        foreach (self::SIDES as $side => $caption) {
+            $alt = $node['attrs']["{$side}Alt"];
+            $sides[] = ['type' => 'image', 'attrs' => [
+                'attachmentId' => $node['attrs']["{$side}AttachmentId"],
+                'alt' => $captioned && ($alt === null || $alt === '') ? __($caption) : $alt,
+            ]];
+        }
+
+        return $sides;
     }
 
     /**
@@ -715,6 +775,7 @@ final class Document
             new Reference,
             new AttachmentImage,
             new AttachmentFile,
+            new CompareImages,
             new Marks\Bold,
             new Marks\Italic,
             new Marks\Strike,

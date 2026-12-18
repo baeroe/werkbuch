@@ -526,7 +526,7 @@ Manche Fehler kommen, bevor ein Tool läuft, und sind HTTP-Antworten: `401` ohne
 
 ## Rich Text und Erwähnungen
 
-Schreib Markdown wie über REST: `@handle` erwähnt eine Person oder einen Bot, die im Projekt Arbeit übernehmen können (`people:mentionable` nennt sie), ein Key wie `WEB-12` wird ein Verweis, wenn das Konto das Item sieht, `![alt](attachment:<id>)` zeigt ein hochgeladenes Bild. Die Referenz ist die Resource `werkbuch://reference/markdown`, derselbe Text wie der Abschnitt [Markdown](/de/concepts/rich-text#markdown) bei Rich Text. Eine Erwähnung aus einem Tool benachrichtigt wie eine aus der Oberfläche; die Erwähnung eines Bots schickt `bot.mentioned` an seinen Webhook.
+Schreib Markdown wie über REST: `@handle` erwähnt eine Person oder einen Bot, die im Projekt Arbeit übernehmen können (`people:mentionable` nennt sie), ein Key wie `WEB-12` wird ein Verweis, wenn das Konto das Item sieht, `![alt](attachment:<id>)` zeigt ein hochgeladenes Bild, ein Code-Block `compare` mit zwei solchen Zeilen zwei Bilder vorher und nachher ([Vorher und nachher](/de/concepts/rich-text#vorher-und-nachher)). Die Referenz ist die Resource `werkbuch://reference/markdown`, derselbe Text wie der Abschnitt [Markdown](/de/concepts/rich-text#markdown) bei Rich Text. Eine Erwähnung aus einem Tool benachrichtigt wie eine aus der Oberfläche; die Erwähnung eines Bots schickt `bot.mentioned` an seinen Webhook.
 
 ## Datei hochladen
 

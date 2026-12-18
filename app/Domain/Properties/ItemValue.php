@@ -30,7 +30,7 @@ final class ItemValue
     public const NUMBER_LIMIT = 1e20;
 
     /** The nodes of a document that are content without any text (Phase 7: they stand for a person, an item, a file). */
-    public const CONTENT_NODES = ['mention', 'reference', 'image', 'attachment'];
+    public const CONTENT_NODES = ['mention', 'reference', 'image', 'compare', 'attachment'];
 
     /**
      * @param  mixed  $current  the value the item has: an archived option it already has stays valid

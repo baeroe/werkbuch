@@ -546,8 +546,8 @@ describe('the schema of the editor', () => {
     });
     const written = typesOf(editorRef.current!.getJSON());
 
-    // a description has everything but the horizontal rule
-    expect([...written.nodes].sort()).toEqual(nodes.filter((name) => name !== 'horizontalRule').sort());
+    // a description has everything but the horizontal rule; the compare block comes to the editor with WEBU-270
+    expect([...written.nodes].sort()).toEqual(nodes.filter((name) => name !== 'horizontalRule' && name !== 'compare').sort());
     expect([...written.marks].sort()).toEqual([...marks].sort());
     // headings 1 to 3, as the server keeps them
     expect(nodesOf(editorRef.current!.getJSON(), 'heading').map((node) => node.attrs?.level)).toEqual([1, 2, 3]);

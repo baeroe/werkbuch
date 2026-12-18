@@ -98,6 +98,19 @@ The same rules apply to Markdown and JSON, checked for the account that writes:
 
 Nothing inside code blocks, inline code, link texts or alternative texts is read as a mention or reference: `` `@mara` `` and `[WEB-123](https://example.com)` stay as they are. A backslash keeps text from becoming one: `\@mara`, `WEB\-123`. When werkbuch writes Markdown, it puts that backslash in front of text that would otherwise turn into a mention or reference on the way back.
 
+### Before and after
+
+Two images to compare, such as screenshots before and after a change, go into a code block with the info `compare` and exactly two image lines, before first, then after:
+
+````markdown
+```compare
+![Before](attachment:<ulid>)
+![After](attachment:<ulid>)
+```
+````
+
+The alt text is the caption of the image; without one werkbuch shows “Before” or “After”. Both images follow the rules above. A code block `compare` with anything but exactly two such lines stays a code block. The PDF of a wiki page shows both images side by side, a mail links them. As JSON the block is a node `compare` with `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` and `afterAlt`; without one of the two images werkbuch answers `422`.
+
 ### Tables
 
 Markdown knows one kind of table: the first row is the header row, and no column is a header column. werkbuch writes every table that way. When you send Markdown back, each table keeps the header row and the header column the text had before. With as many tables as the stored text, the first table of your Markdown takes them from the first stored table, the second from the second, and so on, as long as both have as many columns. If you add or remove a table, werkbuch pairs tables only from the start and from the end of the text, and only while a table has as many columns and the same text in its first row as the stored one; it stops at the first table that differs, and the tables in between read as Markdown writes them. So a layout never moves to another table, but a table you add between others, or whose first row you change in the same request, comes back with a header row and without a header column. Adding or removing rows keeps the layout; with another number of columns, or in a new text, the table reads as Markdown writes it. This also means a table without a header row never gets one through Markdown: to switch the header row or the header column, use the editor or send JSON. Markdown carries no single header cells and no cells that span several rows or columns; they are lost when Markdown comes back. JSON (`*_json`) keeps all of it.

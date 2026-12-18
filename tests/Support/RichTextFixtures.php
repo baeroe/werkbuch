@@ -7,7 +7,7 @@ namespace Tests\Support;
  */
 final class RichTextFixtures
 {
-    /** IDs of the nodes in customNodes(): a person, an item, a page and two attachments. */
+    /** IDs of the nodes in customNodes(): a person, an item, a page and three attachments. */
     public const MARA = '01jcmara000000000000000000';
 
     public const ITEM = '01jcweb0000000000000000047';
@@ -17,6 +17,9 @@ final class RichTextFixtures
     public const IMAGE = '01jcbefe0000000000000000ab';
 
     public const FILE = '01jcf11e000000000000000000';
+
+    /** The second image of the compare block in customNodes(), after IMAGE. */
+    public const AFTER = '01jcaf7e0000000000000000cd';
 
     /** IDs for Markdown tests (MarkdownNodesTest): Kira and Lene, whom a text may not mention, and OPS-12, hidden. */
     public const KIRA = '01jck1ra000000000000000000';
@@ -85,14 +88,21 @@ final class RichTextFixtures
 
     /**
      * The nodes of Phase 7 once each, as Document stores them: a mention, a reference to an item and one to a page, a
-     * file in the text and an image as a block. everyNode() gets them with their Markdown (Task 5).
+     * file in the text, an image as a block and a compare block (WEBU-269). everyNode() gets them with their Markdown
+     * (Task 5).
      */
     public static function customNodes(): array
     {
         return self::doc(
             self::p('Bitte ', self::mention(self::MARA, 'mara'), ' ansehen, siehe ', self::reference(self::ITEM), ' und ', self::reference(self::PAGE, 'page'), ': ', self::file(self::FILE, 'protokoll.pdf'), '.'),
             self::image(self::IMAGE, 'Screenshot des Formulars'),
+            self::compare(self::IMAGE, 'Vorher', self::AFTER, 'Nachher'),
         );
+    }
+
+    public static function compare(string $before, ?string $beforeAlt, string $after, ?string $afterAlt): array
+    {
+        return ['type' => 'compare', 'attrs' => ['beforeAttachmentId' => $before, 'beforeAlt' => $beforeAlt, 'afterAttachmentId' => $after, 'afterAlt' => $afterAlt]];
     }
 
     public static function mention(string $id, ?string $label): array
