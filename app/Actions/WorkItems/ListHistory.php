@@ -21,7 +21,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * The history of a work item, read from its events (P5), for everybody who sees the item: every `work_item.*` event with
  * the item as subject and the edits and deletions of its comments (`comment.updated` with the old and new text,
- * `comment.deleted` without one, A227, A228), oldest first (`occurred_at` to the microsecond, then id), one entry per
+ * `comment.deleted` without one, A227, A228) and its questions (`question.asked`, `question.answered`,
+ * `question.withdrawn`, WEBU-244; why one was withdrawn is `reason`), oldest first (`occurred_at` to the microsecond, then id), one entry per
  * event (grouping the changes of one person within minutes is the display's business). Left out: watching
  * (`work_item.subscribed`, `work_item.unsubscribed`, a setting of one person), a `work_item.updated` whose only change
  * is `rank` (the manual order is no history), and every other event on the item: a new comment shows itself, reactions
@@ -40,8 +41,8 @@ final class ListHistory
     /** The events of an item that are no history: watching is a setting of one person, a reaction is no change of a comment. */
     private const LEFT_OUT = [EventType::WorkItemSubscribed, EventType::WorkItemUnsubscribed, EventType::CommentReactionAdded, EventType::CommentReactionRemoved];
 
-    /** The events of the comments of an item that are history, besides `work_item.*`. */
-    private const COMMENTS = [EventType::CommentUpdated, EventType::CommentDeleted];
+    /** The events of the comments and questions of an item that are history, besides `work_item.*`. */
+    private const COMMENTS = [EventType::CommentUpdated, EventType::CommentDeleted, EventType::QuestionAsked, EventType::QuestionAnswered, EventType::QuestionWithdrawn];
 
     /** A fixed list (A386, K12): no filter, sort or include; it keeps the order it has. */
     public static function spec(): ListSpec

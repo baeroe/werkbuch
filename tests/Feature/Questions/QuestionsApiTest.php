@@ -245,3 +245,23 @@ it('takes no answer and no withdrawal in an archived project', function () use (
         ->and(eventsOf(EventType::QuestionAnswered))->toHaveCount(0)
         ->and(eventsOf(EventType::QuestionWithdrawn))->toHaveCount(0);
 });
+
+it('shows asking, answering and withdrawing in the history of the item, with the reason of a withdrawal', function () use ($world, $ask) {
+    [$web, $mara, $lene] = $world();
+    $done = Workflow::query()->findOrFail($web->workflow_id)->states()->where('category', 'completed')->value('id');
+    $answered = $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', $ask($mara))->json('data.id');
+    $this->actingAs($mara)->postJson("/api/v1/questions/{$answered}/answer", ['option_id' => 'yes'])->assertOk();
+    $open = $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', $ask($mara))->json('data.id');
+    $this->actingAs($mara)->postJson('/api/v1/work-items/WEB-1/transition', ['to_state_id' => $done])->assertOk();
+
+    $history = collect($this->actingAs($lene)->getJson('/api/v1/work-items/WEB-1/history')->assertOk()->json('data'))
+        ->filter(fn (array $entry) => str_starts_with($entry['type'], 'question.'))
+        ->map(fn (array $entry) => [$entry['type'], $entry['question_id'], $entry['actor_id'], $entry['reason']])->values()->all();
+
+    expect($history)->toBe([
+        ['question.asked', $answered, $lene->id, null],
+        ['question.answered', $answered, $mara->id, null],
+        ['question.asked', $open, $lene->id, null],
+        ['question.withdrawn', $open, $mara->id, 'item_closed'],
+    ]);
+});

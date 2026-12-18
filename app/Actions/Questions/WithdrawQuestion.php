@@ -48,7 +48,8 @@ final class WithdrawQuestion
     }
 
     /**
-     * Withdraws every open question of an item the caller has locked (ItemLock) in its transaction, as `$reason`.
+     * Withdraws every open question of an item in the caller's transaction, as `$reason`. The caller holds the row of the
+     * item (ItemLock, or the update of RemapStates), so AskQuestion, which locks it too, cannot add one meanwhile.
      */
     public static function openOf(Actor $actor, WorkItem $locked, string $reason): void
     {
