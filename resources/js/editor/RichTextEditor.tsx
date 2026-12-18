@@ -19,7 +19,7 @@
  *   holds for a null the editor reported (emptied) and the parent renders late. A null the parent passes later, after
  *   it took the editor's newer text, empties the editor.
  * - `onChange` gets the Tiptap JSON after every change, and null when the editor holds nothing at all (one empty
- *   paragraph, what null shows). `isEmptyDoc` tells a document without content (a list without text yet) apart; keep
+ *   paragraph, what null shows); a compare block still missing a picture is left out (compare.tsx). `isEmptyDoc` tells a document without content (a list without text yet) apart; keep
  *   such a document as it comes and turn it into null only when sending.
  * - `mod+enter` calls `onSubmit` and never adds a line break; without `onSubmit` the key goes on to the page (a dialog's
  *   own mod+enter). Escape in an open `/`, `@` or `#` list closes the list and nothing else. Otherwise it calls
@@ -49,6 +49,7 @@ import { t } from '@/lib/i18n';
 import { isMac } from '@/lib/platform';
 import type { RichText } from '@/types';
 import './editor.css';
+import { compareExtension, withoutHalfCompares } from './compare';
 import { EditorEnvContext, type EditorEnv, type EditorEnvRef } from './EditorEnv';
 import { mentionExtension } from './mentions';
 import { AttachmentFile, AttachmentImage, OpenSelectedKey } from './nodes';
@@ -87,9 +88,9 @@ export interface RichTextEditorProps {
 export const EMPTY_DOC: RichText = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 /** Nodes that are content on their own, without any text (`App\RichText\Document::isEmpty`). */
-const CONTENT_ATOMS = new Set(['horizontalRule', 'table', 'image', 'mention', 'reference', 'attachment']);
+const CONTENT_ATOMS = new Set(['horizontalRule', 'table', 'image', 'compare', 'mention', 'reference', 'attachment']);
 
-/** Whether a document holds nothing: no text, no rule, no table, no image, mention, reference or file. */
+/** Whether a document holds nothing: no text, no rule, no table, no image (or two to compare), mention, reference or file. */
 export function isEmptyDoc(doc: RichText | null | undefined): boolean {
   if (!doc) return true;
   const visit = (node: RichText): boolean => {
@@ -128,9 +129,14 @@ export function fitDoc(value: RichText | null, schema: Schema): RichText {
   return content.length > 0 ? { ...value, content } : EMPTY_DOC;
 }
 
-/** Whether the editor shows this document already (both read through the schema, so defaults do not count). */
+/**
+ * Whether the editor shows this document already (both read through the schema, so defaults do not count). The editor
+ * is read as it reports itself, without the compare blocks that miss a picture: a form passing back what it saved
+ * (a save of the text around such a block) must not replace the block that was never part of it.
+ */
 export function showsDoc(editor: Editor, doc: RichText): boolean {
-  return JSON.stringify(editor.schema.nodeFromJSON(doc).toJSON()) === JSON.stringify(editor.state.doc.toJSON());
+  const read = (value: RichText) => JSON.stringify(editor.schema.nodeFromJSON(value).toJSON());
+  return read(doc) === read(fitDoc(withoutHalfCompares(editor.state.doc.toJSON() as RichText), editor.schema));
 }
 
 /** Whether a document is what null shows: one paragraph without anything in it. */
@@ -236,6 +242,7 @@ function buildExtensions(preset: EditorPreset, env: EditorEnvRef, placeholder: (
     ...(features.table ? [tables] : []),
     AttachmentImage,
     AttachmentFile,
+    compareExtension(env),
     mentionExtension(env),
     referenceExtension(env),
     ...(placeholder === null ? [] : [slashMenu(preset, env), OpenSelectedKey, ...uploadExtensions(env), Placeholder.configure({ placeholder })]),
@@ -424,7 +431,8 @@ function EditorBody({ value, onChange, preset, projectId, label, placeholder, au
         },
       },
       onUpdate: ({ editor: current }) => {
-        const doc = current.getJSON();
+        // a compare block that misses a picture stays in the editor until it has both (compare.tsx)
+        const doc = withoutHalfCompares(current.getJSON());
         const reportedDoc = holdsNothing(doc) ? null : doc;
         reports.add(reportedDoc);
         latest.current.onChange(reportedDoc);

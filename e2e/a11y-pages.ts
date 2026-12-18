@@ -589,6 +589,35 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'compare block',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    // a comment with a before and after block (WEBU-270), written as Markdown like an agent does, in the editor of the
+    // description too, opened for editing; a project of its own, as for the image viewer
+    state: async (page) => {
+      const project = await createE2eProject(page, e2eName(), { types: ['Task'] });
+      const item = await createItem(page, { project_id: project.id, title: e2eName() });
+      const before = await uploadViaApi(page, project.id, { name: 'vorher.png', type: 'image/png', bytes: pngBytes(40, 30) });
+      const after = await uploadViaApi(page, project.id, { name: 'nachher.png', type: 'image/png', bytes: pngBytes(40, 30) });
+      const block = `\`\`\`compare\n![Vorher](attachment:${before.id})\n![Nachher](attachment:${after.id})\n\`\`\``;
+      expect((await api(page, 'POST', `/api/v1/work-items/${item.id}/comments`, { body: block })).status()).toBe(201);
+      expect((await api(page, 'PATCH', `/api/v1/work-items/${item.id}`, { description: block })).status()).toBe(200);
+      await page.goto(`/items/${item.key}`);
+      await expect(page.getByRole('slider', { name: tr('en', 'editor.compare.slider', { before: 'Vorher', after: 'Nachher' }) })).toHaveCount(2);
+      const edit = page.getByRole('button', { name: tr('en', 'editor.compare.edit') });
+      await press(page, edit);
+      await expect(page.getByRole('textbox', { name: tr('en', 'editor.compare.caption_before') })).toBeVisible();
+      await press(page, page.getByRole('button', { name: tr('en', 'editor.compare.mode_toggle') }));
+      await expect(page.getByRole('button', { name: 'Vorher', exact: true })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      const response = await api(page, 'GET', '/api/v1/projects?per_page=100&include_archived=1');
+      const { data } = (await response.json()) as { data: { identifier: string; name: string }[] };
+      await page.goto('/my-items');
+      for (const project of data.filter((entry) => entry.name === e2eName())) await removeE2eProject(page, project.identifier);
+    },
+  }),
+  state({
     name: 'display menu',
     page: 'Projects/Show',
     path: () => '/projects/WEB',

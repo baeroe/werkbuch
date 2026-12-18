@@ -193,3 +193,11 @@ werkbuch works without a mouse. Press <kbd>?</kbd> on any screen to see the shor
 | --- | --- |
 | <kbd>←</kbd> / <kbd>→</kbd> | Previous or next image of the text |
 | <kbd>Esc</kbd> | Close, back to the image |
+
+## Before and after
+
+| Keys | Action |
+| --- | --- |
+| <kbd>←</kbd> / <kbd>→</kbd> | Move the divider |
+| <kbd>Home</kbd> / <kbd>End</kbd> | Divider to the start or the end |
+| <kbd>Space</kbd> | Show the other image (toggle by click) |
