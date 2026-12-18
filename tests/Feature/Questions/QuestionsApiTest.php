@@ -2,11 +2,14 @@
 
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
+use App\Actions\WorkItems\RemapStates;
 use App\Events\EventType;
 use App\Models\Project;
 use App\Models\Question;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Support\Actor;
+use App\Webhooks\EventData;
 use App\Models\WorkItem;
 use Tests\Support\AgentWorld;
 
@@ -127,6 +130,8 @@ it('lets members ask, refuses viewers and hides the item from outsiders', functi
     $id = $this->actingAs($mara)->postJson('/api/v1/work-items/WEB-1/questions', $ask($viv))->assertCreated()->json('data.id');
     $this->actingAs($outsider)->getJson("/api/v1/questions/{$id}")->assertNotFound();
     $this->actingAs($outsider)->getJson('/api/v1/work-items/WEB-1/questions')->assertNotFound();
+    $this->actingAs($outsider)->postJson("/api/v1/questions/{$id}/answer", ['option_id' => 'yes'])->assertNotFound();
+    $this->actingAs($outsider)->postJson("/api/v1/questions/{$id}/withdraw")->assertNotFound();
 });
 
 it('lets the addressee and org admins answer, nobody else', function () use ($world, $ask) {
@@ -201,4 +206,28 @@ it('lets the token of a run ask and withdraw, never answer', function () use ($w
     // even a question to the bot itself: the guard refuses before any policy
     $this->withToken($token)->postJson("/api/v1/questions/{$own->id}/answer", ['option_id' => 'yes'])->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
     $this->withToken($token)->postJson("/api/v1/questions/{$id}/withdraw")->assertOk()->assertJsonPath('data.state', 'withdrawn');
+});
+
+it('withdraws the open questions of items a new workflow moves to a closed state', function () use ($world) {
+    [$web, $mara, $lene, , $item] = $world();
+    $question = Question::factory()->create(['work_item_id' => $item->id, 'asked_by' => $lene->id, 'addressee_id' => $mara->id]);
+    $done = Workflow::query()->findOrFail($web->workflow_id)->states()->where('category', 'completed')->value('id');
+
+    RemapStates::run(Actor::system($mara, 'test'), [$web->id], [$item->state_id => $done], RemapStates::WORKFLOW_CHANGED);
+
+    expect($question->fresh()?->state)->toBe('withdrawn')
+        ->and(eventsOf(EventType::QuestionWithdrawn, $item)->sole()->meta)->toMatchArray(['question_id' => $question->id, 'reason' => 'item_closed']);
+});
+
+it('sends the question with its item lean to a webhook, and nothing once the item is gone', function () use ($world, $ask) {
+    [, $mara, $lene, , $item] = $world();
+    $id = $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', $ask($mara))->json('data.id');
+    $event = eventsOf(EventType::QuestionAsked, $item)->sole();
+
+    expect(EventData::of($event, $mara))->toMatchArray(['id' => $id, 'summary' => 'Release 0.4 freigeben?', 'state' => 'open'])
+        ->and(EventData::of($event, $mara)['work_item']['key'] ?? null)->toBe('WEB-1')
+        ->and(EventData::of($event, User::factory()->create()))->toBeNull();
+
+    $item->delete();
+    expect(EventData::of($event, $mara))->toBeNull();
 });
