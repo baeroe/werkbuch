@@ -2,10 +2,12 @@
 
 namespace App\Webhooks;
 
+use App\Actions\Questions\GetQuestion;
 use App\Events\EventType;
 use App\Http\Resources\CommentResource;
 use App\Http\Resources\PageResource;
 use App\Http\Resources\ProjectResource;
+use App\Http\Resources\QuestionResource;
 use App\Http\Resources\TemplateResource;
 use App\Http\Resources\TemplateRunResource;
 use App\Http\Resources\UserResource;
@@ -14,6 +16,7 @@ use App\Models\Comment;
 use App\Models\Event;
 use App\Models\Page;
 use App\Models\Project;
+use App\Models\Question;
 use App\Models\Template;
 use App\Models\TemplateRun;
 use App\Models\User;
@@ -49,6 +52,7 @@ final class EventData
             EventType::ProjectCreated, EventType::ProjectUpdated, EventType::ProjectArchived, EventType::ProjectRestored,
             EventType::ProjectMemberAdded, EventType::ProjectMemberRemoved => self::project($event->subject_id, $reader, $request),
             EventType::CommentCreated, EventType::CommentUpdated => self::comment($event, $reader, $request),
+            EventType::QuestionAsked, EventType::QuestionAnswered, EventType::QuestionWithdrawn => self::question($event, $reader, $request),
             EventType::PageCreated, EventType::PageUpdated, EventType::PageMoved => self::page($event->subject_id, $reader, $request),
             EventType::BotMentioned, EventType::BotAssigned => self::bot($event, $reader, $request),
             EventType::TemplateRunFailed => self::run($event, $reader, $request),
@@ -97,6 +101,24 @@ final class EventData
         $item = $comment === null ? null : self::item($event->subject_id, $reader, $request, true);
 
         return $comment === null || $item === null ? null : [...$comment, 'work_item' => $item];
+    }
+
+    /**
+     * The question of `meta.question_id` (the subject is its item) with its item lean, while both are there and the
+     * reader sees them; a question of a deleted item is gone with it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function question(Event $event, User $reader, Request $request): ?array
+    {
+        $id = $event->meta['question_id'] ?? null;
+        $question = is_string($id) ? Question::query()->where('work_item_id', $event->subject_id)->find($id) : null;
+        $item = $question === null ? null : self::item($event->subject_id, $reader, $request, true);
+        if ($question === null || $item === null) {
+            return null;
+        }
+
+        return [...self::resolve(new QuestionResource(GetQuestion::loaded($question, $reader)), $request), 'work_item' => $item];
     }
 
     /**

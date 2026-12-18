@@ -21,7 +21,7 @@ use Illuminate\Broadcasting\PrivateChannel;
  * | Event | Channel |
  * |---|---|
  * | `work_item.*` (not `subscribed`/`unsubscribed`), `project.*`, `page.*` (A318), `template.*` | `private-project.{project}` |
- * | `comment.*` (also the reactions) | `private-work-item.{item}` |
+ * | `comment.*` (also the reactions), `question.*` | `private-work-item.{item}` |
  * | `work_item.subscribed`/`unsubscribed` | `presence-user.{actor}` |
  * | `project.member_added` | also `presence-user.{new member}` (K14: the person does not listen to the project yet) |
  * | `user.role_changed` | `presence-user.{account}` (K14) |
@@ -84,7 +84,7 @@ final class LiveConsumer implements EventConsumer, RetriesConsumption
             $event->type === EventType::ProjectMemberAdded => [...$project, ...$user(data_get($event->changes, 'member.new.user_id'))],
             $event->type === EventType::UserRoleChanged => $user($event->subject_id),
             in_array($event->type->group(), ['work_item', 'project', 'page', 'template', 'agent_run'], true) => $project,
-            $event->type->group() === 'comment' => [new PrivateChannel("work-item.{$event->subject_id}")],
+            in_array($event->type->group(), ['comment', 'question'], true) => [new PrivateChannel("work-item.{$event->subject_id}")],
             default => [],
         };
     }

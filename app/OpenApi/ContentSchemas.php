@@ -2,8 +2,11 @@
 
 namespace App\OpenApi;
 
+use App\Actions\Questions\AnswerQuestion;
+use App\Actions\Questions\AskQuestion;
 use App\Domain\Emoji;
 use App\Models\Attachment;
+use App\Models\Question;
 use App\Support\AttachmentTexts;
 use App\Support\ViewInput;
 
@@ -58,6 +61,72 @@ final class ContentSchemas
                 'body_json' => [...self::ref('RichTextDocument'), 'description' => 'The text as Tiptap JSON.'],
             ],
         ) + ['oneOf' => [['required' => ['body']], ['required' => ['body_json']]]];
+    }
+
+    /**
+     * `POST /work-items/{item}/questions`: whom to ask, the situation and the form of the answer.
+     *
+     * @return array<string, mixed>
+     */
+    public static function question(): array
+    {
+        return self::object(
+            'A question to one person. The answer takes `options`, an `input` or both, at least one of them (else 422 `field.question.form_required` at `options`). '
+                .'Every error comes in one 422.',
+            [
+                'addressee_id' => ['type' => 'string', 'pattern' => PathParameters::ULID, 'description' => 'Who is asked: an active person who sees the project (else 422 at `addressee_id`).'],
+                'summary' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::SUMMARY_MAX, 'description' => 'The situation in short, plain text; trimmed.'],
+                'background' => ['type' => ['string', 'null'], 'description' => 'More on it as Markdown. Send it or `background_json`, not both.'],
+                'background_json' => [...self::ref('RichTextDocument'), 'description' => 'The background as Tiptap JSON.'],
+                'options' => [
+                    'type' => ['array', 'null'], 'maxItems' => AskQuestion::OPTIONS_MAX, 'description' => 'The buttons of the answer, in their order.',
+                    'items' => self::questionOption(AskQuestion::LABEL_MAX),
+                ],
+                'input' => [
+                    'type' => ['object', 'null'], 'description' => 'A field to type the answer into.',
+                    'properties' => [
+                        'kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS, 'description' => '`text` one line, `textarea` several.'],
+                        'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
+                    ],
+                    'required' => ['kind', 'label'],
+                ],
+            ],
+            ['addressee_id', 'summary'],
+        );
+    }
+
+    /**
+     * `POST /questions/{question}/answer`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function answer(): array
+    {
+        return self::object(
+            'The answer: one of the options (`option_id`) and/or the input (`value`), as the question offers them, at least one (else 422 `field.question.answer_required`).',
+            [
+                'option_id' => ['type' => ['string', 'null'], 'description' => 'The `id` of an option of the question.'],
+                'value' => ['type' => ['string', 'null'], 'maxLength' => AnswerQuestion::VALUE_MAX['textarea'], 'description' => 'The input: at most '.AnswerQuestion::VALUE_MAX['text'].' characters for `text`, '.AnswerQuestion::VALUE_MAX['textarea'].' for `textarea`.'],
+                'note' => ['type' => ['string', 'null'], 'maxLength' => AnswerQuestion::NOTE_MAX, 'description' => 'A short note to the answer; trimmed.'],
+            ],
+        );
+    }
+
+    /**
+     * One option of a question (with an argument: opcache inlines a method without one that returns a constant array).
+     *
+     * @return array<string, mixed>
+     */
+    private static function questionOption(int $labelMax): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'id' => ['type' => 'string', 'pattern' => substr(AskQuestion::OPTION_ID, 1, -1), 'description' => 'What the answer names; unique in the question.'],
+                'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => $labelMax],
+            ],
+            'required' => ['id', 'label'],
+        ];
     }
 
     /**
@@ -168,6 +237,22 @@ final class ContentSchemas
                         'required' => ['emoji', 'user_ids'],
                     ],
                 ],
+            ],
+            'QuestionResource' => [
+                'asked_by' => ['type' => ['string', 'null'], 'description' => 'Who asked; `null` when werkbuch itself asked.'],
+                'run_id' => ['type' => ['string', 'null'], 'description' => 'The run of an agent whose token asked (`GET /runs/{run}`); else `null`, and once the run is gone.'],
+                'background' => ['type' => ['string', 'null'], 'description' => 'The background as Markdown for the reader; `null` without one.'],
+                'background_json' => ['anyOf' => [self::ref('RichTextDocument'), ['type' => 'null']], 'description' => 'The background as stored.'],
+                'options' => ['type' => 'array', 'items' => self::questionOption(AskQuestion::LABEL_MAX)],
+                'input' => ['type' => ['object', 'null'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS], 'label' => ['type' => 'string']], 'required' => ['kind', 'label']],
+                'state' => ['type' => 'string', 'enum' => Question::STATES],
+                'option_id' => ['type' => ['string', 'null'], 'description' => 'The option chosen in the answer.'],
+                'value' => ['type' => ['string', 'null'], 'description' => 'The input of the answer.'],
+                'note' => ['type' => ['string', 'null']],
+                'answered_by' => ['type' => ['string', 'null']],
+                'answered_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                'withdrawn_at' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When its asker or werkbuch (the item closed, was archived or deleted) withdrew it.'],
+                'created_at' => $time,
             ],
             'AttachmentResource' => [
                 'owner' => [

@@ -10,6 +10,7 @@ use App\Models\McpServer;
 use App\Models\Notification;
 use App\Models\Page;
 use App\Models\PageVersion;
+use App\Models\Question;
 use App\Models\Runner;
 use App\Models\RunnerPairingCode;
 use App\Models\Skill;
@@ -46,6 +47,8 @@ final class RouteBindingServiceProvider extends ServiceProvider
         Route::bind('view', fn (string $ref) => References::ulid(View::class, $ref));
         // a comment by its ULID (any case; anything else is no comment); whether the account sees its item, the action decides
         Route::bind('comment', fn (string $ref) => References::ulid(Comment::class, $ref));
+        Route::bind('question', fn (string $ref) => References::ulid(Question::class, $ref));
+        Route::bind('question', fn (string $ref) => References::ulid(Question::class, $ref));
         // an attachment by its ULID (any case; anything else is no attachment), also for the file route of routes/web.php;
         // whether the account may read it, the action decides
         Route::bind('attachment', fn (string $ref) => References::ulid(Attachment::class, $ref));

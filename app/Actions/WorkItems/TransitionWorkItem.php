@@ -5,6 +5,7 @@ namespace App\Actions\WorkItems;
 use App\Access\Authorize;
 use App\Access\RunTokenGuard;
 use App\Actions\Automations\RunMoveAutomations;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Domain\Workflow\StateCategory;
 use App\Domain\WorkItems\MoveStamps;
 use App\Domain\WorkItems\ResolutionChoice;
@@ -125,6 +126,9 @@ final class TransitionWorkItem
 
         $actor = $reason === null ? $actor : $actor->withReason($reason);
         EventRecorder::record($same ? EventType::WorkItemUpdated : EventType::WorkItemStateChanged, $actor, $locked, $locked->project, $changes, $same ? [] : ['states' => StateSnapshot::of($from, $to)]);
+        if ($to->category->isClosed()) {
+            WithdrawQuestion::openOf($actor, $locked, WithdrawQuestion::ITEM_CLOSED);
+        }
         RunMoveAutomations::run($actor, $locked, $from, $to, $chain, $assigneeNamed);
 
         return true;
