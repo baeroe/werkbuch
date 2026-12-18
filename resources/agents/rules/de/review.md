@@ -20,7 +20,7 @@
 | Sicherheit | Nur die neue Angriffsfläche: Rechte auf jedem neuen Weg (Route, Endpunkt, Kommando, Token), eine Prüfung, die an einem weglassbaren Parameter hängt, Eingaben an Vertrauensgrenzen, Geheimnisse in Diff, Antworten oder Logs. |
 | Daten | Hat eine Migration einen Rückweg, und was tut sie mit vorhandenen Daten? Wurde eine veröffentlichte Migration geändert? Gelingt ein Ablauf aus mehreren Schritten ganz oder gar nicht? |
 | Ausfall | Was passiert, wenn ein Aufruf scheitert, der Cache leer ist oder ein Dienst nicht antwortet? Kann etwas ohne Meldung hängen bleiben? |
-| Oberfläche | Tastatur, Fokus, Namen für Screenreader, schmale Bildschirme, Lade- und Fehlerzustand, Umbruch langer Texte. Nutzt sie die Bausteine des Projekts statt nackter Browser-Elemente? |
+| Oberfläche | Tastatur, Fokus, Namen für Screenreader, Breiten ab 768 px (Tablet hochkant), Lade- und Fehlerzustand, Umbruch langer Texte. Nutzt sie die Bausteine des Projekts statt nackter Browser-Elemente? |
 | Zielgruppe | Bei einem neuen Einstieg oder geänderten Rechten: Welche Rolle nutzt das, sieht sie den Einstieg, und darf sie die Aktion? Ein sichtbarer Einstieg, der mit 403 endet, ist ein Befund, eine erlaubte Aktion ohne Einstieg auch. |
 | Behauptungen | Stimmt, was Pull Request und Nachweis sagen? Läuft ein Job, auf den sie sich berufen, auf diesem Pull Request wirklich? |
 | Prosa | Rechtfertigt ein Kommentar eine Notlösung? Erzählt interne Doku den Code nach? |

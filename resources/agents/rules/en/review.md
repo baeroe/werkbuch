@@ -20,7 +20,7 @@
 | Security | Only the new attack surface: rights on every new path (route, endpoint, command, token), a check that hangs on a parameter that can be left out, input at trust boundaries, secrets in the diff, answers or logs. |
 | Data | Does a migration have a way back, and what does it do with existing data? Was a released migration changed? Does a flow of several steps succeed whole or not at all? |
 | Failure | What happens when a call fails, the cache is empty or a service does not answer? Can something hang without a message? |
-| Interface | Keyboard, focus, names for screen readers, narrow screens, loading and error states, wrapping of long texts. Does it use the building blocks of the project instead of bare browser elements? |
+| Interface | Keyboard, focus, names for screen readers, widths from 768 px (a tablet held upright), loading and error states, wrapping of long texts. Does it use the building blocks of the project instead of bare browser elements? |
 | Audience | For a new entry point or changed rights: which role uses it, does it see the entry point, and may it do the action? A visible entry point that ends in 403 is a finding, so is an allowed action without an entry point. |
 | Claims | Is what the pull request and the proof say true? Does a job they rely on really run on this pull request? |
 | Prose | Does a comment justify a workaround? Does internal documentation retell the code? |
