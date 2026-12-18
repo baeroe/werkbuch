@@ -18,7 +18,7 @@ export function SaveBar({ dirty, pending, quiet, onReset }: SaveBarProps) {
   return (
     <div
       data-save-bar=""
-      className={cx('flex flex-wrap items-center justify-end gap-2 rounded-card px-4 py-2.5 md:px-5', dirty ? 'tracing-strong sticky bottom-3 z-10 [--glass-shadow:var(--elev-2)]' : 'border border-line bg-surface shadow-elev-1')}
+      className={cx('flex flex-wrap items-center justify-end gap-2 rounded-card px-5 py-2.5', dirty ? 'tracing-strong sticky bottom-3 z-10 [--glass-shadow:var(--elev-2)]' : 'border border-line bg-surface shadow-elev-1')}
     >
       <FormActions dirty={dirty} pending={pending} quiet={quiet} onReset={onReset} />
     </div>

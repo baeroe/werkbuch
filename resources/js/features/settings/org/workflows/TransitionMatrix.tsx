@@ -95,8 +95,8 @@ export function TransitionMatrix({ states, transitions, onChange, initialStateId
     setFocus(next);
     const cell = cells.current.get(cellKey(next));
     if (!cell) return;
-    // focus() alone leaves a cell half under a header or half past the edge where it is (Chromium did with 18 of its 44 px
-    // showing), and it knows nothing of the headers. scrollIntoView honours the scroll padding and margin.
+    // focus() alone leaves a cell half under a header or half past the edge where it is (Chromium did with half
+    // of it showing), and it knows nothing of the headers. scrollIntoView honours the scroll padding and margin.
     cell.focus({ preventScroll: true });
     cell.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
@@ -175,7 +175,7 @@ export function TransitionMatrix({ states, transitions, onChange, initialStateId
               </span>
             </th>
             {states.map((state, col) => (
-              <th key={state.id} scope="col" title={nameOf(state)} className="h-36 w-11 p-0.5 align-bottom md:w-9">
+              <th key={state.id} scope="col" title={nameOf(state)} className="h-36 w-9 p-0.5 align-bottom">
                 <span className="mx-auto flex h-full flex-col items-center justify-end gap-1.5 pb-1">
                   <span
                     className={cx(
@@ -231,8 +231,8 @@ export function TransitionMatrix({ states, transitions, onChange, initialStateId
                         toggle(row, col);
                       }}
                       className={cx(
-                        // scroll-mt: a cell focused on a phone must not end up under the sticky top bar
-                        'mx-auto flex size-11 scroll-mt-20 items-center justify-center rounded-ctl border transition-colors duration-120 select-none md:size-8',
+                        // scroll-mt: room above a focused cell when it scrolls into view
+                        'mx-auto flex size-8 scroll-mt-20 items-center justify-center rounded-ctl border transition-colors duration-120 select-none',
                         diagonal
                           ? 'cursor-not-allowed border-transparent bg-sunken text-faint'
                           : on

@@ -60,7 +60,7 @@ test('stars a view and opens it from the sidebar', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: tr('en', 'ui.favorite_star.remove', { name }), exact: true })).toBeFocused();
 
-    const navigation = await openNavigation(page, 'en', { backwards: true });
+    const navigation = openNavigation(page, 'en');
     const link = navigation.getByRole('link', { name, exact: true });
     await expect(link).toHaveAttribute('href', `/views/${view.id}`);
     await tabTo(page, link, { backwards: true, max: 250 });

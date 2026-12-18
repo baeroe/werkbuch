@@ -1,6 +1,6 @@
 /*
  * An open proposal of an agent (WEBU-169, spec Skills 5): who proposed it, from which item and why, the proposed
- * description and text next to the valid version (one below the other on a phone). From here an org admin approves it
+ * description and text next to the valid version. From here an org admin approves it
  * ("Freigeben": it becomes the next version, or a new active skill switched on in the project of its run), takes it
  * over with changes (the form opens with the proposed text) or rejects it with a reason, which goes as a comment to the
  * item the proposal came from. Rejecting asks for the reason in the same dialog.
@@ -150,7 +150,7 @@ export function ProposalDialog({ open, onOpenChange, proposal: listed, finalFocu
             onChange={(event) => setReason(event.target.value)}
           />
         )}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 gap-4">
           <section aria-labelledby="skill-proposal-new" className="min-w-0 rounded-card border border-accent/40 bg-surface px-4 py-3 shadow-elev-1">
             <h3 id="skill-proposal-new" className="mb-2 font-display text-md font-bold tracking-title text-ink">
               {t('settings.skills.proposal.proposed')}

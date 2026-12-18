@@ -45,7 +45,7 @@ export function CommandBlock({ label, command, hint, className }: CommandBlockPr
       <p id={`${id}-label`} className="mb-1.5 text-ui font-medium text-ink">
         {label}
       </p>
-      <div className="flex flex-col gap-2 rounded-ctl border border-line bg-sunken p-3 sm:flex-row sm:items-start">
+      <div className="flex flex-row items-start gap-2 rounded-ctl border border-line bg-sunken p-3">
         <code
           ref={box}
           translate="no"

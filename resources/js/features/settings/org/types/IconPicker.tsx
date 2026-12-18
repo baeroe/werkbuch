@@ -25,7 +25,7 @@ export function IconPicker({ value, onChange, label, invalid = false }: IconPick
   // the radio that Tab reaches: the chosen one, or the first while none is (an icon the picker does not know)
   const reached = NAMES.includes(value as TypeIconName) ? value : NAMES[0];
   return (
-    <RadioGroup aria-label={label} value={value} onValueChange={(next) => onChange(String(next))} className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+    <RadioGroup aria-label={label} value={value} onValueChange={(next) => onChange(String(next))} className="grid grid-cols-10 gap-1.5">
       {NAMES.map((name) => {
         const Icon = TYPE_ICONS[name];
         const iconLabel = t(TYPE_ICON_LABELS[name]);
@@ -37,7 +37,7 @@ export function IconPicker({ value, onChange, label, invalid = false }: IconPick
             title={iconLabel}
             aria-invalid={invalid && name === reached ? true : undefined}
             className={cx(
-              'inline-flex size-11 cursor-pointer items-center justify-center rounded-ctl border border-line bg-surface text-muted transition-colors duration-120 hover:border-line-input hover:text-ink md:size-9',
+              'inline-flex size-9 cursor-pointer items-center justify-center rounded-ctl border border-line bg-surface text-muted transition-colors duration-120 hover:border-line-input hover:text-ink',
               'data-checked:border-ink data-checked:bg-raised data-checked:text-ink data-checked:ring-1 data-checked:ring-ink aria-invalid:border-danger aria-invalid:ring-danger',
             )}
           >

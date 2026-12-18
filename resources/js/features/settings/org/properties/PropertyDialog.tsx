@@ -169,7 +169,7 @@ export function PropertyDialog({ open, onOpenChange, property, finalFocus }: Pro
       finalFocus={finalFocus}
       onSubmit={submit}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <Input
           id="property-label"
           name="label"

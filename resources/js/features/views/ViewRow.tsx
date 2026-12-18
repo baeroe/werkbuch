@@ -51,15 +51,14 @@ export function ViewRow({ view, projects, copying, manageReason, onCopy, onEdit,
   return (
     <li
       className={cx(
-        'relative grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-ctl px-2 py-2 transition-colors duration-120',
-        'md:grid-cols-[2rem_minmax(0,1fr)_11.5rem_auto]',
+        'relative grid grid-cols-[2rem_minmax(0,1fr)_11.5rem_auto] items-center gap-x-3 gap-y-1 rounded-ctl px-2 py-2 transition-colors duration-120',
         flashing ? 'bg-wash' : 'hover:bg-hover',
         linkFocusRing,
       )}
     >
       <span
         aria-hidden="true"
-        className="row-span-3 inline-flex size-8 items-center justify-center self-start rounded-ctl border border-line bg-surface text-muted shadow-elev-1 md:row-span-1 md:self-center"
+        className="row-span-1 inline-flex size-8 items-center justify-center self-center rounded-ctl border border-line bg-surface text-muted shadow-elev-1"
       >
         <ViewIcon icon={view.icon} />
       </span>
@@ -74,8 +73,8 @@ export function ViewRow({ view, projects, copying, manageReason, onCopy, onEdit,
         </Link>
         <p className="truncate text-sm text-muted">{scope ? `${scope} · ${groupingText(view.display.group_by)}` : groupingText(view.display.group_by)}</p>
       </div>
-      <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 md:contents">
-        <span className="inline-flex min-w-0 items-center gap-2 text-sm text-muted md:col-start-3">
+      <div className="contents">
+        <span className="inline-flex min-w-0 items-center gap-2 text-sm text-muted col-start-3">
           {creator && <Avatar user={creator} size="sm" decorative />}
           <span className="min-w-0 truncate">
             <span className="sr-only">{t('views.created_by')} </span>
@@ -83,7 +82,7 @@ export function ViewRow({ view, projects, copying, manageReason, onCopy, onEdit,
           </span>
         </span>
       </div>
-      <div className="relative z-10 col-start-2 flex items-center justify-end gap-0.5 md:col-start-4">
+      <div className="relative z-10 col-start-4 flex items-center justify-end gap-0.5">
         <FavoriteToggle kind="view" id={view.id} name={view.name} />
         <IconButton
           icon={copying ? LoaderCircle : Copy}

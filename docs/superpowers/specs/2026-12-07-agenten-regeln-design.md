@@ -1,6 +1,6 @@
 # Regeln für Bob: Beschreibung, Arbeitsregel, Review-Regel
 
-Stand 2026-12-07. Von Rafael am 2026-12-07 freigegeben, die drei Texte sind seitdem in der Instanz werkbuch.hauss.dev gesetzt (Bobs Beschreibung, Regel `work`, Regel `review`). Am 2026-12-08 nachgezogen: der Satz zum Review in Bobs Beschreibung und der Abschnitt „Wenn sich etwas wiederholt“ der Arbeitsregel, siehe „Änderungen vom 2026-12-08“.
+Stand 2026-12-07. Von Rafael am 2026-12-07 freigegeben, die drei Texte sind seitdem in der Instanz werkbuch.hauss.dev gesetzt (Bobs Beschreibung, Regel `work`, Regel `review`). Am 2026-12-08 nachgezogen: der Satz zum Review in Bobs Beschreibung und der Abschnitt „Wenn sich etwas wiederholt“ der Arbeitsregel, siehe „Änderungen vom 2026-12-08“. Am 2026-12-18 eingeschränkt: die Handy-Breite, siehe „Änderungen vom 2026-12-18“.
 
 ## Warum
 
@@ -196,3 +196,7 @@ Nichts: Die drei Texte sind wörtlich in der Instanz gesetzt.
 
 - **Bobs Beschreibung:** Statt „Niemand liest deinen Code Zeile für Zeile nach. Das Team verlässt sich darauf, dass er stimmt.“ steht jetzt, dass ein unabhängiger Reviewer jeden Pull Request streng prüft und danach kein Mensch mehr nachliest *(Rafael)*. Der alte Satz ließ sich als Freibrief lesen. Nur „dein Code wird hart reviewt“ hätte die umgekehrte Lücke geöffnet („der Reviewer findet es schon“), darum stehen beide Hälften drin *(Claude)*.
 - **Arbeitsregel, „Wenn sich etwas wiederholt“:** Der Skill-Katalog ist live. Ein wiederkehrendes Vorgehen wird ein Vorschlag im Katalog (`manage-skills` `propose`) statt eines Tickets „Skill-Vorschlag“. Was sich prüfen lässt, bleibt ein Ticket für die Prüfung.
+
+## Änderungen vom 2026-12-18
+
+- **Handy-Breite in `work` und `review`:** werkbuch ist reine Desktop-Anwendung (WEBU-240). Schritt 4 und der Nachweis der Arbeitsregel sowie die Linse „Oberfläche“ der Review-Regel verlangen die Handy-Breite nur noch, wo ein Projekt eine Handy-Ansicht hat *(Rafael, WEBU-271)*. Die Texte oben sind der Stand vom 2026-12-07.

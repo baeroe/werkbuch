@@ -16,7 +16,7 @@ export function Textarea({ id, label, hint, error, className, rows = 3, 'aria-de
       rows={rows}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy(textareaId, { hint, error }, extraDescribedBy)}
-      className={cx(fieldClass(Boolean(error)), 'block max-h-80 min-h-24 resize-none px-3 py-2 text-input [field-sizing:content] md:text-md', className)}
+      className={cx(fieldClass(Boolean(error)), 'block max-h-80 min-h-24 resize-none px-3 py-2 text-md [field-sizing:content]', className)}
       {...rest}
     />
   );

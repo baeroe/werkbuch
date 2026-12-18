@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, createE2eProject, createE2eView, createItem, isPhone, removeE2eProject, removeE2eView, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, arrowTo, createE2eProject, createE2eView, createItem, removeE2eProject, removeE2eView, runId, tabTo, tr, variant } from '../helpers';
 
 // The board of a project with the agency workflow (Agentur-Freigabe: Backlog → Todo → In Progress → Review →
 // Kundenfreigabe → Done), signed in as the e2e person (playwright.config.ts), in English. Each test works in a project
@@ -472,7 +472,6 @@ test.describe('the wheel over a column', () => {
   }
 
   test('scrolls the board sideways with the wheel over a column', async ({ page }) => {
-    test.skip(isPhone(page), 'a phone is swiped, there is no wheel');
     await page.goto('/my-items');
     const { identifier, board } = await wideBoard(page, 'wheel x');
     try {
@@ -484,7 +483,6 @@ test.describe('the wheel over a column', () => {
   });
 
   test('keeps the vertical wheel in the column', async ({ page }) => {
-    test.skip(isPhone(page), 'a phone is swiped, there is no wheel');
     await page.goto('/my-items');
     const { identifier, board, list } = await wideBoard(page, 'wheel y');
     try {
@@ -535,8 +533,7 @@ test.describe('the wheel over a column', () => {
       await expect(page.getByText(tr('en', 'items.save.unsaved'), { exact: true }).first()).toBeVisible();
       await pageStays(page, list);
 
-      // the filter and the selection together: on a phone the board keeps its least height (22rem) and the page scrolls,
-      // but never further than to the end of the board
+      // the filter and the selection together: the board keeps its least height (22rem) and ends within the window
       await selectFirst(page, list);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => board.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight));

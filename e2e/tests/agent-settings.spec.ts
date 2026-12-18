@@ -5,7 +5,7 @@ import { allEntries, api, arrowTo, createE2eProject, pressMod, removeCatalogEntr
 // The settings of the agents of WEBU-32 (spec 7.3, 7.7, 10.3–10.5) as the e2e person (Erik Ende, org admin), in
 // English, keyboard only: the working rules of the organization, the guidance of a type, the model of a label, the
 // agents of a project and the models of a bot per kind of run. What a test changes it brings itself: the rules go back
-// to the standard in `finally` (they are of the whole organization, the four projects run one after the other), a type
+// to the standard in `finally` (they are of the whole organization, the projects run one after the other), a type
 // and a label `E2E …` and a project `E2E …` go in `finally`, the bot `e2e-agent-<variant>` of agents-bot.spec.ts is
 // found again by its handle and set back.
 

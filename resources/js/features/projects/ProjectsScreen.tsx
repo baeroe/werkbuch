@@ -101,7 +101,7 @@ function OpenCount({ id, open }: { id: string; open: OpenCounts }) {
 
 /** A link to a part of the project at the foot of its card: 44 px high on touch (also on a tablet), a chip with a mouse. */
 const CARD_PART =
-  'inline-flex min-h-11 items-center gap-1.5 rounded-chip px-2 text-ui font-medium text-muted no-underline transition-colors duration-120 hover:bg-hover hover:text-ink md:min-h-8 pointer-coarse:min-h-11';
+  'inline-flex min-h-8 items-center gap-1.5 rounded-chip px-2 text-ui font-medium text-muted no-underline transition-colors duration-120 hover:bg-hover hover:text-ink pointer-coarse:min-h-11';
 
 function ProjectCard({ project, lead, me, open }: { project: Project; lead: User | undefined; me: User | undefined; open: OpenCounts }) {
   const flashing = useUiStore((state) => state.flashIds.includes(project.id));
@@ -183,7 +183,7 @@ function ProjectCard({ project, lead, me, open }: { project: Project; lead: User
 /** Cards in the shape of the grid while it loads. */
 function ProjectsSkeleton() {
   return (
-    <SkeletonGroup label={t('projects.loading')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <SkeletonGroup label={t('projects.loading')} className="grid grid-cols-2 gap-4 xl:grid-cols-3">
       {[0, 1, 2].map((card) => (
         <div key={card} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-elev-1">
           <div className="flex items-center gap-3">
@@ -323,7 +323,7 @@ export function ProjectsScreen({ create }: { create: boolean }) {
       );
   } else {
     content = (
-      <ul aria-label={t('projects.list_label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul aria-label={t('projects.list_label')} className="grid grid-cols-2 gap-4 xl:grid-cols-3">
         {shown.map((project) => (
           <ProjectCard key={project.id} project={project} lead={people.get(project.lead_id)} me={me} open={open} />
         ))}

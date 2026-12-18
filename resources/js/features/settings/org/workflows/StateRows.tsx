@@ -36,7 +36,7 @@ function ShapeMenu({ state, name, disabled, onChange }: { state: DraftState; nam
         disabled={disabled}
         aria-label={t('settings.workflows.state.shape_of', { name, shape })}
         className={cx(
-          'inline-flex size-11 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface shadow-elev-1 transition-colors duration-120 md:size-9',
+          'inline-flex size-9 shrink-0 items-center justify-center rounded-ctl border border-line bg-surface shadow-elev-1 transition-colors duration-120',
           disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-line-input hover:bg-sunken',
         )}
       >
@@ -100,14 +100,13 @@ function StateRow({ state, index, handle, readOnly, isStart, unreachable, error,
           </Badge>
         )}
       </div>
-      {/* on a phone the category and the trash button share the second line */}
-      <div className="flex basis-full items-start gap-2 sm:basis-auto">
+      <div className="flex basis-auto items-start gap-2">
         <Select
           id={stateCategoryId(state.id)}
           aria-label={t('settings.workflows.state.category_of', { name })}
           hint={t(CATEGORY_HINTS[state.category])}
           error={categoryError}
-          className="min-w-0 flex-1 sm:w-52 sm:flex-none"
+          className="w-52 min-w-0 flex-none"
           disabled={readOnly}
           value={state.category}
           onValueChange={(next) => next && onChange({ category: next as StateCategory })}

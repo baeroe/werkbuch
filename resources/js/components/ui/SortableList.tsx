@@ -57,7 +57,7 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 const prefersReducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const HANDLE_LOOK = 'inline-flex size-11 shrink-0 items-center justify-center rounded-chip text-muted md:size-7';
+const HANDLE_LOOK = 'inline-flex size-7 shrink-0 items-center justify-center rounded-chip text-muted';
 
 type RowProps<T extends { id: string }> = Pick<SortableListProps<T>, 'nameOf' | 'renderItem' | 'disabled' | 'rowClassName'> & { item: T; index: number };
 

@@ -42,9 +42,9 @@ export function PropertyInputs({ formId, type, fields, values, projectId, fieldI
       <h3 id={heading} className="font-display text-md font-bold tracking-title text-ink">
         {t('items.create.properties', { type: type.name })}
       </h3>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-2 gap-4">
         {fields.map(({ property, required }) => (
-          <div key={property.id} className={property.field_type === 'rich_text' ? 'min-w-0 md:col-span-2' : 'min-w-0'}>
+          <div key={property.id} className={property.field_type === 'rich_text' ? 'col-span-2 min-w-0' : 'min-w-0'}>
             <PropertyValueInput
               id={fieldId(property.key)}
               property={property}

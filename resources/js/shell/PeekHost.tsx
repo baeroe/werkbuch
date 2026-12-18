@@ -9,7 +9,7 @@
  *   page is on screen, and `success`, the only event of a visit that replaces the page; a visit that stays on the same
  *   path, such as a reload, keeps it). To show an item on another
  *   page, open the preview once that page is there.
- * - It is modal at every width (WEBU-67): the page, the sidebar and the mobile bar turn inert (not the toasts, whose
+ * - It is modal at every width (WEBU-67): the page and the sidebar turn inert (not the toasts, whose
  *   "Rückgängig" stays in reach), the dialog takes the focus, a click on the backdrop closes it.
  * - j/k (and ↓/↑ of a list) go on working in the modal (ruling of WEBU-67): they move the cursor of the list behind, and
  *   the preview follows it to the next or previous item; the focus stays in the dialog.
@@ -97,7 +97,7 @@ export function PeekHost() {
         tabIndex={-1}
         data-peek-panel=""
         aria-label={t('items.peek.label')}
-        className="tracing fixed inset-x-2 top-16 bottom-2 z-30 flex animate-peek-in flex-col rounded-card md:inset-x-auto md:top-8 md:bottom-8 md:left-1/2 md:w-[min(56rem,calc(100vw-4rem))] md:-translate-x-1/2"
+        className="tracing fixed top-8 bottom-8 left-1/2 z-30 flex w-[min(56rem,calc(100vw-4rem))] -translate-x-1/2 animate-peek-in flex-col rounded-card"
       >
       <CloseOnEscape panel={panel} />
       <Suspense fallback={null}>

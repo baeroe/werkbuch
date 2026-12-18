@@ -24,7 +24,7 @@ import { t } from '@/lib/i18n';
 type SectionHeaderProps = {
   title: ReactNode;
   description?: ReactNode;
-  /** Buttons on the right; they wrap below the title on a phone. */
+  /** Buttons on the right; they wrap below the title when there is no room. */
   actions?: ReactNode;
   /** A link back to the list, above the title. */
   back?: ReactNode;
@@ -76,7 +76,7 @@ export function SettingsCard({ title, description, actions, footer, tone = 'neut
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className={cx('rounded-card border bg-surface shadow-elev-1', tone === 'danger' ? 'border-danger/40' : 'border-line', className)}>
-      <header className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 pt-4 md:px-5">
+      <header className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-4">
         <div className="min-w-0 flex-1">
           <h2
             id={headingId}
@@ -91,8 +91,8 @@ export function SettingsCard({ title, description, actions, footer, tone = 'neut
         </div>
         {actions}
       </header>
-      <div className={cx('flex flex-col gap-4 px-4 md:px-5', !children ? 'pb-4' : flush ? 'pt-4' : 'py-4')}>{children}</div>
-      {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-edge px-4 py-3 md:px-5">{footer}</footer>}
+      <div className={cx('flex flex-col gap-4 px-5', !children ? 'pb-4' : flush ? 'pt-4' : 'py-4')}>{children}</div>
+      {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-edge px-5 py-3">{footer}</footer>}
     </section>
   );
 }
@@ -101,7 +101,7 @@ export function SettingsCard({ title, description, actions, footer, tone = 'neut
 export function RuledList({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
   return (
     // role="list": a list without bullets loses its meaning in Safari otherwise
-    <ul role="list" aria-label={label} className={cx('-mx-4 divide-y divide-line border-t border-line md:-mx-5', className)}>
+    <ul role="list" aria-label={label} className={cx('-mx-5 divide-y divide-line border-t border-line', className)}>
       {children}
     </ul>
   );
@@ -109,7 +109,7 @@ export function RuledList({ children, className, label }: { children: ReactNode;
 
 /** One row of a `RuledList`. */
 export function RuledRow({ children, className }: { children: ReactNode; className?: string }) {
-  return <li className={cx('px-4 py-3 md:px-5', className)}>{children}</li>;
+  return <li className={cx('px-5 py-3', className)}>{children}</li>;
 }
 
 /* ----------------------------------------------------------------------- panels */
@@ -154,7 +154,7 @@ export function Rows({ children, label, className }: { children: ReactNode; labe
   );
 }
 
-/** One row: the main cell takes the room, the rest wraps below it on a phone. */
+/** One row: the main cell takes the room, the rest wraps below it when there is no room. */
 export function Row({ children, className }: { children: ReactNode; className?: string }) {
   return <li className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3', className)}>{children}</li>;
 }

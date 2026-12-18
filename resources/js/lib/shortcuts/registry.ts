@@ -157,10 +157,13 @@ function runEntry(entry: Entry, event: KeyboardEvent): void {
   entry.def.run(event);
 }
 
+/** Below md the notice of shell/PageStates.tsx covers the page (app.css hides the rest): no shortcut reaches what it hides. */
+const covered = () => document.querySelector('[data-narrow-notice]')?.checkVisibility() === true;
+
 function onKeyDown(event: KeyboardEvent): void {
   // Chrome sends keydowns without a key on autofill; 229 is a key an input method composes (Safari ends with it)
   if (typeof event.key !== 'string' || event.isComposing || event.keyCode === 229) return;
-  if (event.defaultPrevented || MODIFIER_KEYS.has(event.key)) return;
+  if (event.defaultPrevented || MODIFIER_KEYS.has(event.key) || covered()) return;
   const typing = isTyping(event.target);
   const active = [...entries.values()].filter((entry) => takesPart(entry, event));
   // a sequence started on the page does not go on in a field

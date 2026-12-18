@@ -45,7 +45,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use PragmaRX\Google2FA\Google2FA;
 
-const E2E_VARIANTS = ['desktop-light', 'desktop-dark', 'phone-light', 'phone-dark'];
+const E2E_VARIANTS = ['desktop-light', 'desktop-dark'];
 
 beforeEach(fn () => Storage::fake('local'));
 
@@ -68,13 +68,13 @@ it('makes Erik an org admin and everybody else of the e2e accounts a member', fu
         ->and(User::where('email', 'e2e@example.com')->sole()->locale)->toBeNull();
 
     foreach (['reset', 'security', 'twofactor', 'inbox'] as $kind) {
-        expect(Visibility::orgRole(User::where('email', "{$kind}-phone-dark@example.com")->sole()))->toBe(OrgRole::Member);
+        expect(Visibility::orgRole(User::where('email', "{$kind}-desktop-dark@example.com")->sole()))->toBe(OrgRole::Member);
     }
 });
 
 it('takes the open invitations of earlier runs away, and nothing else', function () {
     $left = Invitation::factory()->create(['email' => 'invite-org-desktop-light-abcde@example.com']);
-    $accepted = Invitation::factory()->accepted()->create(['email' => 'onboard-phone-dark-abcde@example.com']);
+    $accepted = Invitation::factory()->accepted()->create(['email' => 'onboard-desktop-dark-abcde@example.com']);
     $other = Invitation::factory()->create(['email' => 'nora@feldwerk.example.com']);
 
     $this->seed(E2eSeeder::class);
@@ -174,7 +174,7 @@ it('removes the views of earlier runs with their favorites and keeps the others'
     $mara = User::factory()->create();
     // whoever created them: the default bot may delete every view
     $left = View::factory()->create(['name' => 'E2E desktop-light ABCDE Bugs', 'created_by' => $mara->id]);
-    $mine = View::factory()->create(['name' => 'E2E phone-dark ABCDE', 'created_by' => $erik->id]);
+    $mine = View::factory()->create(['name' => 'E2E desktop-dark ABCDE', 'created_by' => $erik->id]);
     $kept = View::factory()->create(['name' => 'Not E2E', 'created_by' => $erik->id]);
     ToggleFavorite::run(actor($erik), ['kind' => 'view', 'id' => $left->id]);
     ToggleFavorite::run(actor($erik), ['kind' => 'view', 'id' => $kept->id]);
@@ -203,7 +203,7 @@ it('seeds the accounts of every Playwright project', function () {
         expect(User::where('email', "security-{$variant}@example.com")->sole()->two_factor_secret)->toBeNull();
     }
 
-    expect(User::where('type', 'person')->count())->toBe(6 + 1 + 4 * 5);
+    expect(User::where('type', 'person')->count())->toBe(6 + 1 + 2 * 5);
 });
 
 it('gives the address account its address back after a run that changed it', function () {
@@ -216,10 +216,10 @@ it('gives the address account its address back after a run that changed it', fun
         ->and(User::where('email', 'ada.new@example.com')->exists())->toBeFalse();
 });
 
-it('creates an inbox account per variant and empties its inbox on every run, but for one read row without an item', function () {
+it('creates an inbox account per variant and empties its inbox on every run', function () {
     $this->seed(E2eSeeder::class);
     $inbox = User::where('email', 'inbox-desktop-light@example.com')->sole();
-    $other = User::where('email', 'inbox-phone-dark@example.com')->sole();
+    $other = User::where('email', 'inbox-desktop-dark@example.com')->sole();
     $mara = User::where('handle', 'mara')->sole();
     $mail = NotificationMail::query()->create(['user_id' => $inbox->id, 'scope' => 'item:x', 'open_key' => "{$inbox->id}:item:x", 'due_at' => now()]);
     Notification::factory()->for($inbox)->create(['mail_id' => $mail->id]);
@@ -237,12 +237,8 @@ it('creates an inbox account per variant and empties its inbox on every run, but
             ->toBe([AccountType::Person, "Inge Inbox {$variant}", "inbox-{$variant}", 'en', 'Europe/Berlin'])
             ->and(Hash::check(E2eSeeder::PASSWORD, $user->password))->toBeTrue()
             ->and(NotificationMail::query()->where('user_id', $user->id)->exists())->toBeFalse()
-            ->and(NotificationPreference::query()->where('user_id', $user->id)->exists())->toBeFalse();
-        // one read notification without an item (a failed template of WEB, which everyone sees): the row the spec deletes on the phone
-        $left = Notification::query()->where('user_id', $user->id)->sole();
-        expect([$left->kind, $left->project_id, $left->work_item_id, $left->actor_id, $left->inbox, $left->read_at !== null])
-            ->toBe([NotificationKind::TemplateRunFailed, Project::query()->where('identifier', 'WEB')->value('id'), null, null, true, true])
-            ->and(Notification::query()->where('user_id', $user->id)->visibleTo($user)->exists())->toBeTrue();
+            ->and(NotificationPreference::query()->where('user_id', $user->id)->exists())->toBeFalse()
+            ->and(Notification::query()->where('user_id', $user->id)->exists())->toBeFalse();
     }
 
     // Mara's inbox stays as the demo data have it
@@ -260,17 +256,17 @@ it('confirms two-factor authentication for the twofactor accounts, with a secret
 });
 
 it('derives eight recovery codes from the variant', function () {
-    $codes = E2eSeeder::recoveryCodes('phone-dark');
+    $codes = E2eSeeder::recoveryCodes('desktop-dark');
 
     expect($codes)->toHaveCount(8)->and(array_unique($codes))->toHaveCount(8)
-        ->and($codes)->toBe(E2eSeeder::recoveryCodes('phone-dark'))->not->toBe(E2eSeeder::recoveryCodes('phone-light'));
+        ->and($codes)->toBe(E2eSeeder::recoveryCodes('desktop-dark'))->not->toBe(E2eSeeder::recoveryCodes('desktop-light'));
 
     foreach ($codes as $code) {
         expect($code)->toMatch('/^[0-9a-f]{10}-[0-9a-f]{10}$/');
     }
 
     $this->seed(E2eSeeder::class);
-    expect(json_decode(decrypt(User::where('email', 'twofactor-phone-dark@example.com')->sole()->two_factor_recovery_codes), true))->toBe($codes);
+    expect(json_decode(decrypt(User::where('email', 'twofactor-desktop-dark@example.com')->sole()->two_factor_recovery_codes), true))->toBe($codes);
 });
 
 it('sets every account back on the next run: password, used recovery codes, a changed two-factor setup', function () {
@@ -289,7 +285,7 @@ it('sets every account back on the next run: password, used recovery codes, a ch
         ->and(Hash::check(E2eSeeder::PASSWORD, $twofactor->password))->toBeTrue()
         ->and([$security->two_factor_secret, $security->two_factor_confirmed_at])->toBe([null, null])
         ->and(Hash::check(E2eSeeder::PASSWORD, $security->password))->toBeTrue()
-        ->and(User::where('type', 'person')->count())->toBe(6 + 1 + 4 * 5);
+        ->and(User::where('type', 'person')->count())->toBe(6 + 1 + 2 * 5);
 });
 
 it('refuses production', function () {
@@ -418,7 +414,7 @@ it('disconnects the GitHub apps of earlier runs and leaves the ones of the insta
     $ownLink = ProjectRepository::factory()->create(['project_id' => Project::query()->where('identifier', 'APP')->value('id'),
         'repository_id' => GitHubRepository::factory()->create(['installation_id' => GitHubInstallation::factory()->create(['github_app_id' => $own->id])->id])->id]);
     // one app per variant and account (A680)
-    $apps = collect(['desktop-light', 'phone-dark'])->map(fn (string $variant) => GitHubApp::factory()->account('e2e-'.$variant)->create(['created_by' => $erik->id]));
+    $apps = collect(['desktop-light', 'desktop-dark'])->map(fn (string $variant) => GitHubApp::factory()->account('e2e-'.$variant)->create(['created_by' => $erik->id]));
     $link = ProjectRepository::factory()->create(['project_id' => Project::query()->where('identifier', 'WEB')->value('id'),
         'repository_id' => GitHubRepository::factory()->create(['installation_id' => GitHubInstallation::factory()->create(['github_app_id' => $apps[0]->id])->id])->id]);
 

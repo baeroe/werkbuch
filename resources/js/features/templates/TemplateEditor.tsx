@@ -172,7 +172,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
           </div>
         ) : (
           <SkeletonGroup label={t('items.create.loading')} className="flex flex-col gap-4">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-2 gap-4">
               <Skeleton className="h-9 rounded-ctl" />
               <Skeleton className="h-9 rounded-ctl" />
             </div>

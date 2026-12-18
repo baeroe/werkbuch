@@ -36,7 +36,7 @@ Bots have no inbox and no settings; they never get notifications.
 
 ## Inbox
 
-The inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) groups the notifications by item, the newest first, and shows the newest 50; older ones move up once you delete newer ones. Each row says who did what, with a short excerpt of the comment or the description where you were mentioned, and when. The badge next to **Inbox** in the sidebar, the folded sidebar and the bar on a phone counts the unread notifications and follows them live.
+The inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) groups the notifications by item, the newest first, and shows the newest 50; older ones move up once you delete newer ones. Each row says who did what, with a short excerpt of the comment or the description where you were mentioned, and when. The badge next to **Inbox** in the sidebar and the folded sidebar counts the unread notifications and follows them live.
 
 - **Filters:** **Unread** and **Mentions**, also together; they stay in the address.
 - **Opening reads.** A click on a row or <kbd>↵</kbd> opens the item in the preview and marks the notification as read; a click with <kbd>⌘ / Ctrl</kbd> or the middle button opens it in a new tab and reads it too. A notification without an item opens its page. **Mark as unread** (<kbd>U</kbd>) takes it back.
@@ -111,7 +111,7 @@ curl -H "Authorization: Bearer <token>" \
       "work_item_id": "01m6akyecnp503vn6jmb8sp249",
       "actor_id": "01m6akw3g1r5t8v2x4z7b9d3fh",
       "data": { "source": "comment", "comment_id": "01m6b2q7g5k8n2q4s7v9x1z3bd" },
-      "excerpt": "@Mara Lindqvist can you check the second submit on mobile?",
+      "excerpt": "@Mara Lindqvist can you check the second submit in the dark theme?",
       "read_at": null,
       "mailed_at": null,
       "created_at": "2026-11-04T08:12:31.204517Z",

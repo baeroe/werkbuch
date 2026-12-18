@@ -61,7 +61,7 @@ export function ProjectHeader({ project, section, heading = 'part', below = fals
           ) : (
             <Link
               href={paths.project(project.identifier)}
-              className="inline-flex min-h-11 min-w-0 items-center text-ui font-medium text-muted no-underline hover:text-ink hover:underline md:min-h-0"
+              className="inline-flex min-h-0 min-w-0 items-center text-ui font-medium text-muted no-underline hover:text-ink hover:underline"
             >
               <span className="truncate">{project.name}</span>
             </Link>
@@ -84,7 +84,7 @@ export function ProjectHeader({ project, section, heading = 'part', below = fals
 }
 
 /**
- * The header in outline while the project loads, in the height of the real one (tabs of 44 px below md and on touch):
+ * The header in outline while the project loads, in the height of the real one (tabs of 44 px on touch):
  * the row of badge and names, then the line of the tabs. Only a picture: the skeleton group around it, or the skeleton
  * of the content below, says that the screen loads.
  */
@@ -95,7 +95,7 @@ export function ProjectHeaderSkeleton() {
         <Skeleton className="size-5 rounded-chip" />
         <Skeleton className="h-4 w-40" />
       </div>
-      <div className="mt-2 flex h-11 items-center gap-3 border-b border-line md:h-9 pointer-coarse:h-11">
+      <div className="mt-2 flex h-9 items-center gap-3 border-b border-line pointer-coarse:h-11">
         <Skeleton className="h-3.5 w-12" />
         <Skeleton className="h-3.5 w-10" />
         <Skeleton className="h-3.5 w-16" />

@@ -60,7 +60,7 @@ function EarlierVersion({ body }: { body: RichText }) {
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((now) => !now)}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-chip text-muted hover:text-ink md:min-h-6"
+        className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-chip text-muted hover:text-ink"
       >
         <ChevronRight className={cx('size-3.5 shrink-0 transition-transform duration-120', open && 'rotate-90')} aria-hidden="true" />
         {t('items.activity.field.comment_earlier')}

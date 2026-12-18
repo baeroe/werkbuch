@@ -119,10 +119,10 @@ export function QuickAdd({ columnLabel, options, defaults, onCreated, onClose }:
         />
       )}
       <div className="flex items-center gap-1.5 text-sm text-muted">
-        <span className="inline-flex items-center gap-1 max-md:hidden">
+        <span className="inline-flex items-center gap-1">
           <Kbd keys="enter" /> {t('items.board.quick_add.enter')}
         </span>
-        <span className="inline-flex items-center gap-1 max-md:hidden">
+        <span className="inline-flex items-center gap-1">
           <Kbd keys="escape" /> {t('items.board.quick_add.escape')}
         </span>
         <Button type="submit" variant="primary" size="sm" pending={busy} className="ml-auto">

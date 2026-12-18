@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, createE2eProject, createE2eView, createItem, isPhone, pressMod, removeE2eProject, removeE2eView, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, createE2eProject, createE2eView, createItem, pressMod, removeE2eProject, removeE2eView, runId, tabTo, tr, variant } from '../helpers';
 
 // The item list of a project with the keyboard only, signed in as the e2e person (playwright.config.ts), in English.
 // The tests that only read share one project (`E2E …`, removed after them) with 30 items over the API: 20 in Backlog
@@ -237,14 +237,4 @@ test('shows the items of a saved view', async ({ page }) => {
     await removeE2eView(page, view.id);
     await removeE2eProject(page, project.identifier);
   }
-});
-
-test('shows the list with 44 px rows', async ({ page }) => {
-  test.skip(!isPhone(page), 'the touch targets of the phone');
-  const { identifier } = shared;
-  await page.goto(`/projects/${identifier}`);
-  const first = row(page, `${identifier}-1`);
-  await expect(first).toBeVisible();
-  expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  expect((await heading(page, 'Backlog', 20).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

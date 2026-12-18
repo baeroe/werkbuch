@@ -89,7 +89,7 @@ export function PairingDialog({ open, onOpenChange, finalFocus }: PairingProps) 
       footer={
         connected ? (
           <>
-            <Link href={paths.settings('bots')} onClick={() => onOpenChange(false)} className="inline-flex h-11 items-center rounded-ctl px-3 text-ui font-medium text-accent-text hover:bg-hover md:h-8">
+            <Link href={paths.settings('bots')} onClick={() => onOpenChange(false)} className="inline-flex h-8 items-center rounded-ctl px-3 text-ui font-medium text-accent-text hover:bg-hover">
               {t('settings.runners.pairing.to_bots')}
             </Link>
             <DialogClose

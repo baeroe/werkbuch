@@ -24,7 +24,7 @@ export function PageHeader({ identifier, ancestors, children }: { identifier: st
               <li key={node.id} className="flex min-w-0 items-center gap-1">
                 <Link
                   href={paths.wiki(identifier, node.id)}
-                  className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-chip px-0.5 text-muted no-underline hover:text-ink hover:underline md:min-h-6"
+                  className="inline-flex min-h-6 min-w-0 items-center gap-1 rounded-chip px-0.5 text-muted no-underline hover:text-ink hover:underline"
                 >
                   {node.emoji && <span aria-hidden="true">{node.emoji}</span>}
                   <span className="truncate">{node.title}</span>

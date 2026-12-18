@@ -84,7 +84,7 @@ export function HelpOverlay() {
       title={t('shortcuts.help.title')}
       description={<Description />}
     >
-      <div ref={start} tabIndex={-1} data-focus-ring="none" className="grid gap-x-10 gap-y-6 outline-none sm:grid-cols-2">
+      <div ref={start} tabIndex={-1} data-focus-ring="none" className="grid grid-cols-2 gap-x-10 gap-y-6 outline-none">
         {helpGroups(shortcuts).map(({ group, entries }) => (
           <Group key={group} group={group} entries={entries} />
         ))}

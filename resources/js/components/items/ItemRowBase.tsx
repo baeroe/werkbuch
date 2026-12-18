@@ -10,8 +10,6 @@
  * and the title link leaves the tab order. Without `cursor` the title link is the tab stop. A plain click on the title
  * opens the preview (`onPeek`); without it the title leads to the page. The list moves its cursor with j/k
  * (`useSelection`) and changes a field with the item shortcuts (s, a, p, l, d …).
- * On phones the chips only show their values (24 px are too small to aim at): a tap opens the item, whose fields are
- * 44 px tall.
  */
 
 import { Archive } from 'lucide-react';
@@ -154,7 +152,7 @@ export function ItemRowBase({ item, depth, fields, onOpen, onPeek, lead, selecte
       // children hang on a line from their parent
       style={{ marginLeft: depth > 0 ? `${depth * 1.75}rem` : undefined, ...style }}
       className={cx(
-        'relative flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-ctl px-2 py-1 transition-colors duration-120 sm:min-h-9',
+        'relative flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 rounded-ctl px-2 py-1 transition-colors duration-120',
         selected ? 'bg-wash' : 'hover:bg-hover',
         depth > 0 && 'before:absolute before:top-0 before:-left-3.5 before:h-1/2 before:w-3 before:rounded-bl-chip before:border-b before:border-l before:border-line-strong',
         linkFocusRing,
@@ -169,7 +167,7 @@ export function ItemRowBase({ item, depth, fields, onOpen, onPeek, lead, selecte
         {type && <span className="sr-only">{` ${type.name}: `}</span>}
         <span className={cx('min-w-0 truncate', type?.is_epic && 'font-medium', item.archived_at && 'text-muted')}>{item.title}</span>
       </ItemLink>
-      <span className="relative z-10 flex basis-full flex-wrap items-center gap-1.5 pl-8 max-md:pointer-events-none sm:basis-auto sm:pl-0">
+      <span className="relative z-10 flex flex-wrap items-center gap-1.5">
         <BlockedHint item={item} />
         {progress && (
           <span className={cx(chip, 'gap-1.5 tabular-nums')}>

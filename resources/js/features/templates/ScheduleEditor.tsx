@@ -64,7 +64,7 @@ export function ScheduleEditor({ schedule, onChange, readOnly, runCount, errors 
 
   return (
     <section aria-labelledby={headingId} className={cx('min-w-0 rounded-card border border-line bg-surface shadow-elev-1', className)}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 md:px-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pt-4">
         <h2 id={headingId} className="font-display text-lg font-bold tracking-title text-ink">
           {t('templates.editor.schedule')}
         </h2>
@@ -79,14 +79,14 @@ export function ScheduleEditor({ schedule, onChange, readOnly, runCount, errors 
       </div>
       {schedule ? (
         <>
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-4 pt-2 pb-4 md:px-5">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-5 pt-2 pb-4">
             <p aria-live="polite" className="font-display text-xl font-bold tracking-title text-balance text-ink">
               {describeSchedule(schedule)}
             </p>
             {schedule.paused && <Chip icon={<Pause className="size-3" />}>{t('templates.paused')}</Chip>}
           </div>
           {readOnly ? (
-            <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 pb-4 text-ui md:px-5">
+            <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-5 pb-4 text-ui">
               <dt className="text-muted">{t('schedule.editor.start')}</dt>
               <dd className="tabular-nums">{formatDay(schedule.starts_on)}</dd>
               <dt className="text-muted">{t('schedule.editor.end.label')}</dt>
@@ -105,7 +105,7 @@ export function ScheduleEditor({ schedule, onChange, readOnly, runCount, errors 
           )}
         </>
       ) : (
-        <p className="flex items-start gap-2 px-4 pt-2 pb-4 text-ui text-pretty text-muted md:px-5">
+        <p className="flex items-start gap-2 px-5 pt-2 pb-4 text-ui text-pretty text-muted">
           <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {t('schedule.editor.none')}
         </p>
@@ -113,7 +113,7 @@ export function ScheduleEditor({ schedule, onChange, readOnly, runCount, errors 
       {/* what the server refuses without a field shown here */}
       <div aria-live="polite">
         {others.length > 0 && (
-          <div data-refused="" tabIndex={-1} className="mx-4 mb-4 flex flex-col gap-1 rounded-ctl outline-none focus-visible:outline-2 focus-visible:outline-(--focus-ring) md:mx-5">
+          <div data-refused="" tabIndex={-1} className="mx-5 mb-4 flex flex-col gap-1 rounded-ctl outline-none focus-visible:outline-2 focus-visible:outline-(--focus-ring)">
             {others.map(([path, message]) => (
               <p key={path} className="text-sm font-medium text-pretty text-danger">
                 {message}

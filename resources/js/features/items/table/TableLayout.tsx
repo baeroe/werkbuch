@@ -14,7 +14,6 @@
  * - Virtualized inside the table's own scroll box, which fills the window below the toolbar; the cursor row stays
  *   rendered while it scrolls away (13c). A group loads its first page once a row of it is rendered and it is open, its
  *   next once its last loaded row is rendered, as in the list; a page that fails adds a row with a retry.
- * - Below sm the rows, the group toggles and the pickers in the cells are 44 px tall (touch targets, 13c).
  */
 
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
@@ -34,7 +33,6 @@ import { useProperties } from '@/hooks/properties';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { whenRendered } from '@/lib/focusOrigin';
 import { t } from '@/lib/i18n';
-import { useIsWide } from '@/lib/media';
 import { usePermissions } from '@/lib/permissions';
 import { useUiStore } from '@/store/ui';
 import type { ListedItem } from '@/types';
@@ -48,8 +46,8 @@ import { useRefusals } from './cells/PropertyCells';
 import { tableColumns, typeHasProperty, type Column } from './columns';
 import { useGridKeys } from './useGridKeys';
 
-/** How tall a row is before it has measured itself: 40 px and its line, 44 px on phones (touch targets). */
-const ROW_HEIGHT = { wide: 41, narrow: 45 };
+/** How tall a row is before it has measured itself: 40 px and its line. */
+const ROW_HEIGHT = 41;
 
 /** The sort field a column shows in its heading (`aria-sort`); the first column is the key. */
 const SORTED_BY: Record<string, string> = { state: 'state_category' };
@@ -147,20 +145,17 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
     [cursorIndex],
   );
 
-  const wide = useIsWide();
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => (wide ? ROW_HEIGHT.wide : ROW_HEIGHT.narrow),
+    estimateSize: () => ROW_HEIGHT,
     overscan: 10,
     getItemKey: (index) => rowKey(rows[index]!),
     rangeExtractor,
     // the sticky header covers the first 40 px of the box
-    scrollPaddingStart: ROW_HEIGHT.wide,
+    scrollPaddingStart: ROW_HEIGHT,
     useFlushSync: false,
   });
-  // across the md line the rows change their height: measure them again
-  useEffect(() => virtualizer.measure(), [wide, virtualizer]);
   const virtualRows = virtualizer.getVirtualItems();
   // the rows stand in the flow of the table: what is not rendered keeps its height in spacer rows, before the first
   // rendered row, between two that do not follow each other (the cursor row kept while it scrolled away) and after the
@@ -374,7 +369,7 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
     if (row.kind === 'error') {
       return (
         <WideCell span={span}>
-          <div role="alert" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 text-ui text-muted sm:min-h-10">
+          <div role="alert" className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 px-2 text-ui text-muted">
             {t('items.list.not_loaded')}
             <Button variant="secondary" size="sm" onClick={() => group.retry()}>
               {t('common.retry')}
@@ -385,7 +380,7 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
     }
     return (
       <WideCell span={span}>
-        <SkeletonGroup className="flex h-11 items-center gap-2 px-2 sm:h-10">
+        <SkeletonGroup className="flex h-10 items-center gap-2 px-2">
           <Skeleton className="size-4" />
           <Skeleton className="h-3 w-48" />
         </SkeletonGroup>
@@ -435,7 +430,7 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
             event.stopPropagation();
             clickSelect(item.id, true);
           }}
-          className={cx('sticky left-0 z-10 h-11 border-r border-b border-line bg-surface px-2 [--focus-offset:-2px] sm:h-10', look)}
+          className={cx('sticky left-0 z-10 h-10 border-r border-b border-line bg-surface px-2 [--focus-offset:-2px]', look)}
         >
           <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: row.depth > 0 ? `${row.depth * 1.25}rem` : undefined }}>
             <span className="relative z-10 inline-flex shrink-0">
@@ -468,10 +463,9 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
               key={entry.field}
               role="gridcell"
               {...cellFocus(col)}
-              className={cx('h-11 border-b border-line px-2 [--focus-offset:-2px] sm:h-10', entry.numeric && 'text-right', look === pressed ? hoverWash : look)}
+              className={cx('h-10 border-b border-line px-2 [--focus-offset:-2px]', entry.numeric && 'text-right', look === pressed ? hoverWash : look)}
             >
-              {/* the pickers in the cells are 44 px tall on phones (touch targets, 13c) */}
-              <div className={cx('flex min-w-0 items-center max-sm:[&_button]:min-h-11', entry.numeric && 'justify-end')}>
+              <div className={cx('flex min-w-0 items-center', entry.numeric && 'justify-end')}>
                 <Cell
                   item={item}
                   column={entry}
@@ -495,7 +489,7 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
       ref={scroller}
       data-table-scroller=""
       // focus moving between cells scrolls them clear of the sticky header and first column
-      className={cx('relative overflow-auto overscroll-contain rounded-card border border-line bg-surface shadow-elev-1 scroll-pt-11 scroll-pl-56 md:scroll-pl-88', FILL_WINDOW)}
+      className={cx('relative overflow-auto overscroll-contain rounded-card border border-line bg-surface shadow-elev-1 scroll-pt-11 scroll-pl-88', FILL_WINDOW)}
       style={{ maxHeight: fillHeight(top, '16rem') }}
     >
       <table
@@ -507,7 +501,7 @@ export function TableLayout({ groups, groupBy, display, selection, onSelect, onS
         {...gridKeys}
         // a fixed table needs its width: the first column (14 rem, 22 rem from md on) and the fields
         style={{ width: `calc(var(--title-w) + ${columns.reduce((sum, entry) => sum + entry.width, 0)}rem)` }}
-        className="min-w-full table-fixed border-separate border-spacing-0 text-ui [--title-w:14rem] md:[--title-w:22rem]"
+        className="min-w-full table-fixed border-separate border-spacing-0 text-ui [--title-w:22rem]"
       >
         <colgroup>
           <col className="w-(--title-w)" />

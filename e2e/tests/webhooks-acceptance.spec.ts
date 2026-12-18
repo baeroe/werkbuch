@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { verifyWerkbuchSignature } from '../../docs/snippets/webhooks/verify.mjs';
 import { expect, test } from '../fixtures';
-import { allEntries, api, createE2eProject, createE2eWebhook, createItem, isPhone, pressMod, removeE2eProject, removeE2eWebhook, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, createE2eProject, createE2eWebhook, createItem, pressMod, removeE2eProject, removeE2eWebhook, runId, tr, variant } from '../helpers';
 import { startReceiver, type ReceivedRequest } from '../webhookReceiver';
 
 // The acceptance of phase 11 (success criterion 2.5 "a webhook arrives signed at the receiver", and the agent scenario of
@@ -34,8 +34,6 @@ async function openItem(page: Page, key: string, title: string): Promise<Locator
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   const fields = page.getByRole('complementary', { name: tr('en', 'items.detail.fields.label') });
   await expect(fields.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.state.label')}: `) })).toBeVisible();
-  if (isPhone(page)) return fields;
-
   await pressMod(page, 'k');
   const palette = page.getByRole('dialog', { name: tr('en', 'palette.title') });
   await expect(palette.getByRole('option', { name: new RegExp(`^${tr('en', 'shortcuts.item.state')}`) })).toBeVisible();
@@ -45,20 +43,11 @@ async function openItem(page: Page, key: string, title: string): Promise<Locator
   return fields;
 }
 
-/**
- * Sets a field of the item with the keyboard: on the desktop through the command's sub-list of the palette (`key`), on the
- * phone through the field of the panel (spec 5.1). Types `value` once the search field has the focus.
- */
-async function choose(page: Page, fields: Locator, what: 'state' | 'assignee', current: string, value: string) {
-  if (isPhone(page)) {
-    await tabTo(page, fields.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.picker.name', { label: tr('en', `items.fields.${what}.label`), value: current })}`) }), { max: 80 });
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('combobox', { name: tr('en', `items.fields.${what}.placeholder`) })).toBeFocused();
-  } else {
-    await page.keyboard.press(what === 'state' ? 's' : 'a');
-    const input = page.getByRole('dialog', { name: tr('en', 'palette.title') }).getByRole('combobox', { name: tr('en', `shortcuts.item.${what === 'state' ? 'state' : 'assignee'}`) });
-    await expect(input).toBeFocused();
-  }
+/** Sets a field of the item with the keyboard through the command's sub-list of the palette. Types `value` once the search field has the focus. */
+async function choose(page: Page, fields: Locator, what: 'state' | 'assignee', value: string) {
+  await page.keyboard.press(what === 'state' ? 's' : 'a');
+  const input = page.getByRole('dialog', { name: tr('en', 'palette.title') }).getByRole('combobox', { name: tr('en', `shortcuts.item.${what === 'state' ? 'state' : 'assignee'}`) });
+  await expect(input).toBeFocused();
   await page.keyboard.type(value);
   await page.keyboard.press('Enter');
   await expect(fields.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.picker.name', { label: tr('en', `items.fields.${what}.label`), value })}`) })).toBeVisible();
@@ -82,9 +71,9 @@ test('Erfolgskriterium 2.5: a webhook arrives signed', async ({ page }) => {
     const item = await createItem(page, { project_id: project.id, title: 'E2E Webhook Status' });
 
     const fields = await openItem(page, item.key, 'E2E Webhook Status');
-    await choose(page, fields, 'state', 'Backlog', 'Todo');
-    // the server's confirmation of the command (the field of the phone saves without a toast; the receiver tells there)
-    if (!isPhone(page)) await expect(page.getByText(tr('en', 'items.commands.done', { key: item.key, what: tr('en', 'items.commands.what.state', { state: 'Todo' }) }))).toBeVisible();
+    await choose(page, fields, 'state', 'Todo');
+    // the server's confirmation of the command
+    await expect(page.getByText(tr('en', 'items.commands.done', { key: item.key, what: tr('en', 'items.commands.what.state', { state: 'Todo' }) }))).toBeVisible();
 
     // the change arrives at the receiver, signed with the secret of the webhook
     await expect.poll(() => of(receiver.requests, 'work_item.state_changed').length, { timeout: WEBHOOK }).toBeGreaterThan(0);
@@ -144,7 +133,7 @@ test('a bot assignment reaches the agent', async ({ page }) => {
     const item = await createItem(page, { project_id: project.id, title: 'E2E Webhook Agent' });
 
     const fields = await openItem(page, item.key, 'E2E Webhook Agent');
-    await choose(page, fields, 'assignee', tr('en', 'items.fields.assignee.nobody'), kira.name);
+    await choose(page, fields, 'assignee', kira.name);
 
     await expect.poll(() => of(receiver.requests, 'bot.assigned').length, { timeout: WEBHOOK }).toBeGreaterThan(0);
     const [request] = of(receiver.requests, 'bot.assigned');

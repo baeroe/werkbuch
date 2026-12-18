@@ -65,7 +65,7 @@ function GroupRow({ group, ticked, open, invalid, onToggleOpen, onGroup, onEvent
         />
       </div>
       {open && (
-        <ul id={listId} className="grid gap-x-4 pr-3 pb-2 pl-10 sm:grid-cols-2">
+        <ul id={listId} className="grid grid-cols-2 gap-x-4 pr-3 pb-2 pl-10">
           {group.events.map((event) => (
             <li key={event}>
               <Checkbox

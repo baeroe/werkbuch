@@ -28,7 +28,7 @@ type TemplatePropertyProps = {
 export function TemplateProperty({ property, required, value, projectId, id, denied, error, onChange, onUnreadable }: TemplatePropertyProps) {
   const missing = required && isEmptyValue(value);
   return (
-    <div className={property.field_type === 'rich_text' ? 'min-w-0 md:col-span-2' : 'min-w-0'}>
+    <div className={property.field_type === 'rich_text' ? 'col-span-2 min-w-0' : 'min-w-0'}>
       <PropertyValueInput
         id={id}
         property={property}

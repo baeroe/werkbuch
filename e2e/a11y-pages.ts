@@ -1,11 +1,10 @@
 /*
  * The pages axe checks (e2e/tests/a11y.spec.ts, A441, K15): every page of the app (every file under resources/js/pages,
- * `page`) at least once in its start view, in all four projects (contrast light and dark, layout 1440 and 390), then the
- * states of the screens (`state`: a dialog, a menu, a layout) and every section of the settings, those only in
- * desktop-light, desktop-dark and phone-light (`STATE_PROJECTS`: the dark theme and the phone layout are covered by the
- * pages already). The data are those of the E2eSeeder (the demo of Feldwerk, organization language English); `path`
- * gets the ids that only the API knows (`A11yIds`, resolved once per project by the spec). Guest pages run without a
- * session. A state that creates data names them `E2E …` and takes them away again in `cleanup`.
+ * `page`) at least once in its start view, then the states of the screens (`state`: a dialog, a menu, a layout) and every
+ * section of the settings, all in both projects (contrast light and dark). The data are those of the E2eSeeder (the
+ * demo of Feldwerk, organization language English); `path` gets the ids that only the API knows (`A11yIds`, resolved
+ * once per project by the spec). Guest pages run without a session. A state that creates data names them `E2E …` and
+ * takes them away again in `cleanup`.
  *
  * scripts/a11y-pages.test.mjs reads this file as text: write the values of `page` and `name` as string literals.
  */
@@ -41,8 +40,6 @@ export type A11yEntry = {
   guest?: boolean;
   /** The status the page, or a call its state makes, answers with when it is no 200 (the browser reports it as a console error). */
   status?: 403 | 404 | 422;
-  /** Only in these Playwright projects; all four without. */
-  projects?: readonly string[];
   /** Signed in as this person of the demo instead of Erik Ende (`signedInContext`). */
   person?: 'mara';
   /** The path of a section of a settings screen: the spec checks that its link in the list of sections is current. */
@@ -50,9 +47,6 @@ export type A11yEntry = {
   /** Visits a fresh invitation link (`ids.invitation`), which the spec makes before and takes away after the test. */
   invites?: true;
 };
-
-/** Where the states run (A441): the dark theme and the phone layout are covered by the pages in all four projects. */
-export const STATE_PROJECTS = ['desktop-light', 'desktop-dark', 'phone-light'] as const;
 
 const en = (key: string, params?: Record<string, string | number>) => tr('en', key, params);
 
@@ -62,14 +56,14 @@ const en = (key: string, params?: Record<string, string | number>) => tr('en', k
  */
 const e2eName = () => `E2E ${variant()} ${runId()} a11y`;
 
-/** A state of a screen: runs in `STATE_PROJECTS`. */
-const state = (entry: Omit<A11yEntry, 'projects'>): A11yEntry => ({ ...entry, projects: STATE_PROJECTS });
+/** A state of a screen: marks the entry as one in the list. */
+const state = (entry: A11yEntry): A11yEntry => entry;
 
-/** A section of a settings screen as an entry (in `STATE_PROJECTS`); `name` without a third argument: `<kind> settings: <slug>`. */
+/** A section of a settings screen as an entry; `name` without a third argument: `<kind> settings: <slug>`. */
 function settings(kind: 'organization' | 'personal' | 'project', slug: string, name = `${kind} settings: ${slug}`): A11yEntry {
   const page = { organization: 'Settings/Organization', personal: 'Settings/Personal', project: 'Projects/Settings' }[kind];
   const path = { organization: `/settings/${slug}`, personal: `/me/${slug}`, project: `/projects/WEB/settings/${slug}` }[kind];
-  return { name, page, path: () => path, projects: STATE_PROJECTS, section: path };
+  return { name, page, path: () => path, section: path };
 }
 
 /** Presses Enter on `target` (the files beside the specs stay without the mouse, scripts/keyboard-flows.test.mjs). */
@@ -352,6 +346,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 
   // the states of the screens
   state({
+    name: 'narrow window',
+    page: 'Items/MyItems',
+    path: () => '/my-items',
+    // below 768 px the notice covers every page (shell/PageStates.tsx)
+    state: async (page) => {
+      await page.setViewportSize({ width: 600, height: 800 });
+      await expect(page.getByRole('heading', { level: 1, name: en('shell.narrow.title') })).toBeVisible();
+    },
+  }),
+  state({
     name: 'palette',
     page: 'Items/MyItems',
     path: () => '/my-items',
@@ -378,7 +382,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('items.peek.label') }).locator('[data-item-title]')).toBeVisible();
     },
   }),
-  // the preview of a child names its epic in its head (WEBU-83): in all four projects, light and dark, 1440 and 390 px
+  // the preview of a child names its epic in its head (WEBU-83)
   {
     name: 'item preview of a child',
     page: 'Projects/Show',

@@ -106,7 +106,7 @@ export function TitleField({ value, onChange, schedule, runCount, error, readOnl
                       : t('templates.editor.placeholder.insert', { token, meaning: t(meaning), example })
                   }
                   onClick={() => insert(token)}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-chip border border-line bg-surface px-2 text-sm text-ink transition-colors duration-120 hover:border-line-input md:min-h-7"
+                  className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-chip border border-line bg-surface px-2 text-sm text-ink transition-colors duration-120 hover:border-line-input"
                 >
                   <span translate="no" className="font-semibold">
                     {token}

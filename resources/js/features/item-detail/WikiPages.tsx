@@ -68,7 +68,7 @@ export function WikiPages({ detail }: { detail: WorkItemDetail }) {
           const place = known ? t('wiki.place', { identifier: known }) : null;
           return (
             <li key={page.id} data-page-id={page.id}>
-              <div className={cx('relative flex min-h-11 min-w-0 items-center gap-2 rounded-ctl px-2 transition-colors duration-120 hover:bg-hover md:min-h-8', linkFocusRing)}>
+              <div className={cx('relative flex min-h-8 min-w-0 items-center gap-2 rounded-ctl px-2 transition-colors duration-120 hover:bg-hover', linkFocusRing)}>
                 <span className="flex w-4 shrink-0 justify-center text-sm">
                   <PageGlyph emoji={page.emoji} className="" />
                 </span>

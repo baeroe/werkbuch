@@ -94,7 +94,7 @@ export function BlockedHint({ item, variant = 'chip', onOpen, className }: Block
                 <Link
                   href={paths.item(blocker.item.key)}
                   onClick={(event: MouseEvent) => open(event, blocker.item!.id)}
-                  className="-mx-1 flex min-h-11 min-w-0 items-center gap-1.5 rounded-chip px-1 text-ink underline-offset-2 hover:underline md:min-h-6"
+                  className="-mx-1 flex min-h-6 min-w-0 items-center gap-1.5 rounded-chip px-1 text-ink underline-offset-2 hover:underline"
                 >
                   {blocker.state && (
                     <StatusIcon

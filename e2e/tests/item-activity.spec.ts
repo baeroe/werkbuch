@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, createE2eProject, createItem, isPhone, PEOPLE, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, arrowTo, createE2eProject, createItem, PEOPLE, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 
 // The activity of an item on its page, with the keyboard only, signed in as the e2e person in English. Each test works
 // in a project of its own (`E2E …`, removed in `finally`); its items come over the API. Changes of one person within
@@ -55,14 +55,9 @@ test('shows the changes of an item with old and new value', async ({ page }) => 
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'E2E Kontaktformular sendet einmal', exact: true })).toBeVisible();
 
-    // the priority: with p on the desktop, through its field on the phone
-    if (isPhone(page)) {
-      await tabTo(page, priority(tr('en', 'priority.none')), { max: 80 });
-      await page.keyboard.press('Enter');
-    } else {
-      await page.keyboard.press('p');
-    }
-    const search = page.getByRole('combobox', { name: isPhone(page) ? tr('en', 'items.fields.priority.placeholder') : tr('en', 'shortcuts.item.priority') });
+    // the priority with p
+    await page.keyboard.press('p');
+    const search = page.getByRole('combobox', { name: tr('en', 'shortcuts.item.priority') });
     await expect(search).toBeFocused();
     await page.keyboard.type('high');
     await page.keyboard.press('Enter');

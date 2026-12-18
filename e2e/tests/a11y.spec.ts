@@ -75,7 +75,7 @@ async function reached(page: Page, entry: A11yEntry): Promise<void> {
 /** Waits until the page has drawn what it loads: no skeleton (`Skeleton`), nothing busy, the fonts there. */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState();
-  await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('h1:visible').first()).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => page.locator('[aria-busy="true"], span.rounded-chip.bg-line[aria-hidden="true"]').count(), { timeout: 15_000 }).toBe(0);
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -120,7 +120,6 @@ async function report(entry: A11yEntry, found: Violation[]): Promise<void> {
 
 for (const entry of A11Y_PAGES) {
   test(`${entry.name} has no violation of WCAG 2.2 AA`, async ({ page, browser, allowedErrors }) => {
-    test.skip(entry.projects !== undefined && !entry.projects.includes(variant()), 'states run in desktop-light, desktop-dark and phone-light (A441)');
     // the browser reports a page that answers 403 or 404 as a console error
     if (entry.status) allowedErrors.push(new RegExp(`status of ${entry.status} `));
 

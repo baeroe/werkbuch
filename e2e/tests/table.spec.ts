@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, createE2eProject, createItem, expectPageEndsWith, isPhone, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { allEntries, createE2eProject, createItem, expectPageEndsWith, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 
 // The table of a project with the keyboard only, signed in as the e2e person (playwright.config.ts), in English. Each
 // test works in a project of its own (`E2E …`, removed after it) with two items over the API.
@@ -196,24 +196,6 @@ test('scrolls only the table, not the page (WEBU-154)', async ({ page }) => {
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
     await page.mouse.wheel(0, 300);
     await expect.poll(() => box.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  } finally {
-    await removeE2eProject(page, project.identifier);
-  }
-});
-
-test('keeps rows, toggles and pickers of the table at least 44 px high', async ({ page }) => {
-  test.skip(!isPhone(page), 'the touch targets of the phone');
-  await page.goto('/my-items');
-  const project = await createE2eProject(page, name('phone'), { types: ['Task'] });
-  try {
-    const item = await createItem(page, { project_id: project.id, title: 'Login form' });
-    await page.goto(`/projects/${project.identifier}?layout=table&fields=key,priority`);
-    await expect(cell(page, item.id, 0)).toBeVisible();
-
-    const height = async (locator: ReturnType<Page['locator']>) => (await locator.boundingBox())!.height;
-    expect(await height(cell(page, item.id, 0))).toBeGreaterThanOrEqual(44);
-    expect(await height(page.getByRole('button', { name: /^Backlog/ }))).toBeGreaterThanOrEqual(44);
-    expect(await height(cell(page, item.id, 1).getByRole('combobox'))).toBeGreaterThanOrEqual(44);
   } finally {
     await removeE2eProject(page, project.identifier);
   }

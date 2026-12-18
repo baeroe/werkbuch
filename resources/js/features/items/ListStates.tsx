@@ -29,13 +29,13 @@ function ListShape({ mark = true }: { mark?: boolean }) {
     <div data-skeleton={mark ? 'list' : undefined} className="flex flex-col gap-0.5">
       <Skeleton className="mb-2 ml-2 h-4 w-32" />
       {WIDTHS.map((width, index) => (
-        <div key={index} className="flex h-11 items-center gap-2 px-2 sm:h-9">
+        <div key={index} className="flex h-9 items-center gap-2 px-2">
           <Skeleton className="size-4" />
           <Skeleton className="size-4" />
           <Skeleton className="h-3.5 w-14" />
           <Skeleton className={cx('h-3.5', width)} />
           <span className="ml-auto flex items-center gap-1.5">
-            <Skeleton className="h-6 w-20 max-sm:hidden" />
+            <Skeleton className="h-6 w-20" />
             <Skeleton className="size-5 rounded-full" />
           </span>
         </div>
@@ -133,7 +133,7 @@ export function ScreenSkeleton({ project = false }: { project?: boolean }) {
         <div className="flex h-8 items-center gap-2">
           <Skeleton className="size-5" />
           <Skeleton className="h-5 w-48" />
-          <Skeleton className="ml-auto h-8 w-64 max-sm:w-28" />
+          <Skeleton className="ml-auto h-8 w-64" />
         </div>
       )}
       <div className="mt-4">

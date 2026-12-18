@@ -162,7 +162,7 @@ export function BulkBar({ items, total, onSelectAll, onClear, onArchive }: BulkB
         </span>
         {bulk.isPending && <LoaderCircle className="size-3.5 animate-spin text-muted" aria-hidden="true" />}
       </span>
-      <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
+      <span className="block h-5 w-px bg-line" aria-hidden="true" />
       <ActionMenu label={t('items.bulk.state')} icon={CircleDashed} verdict={state}>
         {states.map((state) => (
           <MenuItem key={state.id} onClick={() => moveTo(state)}>

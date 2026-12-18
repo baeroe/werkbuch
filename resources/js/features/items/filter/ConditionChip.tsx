@@ -91,7 +91,7 @@ export function ConditionChip({ condition, def, onChange, onRemove, onLeave, fre
     // not an unknown field: the list of properties did not come, the condition goes to the server as it is
     const key = condition.field.slice(PROPERTY_PREFIX.length);
     return (
-      <div role="group" aria-label={t('items.filter.chip.not_loaded_name', { field: key })} className="inline-flex h-11 max-w-full min-w-0 items-center gap-1 rounded-ctl border border-dashed border-line bg-surface pr-0.5 pl-2 text-sm md:h-7">
+      <div role="group" aria-label={t('items.filter.chip.not_loaded_name', { field: key })} className="inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-ctl border border-dashed border-line bg-surface pr-0.5 pl-2 text-sm">
         <span translate="no" className="truncate font-medium text-ink">
           {key}
         </span>
@@ -114,7 +114,7 @@ export function ConditionChip({ condition, def, onChange, onRemove, onLeave, fre
 
   if (!def) {
     return (
-      <div ref={root} role="group" aria-label={t('items.filter.chip.unknown_name', { field: condition.field })} className="inline-flex h-11 max-w-full min-w-0 items-center gap-0.5 rounded-ctl border border-dashed border-line bg-surface pr-0.5 pl-2 text-sm text-muted md:h-7">
+      <div ref={root} role="group" aria-label={t('items.filter.chip.unknown_name', { field: condition.field })} className="inline-flex h-7 max-w-full min-w-0 items-center gap-0.5 rounded-ctl border border-dashed border-line bg-surface pr-0.5 pl-2 text-sm text-muted">
         <span className="truncate">{t('items.filter.chip.unknown')}</span>
         <IconButton icon={X} size="sm" label={t('items.filter.chip.remove', { field: t('items.filter.chip.unknown') })} tooltip={false} onClick={onRemove} />
       </div>
@@ -154,7 +154,7 @@ export function ConditionChip({ condition, def, onChange, onRemove, onLeave, fre
           onRemove();
         }
       }}
-      className="inline-flex h-11 max-w-full min-w-0 items-center gap-0.5 rounded-ctl border border-line bg-surface pr-0.5 pl-2 text-sm text-ink shadow-elev-1 md:h-7"
+      className="inline-flex h-7 max-w-full min-w-0 items-center gap-0.5 rounded-ctl border border-line bg-surface pr-0.5 pl-2 text-sm text-ink shadow-elev-1"
     >
       <span className="shrink-0 font-medium">{label}</span>
       {ops.length > 1 ? (

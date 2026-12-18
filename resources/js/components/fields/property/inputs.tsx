@@ -121,7 +121,7 @@ function TypedEditor({ property, value, id, label, describedById, invalid, requi
   };
 
   if (multiline) {
-    return <textarea {...common} rows={3} className={cx(fieldClass(invalid), 'block max-h-80 min-h-24 resize-none px-3 py-2 text-input [field-sizing:content] md:text-md')} />;
+    return <textarea {...common} rows={3} className={cx(fieldClass(invalid), 'block max-h-80 min-h-24 resize-none px-3 py-2 text-md [field-sizing:content]')} />;
   }
 
   const link = property.field_type === 'url' && typeof value === 'string' && draft === shown ? value : null;
@@ -142,7 +142,7 @@ function TypedEditor({ property, value, id, label, describedById, invalid, requi
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t('items.fields.property.open_link', { label })}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink md:size-8"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink"
           >
             <ExternalLink className="size-4" aria-hidden="true" />
           </a>
@@ -324,7 +324,7 @@ export function LockedRichText({ value, id, label, describedById }: EditorProps)
       aria-label={label}
       aria-describedby={describedById}
       rows={3}
-      className="block max-h-80 min-h-24 w-full resize-none rounded-ctl border border-line bg-sunken px-3 py-2 text-input text-ink [field-sizing:content] md:text-md"
+      className="block max-h-80 min-h-24 w-full resize-none rounded-ctl border border-line bg-sunken px-3 py-2 text-md text-ink [field-sizing:content]"
     />
   );
 }

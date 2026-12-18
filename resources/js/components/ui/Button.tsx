@@ -17,10 +17,9 @@ const VARIANTS: Record<ButtonVariant, { look: string; hover: string; icon: strin
   danger: { look: 'bg-danger text-on-danger shadow-elev-1', hover: 'hover:bg-danger-hover', icon: '', kbd: 'current' },
 };
 
-// 44 px touch targets on small screens, the denser desktop height from md on
 const SIZES: Record<ButtonSize, string> = {
-  md: 'h-11 gap-2 px-3 text-ui md:h-8',
-  sm: 'h-11 gap-1.5 px-2.5 text-sm md:h-7',
+  md: 'h-8 gap-2 px-3 text-ui',
+  sm: 'h-7 gap-1.5 px-2.5 text-sm',
 };
 
 /** The button look, also for links that act as buttons. */

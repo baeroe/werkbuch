@@ -75,7 +75,7 @@ export function DisplayMenu({ display, onChange, fellBack, properties: loaded, o
       <PopoverTrigger
         render={
           <Button variant="ghost" size="sm" icon={SlidersHorizontal}>
-            <span className="max-sm:sr-only">{t('items.display.label')}</span>
+            {t('items.display.label')}
           </Button>
         }
       />

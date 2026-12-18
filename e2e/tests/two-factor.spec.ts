@@ -5,7 +5,7 @@ import { flushCache, login, PEOPLE, tabTo, totp, tr, variant } from '../helpers'
 // recovery codes back every run)
 test.use({ storageState: { cookies: [], origins: [] } });
 
-// three sign-ins per project, four projects within a minute: the limit per IP would strike; the limits are tested in Pest.
+// three sign-ins per project, the projects within a minute: the limit per IP would strike; the limits are tested in Pest.
 // Emptying the cache also forgets the codes used before: a code counts once per secret within its window, and the
 // two-factor accounts of all projects share one secret (E2eSeeder::TOTP_SECRET).
 test.beforeAll(() => flushCache());

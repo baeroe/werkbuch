@@ -34,7 +34,6 @@ const docsShots = (language: 'de' | 'en') => {
     },
   };
 };
-const phone = { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } };
 
 export default defineConfig({
   testDir: './tests',
@@ -68,8 +67,6 @@ export default defineConfig({
           [
             ['desktop-light', desktop, 'light'],
             ['desktop-dark', desktop, 'dark'],
-            ['phone-light', phone, 'light'],
-            ['phone-dark', phone, 'dark'],
           ] as const
         ).map(([name, device, colorScheme]) => ({
           name,

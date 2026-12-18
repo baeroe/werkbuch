@@ -1,8 +1,7 @@
 /*
  * The frontend coverage of Vitest (coverage/unit) and of the Playwright suite (coverage/e2e/<project>/, written by
  * e2e/fixtures.ts) as one map over resources/js/**: `pnpm coverage:merge` writes coverage/merged/ and fails below 100 %
- * lines. The gate holds for the sum only: no Playwright project covers everything on its own (the drawer of the phone,
- * the dark theme, touch menus).
+ * lines. The gate holds for the sum only: no Playwright project covers everything on its own (each runs one theme).
  *
  * The runs see the same files under different paths (DDEV container, CI runner, Mac): every path is cut back to
  * `resources/js/…` and resolved against the repo. The e2e data come straight from the browser, in the coordinates of

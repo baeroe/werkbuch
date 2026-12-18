@@ -189,7 +189,7 @@ export function ScheduleFields({ schedule, onChange, runCount, zone, errors, fie
   const monthOptions = Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: monthName(index + 1) }));
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4 md:px-5">
+    <div className="flex flex-col gap-4 px-5 pb-4">
       <SegmentedControl label={t('schedule.editor.frequency.label')} value={schedule.frequency} onValueChange={(frequency) => onChange(withFrequency(schedule, frequency))} options={frequencies} className="self-start" />
 
       <Row label={t('schedule.editor.interval')}>
@@ -223,7 +223,7 @@ export function ScheduleFields({ schedule, onChange, runCount, zone, errors, fie
                 value={String(day)}
                 // the short day leads the name, so the name holds what the button shows (WCAG 2.5.3)
                 aria-label={t('schedule.editor.weekday_name', { short: t(SHORT_WEEKDAY[day]), day: weekdayName(day) })}
-                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-chip text-ui font-medium text-muted transition-colors duration-120 hover:text-ink data-pressed:bg-surface data-pressed:font-semibold data-pressed:text-ink data-pressed:shadow-elev-1 md:h-8 md:w-9"
+                className="inline-flex h-8 w-9 cursor-pointer items-center justify-center rounded-chip text-ui font-medium text-muted transition-colors duration-120 hover:text-ink data-pressed:bg-surface data-pressed:font-semibold data-pressed:text-ink data-pressed:shadow-elev-1"
               >
                 {t(SHORT_WEEKDAY[day])}
               </Toggle>
@@ -296,7 +296,7 @@ export function ScheduleFields({ schedule, onChange, runCount, zone, errors, fie
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <TimeField id={fieldId('schedule.time')} value={schedule.time} zone={zone} onChange={(time) => set({ time })} error={errors['schedule.time']} onUnreadable={onUnreadable} />
         <Row label={t('schedule.editor.start')}>
           <DatePopover

@@ -378,8 +378,8 @@ export function TableMenu({ editor, frame }: { editor: Editor; frame: RefObject<
         aria-label={t('editor.table.menu')}
         aria-keyshortcuts={ariaKeyshortcuts(TABLE_MENU_KEYS)}
         className={cx(
-          'absolute z-10 inline-flex h-11 -translate-y-full cursor-pointer items-center gap-1.5 rounded-t-chip border border-b-0 border-line bg-raised px-2.5 text-sm font-medium text-muted',
-          'transition-colors duration-120 hover:bg-hover hover:text-ink data-popup-open:text-ink md:h-6 md:px-2',
+          'absolute z-10 inline-flex h-6 -translate-y-full cursor-pointer items-center gap-1.5 rounded-t-chip border border-b-0 border-line bg-raised px-2 text-sm font-medium text-muted',
+          'transition-colors duration-120 hover:bg-hover hover:text-ink data-popup-open:text-ink',
           !place && 'invisible',
         )}
         style={place ? { top: place.top, right: place.right } : undefined}

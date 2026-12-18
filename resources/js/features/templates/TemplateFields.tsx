@@ -212,11 +212,11 @@ export function TemplateFields(props: TemplateFieldsProps) {
   const descriptionError = errors['payload.description_json'] ?? errors['payload.description'];
 
   return (
-    <section aria-labelledby={`${formId}-content`} className="min-w-0 rounded-card border border-line bg-surface px-4 py-4 shadow-elev-1 md:px-5 md:py-5">
+    <section aria-labelledby={`${formId}-content`} className="min-w-0 rounded-card border border-line bg-surface px-5 py-5 shadow-elev-1">
       <h2 id={`${formId}-content`} className="scroll-mt-20 font-display text-lg font-bold tracking-title text-ink">
         {t('templates.editor.content')}
       </h2>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-2 gap-4">
         <Input
           ref={nameRef}
           label={t('templates.editor.name')}
@@ -301,7 +301,7 @@ export function TemplateFields(props: TemplateFieldsProps) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-2 gap-4">
         <FormRow label={t('items.fields.state.label')} note={errors['payload.state_id'] ?? t('templates.editor.state_hint')} noteId={noteId('state')} danger={errors['payload.state_id'] !== undefined}>
           <Picker
             look="form"
@@ -459,7 +459,7 @@ export function TemplateFields(props: TemplateFieldsProps) {
           <h3 id={`${formId}-properties`} className="font-display text-md font-bold tracking-title text-ink">
             {t('templates.editor.properties', { type: type.name })}
           </h3>
-          <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <div className="mt-3 grid grid-cols-2 gap-4">
             {fields.map(({ property, required }) => (
               <TemplateProperty
                 key={property.id}

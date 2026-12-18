@@ -148,7 +148,7 @@ function Choices({
         {offered.map((resolution) => (
           <label
             key={resolution.id}
-            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-ctl px-2 text-ui text-ink transition-colors duration-120 hover:bg-hover md:min-h-9"
+            className="flex min-h-9 cursor-pointer items-center gap-3 rounded-ctl px-2 text-ui text-ink transition-colors duration-120 hover:bg-hover"
           >
             <Radio.Root
               ref={resolution.id === value ? chosenRef : undefined}

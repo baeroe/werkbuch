@@ -12,6 +12,7 @@ import { queryClient, resetForUser } from '@/hooks/queryClient';
 import { initI18n, reloadIfLocaleChanged } from '@/lib/i18n';
 import { reloadPage } from '@/lib/pageReload';
 import type { SharedProps } from '@/lib/page';
+import { NarrowNotice } from '@/shell/PageStates';
 
 let lastUserId: string | null = null;
 
@@ -57,6 +58,7 @@ void createInertiaApp({
         <TooltipProvider>
           {app}
           <Toaster />
+          <NarrowNotice />
         </TooltipProvider>
       </QueryClientProvider>
     );

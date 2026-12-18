@@ -20,19 +20,12 @@ export interface Proof {
   projects?: string[];
 }
 
-/** The two desktop projects: tests whose keys run only from md on (a branch for the phone takes another way). */
-const DESKTOP = ['desktop-light', 'desktop-dark'];
-/** The two phone projects. */
-const PHONE = ['phone-light', 'phone-dark'];
-/** All four: for a test that branches on `isPhone()` but presses the key before or outside the branch. */
-const EVERYWHERE = [...DESKTOP, ...PHONE];
-
-/** Per id of the catalog and per widget key (`<group>:<label>`), one test or several (e.g. one per width). */
+/** Per id of the catalog and per widget key (`<group>:<label>`), one test or several. */
 export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   // general and navigation
   'shell.help': { file: 'shell.spec.ts', test: 'starts with "Skip to content" and lists the shortcuts with ?' },
   'shell.palette': { file: 'palette.spec.ts', test: 'closes with Escape and mod+k, and gives the focus back' },
-  'shell.search': { file: 'shell.spec.ts', test: 'opens the palette with / and from the search button, also on the phone', projects: EVERYWHERE },
+  'shell.search': { file: 'shell.spec.ts', test: 'opens the palette with / and from the search button' },
   'shell.undo': { file: 'items.spec.ts', test: 'deletes an item with mod+backspace and undoes it with mod+z' },
   'shell.go.inbox': { file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' },
   'shell.go.my_items': { file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' },
@@ -44,9 +37,8 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   // the item: c opens the dialog (a helper of the spec presses it), the field keys open the palette's sub-lists
   'item.create': { file: 'create-item.spec.ts', test: 'creates an item of a type with a required property' },
   'item.state': { file: 'items.spec.ts', test: 'sets a closing status with the resolution prefilled' },
-  // on the phone the first test sets the assignee through the field editors (spec 5.1), the second presses a everywhere
   'item.assignee': [
-    { file: 'items.spec.ts', test: 'changes assignee and priority with a and p', projects: DESKTOP },
+    { file: 'items.spec.ts', test: 'changes assignee and priority with a and p' },
     { file: 'items.spec.ts', test: 'assigns with i and a, sets a label with l and the dates with shift+d and d' },
   ],
   'item.assign_me': { file: 'items.spec.ts', test: 'assigns with i and a, sets a label with l and the dates with shift+d and d' },
@@ -57,7 +49,7 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'item.parent': { file: 'items.spec.ts', test: 'changes the type with t through the dialog and the parent with shift+p' },
   'item.priority': [
     { file: 'bulk.spec.ts', test: 'selects three items with x and sets their priority with p' },
-    { file: 'items.spec.ts', test: 'changes assignee and priority with a and p', projects: DESKTOP },
+    { file: 'items.spec.ts', test: 'changes assignee and priority with a and p' },
   ],
   'item.comment': { file: 'comments.spec.ts', test: 'writes a comment with m and mod+enter' },
   'item.relation': { file: 'item-sections.spec.ts', test: 'relates two items with r and removes the relation again' },
@@ -65,8 +57,8 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'item.remove': { file: 'items.spec.ts', test: 'deletes an item with mod+backspace and undoes it with mod+z' },
 
   // the list: cursor, selection, preview, filter bar, layouts
-  'list.next': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter', projects: EVERYWHERE },
-  'list.prev': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter', projects: EVERYWHERE },
+  'list.next': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter' },
+  'list.prev': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter' },
   'list.next_arrow': { file: 'items-list.spec.ts', test: 'moves with the arrows, extends the selection with shift, selects all with mod+a and clears it with Escape' },
   'list.prev_arrow': { file: 'items-list.spec.ts', test: 'moves with the arrows, extends the selection with shift, selects all with mod+a and clears it with Escape' },
   'list.extend_next': { file: 'items-list.spec.ts', test: 'moves with the arrows, extends the selection with shift, selects all with mod+a and clears it with Escape' },
@@ -77,8 +69,8 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'list.clear': { file: 'items-list.spec.ts', test: 'moves with the arrows, extends the selection with shift, selects all with mod+a and clears it with Escape' },
   'list.select': { file: 'bulk.spec.ts', test: 'selects three items with x and sets their priority with p' },
   'list.select_range': { file: 'bulk.spec.ts', test: 'selects a range with shift+x, archives with mod+backspace and undoes with mod+z' },
-  'list.open': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter', projects: EVERYWHERE },
-  'list.peek': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter', projects: EVERYWHERE },
+  'list.open': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter' },
+  'list.peek': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter' },
   'list.filter': { file: 'filter.spec.ts', test: 'filters by priority with f' },
   'list.search': { file: 'filter.spec.ts', test: 'filters by title with /' },
   'list.layout.list': { file: 'items-list.spec.ts', test: 'switches to the board with 1 and back with 2, and remembers it for the list' },
@@ -106,11 +98,11 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'inbox.delete': { file: 'inbox.spec.ts', test: 'works the inbox with the keyboard only' },
 
   // wiki, templates, preview
-  'wiki.delete': { file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo', projects: EVERYWHERE },
+  'wiki.delete': { file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo' },
   'wiki.save': { file: 'wiki.spec.ts', test: 'saves a page at once with mod+enter and deletes a page from its row on the overview' },
   'template.save': { file: 'templates.spec.ts', test: 'creates a template with the keyboard and runs it now' },
-  // the preview opened with space closes with Escape (on the phone the first Escape leaves the panel's focus)
-  'peek.close': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter', projects: EVERYWHERE },
+  // the preview opened with space closes with Escape
+  'peek.close': { file: 'items-list.spec.ts', test: 'moves through the list with j and k, opens the preview with space and the page with Enter' },
 
   // widgets: the palette
   'palette:move': { file: 'search.spec.ts', test: 'finds a project and a view by name' },
@@ -136,15 +128,15 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'groups:expand': { file: 'items-list.spec.ts', test: 'unfolds a group with → and goes from header to header with ↑ and ↓' },
   'groups:header': { file: 'items-list.spec.ts', test: 'unfolds a group with → and goes from header to header with ↑ and ↓' },
 
-  // widgets: the page tree of the wiki (on the overview it shows on every width)
-  'tree:move': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard', projects: EVERYWHERE },
-  'tree:expand': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard', projects: EVERYWHERE },
-  'tree:collapse': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard', projects: EVERYWHERE },
-  'tree:edge': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard', projects: EVERYWHERE },
-  'tree:open': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard', projects: EVERYWHERE },
-  // beside a page the tree shows from lg on, the first test deletes from a row there; the second on the overview, on every width
+  // widgets: the page tree of the wiki
+  'tree:move': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard' },
+  'tree:expand': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard' },
+  'tree:collapse': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard' },
+  'tree:edge': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard' },
+  'tree:open': { file: 'wiki.spec.ts', test: 'opens the wiki from the sidebar and walks the tree with the keyboard' },
+  // the first test deletes from a row of the tree beside a page, the second on the overview
   'tree:delete': [
-    { file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo', projects: DESKTOP },
+    { file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo' },
     { file: 'wiki.spec.ts', test: 'saves a page at once with mod+enter and deletes a page from its row on the overview' },
   ],
 
@@ -168,7 +160,7 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
 
 /**
  * The flows of chapters 4 and 5.2 of the spec (signing in to the system page), each done with the keyboard only by a
- * Playwright test: `flow` names it in words. A flow with several proofs (one per width) stands once per proof.
+ * Playwright test: `flow` names it in words. A flow with several proofs stands once per proof.
  */
 export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   // signing in, the way back in, invitations
@@ -187,11 +179,10 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   // the item: create it, change its fields, its relations, texts and files
   { flow: 'create an item', file: 'create-item.spec.ts', test: 'creates an item of a type with a required property' },
   { flow: 'change the status', file: 'items.spec.ts', test: 'sets a closing status with the resolution prefilled' },
-  // the palette with a on the desktop, the field editors on the phone (spec 5.1): both with the keyboard
-  { flow: 'change the assignee', file: 'items.spec.ts', test: 'changes assignee and priority with a and p', projects: EVERYWHERE },
+  { flow: 'change the assignee', file: 'items.spec.ts', test: 'changes assignee and priority with a and p' },
   { flow: 'change the priority', file: 'bulk.spec.ts', test: 'selects three items with x and sets their priority with p' },
-  // in addition: one item from its page (on the phone the test returns after the assignee)
-  { flow: 'change the priority', file: 'items.spec.ts', test: 'changes assignee and priority with a and p', projects: DESKTOP },
+  // in addition: one item from its page
+  { flow: 'change the priority', file: 'items.spec.ts', test: 'changes assignee and priority with a and p' },
   { flow: 'change the labels', file: 'items.spec.ts', test: 'assigns with i and a, sets a label with l and the dates with shift+d and d' },
   { flow: 'change the dates', file: 'items.spec.ts', test: 'assigns with i and a, sets a label with l and the dates with shift+d and d' },
   { flow: 'change the type', file: 'items.spec.ts', test: 'changes the type with t through the dialog and the parent with shift+p' },
@@ -229,11 +220,11 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'work the inbox', file: 'inbox.spec.ts', test: 'works the inbox with the keyboard only' },
   { flow: 'set the notifications', file: 'notification-settings.spec.ts', test: 'switches mail off for comments with the keyboard and keeps it after a reload' },
 
-  // the wiki (the tests branch on isPhone for the tree beside a page only, the flow itself runs on every width)
-  { flow: 'create a wiki page', file: 'wiki.spec.ts', test: 'creates a page with the keyboard: New page, then the title typed over', projects: EVERYWHERE },
+  // the wiki
+  { flow: 'create a wiki page', file: 'wiki.spec.ts', test: 'creates a page with the keyboard: New page, then the title typed over' },
   { flow: 'edit a wiki page', file: 'wiki.spec.ts', test: 'types into a page, saves by itself and keeps the text after reloading' },
-  { flow: 'move a wiki page', file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo', projects: EVERYWHERE },
-  { flow: 'delete a wiki page', file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo', projects: EVERYWHERE },
+  { flow: 'move a wiki page', file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo' },
+  { flow: 'delete a wiki page', file: 'wiki.spec.ts', test: 'moves a page with Verschieben nach … and deletes a subtree with undo' },
   { flow: 'open a wiki page of an item', file: 'item-sections.spec.ts', test: 'opens a wiki page that names the item from its section' },
   { flow: 'restore a page version', file: 'wiki.spec.ts', test: 'opens the versions with the keyboard and restores one' },
 
@@ -262,10 +253,9 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'open the system page', file: 'system.spec.ts', test: 'opens the system page with the keyboard and sends a test mail that arrives in Mailpit' },
   { flow: 'retry failed jobs', file: 'system.spec.ts', test: 'retries the failed jobs with the keyboard' },
 
-  // the shell: from md on the sidebar folds to the rail, below md it is the drawer
+  // the shell: the sidebar folds to the rail
   { flow: 'change the theme', file: 'shell.spec.ts', test: 'switches the theme from the profile menu and keeps it after reload' },
   { flow: 'open and close the sidebar', file: 'shell.spec.ts', test: 'collapses the sidebar to the rail and back' },
-  { flow: 'open and close the sidebar', file: 'shell.spec.ts', test: 'opens the navigation drawer on the phone' },
 
   // beyond the list of Task 17b: more of chapters 4 and 5.2 that a keyboard-only test already goes through
   { flow: 'invite a person', file: 'settings-organization.spec.ts', test: 'invites a person, copies the link and shows it in the list' },
@@ -295,7 +285,7 @@ export const FLOW_TESTS: ({ flow: string } & Proof)[] = [
   { flow: 'star a view', file: 'views.spec.ts', test: 'stars a view and opens it from the sidebar' },
   { flow: 'paste an image into a wiki page', file: 'wiki.spec.ts', test: 'pastes an image into a page' },
   { flow: 'download a wiki page as PDF', file: 'wiki.spec.ts', test: 'downloads a page with its subpages as PDF with the keyboard' },
-  { flow: 'make a table in a description', file: 'item-description.spec.ts', test: 'makes a table in a description over /, adds a column from alt+F10 and scrolls it sideways when narrow', projects: EVERYWHERE },
+  { flow: 'make a table in a description', file: 'item-description.spec.ts', test: 'makes a table in a description over / and adds columns from alt+F10' },
   { flow: 'place a property below the description', file: 'types-properties.spec.ts', test: 'edits a rich text property below the description and moves it to the side panel' },
   { flow: 'open the items of a project from the sidebar', file: 'projects.spec.ts', test: 'opens the items of a starred project from its name in the sidebar and folds its parts with the chevron' },
   { flow: 'make a table in a comment', file: 'comments.spec.ts', test: 'writes a comment with a table from /, adds a column with alt+F10 and sends it with mod+enter' },
@@ -392,7 +382,7 @@ export const API_AFTER: { file: string; test: string; call: string; reason: stri
   },
 ];
 
-/** Projects where nothing proves a key, with the reason (a phone has no such widget, …). */
+/** Projects where nothing proves a key, with the reason. */
 export const PROJECT_GAPS: { key: string; projects: string[]; reason: string }[] = [];
 
 /**

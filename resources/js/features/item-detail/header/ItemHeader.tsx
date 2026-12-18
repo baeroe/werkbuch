@@ -8,7 +8,6 @@ import { Link } from '@inertiajs/react';
 import { ChevronRight, X } from 'lucide-react';
 import { cardEpic } from '@/components/items/ItemCard';
 import { isPlainClick } from '@/components/items/ItemLink';
-import { cx } from '@/components/ui/cx';
 import { IconButton } from '@/components/ui/IconButton';
 import { ProjectBadge } from '@/components/ui/ProjectBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -54,24 +53,13 @@ export function ItemHeader({ detail, surface, onClose }: ItemHeaderProps) {
   }
 
   return (
-    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-edge pr-2 pl-4 md:h-11">
+    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-edge pr-2 pl-4">
       {detail && item ? (
         <>
-          {/* below md the panel starts under the top bar: the key sits in the row instead of on a tab */}
-          <span
-            data-tone={detail.type.tone}
-            translate="no"
-            className="inline-flex h-6 shrink-0 items-center rounded-chip bg-[var(--tab-bg)] px-2 text-xs font-semibold text-[var(--tab-ink)] tabular-nums md:hidden"
-          >
-            {item.key}
-          </span>
           {project ? (
-            // with an epic the phone's row has no room for the badge too: the epic is of the same project
-            <span className={cx('flex min-w-0 items-center gap-1.5 text-sm text-muted', epic && 'max-md:sr-only')} title={project.name}>
+            <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted" title={project.name}>
               <ProjectBadge project={project} />
-              {/* on phones the row needs the room for its 44 px buttons */}
-              <span className="hidden truncate md:inline">{project.name}</span>
-              <span className="sr-only md:hidden">{project.name}</span>
+              <span className="truncate">{project.name}</span>
             </span>
           ) : (
             <Skeleton className="h-4 w-28" />
@@ -79,7 +67,7 @@ export function ItemHeader({ detail, surface, onClose }: ItemHeaderProps) {
           {/* the epic of a child, as the board's cards name it before their tab; a plain click opens it in the preview */}
           {epic && (
             <>
-              <ChevronRight className="size-3.5 shrink-0 text-muted max-md:hidden" aria-hidden="true" />
+              <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
               <Link
                 href={paths.item(epic.key)}
                 data-peek-epic=""
@@ -90,13 +78,9 @@ export function ItemHeader({ detail, surface, onClose }: ItemHeaderProps) {
                   event.preventDefault();
                   useUiStore.getState().openPeek(epic.id);
                 }}
-                className="flex min-h-11 min-w-0 items-center rounded-chip text-sm text-muted hover:text-ink max-md:shrink-0 md:min-h-6"
+                className="flex min-h-6 min-w-0 items-center rounded-chip text-sm text-muted hover:text-ink"
               >
-                {/* below md the key keeps the row short enough for its 44 px buttons */}
-                <span translate="no" className="whitespace-nowrap tabular-nums md:hidden">
-                  {epic.key}
-                </span>
-                <span className="hidden min-w-0 truncate md:inline">{epic.title}</span>
+                <span className="min-w-0 truncate">{epic.title}</span>
               </Link>
             </>
           )}

@@ -99,7 +99,7 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
         type="button"
         data-agent-chip=""
         onClick={() => showRun(active.id)}
-        className="inline-flex h-11 max-w-full cursor-pointer items-center gap-1.5 self-start rounded-chip border border-transparent bg-accent-soft px-2 text-sm font-medium text-accent-text transition-colors duration-120 hover:border-accent md:h-7"
+        className="inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 self-start rounded-chip border border-transparent bg-accent-soft px-2 text-sm font-medium text-accent-text transition-colors duration-120 hover:border-accent"
       >
         {active.status === 'queued' ? <Hourglass className="size-3.5 shrink-0" aria-hidden="true" /> : <CircleDot className="size-3.5 shrink-0" aria-hidden="true" />}
         <span className="truncate">{words}</span>

@@ -135,7 +135,7 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
       </Panel>
 
       <Panel title={t('settings.org.general.panel_time')}>
-        <div className="grid gap-5 p-4 md:grid-cols-2">
+        <div className="grid grid-cols-2 gap-5 p-4">
           {readOnlyReason !== null ? (
             // values to read, as in the project settings (19a-M6): focusable, the value in the name, why in the description
             <>

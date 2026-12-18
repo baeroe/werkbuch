@@ -7,7 +7,7 @@
 import { tn } from '@/lib/i18n';
 
 /** The paper of a page and of the overview (DESIGN.md: a sheet on the dot grid). */
-export const SHEET = 'min-w-0 max-w-[52rem] rounded-card border border-line bg-surface px-5 py-5 shadow-elev-1 md:px-10 md:py-8';
+export const SHEET = 'min-w-0 max-w-[52rem] rounded-card border border-line bg-surface px-10 py-8 shadow-elev-1';
 
 /** "1 Unterseite", "4 Unterseiten" */
 export const subpages = (count: number): string => tn('wiki.subpages', count);

@@ -107,7 +107,7 @@ async function stillTheSameDocument(page: Page): Promise<void> {
 /** The card of an item in the inbox. */
 const cardOf = (page: Page, key: string) => page.getByRole('article', { name: new RegExp(`^${key}:`) });
 
-/** The inbox link that shows (the sidebar, on the phone the top bar), named with the unread count. */
+/** The inbox link in the sidebar, named with the unread count. */
 const inboxLink = (page: Page) => page.getByRole('link', { name: INBOX_NAMED }).filter({ visible: true });
 
 /** The unread notifications of the signed-in person of `page`, as the server counts them. */
@@ -143,7 +143,7 @@ test('Erfolgskriterium 2.4: a comment mentions a person, who sees it live in the
   const item = await createItem(page, { project_id: project.id, title: 'E2E Accept Kontaktformular' });
   const other = await openInbox(browser, inbox, person.id);
   try {
-    // the seeder starts her with one read notification, other specs leave unread ones: the count is the server's
+    // the seeder starts her with an empty inbox, other specs leave unread ones: the count is the server's
     const before = await serverBadge(other.page);
     const mailsBefore = await mailpit.idsTo(inbox.email);
 
