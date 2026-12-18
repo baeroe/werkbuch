@@ -120,7 +120,6 @@ async function report(entry: A11yEntry, found: Violation[]): Promise<void> {
 
 for (const entry of A11Y_PAGES) {
   test(`${entry.name} has no violation of WCAG 2.2 AA`, async ({ page, browser, allowedErrors }) => {
-    test.skip(entry.projects !== undefined && !entry.projects.includes(variant()), 'states run in desktop-light, desktop-dark and phone-light (A441)');
     // the browser reports a page that answers 403 or 404 as a console error
     if (entry.status) allowedErrors.push(new RegExp(`status of ${entry.status} `));
 

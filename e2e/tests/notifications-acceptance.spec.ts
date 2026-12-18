@@ -107,7 +107,7 @@ async function stillTheSameDocument(page: Page): Promise<void> {
 /** The card of an item in the inbox. */
 const cardOf = (page: Page, key: string) => page.getByRole('article', { name: new RegExp(`^${key}:`) });
 
-/** The inbox link that shows (the sidebar, on the phone the top bar), named with the unread count. */
+/** The inbox link in the sidebar, named with the unread count. */
 const inboxLink = (page: Page) => page.getByRole('link', { name: INBOX_NAMED }).filter({ visible: true });
 
 /** The unread notifications of the signed-in person of `page`, as the server counts them. */

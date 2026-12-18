@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { api, createE2eProject, createItem, createProjectFromSidebar, isPhone, openNavigation, PEOPLE, pressMod, runId, removeE2eProject, signedInContext, tabTo, tr, variant } from '../helpers';
+import { api, createE2eProject, createItem, createProjectFromSidebar, openNavigation, PEOPLE, pressMod, runId, removeE2eProject, signedInContext, tabTo, tr, variant } from '../helpers';
 
 // Signed in as the e2e person (Erik Ende, org admin; playwright.config.ts), in English. Every project a test creates is
 // named "E2E …" and carries the id of the run; the e2e seeder removes them before the next run.
 
 /** A short code per Playwright project, so identifiers stay within ten characters. */
-const CODE: Record<string, string> = { 'desktop-light': 'A', 'desktop-dark': 'B', 'phone-light': 'C', 'phone-dark': 'D' };
+const CODE: Record<string, string> = { 'desktop-light': 'A', 'desktop-dark': 'B' };
 
 /** `<letter><run><variant>`: an identifier no other test and no other run uses. */
 const identifierFor = (letter: string) => `${letter}${runId()}${CODE[variant()]}`;
@@ -122,17 +122,13 @@ test('stars a project into the sidebar and out again', async ({ page }) => {
   await page.keyboard.press('Enter');
   const unstar = card(page, name).getByRole('button', { name: tr('en', 'ui.favorite_star.remove', { name }) });
   await expect(unstar).toBeFocused();
-  const navigation = await openNavigation(page, 'en', { backwards: true });
+  const navigation = openNavigation(page, 'en');
   await expect(navigation.getByRole('link', { name, exact: true })).toBeVisible();
-  if (isPhone(page)) {
-    await page.keyboard.press('Escape');
-    await expect(navigation).toBeHidden();
-  }
 
   await tabTo(page, unstar, { max: 150 });
   await page.keyboard.press('Enter');
   await expect(star).toBeFocused();
-  const after = await openNavigation(page, 'en', { backwards: true });
+  const after = openNavigation(page, 'en');
   await expect(after.getByRole('link', { name, exact: true })).toHaveCount(0);
 });
 
@@ -143,7 +139,7 @@ test('opens the items of a starred project from its name in the sidebar and fold
   await page.goto('/my-items');
 
   // the name is a link to the items of the project (WEBU-10), not only a fold
-  const navigation = await openNavigation(page, 'en');
+  const navigation = openNavigation(page, 'en');
   const entry = navigation.getByRole('link', { name, exact: true });
   await tabTo(page, entry, { max: 150 });
   await page.keyboard.press('Enter');
@@ -151,7 +147,7 @@ test('opens the items of a starred project from its name in the sidebar and fold
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
   // on its items the project stands open; the chevron beside the name folds its parts and opens them again
-  const again = await openNavigation(page, 'en');
+  const again = openNavigation(page, 'en');
   const chevron = again.getByRole('button', { name: tr('en', 'shell.nav.project_parts', { name }) });
   await expect(chevron).toHaveAttribute('aria-expanded', 'true');
   await expect(again.getByRole('link', { name: tr('en', 'shell.nav.project_items'), exact: true })).toHaveAttribute('aria-current', 'page');
@@ -279,7 +275,7 @@ test('says when the sidebar could not load the projects and loads them again', a
   await page.route('**/api/v1/favorites', (route) => route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{"status":503,"reason":"service_unavailable"}' }));
   await page.goto('/my-items');
 
-  const navigation = await openNavigation(page, 'en');
+  const navigation = openNavigation(page, 'en');
   await expect(navigation.getByText(tr('en', 'shell.nav.projects_failed'))).toBeVisible();
 
   await page.unroute('**/api/v1/favorites');

@@ -8,7 +8,7 @@ import { allEntries, api, arrowTo, openNavigation, pressMod, removeCatalogEntrie
 // (P18): the seeded "Agentur-Freigabe" and "Kundenwunsch" are only picked, never saved.
 
 /** A short code per Playwright project, so identifiers stay within ten characters. */
-const CODE: Record<string, string> = { 'desktop-light': 'A', 'desktop-dark': 'B', 'phone-light': 'C', 'phone-dark': 'D' };
+const CODE: Record<string, string> = { 'desktop-light': 'A', 'desktop-dark': 'B' };
 
 /** `<letter><run><variant>`: an identifier no other test and no other run uses. */
 const identifierFor = (letter: string) => `${letter}${runId()}${CODE[variant()]}`;
@@ -47,7 +47,7 @@ test('creates a project with the agency workflow and the types it picks', async 
   const identifier = identifierFor('C');
   await page.goto('/my-items');
   try {
-    const navigation = await openNavigation(page, 'en');
+    const navigation = openNavigation(page, 'en');
     await tabTo(page, navigation.getByRole('link', { name: tr('en', 'shell.nav.create_project') }));
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: tr('en', 'projects.create.title') });

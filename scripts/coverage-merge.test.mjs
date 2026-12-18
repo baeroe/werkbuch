@@ -101,13 +101,13 @@ describe('coverage-merge', () => {
       return root;
     };
     const lines = (map, root) => map.fileCoverageFor(path.join(root, 'resources/js/x.ts')).getLineCoverage();
-    const PROJECTS = ['desktop-light', 'desktop-dark', 'phone-light', 'phone-dark'];
+    const PROJECTS = ['desktop-light', 'desktop-dark'];
 
     it('reads the files of every project recursively', async () => {
       const root = repo({
         'setup/a-0.json': built(1),
         'desktop-light/b-0.json': built(2),
-        'phone-dark/deeper/c-0.json': built(4),
+        'desktop-dark/deeper/c-0.json': built(4),
       });
 
       expect(lines(await loadCoverage(root), root)).toEqual({ 3: 8, 5: 0, 7: 0 });
@@ -116,22 +116,20 @@ describe('coverage-merge', () => {
     it('needs the coverage of every project by name', async () => {
       const root = repo({
         'desktop-light/a-0.json': built(1),
-        'desktop-dark/a-0.json': built(1),
-        'phone-light': null,
-        'phone-dark/a-0.json': built(1),
+        'desktop-dark': null,
       });
-      await expect(loadCoverage(root, { shards: PROJECTS })).rejects.toThrow(/phone-light/);
+      await expect(loadCoverage(root, { shards: PROJECTS })).rejects.toThrow(/desktop-dark/);
 
-      fs.writeFileSync(path.join(root, 'coverage/e2e/phone-light/a-0.json'), JSON.stringify(built(1)));
-      expect(lines(await loadCoverage(root, { shards: PROJECTS }), root)).toEqual({ 3: 5, 5: 0, 7: 0 });
+      fs.writeFileSync(path.join(root, 'coverage/e2e/desktop-dark/a-0.json'), JSON.stringify(built(1)));
+      expect(lines(await loadCoverage(root, { shards: PROJECTS }), root)).toEqual({ 3: 3, 5: 0, 7: 0 });
 
-      fs.rmSync(path.join(root, 'coverage/e2e/desktop-dark'), { recursive: true });
+      fs.rmSync(path.join(root, 'coverage/e2e/desktop-light'), { recursive: true });
       const error = await loadCoverage(root, { shards: PROJECTS }).then(
         () => null,
         (reason) => reason,
       );
-      expect(error.message).toContain('desktop-dark');
-      expect(error.message).not.toContain('desktop-light');
+      expect(error.message).toContain('desktop-light');
+      expect(error.message).not.toContain('desktop-dark');
     });
 
     it('reads only the projects it names', async () => {
@@ -141,19 +139,19 @@ describe('coverage-merge', () => {
     });
 
     it('finds a project in a folder named after its artifact', async () => {
-      const root = repo({ 'e2e-coverage-phone-dark/e2e-phone-dark.json': built(3), 'desktop-light.json': built(1) });
+      const root = repo({ 'e2e-coverage-desktop-dark/e2e-desktop-dark.json': built(3), 'desktop-light.json': built(1) });
 
-      const map = await loadCoverage(root, { shards: ['phone-dark', 'desktop-light'] });
+      const map = await loadCoverage(root, { shards: ['desktop-dark', 'desktop-light'] });
       expect(lines(map, root)).toEqual({ 3: 5, 5: 0, 7: 0 });
     });
 
     it('refuses a name two sources could stand for', async () => {
       const root = repo({
-        'phone-dark/a-0.json': built(1),
-        'e2e-coverage-phone-dark/e2e-phone-dark.json': built(1),
+        'desktop-dark/a-0.json': built(1),
+        'e2e-coverage-desktop-dark/e2e-desktop-dark.json': built(1),
       });
 
-      await expect(loadCoverage(root, { shards: ['phone-dark'] })).rejects.toThrow(/phone-dark \(2 sources/);
+      await expect(loadCoverage(root, { shards: ['desktop-dark'] })).rejects.toThrow(/desktop-dark \(2 sources/);
     });
 
     it('counts a file without coverage as missing', async () => {
@@ -167,16 +165,16 @@ describe('coverage-merge', () => {
       const root = repo({
         'desktop-light/a-0.json': outside('/var/www/html/node_modules/x/index.js'),
         'desktop-dark/a-0.json': outside('/var/www/html/resources/js/x.test.ts'),
-        'phone-dark/a-0.json': built(1),
+        'other/a-0.json': built(1),
       });
 
-      const error = await loadCoverage(root, { shards: ['desktop-light', 'desktop-dark', 'phone-dark'] }).then(
+      const error = await loadCoverage(root, { shards: ['desktop-light', 'desktop-dark', 'other'] }).then(
         () => null,
         (reason) => reason,
       );
       expect(error.message).toContain('desktop-light (no coverage)');
       expect(error.message).toContain('desktop-dark (no coverage)');
-      expect(error.message).not.toContain('phone-dark');
+      expect(error.message).not.toContain('other');
     });
 
     it('names the file it cannot read', async () => {
@@ -199,14 +197,14 @@ describe('coverage-merge', () => {
       const together = repo({
         'setup/a-0.json': built(1),
         'desktop-light/b-0.json': built(2),
-        'phone-dark/c-0.json': built(4),
+        'desktop-dark/c-0.json': built(4),
       });
 
       // each project job sees its own run and the sign-in of the setup project
       const light = repo({ 'setup/a-0.json': built(1), 'desktop-light/b-0.json': built(2) });
-      const dark = repo({ 'setup/a-0.json': built(1), 'phone-dark/c-0.json': built(4) });
+      const dark = repo({ 'setup/a-0.json': built(1), 'desktop-dark/c-0.json': built(4) });
       const merged = repo({});
-      for (const [job, name] of [[light, 'desktop-light'], [dark, 'phone-dark']]) {
+      for (const [job, name] of [[light, 'desktop-light'], [dark, 'desktop-dark']]) {
         const out = path.join(job, `coverage/e2e-${name}.json`);
         await remapOnly(job, out);
         const artifact = path.join(merged, `coverage/e2e/e2e-coverage-${name}`);
@@ -215,7 +213,7 @@ describe('coverage-merge', () => {
       }
 
       // the setup project ran in both jobs: its hits count twice, as in two runs of it
-      const one = lines(await loadCoverage(merged, { shards: ['desktop-light', 'phone-dark'] }), merged);
+      const one = lines(await loadCoverage(merged, { shards: ['desktop-light', 'desktop-dark'] }), merged);
       fs.writeFileSync(path.join(together, 'coverage/e2e/setup/a-1.json'), JSON.stringify(built(1)));
       expect(one).toEqual(lines(await loadCoverage(together), together));
       expect(one).toEqual({ 3: 9, 5: 0, 7: 0 });
@@ -245,10 +243,10 @@ describe('coverage-merge', () => {
     });
 
     it('keeps a remapped file apart from the runs of the built code', async () => {
-      const job = repo({ 'phone-dark/a-0.json': built(4) });
-      await remapOnly(job, path.join(job, 'coverage/e2e-phone-dark.json'));
+      const job = repo({ 'desktop-dark/a-0.json': built(4) });
+      await remapOnly(job, path.join(job, 'coverage/e2e-desktop-dark.json'));
       const root = repo({ 'desktop-light/a-0.json': built(2) });
-      fs.copyFileSync(path.join(job, 'coverage/e2e-phone-dark.json'), path.join(root, 'coverage/e2e/phone-dark.json'));
+      fs.copyFileSync(path.join(job, 'coverage/e2e-desktop-dark.json'), path.join(root, 'coverage/e2e/desktop-dark.json'));
 
       expect(lines(await loadCoverage(root), root)).toEqual({ 3: 7, 5: 0, 7: 0 });
     });
@@ -268,16 +266,16 @@ describe('coverage-merge', () => {
 
     it('reads its options', () => {
       expect(parseArgs([])).toEqual({ remapOnly: false, out: null, shards: null });
-      expect(parseArgs(['--remap-only', '--out', 'coverage/e2e-phone-dark.json'])).toEqual({
+      expect(parseArgs(['--remap-only', '--out', 'coverage/e2e-desktop-dark.json'])).toEqual({
         remapOnly: true,
-        out: 'coverage/e2e-phone-dark.json',
+        out: 'coverage/e2e-desktop-dark.json',
         shards: null,
       });
       expect(parseArgs(['--out=x.json', '--remap-only'])).toEqual({ remapOnly: true, out: 'x.json', shards: null });
-      expect(parseArgs(['--expect-shards=desktop-light, phone-dark,desktop-light'])).toEqual({
+      expect(parseArgs(['--expect-shards=desktop-light, desktop-dark,desktop-light'])).toEqual({
         remapOnly: false,
         out: null,
-        shards: ['desktop-light', 'phone-dark'],
+        shards: ['desktop-light', 'desktop-dark'],
       });
       expect(() => parseArgs(['--remap-only'])).toThrow(/--out/);
       expect(() => parseArgs(['--out', 'x.json'])).toThrow(/--out goes with --remap-only/);

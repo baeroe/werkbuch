@@ -190,9 +190,9 @@ function widgetKeys(source = read('resources/js/lib/shortcuts/widgets.ts')) {
   return keys;
 }
 
-/** The Playwright projects that run the specs, with whether their viewport is a phone (`isPhone` in e2e/helpers.ts). */
+/** The Playwright projects that run the specs. */
 function projects(source = read('e2e/playwright.config.ts')) {
-  return [...source.matchAll(/\['([a-z-]+)',\s*(desktop|phone),/g)].map(([, name, device]) => ({ name, phone: device === 'phone' }));
+  return [...source.matchAll(/\['([a-z-]+)',\s*desktop,/g)].map(([, name]) => ({ name }));
 }
 
 /**
@@ -578,9 +578,8 @@ const proofsOf = (entry) => (Array.isArray(entry) ? entry : [entry]);
 
 /**
  * Where a proof of `key` holds (`key` null: a flow, which presses no key of its own): the projects its test runs in (a
- * `test.skip(isPhone(page), …)` leaves out the phones, one with `!isPhone` the desktops, one without a condition and a
- * skipped describe all of them), narrowed to `projects` if the entry names them; a test that branches on `isPhone()` must
- * name them. A flow writes over the API only before its first key or in `finally` (`lateWrites`). Throws what is wrong
+ * `test.skip()` without a condition and a skipped describe leave out all of them), narrowed to `projects` if the entry
+ * names them. A flow writes over the API only before its first key or in `finally` (`lateWrites`). Throws what is wrong
  * with the proof.
  */
 function provenIn(proof, key, allowances = MOUSE_ALLOWED, apiAllowances = API_AFTER) {
@@ -622,17 +621,9 @@ function provenIn(proof, key, allowances = MOUSE_ALLOWED, apiAllowances = API_AF
   const skips = skipsOf(body, source, start);
   for (const { condition } of skips) {
     if (condition === '') runs = [];
-    else if (condition === 'isPhone(page)') runs = runs.filter((name) => !ALL.find((project) => project.name === name).phone);
-    else if (condition === '!isPhone(page)') runs = runs.filter((name) => ALL.find((project) => project.name === name).phone);
     else throw new Error(`${where}: test.skip(${condition}, …) is a condition this test does not read; name the projects`);
   }
-  let unskipped = body;
-  for (const { from, to } of skips) unskipped = unskipped.slice(0, from) + ' '.repeat(to - from) + unskipped.slice(to);
-  const branches = [unskipped, ...helpers.map((helper) => masked.slice(...fns.get(helper)))].some((text) => /(?<![\w.$])isPhone\s*\(/.test(text));
-  if (proof.projects === undefined) {
-    if (branches) throw new Error(`${where}: branches on isPhone(): name the projects where it presses the key or goes through the flow`);
-    return runs;
-  }
+  if (proof.projects === undefined) return runs;
   for (const name of proof.projects) {
     if (!ALL.some((project) => project.name === name)) throw new Error(`${where}: no Playwright project ${name}`);
     if (!runs.includes(name)) throw new Error(`${where}: claims ${name}, where the test skips`);
@@ -681,12 +672,7 @@ describe('keyboard manifest', () => {
     expect(KEYS.get('shell.go.inbox')).toEqual(['g i']);
     expect(KEYS.get('palette:move')).toEqual(['up', 'down']);
     expect(KEYS.get('editor:table_menu')).toEqual(['alt+F10']);
-    expect(ALL).toEqual([
-      { name: 'desktop-light', phone: false },
-      { name: 'desktop-dark', phone: false },
-      { name: 'phone-light', phone: true },
-      { name: 'phone-dark', phone: true },
-    ]);
+    expect(ALL).toEqual([{ name: 'desktop-light' }, { name: 'desktop-dark' }]);
   });
 
   it('names every shortcut and every widget key, and nothing else', () => {
@@ -795,9 +781,30 @@ describe('the scanner of the specs', () => {
   });
 
   it('reads where a skipping test runs', () => {
-    expect(provenIn({ file: 'shell.spec.ts', test: 'collapses the sidebar to the rail and back' }, 'palette:close')).toEqual(['desktop-light', 'desktop-dark']);
-    expect(provenIn({ file: 'shell.spec.ts', test: 'opens the navigation drawer on the phone' }, 'palette:close')).toEqual(['phone-light', 'phone-dark']);
-    expect(provenIn({ file: 'shell.spec.ts', test: 'goes to projects with g p' }, 'shell.go.projects')).toEqual(ALL.map((project) => project.name));
+    const goes = { file: 'shell.spec.ts', test: 'goes to projects with g p' };
+    expect(provenIn(goes, 'shell.go.projects')).toEqual(ALL.map((project) => project.name));
+    // narrowed to the projects the entry names, which must exist
+    expect(provenIn({ ...goes, projects: ['desktop-dark'] }, 'shell.go.projects')).toEqual(['desktop-dark']);
+    expect(() => provenIn({ ...goes, projects: ['desktop-wide'] }, 'shell.go.projects')).toThrow(/no Playwright project desktop-wide/);
+    // no spec skips a proof today: two made-up tests in place of shell.spec.ts
+    const real = spec('shell.spec.ts');
+    specs.set(
+      'shell.spec.ts',
+      readSpec(
+        'shell.spec.ts',
+        [
+          "test('off', async ({ page }) => { test.skip(); await page.keyboard.press('Escape'); });",
+          "test('dark', async ({ page }) => { test.skip(variant() === 'desktop-light'); await page.keyboard.press('Escape'); });",
+        ].join('\n'),
+      ),
+    );
+    try {
+      expect(provenIn({ file: 'shell.spec.ts', test: 'off' }, 'palette:close')).toEqual([]);
+      expect(() => provenIn({ file: 'shell.spec.ts', test: 'off', projects: ['desktop-dark'] }, 'palette:close')).toThrow(/claims desktop-dark, where the test skips/);
+      expect(() => provenIn({ file: 'shell.spec.ts', test: 'dark' }, 'palette:close')).toThrow(/a condition this test does not read/);
+    } finally {
+      specs.set('shell.spec.ts', real);
+    }
   });
 
   it('wants one of the keys of the entry in the test or in a helper of the spec it calls', () => {
@@ -805,37 +812,34 @@ describe('the scanner of the specs', () => {
     expect(() => provenIn(title, 'item.labels')).toThrow(/presses none of: 'l'/);
     expect(provenIn(title, 'item.title')).toEqual(ALL.map((project) => project.name));
     // c through openDialog, mod+enter as pressMod(page, 'Enter'), ⇧X, ⌥↓, a sequence by its last key, @ typed in a text
-    expect(provenIn({ file: 'create-item.spec.ts', test: 'creates an item of a type with a required property' }, 'item.create')).toHaveLength(4);
-    expect(provenIn({ file: 'create-item.spec.ts', test: 'creates an item of a type with a required property' }, 'dialog.submit')).toHaveLength(4);
-    expect(provenIn({ file: 'bulk.spec.ts', test: 'selects a range with shift+x, archives with mod+backspace and undoes with mod+z' }, 'list.select_range')).toHaveLength(4);
-    expect(provenIn({ file: 'board.spec.ts', test: 'changes the place of a card in its column with alt+arrow and keeps the focus on it' }, 'list.move_down')).toHaveLength(4);
-    expect(provenIn({ file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' }, 'shell.go.views')).toHaveLength(4);
-    expect(provenIn({ file: 'editor.spec.ts', test: 'mentions over @ and refers over #' }, 'editor:mention')).toHaveLength(4);
+    expect(provenIn({ file: 'create-item.spec.ts', test: 'creates an item of a type with a required property' }, 'item.create')).toHaveLength(2);
+    expect(provenIn({ file: 'create-item.spec.ts', test: 'creates an item of a type with a required property' }, 'dialog.submit')).toHaveLength(2);
+    expect(provenIn({ file: 'bulk.spec.ts', test: 'selects a range with shift+x, archives with mod+backspace and undoes with mod+z' }, 'list.select_range')).toHaveLength(2);
+    expect(provenIn({ file: 'board.spec.ts', test: 'changes the place of a card in its column with alt+arrow and keeps the focus on it' }, 'list.move_down')).toHaveLength(2);
+    expect(provenIn({ file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' }, 'shell.go.views')).toHaveLength(2);
+    expect(provenIn({ file: 'editor.spec.ts', test: 'mentions over @ and refers over #' }, 'editor:mention')).toHaveLength(2);
     // a letter typed in a text is no shortcut, ⌘↵ is no plain Enter
     expect(() => provenIn({ file: 'editor.spec.ts', test: 'mentions over @ and refers over #' }, 'item.priority')).toThrow(/presses none of: 'p'/);
     expect(() => provenIn({ file: 'shell.spec.ts', test: 'goes to projects with g p' }, 'settings.save')).toThrow(/presses none of: pressMod\(…, 'Enter'\)/);
   });
 
   it('reads a flow like a key, without a key to press', () => {
-    const drawer = { file: 'shell.spec.ts', test: 'opens the navigation drawer on the phone' };
     const rail = { file: 'shell.spec.ts', test: 'collapses the sidebar to the rail and back' };
-    // the drawer presses no key of item.title, yet it proves a flow on the phones
-    expect(() => provenIn(drawer, 'item.title')).toThrow(/presses none of: 'e'/);
-    expect(provenIn(drawer, null)).toEqual(['phone-light', 'phone-dark']);
-    // the mouse and a branch on isPhone count for a flow as for a key
+    // the rail presses no key of item.title, yet it proves a flow
+    expect(() => provenIn(rail, 'item.title')).toThrow(/presses none of: 'e'/);
+    expect(provenIn(rail, null)).toEqual(ALL.map((project) => project.name));
+    // the mouse counts for a flow as for a key
     expect(() => provenIn({ file: 'comments.spec.ts', test: 'keeps a draft over closing the preview' }, null)).toThrow(/uses the mouse/);
-    expect(() => provenIn({ file: 'items.spec.ts', test: 'changes assignee and priority with a and p' }, null)).toThrow(/branches on isPhone\(\): name the projects/);
-    // the proofs of a flow stand in FLOW_TESTS one by one; together the widths prove it everywhere
+    // the proofs of a flow stand in FLOW_TESTS one by one; together their projects prove it everywhere
     const proofs = flowProofs([
-      { flow: 'open and close the sidebar', ...rail },
+      { flow: 'open and close the sidebar', ...rail, projects: ['desktop-light'] },
       { flow: 'create a project', file: 'projects.spec.ts', test: 'creates a project with the keyboard from the sidebar' },
-      { flow: 'open and close the sidebar', ...drawer },
+      { flow: 'open and close the sidebar', ...rail, projects: ['desktop-dark'] },
     ]);
     expect([...proofs.keys()]).toEqual(['open and close the sidebar', 'create a project']);
     expect(problemsOf('open and close the sidebar', proofs.get('open and close the sidebar'), null)).toEqual([]);
-    expect(problemsOf('open and close the sidebar', [rail], null)).toEqual([
-      'open and close the sidebar: nothing proves it in phone-light (a proof, or PROJECT_GAPS with a reason)',
-      'open and close the sidebar: nothing proves it in phone-dark (a proof, or PROJECT_GAPS with a reason)',
+    expect(problemsOf('open and close the sidebar', [{ ...rail, projects: ['desktop-light'] }], null)).toEqual([
+      'open and close the sidebar: nothing proves it in desktop-dark (a proof, or PROJECT_GAPS with a reason)',
     ]);
   });
 
@@ -869,14 +873,6 @@ describe('the scanner of the specs', () => {
     expect(classify('removeE2eProject', parsed)).toMatchObject({ write: true });
   });
 
-  it('wants the projects named where the test branches on isPhone', () => {
-    const search = { file: 'shell.spec.ts', test: 'opens the palette with / and from the search button, also on the phone' };
-    expect(() => provenIn(search, 'shell.search')).toThrow(/branches on isPhone\(\): name the projects/);
-    expect(provenIn({ ...search, projects: ['desktop-light', 'phone-dark'] }, 'shell.search')).toEqual(['desktop-light', 'phone-dark']);
-    // a skip on isPhone is read, not a branch
-    expect(provenIn({ file: 'shell.spec.ts', test: 'collapses the sidebar to the rail and back' }, 'palette:close')).toHaveLength(2);
-  });
-
   it('reads test.fixme, test.describe.skip and a skip outside a test', () => {
     const parsed = readSpec(
       'x.spec.ts',
@@ -885,7 +881,7 @@ describe('the scanner of the specs', () => {
         "  test('a', async ({ page }) => { await page.keyboard.press('j'); });",
         '});',
         "test('b', async ({ page }) => { test.fixme(); await page.keyboard.press('k'); });",
-        "test('c', async ({ page }) => { test.fixme(!isPhone(page), 'phone only'); });",
+        "test('c', async ({ page }) => { test.fixme(variant() === 'desktop-dark', 'light only'); });",
       ].join('\n'),
     );
     expect(parsed.tests.map((call) => [call.title, call.nowhere])).toEqual([
@@ -895,8 +891,8 @@ describe('the scanner of the specs', () => {
     ]);
     const conditions = (call) => skipsOf(parsed.masked.slice(call.start, call.end), parsed.source, call.start).map((skip) => skip.condition);
     expect(conditions(parsed.tests[1])).toEqual(['']);
-    expect(conditions(parsed.tests[2])).toEqual(['!isPhone(page)']);
-    expect(() => readSpec('y.spec.ts', "test.beforeEach(async ({ page }) => { test.fixme(isPhone(page)); });")).toThrow(/outside a test/);
+    expect(conditions(parsed.tests[2])).toEqual(["variant()==='desktop-dark'"]);
+    expect(() => readSpec('y.spec.ts', "test.beforeEach(async ({ page }) => { test.fixme(variant() === 'desktop-dark'); });")).toThrow(/outside a test/);
   });
 
   it('reads no mouse call from a string or a comment', () => {

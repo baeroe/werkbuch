@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { api, arrowTo, createE2ePage, createE2eProject, isPhone, openNavigation, pasteFile, PEOPLE, pngBytes, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { api, arrowTo, createE2ePage, createE2eProject, openNavigation, pasteFile, PEOPLE, pngBytes, pressMod, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 
 // The wiki of a project with the keyboard only, signed in as the e2e person (org admin, English). Every test makes its
 // own project `E2E <variant> <run> …` with its own pages (`createE2ePage`) and removes it in `finally`; the demo wiki
@@ -32,7 +32,7 @@ test('opens the wiki from the sidebar and walks the tree with the keyboard', asy
     expect(star.status()).toBe(200);
     await page.goto(`/projects/${project.identifier}`);
 
-    const navigation = await openNavigation(page, 'en');
+    const navigation = openNavigation(page, 'en');
     await tabTo(page, navigation.getByRole('link', { name: tr('en', 'shell.nav.project_wiki'), exact: true }), { max: 120 });
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/projects/${project.identifier}/wiki$`));
@@ -63,9 +63,8 @@ test('opens the wiki from the sidebar and walks the tree with the keyboard', asy
 
     await expect(page).toHaveURL(new RegExp(`/projects/${project.identifier}/wiki/${tech.id}$`));
     await expect(page.getByRole('textbox', { name: tr('en', 'wiki.page.title_label') })).toHaveValue('Technology');
-    // from lg on the tree stays beside the page and marks it; below that the page shows alone
-    if (isPhone(page)) await expect(tree).toBeHidden();
-    else await expect(row('Technology')).toHaveAttribute('aria-current', 'page');
+    // the tree stays beside the page and marks it
+    await expect(row('Technology')).toHaveAttribute('aria-current', 'page');
 
     // what was unfolded stays: back on the overview, and after a reload (WEBU-5)
     await page.goBack();
@@ -105,7 +104,7 @@ test('creates a page with the keyboard: New page, then the title typed over', as
     expect(stored.status()).toBe(200);
     const { data } = (await stored.json()) as { data: { title: string; project_id: string; parent_id: string | null } };
     expect(data).toMatchObject({ title: 'Imprint', project_id: project.id, parent_id: null });
-    if (!isPhone(page)) await expect(page.getByRole('tree', { name: tr('en', 'wiki.tree.label') }).getByRole('treeitem', { name: 'Imprint' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('tree', { name: tr('en', 'wiki.tree.label') }).getByRole('treeitem', { name: 'Imprint' })).toHaveAttribute('aria-current', 'page');
   } finally {
     await removeE2eProject(page, project.identifier);
   }
@@ -289,7 +288,7 @@ test('moves a page with Verschieben nach … and deletes a subtree with undo', a
     await expect
       .poll(async () => ((await (await api(page, 'GET', `/api/v1/pages/${notes.id}`)).json()) as { data: { parent_id: string | null } }).data.parent_id)
       .toBe(handbook.id);
-    if (!isPhone(page)) await expect(row('Notes')).toHaveAttribute('aria-level', '2');
+    await expect(row('Notes')).toHaveAttribute('aria-level', '2');
 
     // the parent page: ⌘⌫ asks, and names what goes along
     await page.goto(`/projects/${project.identifier}/wiki/${handbook.id}`);
@@ -314,21 +313,19 @@ test('moves a page with Verschieben nach … and deletes a subtree with undo', a
     await expect(page.getByRole('textbox', { name: tr('en', 'wiki.page.title_label') })).toHaveValue('Handbook');
     expect((await api(page, 'GET', `/api/v1/pages/${handbook.id}`)).status()).toBe(200);
 
-    if (!isPhone(page)) {
-      // ⌘⌫ on a row of the tree takes that row's page; the focus lands on the row of its parent
-      await tabTo(page, row('Handbook'), { max: 80 });
-      await page.keyboard.press('ArrowDown');
-      await expect(row('Processes')).toBeFocused();
-      await pressMod(page, 'Backspace');
-      const single = page.getByRole('alertdialog', { name: tr('en', 'wiki.delete.title', { title: 'Processes' }) });
-      await tabTo(page, single.getByRole('button', { name: tr('en', 'wiki.delete.confirm') }));
-      await page.keyboard.press('Enter');
-      await expect(row('Processes')).toHaveCount(0);
-      await expect(row('Handbook')).toBeFocused();
-      await expect(page).toHaveURL(new RegExp(`/projects/${project.identifier}/wiki/${handbook.id}$`));
-      await pressMod(page, 'z');
-      await expect(row('Processes')).toBeVisible();
-    }
+    // ⌘⌫ on a row of the tree takes that row's page; the focus lands on the row of its parent
+    await tabTo(page, row('Handbook'), { max: 80 });
+    await page.keyboard.press('ArrowDown');
+    await expect(row('Processes')).toBeFocused();
+    await pressMod(page, 'Backspace');
+    const single = page.getByRole('alertdialog', { name: tr('en', 'wiki.delete.title', { title: 'Processes' }) });
+    await tabTo(page, single.getByRole('button', { name: tr('en', 'wiki.delete.confirm') }));
+    await page.keyboard.press('Enter');
+    await expect(row('Processes')).toHaveCount(0);
+    await expect(row('Handbook')).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`/projects/${project.identifier}/wiki/${handbook.id}$`));
+    await pressMod(page, 'z');
+    await expect(row('Processes')).toBeVisible();
 
     // again, and this time the toast runs out: the subtree is deleted on the server
     await tabTo(page, page.getByRole('main').getByRole('button', { name: tr('en', 'wiki.page.more') }), { max: 80 });

@@ -3,14 +3,14 @@ import { api, artisanEval, mailpit, openNavigation, PEOPLE, runId, tabTo, tr, va
 
 // Settings → System (spec 5.2) as the e2e person (Erik Ende, org admin; playwright.config.ts), in English. The test mail
 // goes out synchronously to his own address; it counts as arrived once Mailpit holds a mail to him it did not hold
-// before (the four projects share the address, so no test looks at a particular one of the new ones).
+// before (the projects share the address, so no test looks at a particular one of the new ones).
 
 test('opens the system page with the keyboard and sends a test mail that arrives in Mailpit', async ({ page }) => {
   const email = PEOPLE.e2e.email;
   const before = await mailpit.idsTo(email);
 
   await page.goto('/my-items');
-  const navigation = await openNavigation(page, 'en');
+  const navigation = openNavigation(page, 'en');
   const settings = navigation.getByRole('link', { name: tr('en', 'shell.nav.organization_settings') });
   await tabTo(page, settings, { max: 150 });
   await page.keyboard.press('Enter');

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, channelHeld, createE2ePage, createE2eProject, createItem, isPhone, pasteFile, PEOPLE, pngBytes, pressMod, removeE2eProject, runId, signedInContext, tabTo, tr, uploadViaApi, variant } from '../helpers';
+import { allEntries, api, arrowTo, channelHeld, createE2ePage, createE2eProject, createItem, pasteFile, PEOPLE, pngBytes, pressMod, removeE2eProject, runId, signedInContext, tabTo, tr, uploadViaApi, variant } from '../helpers';
 
 // Writing comments, signed in as the e2e person (Erik Ende, English). Each test works in a project of its own
 // (`E2E …`, removed in `finally`); its items come over the API.
@@ -395,12 +395,6 @@ test('wraps a long page reference, a long item title and a long file name inside
     await chip.locator('.rt-file-size').click();
     await expect(card.locator('.ProseMirror-selectednode')).toHaveCount(1);
     expect(await chip.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('none');
-    if (isPhone(page)) {
-      // at 390 px the title takes more than one line, the period stays after it
-      expect(await reference.evaluate((element) => element.getClientRects().length)).toBeGreaterThan(1);
-      expect(await itemReference.evaluate((element) => element.getClientRects().length)).toBeGreaterThan(1);
-      expect(await card.locator('.rt-file').evaluate((element) => element.getClientRects().length)).toBeGreaterThan(1);
-    }
 
     // while editing the comment, the selected chip shows its frame (a solid outline in the colour of the focus ring)
     await card.getByRole('button', { name: tr('en', 'items.comments.actions', { name: PEOPLE.e2e.name }) }).click();

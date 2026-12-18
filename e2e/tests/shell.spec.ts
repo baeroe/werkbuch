@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, channelHeld, createE2eProject, createItem, INBOX_NAMED, inboxName, isPhone, openProfileMenu, PEOPLE, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, arrowTo, channelHeld, createE2eProject, createItem, INBOX_NAMED, inboxName, openProfileMenu, PEOPLE, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
 
 // signed in as the e2e person (playwright.config.ts), in English. Never sign out for real here: that ends the shared
 // session of every later test.
@@ -40,11 +40,7 @@ test('shows the 404 page inside the shell', async ({ page, allowedErrors }) => {
   await page.goto('/no-such-page');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'errors.page.not_found.title'));
-  if (isPhone(page)) {
-    await expect(page.getByRole('button', { name: tr('en', 'shell.mobile.open_navigation') })).toBeVisible();
-  } else {
-    await expect(page.getByRole('navigation', { name: tr('en', 'shell.sidebar.label') })).toBeVisible();
-  }
+  await expect(page.getByRole('navigation', { name: tr('en', 'shell.sidebar.label') })).toBeVisible();
 
   await tabTo(page, page.getByRole('link', { name: tr('en', 'errors.page.not_found.open_my_items') }));
   await page.keyboard.press('Enter');
@@ -66,7 +62,7 @@ test('reaches the other main places with their g sequences', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
 });
 
-test('opens the palette with / and from the search button, also on the phone', async ({ page }) => {
+test('opens the palette with / and from the search button', async ({ page }) => {
   // outside an item list: there / filters by title (list.search)
   await page.goto('/projects');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'projects.title'));
@@ -79,10 +75,8 @@ test('opens the palette with / and from the search button, also on the phone', a
   await page.keyboard.press('Escape');
   await expect(palette).toBeHidden();
 
-  // on the phone the bar's icon is the one way in; from md on the field at the head of the sidebar
-  const button = isPhone(page)
-    ? page.getByRole('banner').getByRole('button', { name: tr('en', 'shell.search_icon'), exact: true })
-    : page.getByRole('navigation', { name: tr('en', 'shell.sidebar.label') }).getByRole('button', { name: tr('en', 'shell.search'), exact: true });
+  // the field at the head of the sidebar
+  const button = page.getByRole('navigation', { name: tr('en', 'shell.sidebar.label') }).getByRole('button', { name: tr('en', 'shell.search'), exact: true });
   await tabTo(page, button);
   await page.keyboard.press('Enter');
   await expect(input).toBeFocused();
@@ -90,52 +84,7 @@ test('opens the palette with / and from the search button, also on the phone', a
   await expect(palette).toBeHidden();
 });
 
-test('opens the navigation drawer on the phone', async ({ page }) => {
-  test.skip(!isPhone(page), 'the drawer is the navigation below md');
-
-  const open = page.getByRole('button', { name: tr('en', 'shell.mobile.open_navigation') });
-  await tabTo(page, open);
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog', { name: tr('en', 'shell.mobile.navigation') });
-  await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('link', { name: tr('en', 'shell.nav.my_items') })).toHaveAttribute('aria-current', 'page');
-
-  await page.keyboard.press('Escape');
-  await expect(drawer).toBeHidden();
-  await expect(open).toBeFocused();
-
-  // a chosen link closes the drawer
-  await page.keyboard.press('Enter');
-  await expect(drawer).toBeVisible();
-  await tabTo(page, drawer.getByRole('link', { name: tr('en', 'shell.nav.all_projects') }));
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/projects$/);
-  await expect(drawer).toBeHidden();
-});
-
-test('closes the drawer when its search opens the palette on the phone', async ({ page }) => {
-  test.skip(!isPhone(page), 'the drawer is the navigation below md');
-
-  const open = page.getByRole('button', { name: tr('en', 'shell.mobile.open_navigation') });
-  await tabTo(page, open);
-  await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog', { name: tr('en', 'shell.mobile.navigation') });
-  await expect(drawer).toBeVisible();
-  await tabTo(page, drawer.getByRole('button', { name: tr('en', 'shell.search'), exact: true }));
-  await page.keyboard.press('Enter');
-
-  // one modal dialog at a time: the palette holds the focus, the drawer is gone
-  const input = page.getByRole('dialog', { name: tr('en', 'palette.title') }).getByRole('combobox', { name: tr('en', 'palette.input') });
-  await expect(input).toBeFocused();
-  await expect(drawer).toBeHidden();
-  await page.keyboard.press('Escape');
-  await expect(input).toBeHidden();
-  await expect(open).toBeFocused();
-});
-
 test('collapses the sidebar to the rail and back', async ({ page }) => {
-  test.skip(isPhone(page), 'the sidebar shows from md on');
-
   await tabTo(page, page.getByRole('button', { name: tr('en', 'shell.sidebar.collapse') }));
   await page.keyboard.press('Enter');
   const expand = page.getByRole('button', { name: tr('en', 'shell.sidebar.expand') });
@@ -157,7 +106,7 @@ test('collapses the sidebar to the rail and back', async ({ page }) => {
 
 test('switches the theme from the profile menu and keeps it after reload', async ({ page }) => {
   const choose = async (theme: 'theme.dark' | 'theme.system') => {
-    const menu = await openProfileMenu(page, 'en', PEOPLE.e2e.name);
+    const menu = await openProfileMenu(page, PEOPLE.e2e.name);
     await arrowTo(page, menu.getByRole('menuitemradio', { name: tr('en', theme) }));
     await page.keyboard.press('Enter');
   };
@@ -176,7 +125,7 @@ test('says so in a toast when signing out fails, and stays', async ({ page, allo
   await page.route('**/logout', (route) => route.fulfill({ status: 500, body: 'down' }));
   allowedErrors.push(/status of 500 .*\/logout\)$/);
 
-  const menu = await openProfileMenu(page, 'en', PEOPLE.e2e.name);
+  const menu = await openProfileMenu(page, PEOPLE.e2e.name);
   await arrowTo(page, menu.getByRole('menuitem', { name: tr('en', 'shell.profile.logout') }));
   await page.keyboard.press('Enter');
 
@@ -234,7 +183,7 @@ test('counts a new notification up live', async ({ page, browser }) => {
     await other.page.goto('/my-items');
     await held;
     await other.page.evaluate(() => ((window as Window & { __badge?: boolean }).__badge = true));
-    // the inbox link that shows: in the sidebar, on the phone in the top bar
+    // the inbox link in the sidebar
     const link = other.page.getByRole('link', { name: INBOX_NAMED }).filter({ visible: true });
     const before = (await unread()).meta.total;
     await expect(link).toHaveAccessibleName(inboxName(before));

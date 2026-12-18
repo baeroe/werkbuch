@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, createE2eProject, createItem, isPhone, PEOPLE, pressMod, removeE2eProject, runId, signedInContext, tabTo, tr, variant, type Locale } from '../helpers';
+import { allEntries, api, arrowTo, createE2eProject, createItem, PEOPLE, pressMod, removeE2eProject, runId, signedInContext, tabTo, tr, variant, type Locale } from '../helpers';
 
 // The description of an item on its page, with the keyboard only. The e2e person (Erik Ende, English) and Mara
 // Lindqvist (org admin, German, a browser context of her own) edit the same description: the second save meets the
@@ -117,7 +117,7 @@ test('writes a heading and a checklist with Markdown shortcuts', async ({ page }
   }
 });
 
-test('makes a table in a description over /, adds a column from alt+F10 and scrolls it sideways when narrow', async ({ page }) => {
+test('makes a table in a description over / and adds columns from alt+F10', async ({ page }) => {
   const { id, identifier } = await createE2eProject(page, name('table'), { types: ['Task'] });
   try {
     const item = await createItem(page, { project_id: id, title: 'E2E Tabelle im Item' });
@@ -132,7 +132,7 @@ test('makes a table in a description over /, adds a column from alt+F10 and scro
     await expect(editor.locator('table')).toBeVisible();
     await page.keyboard.type('Browser');
 
-    // three columns more from the menu of the table: wider than a phone, so it scrolls in its frame
+    // three columns more from the menu of the table
     for (let column = 0; column < 3; column++) {
       await page.keyboard.press('Alt+F10');
       const tableMenu = page.getByRole('menu');
@@ -157,10 +157,7 @@ test('makes a table in a description over /, adds a column from alt+F10 and scro
     const table = page.getByRole('region', { name: tr('en', 'items.detail.description.title') }).locator('table');
     await expect(table.locator('tr').first().locator('th, td')).toHaveCount(6);
     await expect(table).toContainText('Browser');
-    // never wider than the page: the frame of the table scrolls instead
-    const frame = page.getByRole('region', { name: tr('en', 'items.detail.description.title') }).locator('.tableWrapper');
-    const { scroll, client } = await frame.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
-    if (isPhone(page)) expect(scroll).toBeGreaterThan(client);
+    // never wider than the page
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await page.goto('/my-items');

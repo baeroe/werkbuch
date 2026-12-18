@@ -193,7 +193,7 @@ test('filters with f, saves as a view, stars it and opens it from the sidebar', 
 
     // from elsewhere, the sidebar leads back to it
     await page.goto('/my-items');
-    const navigation = await openNavigation(page, 'en');
+    const navigation = openNavigation(page, 'en');
     const link = navigation.getByRole('link', { name: viewName('saved'), exact: true });
     await expect(link).toHaveAttribute('href', `/views/${id}`);
     await tabTo(page, link, { max: 250 });

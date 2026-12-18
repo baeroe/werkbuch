@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page, WebSocketRoute } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, channelHeld, createE2eProject, createItem, isPhone, PEOPLE, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, channelHeld, createE2eProject, createItem, PEOPLE, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
 
 // Live updates (spec 7.2) between two people: the e2e person (Erik Ende) changes something over the API, the inbox
 // account of the variant (A289) sees it without a reload, in a context of its own. Both are members of a project of the
@@ -201,7 +201,6 @@ test('shows a new public project to a person who is no member, without a reload'
 
 test.describe('without Reverb', () => {
   test('shows the banner after Reverb went away and hides it when it is back', async ({ page, allowedErrors }) => {
-    test.skip(isPhone(page), 'the banner is the same on every width; one run is enough');
     // pusher-js connects again with a growing pause: the banner may take up to a minute to go
     test.setTimeout(90_000);
     // Chrome reports the refused websockets (K11)

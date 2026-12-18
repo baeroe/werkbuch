@@ -4,7 +4,6 @@ import {
   api,
   createE2eProject,
   createItem,
-  isPhone,
   PEOPLE,
   pasteFile,
   pngBytes,
@@ -20,8 +19,8 @@ import {
 
 // The acceptance of phase 7 (editor, comments, attachments) end to end, signed in as the e2e person in English: Flow 4
 // (a mention in a comment), pictures pasted into the description and a comment (also in the form of Chrome's "Copy
-// image"), an image of another project refused, no picture for someone who may not read it, an SVG only as a download
-// and a comment on the phone. Each test works in a project of its own (`E2E …`, removed in `finally`).
+// image"), an image of another project refused, no picture for someone who may not read it and an SVG only as a
+// download. Each test works in a project of its own (`E2E …`, removed in `finally`).
 
 const name = (what: string) => `E2E content ${what} ${variant()} ${runId()}`;
 
@@ -234,33 +233,6 @@ test('downloads an SVG instead of showing it', async ({ page }) => {
     // no preview of what is no picture
     expect((await api(page, 'GET', `/attachments/${attachmentId}/preview`)).status()).toBe(404);
   } finally {
-    await removeE2eProject(page, identifier);
-  }
-});
-
-test('comments on the phone', async ({ page }) => {
-  // the phone projects only (K22): the desktop writes comments in comments.spec.ts
-  test.skip(!isPhone(page), 'only on the phone');
-  const { id, identifier } = await createE2eProject(page, name('phone'), { types: ['Task'] });
-  try {
-    const item = await createItem(page, { project_id: id, title: 'E2E Vor Ort prüfen' });
-    const { opener } = await openItem(page, item.key, 'E2E Vor Ort prüfen');
-
-    await opener.click();
-    const composer = page.getByRole('textbox', { name: tr('en', 'editor.label.comment') });
-    await expect(composer).toBeFocused();
-    await page.keyboard.type('Mast steht, Kabel fehlt.');
-    const send = page.getByRole('button', { name: tr('en', 'items.comments.send'), exact: true });
-    await expect(send).toBeInViewport();
-    // a target a finger can hit
-    expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await send.click();
-
-    await expect(page.getByRole('status').filter({ hasText: tr('en', 'items.comments.sent') })).toBeVisible();
-    await expect(page.getByRole('article', { name: tr('en', 'items.comments.card', { name: PEOPLE.e2e.name }) })).toContainText('Mast steht, Kabel fehlt.');
-    expect(await storedComments(page, item.id)).toEqual(['Mast steht, Kabel fehlt.']);
-  } finally {
-    await page.goto('/my-items');
     await removeE2eProject(page, identifier);
   }
 });
