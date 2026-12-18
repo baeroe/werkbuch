@@ -104,6 +104,7 @@ it('refuses forms of an answer that are not valid', function (array $body, strin
     'options as an object' => [['options' => ['a' => ['id' => 'a', 'label' => 'A']]], 'options'],
     'a secret' => [['input' => ['kind' => 'secret', 'label' => 'Token']], 'input.kind'],
     'an input without label' => [['input' => ['kind' => 'text']], 'input.label'],
+    'an empty input' => [['options' => null, 'input' => []], 'input'],
     'no summary' => [['summary' => ''], 'summary'],
     'a summary too long' => [['summary' => str_repeat('a', 501)], 'summary'],
 ]);
@@ -230,4 +231,17 @@ it('sends the question with its item lean to a webhook, and nothing once the ite
 
     $item->delete();
     expect(EventData::of($event, $mara))->toBeNull();
+});
+
+it('takes no answer and no withdrawal in an archived project', function () use ($world, $ask) {
+    [$web, $mara, $lene] = $world();
+    $id = $this->actingAs($lene)->postJson('/api/v1/work-items/WEB-1/questions', $ask($mara))->json('data.id');
+    $web->forceFill(['archived_at' => now()])->save();
+
+    $this->actingAs($mara)->postJson("/api/v1/questions/{$id}/answer", ['option_id' => 'yes'])->assertConflict()->assertJsonPath('reason', 'project_archived');
+    $this->actingAs($lene)->postJson("/api/v1/questions/{$id}/withdraw")->assertConflict()->assertJsonPath('reason', 'project_archived');
+
+    expect(Question::query()->findOrFail($id)->state)->toBe('open')
+        ->and(eventsOf(EventType::QuestionAnswered))->toHaveCount(0)
+        ->and(eventsOf(EventType::QuestionWithdrawn))->toHaveCount(0);
 });

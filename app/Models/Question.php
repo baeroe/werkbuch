@@ -55,7 +55,7 @@ final class Question extends Model
 
     public const STATES = [self::OPEN, self::ANSWERED, self::WITHDRAWN];
 
-    /** Set by loadForResource(), never stored: what its reader may see of the mentions and references of the background. */
+    /** Set by GetQuestion::loaded(), never stored: what its reader may see of the mentions and references of the background. */
     public ?RichTextNames $rich_names = null;
 
     /**

@@ -47,7 +47,7 @@ final class RouteBindingServiceProvider extends ServiceProvider
         Route::bind('view', fn (string $ref) => References::ulid(View::class, $ref));
         // a comment by its ULID (any case; anything else is no comment); whether the account sees its item, the action decides
         Route::bind('comment', fn (string $ref) => References::ulid(Comment::class, $ref));
-        Route::bind('question', fn (string $ref) => References::ulid(Question::class, $ref));
+        // a question by its ULID (any case); whether the account sees its item, the action decides
         Route::bind('question', fn (string $ref) => References::ulid(Question::class, $ref));
         // an attachment by its ULID (any case; anything else is no attachment), also for the file route of routes/web.php;
         // whether the account may read it, the action decides

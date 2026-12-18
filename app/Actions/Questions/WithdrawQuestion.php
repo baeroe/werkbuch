@@ -15,7 +15,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * Withdraws an open question (`POST /api/v1/questions/{question}/withdraw`, WEBU-244): its asker, a run token too. A
- * question that is no longer open is 409 `question_not_open`. Closing, archiving or deleting the item withdraws its
+ * question that is no longer open is 409 `question_not_open`, one in an archived project 409 `project_archived`. Closing, archiving or deleting the item withdraws its
  * open questions the same way (`openOf`, with the reason of the move). Each writes `question.withdrawn` on the item with
  * `meta.question_id`.
  */
@@ -39,6 +39,7 @@ final class WithdrawQuestion
 
         return DB::transaction(function () use ($actor, $question): Question {
             $locked = ItemLock::take($question->workItem);
+            ItemLock::refuseArchived($locked);
             $fresh = AnswerQuestion::open($question);
             self::write($actor, $locked, $fresh);
 

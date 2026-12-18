@@ -61,7 +61,8 @@ final class QuestionsController extends Controller
     /**
      * Answer a question.
      *
-     * Its addressee or an org admin, never the token of a run. A question that is not open is 409 `question_not_open`.
+     * Its addressee or an org admin, never the token of a run. A question that is not open is 409 `question_not_open`, one in an
+     * archived project 409.
      */
     #[Body(ContentSchemas::class, 'answer')]
     public function answer(Request $request, Question $question): QuestionResource
@@ -72,7 +73,7 @@ final class QuestionsController extends Controller
     /**
      * Withdraw a question.
      *
-     * Its asker only. A question that is not open is 409 `question_not_open`.
+     * Its asker only. A question that is not open is 409 `question_not_open`, one in an archived project 409.
      */
     public function withdraw(Request $request, Question $question): QuestionResource
     {

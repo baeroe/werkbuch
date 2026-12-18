@@ -19,7 +19,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Answers an open question (`POST /api/v1/questions/{question}/answer`, WEBU-244, spec Zu tun 6.1): its addressee or an
  * org admin, never through the token of a run (RunTokenGuard). The answer is one of the options (`option_id`) and/or
  * the input (`value`), as the question offers them, at least one, and an optional `note`. A question that is no longer
- * open is 409 `question_not_open`. `question.answered` hangs on the item with `meta.question_id` and `meta.option_id`,
+ * open is 409 `question_not_open`, one in an archived project 409 `project_archived`. `question.answered` hangs on the item with `meta.question_id` and `meta.option_id`,
  * never the value.
  */
 final class AnswerQuestion
@@ -66,6 +66,7 @@ final class AnswerQuestion
 
         return DB::transaction(function () use ($actor, $question, $optionId, $value, $note): Question {
             $locked = ItemLock::take($question->workItem);
+            ItemLock::refuseArchived($locked);
             $fresh = self::open($question);
 
             $fresh->forceFill([

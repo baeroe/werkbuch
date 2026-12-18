@@ -63,7 +63,7 @@ final class AskQuestion
             'options.*' => ['array:id,label'],
             'options.*.id' => ['required', 'string', 'regex:'.self::OPTION_ID, 'distinct'],
             'options.*.label' => ['required', 'string', 'max:'.self::LABEL_MAX],
-            'input' => ['nullable', 'array:kind,label'],
+            'input' => ['nullable', 'array:kind,label', 'required_array_keys:kind,label'],
             'input.kind' => ['required_with:input', 'string', Rule::in(self::INPUT_KINDS)],
             'input.label' => ['required_with:input', 'string', 'max:'.self::LABEL_MAX],
         ], [
