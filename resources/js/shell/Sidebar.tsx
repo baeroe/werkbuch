@@ -67,40 +67,6 @@ function InboxLink() {
   );
 }
 
-/** The whole sidebar content; `headerAction` sits next to the wordmark (collapse). */
-export function SidebarContent({ headerAction }: { headerAction?: ReactNode }) {
-  return (
-    <>
-      <div className="flex h-8 shrink-0 items-center justify-between pl-2">
-        <span translate="no" className="font-display text-lg font-bold tracking-title text-ink">
-          werkbuch
-        </span>
-        {headerAction}
-      </div>
-      <SearchButton variant="full" />
-      <ul className="flex shrink-0 flex-col gap-0.5">
-        <li>
-          <InboxLink />
-        </li>
-        <li>
-          <SideLink href={paths.myItems()} end also={[paths.created(), paths.subscribed()]} strong leading={<UserRoundCheck className="size-4" aria-hidden="true" />}>
-            {t('shell.nav.my_items')}
-          </SideLink>
-        </li>
-      </ul>
-      {/* the favorites scroll; the inset keeps focus rings inside the scroll box */}
-      <div className="-mx-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-2 py-0.5">
-        <ViewsSection />
-        <ProjectsSection />
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <ProfileMenu />
-        <SettingsLink />
-      </div>
-    </>
-  );
-}
-
 type RailLinkProps = {
   href: string;
   label: TranslationKey;
@@ -171,7 +137,32 @@ export function Sidebar() {
       aria-label={t('shell.sidebar.label')}
       className="tracing fixed top-2 bottom-2 left-2 z-20 flex w-[var(--side-w)] flex-col gap-4 rounded-card p-2 [--glass-shadow:var(--elev-1)]"
     >
-      <SidebarContent headerAction={<IconButton icon={PanelLeftClose} label={t('shell.sidebar.collapse')} onClick={toggleSidebar} />} />
+      <div className="flex h-8 shrink-0 items-center justify-between pl-2">
+        <span translate="no" className="font-display text-lg font-bold tracking-title text-ink">
+          werkbuch
+        </span>
+        <IconButton icon={PanelLeftClose} label={t('shell.sidebar.collapse')} onClick={toggleSidebar} />
+      </div>
+      <SearchButton variant="full" />
+      <ul className="flex shrink-0 flex-col gap-0.5">
+        <li>
+          <InboxLink />
+        </li>
+        <li>
+          <SideLink href={paths.myItems()} end also={[paths.created(), paths.subscribed()]} strong leading={<UserRoundCheck className="size-4" aria-hidden="true" />}>
+            {t('shell.nav.my_items')}
+          </SideLink>
+        </li>
+      </ul>
+      {/* the favorites scroll; the inset keeps focus rings inside the scroll box */}
+      <div className="-mx-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-2 py-0.5">
+        <ViewsSection />
+        <ProjectsSection />
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <ProfileMenu />
+        <SettingsLink />
+      </div>
     </nav>
   );
 }
