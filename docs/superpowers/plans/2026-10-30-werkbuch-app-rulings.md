@@ -978,3 +978,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Zurückziehen darf nur, wer gefragt hat; eine Rückfrage von werkbuch selbst (`asked_by` null) zieht nur werkbuch zurück.
   Alternative: fragen mit `item.comment` und Zurückziehen auch für Org-Admins; beides ist eine Zeile in `QuestionPolicy`.
   Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
+
+- **WEBU-246 · Wann der Strang auf eine Antwort wartet, und welche Antwort weckt** (2026-12-19):
+  Der Strang wartet erst am Ende der Session (`HandleRunResult::own`, `AwaitAnswer`), wenn eine Rückfrage eines seiner Aufträge am Item noch offen ist, nicht schon beim Fragen.
+  Grund: die Session läuft nach der Frage weiter; eine Antwort, die noch während des Laufs kommt, wartet am Strang (`pending_causes`) und weckt am Ende wie jeder andere Anlass.
+  Jede Antwort und jeder Rückzug löst das Warten im eigenen Commit (`AwaitAnswer::release`), jede Antwort weckt einmal; ist danach noch eine Rückfrage offen, wartet der Strang am Ende der nächsten Session wieder.
+  Grund: der Agent kann mit einer Antwort schon weiterarbeiten, und der Strang ist offen, wenn die Tür weckt, also beginnen die Bremsen nicht neu wie bei `needs_person`.
+  Alternative: warten, bis alle Rückfragen des Strangs beantwortet sind, und erst dann mit allen Antworten wecken.
+  Falls falsch: in `release` nur lösen, wenn `asks()` nichts Offenes mehr findet, und in `FollowEvent::answered` nur dann wecken.

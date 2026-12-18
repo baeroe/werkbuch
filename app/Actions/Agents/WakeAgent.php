@@ -26,7 +26,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * The one door every cause goes through (spec Agenten 4.2): `assigned`, `pull_request`, `unblocked`, `comment`, `epic`,
- * `unfinished` wake the agent `$bot` at `$item` with at most one run of work per ticket and bot.
+ * `unfinished`, `answer` wake the agent `$bot` at `$item` with at most one run of work per ticket and bot.
  * - It checks whether the bot works here (AgentFlow::refusal): an agent switched off still gets its run, it waits with
  *   `agent_off` (as with the merge guard); any other refusal makes no run.
  * - The strand: the open or held strand of the bot while the item is his; a new one when the item is his and the cause

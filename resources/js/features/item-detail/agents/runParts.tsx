@@ -57,6 +57,8 @@ export function causeText(cause: RunCause): string {
       return t('items.agents.cause.unfinished');
     case 'retry':
       return t('items.agents.cause.retry');
+    case 'answer':
+      return t('items.agents.cause.answer');
     default:
       return t('items.agents.cause.assigned');
   }

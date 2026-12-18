@@ -3,6 +3,7 @@
 namespace App\Actions\Questions;
 
 use App\Access\Authorize;
+use App\Actions\Agents\AwaitAnswer;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -20,7 +21,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * org admin, never through the token of a run (RunTokenGuard). The answer is one of the options (`option_id`) and/or
  * the input (`value`), as the question offers them, at least one, and an optional `note`. A question that is no longer
  * open is 409 `question_not_open`, one in an archived project 409 `project_archived`. `question.answered` hangs on the item with `meta.question_id` and `meta.option_id`,
- * never the value.
+ * never the value. The strand of the agent that asked stops waiting (AwaitAnswer); the answer wakes it after the commit
+ * (FollowEvent, cause `answer`).
  */
 final class AnswerQuestion
 {
@@ -73,6 +75,7 @@ final class AnswerQuestion
                 'state' => Question::ANSWERED, 'option_id' => $optionId, 'value' => $value, 'note' => $note,
                 'answered_by' => $actor->user->id, 'answered_at' => $fresh->freshTimestamp(),
             ])->save();
+            AwaitAnswer::release($fresh);
             EventRecorder::record(EventType::QuestionAnswered, $actor, $locked, $locked->project, null, ['question_id' => $fresh->id, 'option_id' => $optionId]);
 
             return GetQuestion::loaded($fresh, $actor->user);

@@ -3,6 +3,7 @@
 namespace App\Actions\Questions;
 
 use App\Access\Authorize;
+use App\Actions\Agents\AwaitAnswer;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -17,7 +18,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Withdraws an open question (`POST /api/v1/questions/{question}/withdraw`, WEBU-244): its asker, a run token too. A
  * question that is no longer open is 409 `question_not_open`, one in an archived project 409 `project_archived`. Closing, archiving or deleting the item withdraws its
  * open questions the same way (`openOf`, with the reason of the move). Each writes `question.withdrawn` on the item with
- * `meta.question_id`.
+ * `meta.question_id`; the strand of the agent that asked stops waiting without a run (AwaitAnswer).
  */
 final class WithdrawQuestion
 {
@@ -62,6 +63,7 @@ final class WithdrawQuestion
     private static function write(Actor $actor, WorkItem $locked, Question $question): void
     {
         $question->forceFill(['state' => Question::WITHDRAWN, 'withdrawn_at' => $question->freshTimestamp()])->save();
+        AwaitAnswer::release($question);
         EventRecorder::record(EventType::QuestionWithdrawn, $actor, $locked, $locked->project, null, ['question_id' => $question->id]);
     }
 }

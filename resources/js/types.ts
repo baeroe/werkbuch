@@ -1209,7 +1209,7 @@ export type ModelSource = 'label' | 'project' | 'bot' | 'default';
 /** A run of an agent (spec 7.5, 10.6). */
 /** Why a run was woken (spec Agenten 4.1, 6.2): the kind and its facts. */
 export interface RunCause {
-  kind: 'assigned' | 'pull_request' | 'unblocked' | 'comment' | 'epic' | 'unfinished' | 'retry';
+  kind: 'assigned' | 'pull_request' | 'unblocked' | 'comment' | 'epic' | 'unfinished' | 'retry' | 'answer';
   /** `pull_request`: `ci`, `review`, `conflict`, `comments`, `guard`; `unfinished`: `open`, `no_pr`, `epic`. */
   reason?: string;
   pr_number?: number | null;
@@ -1313,7 +1313,7 @@ export interface WorkItemLink {
 export type AgentRefusal = 'agent_off' | 'default_bot' | 'disabled' | 'no_owner' | 'archived' | 'no_steps' | 'not_member';
 
 /** Why a strand pauses (spec 7.2, 11.3). */
-export type PauseReason = 'needs_person' | 'guard' | 'github';
+export type PauseReason = 'needs_person' | 'guard' | 'github' | 'question';
 
 /** What an agent does at an item (`include=agent`): its strand, why the assigned bot is no agent here, brakes, repo, guard. */
 export interface ItemAgentState {

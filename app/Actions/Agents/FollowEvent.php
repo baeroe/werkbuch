@@ -16,6 +16,7 @@ use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
 use App\Models\Event;
+use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\User;
 use App\Models\WorkflowState;
@@ -43,6 +44,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - `work_item.assigned` of a person to someone else than the bot of the strand: the strand pauses;
  * - `work_item.state_changed` of a person to Canceled pauses the strand (A595), to Completed or Canceled a strand
  *   without an open PR ends (A804);
+ * - `answer`: `question.answered` of a question a bot asked (WEBU-246), by the person who answered;
  * - `agent_run.finished`: what comes of the result;
  * - `project.merge_guard_confirmed`: the work the guard held back;
  * - `work_item.state_changed` to the step `review`, by anyone: the PR of the strand is looked at again (Agenten 7.1), the
@@ -64,8 +66,28 @@ final class FollowEvent
             EventType::AgentRunFinished => self::ofRun($event, fn (AgentRun $run) => HandleRunResult::run($actor, $run)) ?? 'finished',
             EventType::ProjectMergeGuardConfirmed => (string) ResumeAfterGuard::run($actor, array_values((array) ($event->meta['thread_ids'] ?? []))),
             EventType::WorkItemCreated, EventType::WorkItemUpdated, EventType::WorkItemDeleted => self::epic($actor, $event) ?? 'ignored',
+            EventType::QuestionAnswered => self::answered($actor, $event),
             default => self::both(self::byPeople($actor, $event), self::wake($actor, $event) ?? self::toReview($actor, $event), self::epic($actor, $event)),
         };
+    }
+
+    /**
+     * An answer to a question of a bot wakes it through the door with `answer` (WEBU-246, spec Zu tun 6.2): as a person,
+     * like an agent when a bot answered (an org admin). A question of a person or of werkbuch wakes nobody. The answer
+     * stands in the prompt (RunPrompts); a question answers once, so it wakes once.
+     */
+    private static function answered(Actor $actor, Event $event): string
+    {
+        $question = is_string($event->meta['question_id'] ?? null) ? Question::query()->find($event->meta['question_id']) : null;
+        $asker = $question?->asked_by === null ? null : User::query()->find($question->asked_by);
+        $item = WorkItem::query()->find($event->subject_id);
+        $by = User::query()->find($event->actor_id);
+        if ($question === null || $asker === null || ! $asker->isBot() || $item === null || $by === null) {
+            return 'ignored';
+        }
+
+        return WakeAgent::run($actor, $item, $asker, ['kind' => 'answer', 'question_id' => $question->id], ['trigger_event_id' => $event->id],
+            $by->isBot() ? WokeBy::Agent : WokeBy::Person) === null ? 'ignored' : 'answer';
     }
 
     /** A blocker leaving the way must not hide what the people's move did (a canceled strand pauses, A595): all run. */

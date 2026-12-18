@@ -61,6 +61,7 @@ werkbuch liest keine Zeile der Antwort des Agenten. Endet eine Session an einem 
 | am Strang warten Kommentare oder Befunde | weckt den Agenten damit, sonst nichts |
 | gehört nicht mehr dem Bot | nichts |
 | **In Review** mit offenem Pull Request | CI und Review laufen |
+| eine Rückfrage des Agenten am Item ist offen | nichts; der Strang wartet auf die Antwort, die den Agenten weckt |
 | `blocked` (meist **Pending**) | nichts; es wartet auf einen Kommentar oder seinen Blocker. Ist der letzte Blocker während der Session zugegangen, weckt werkbuch den Agenten sofort |
 | geschlossen, ohne neuen Commit und ohne offenen Pull Request | der Strang endet |
 | nur etwas gefragt, Status unverändert, kein neuer Commit | nichts, die Frage ist beantwortet |
@@ -127,7 +128,9 @@ Kommentare von Bots (außer [freigeschalteten](#kommentare-von-bots)), Bearbeitu
 
 ## Wenn der Agent nicht weiterkommt
 
-Braucht der Agent etwas von einer Person (Information, Zugriff, Entscheidung), legt er ein Item für sie an, weist es ihr zu und verknüpft es als Blocker mit seinem; für eine kurze Frage reicht ein Kommentar. Dann setzt er sein Item auf den Schritt `blocked` (meist **Pending**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) und beendet seine Session. werkbuch stellt seinen Schlusstext als Kommentar ein, wenn er keinen schrieb; solange das Item wartet, laufen kein Review und kein Merge. Der Agent macht weiter, wenn der Blocker zugeht oder jemand kommentiert. Wartet ein Kind eines Epics so, weckt werkbuch den Agenten am Epic; das Epic wird nicht bereit, solange ein Kind offen ist. Ohne den Schritt `blocked` gibt der Agent das Item stattdessen mit einem Kommentar der Person.
+Braucht der Agent etwas von einer Person (Information, Zugriff, Entscheidung), stellt er ihr an seinem Item eine Rückfrage, mit Buttons, Eingabefeld oder beidem ([`manage-questions`](/de/mcp#manage-questions)), und beendet seine Session. Das Item bleibt beim Bot und auf seinem Status; der Strang wartet, und am Item steht „Bob wartet auf eine Antwort“. Die Antwort weckt den Agenten, mit Frage, gewählter Option, Eingabe und Notiz als Daten im Prompt. Jede Antwort weckt ihn einmal; ist nach dieser Session noch eine seiner Rückfragen am Item offen, wartet der Strang wieder. Ein Kommentar einer Person weckt ihn währenddessen wie gewohnt. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück und beendet das Warten ohne Auftrag.
+
+Für Arbeit, die nur die Person tun kann, legt der Agent ein Item für sie an, weist es ihr zu und verknüpft es als Blocker mit seinem. Dann setzt er sein Item auf den Schritt `blocked` (meist **Pending**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) und beendet seine Session. werkbuch stellt seinen Schlusstext als Kommentar ein, wenn er keinen schrieb; solange das Item wartet, laufen kein Review und kein Merge. Der Agent macht weiter, wenn der Blocker zugeht oder jemand kommentiert. Wartet ein Kind eines Epics so, weckt werkbuch den Agenten am Epic; das Epic wird nicht bereit, solange ein Kind offen ist. Ohne den Schritt `blocked` gibt der Agent das Item stattdessen mit einem Kommentar der Person.
 
 ## Items ohne Code
 
@@ -186,7 +189,7 @@ werkbuch baut den Prompt jedes Auftrags in Schichten, in dieser Reihenfolge:
 3. **Arbeitsregeln** für die ganze Organisation, zwei: **Arbeit** (umsetzen und gegen das Ticket prüfen, Nachweis, Befunde und Konflikte, neue Tickets, Antworten, ein Epic leiten, was sich wiederholt) und **Review** (Anforderungen, Linsen, Schwere, Antwort), unter **Einstellungen → Agenten**: vorbelegt mit dem Standard von werkbuch in der Sprache der Organisation, **Standard wiederherstellen** je Typ. Sie sagen, wie gearbeitet wird; was werkbuch braucht, steht im Vertrag. Ändern dürfen Org-Admins.
 4. **Vorgehen für Agenten** des Typs des Items, im Typ-Dialog.
 5. **Projektinformationen und Regeln für Agenten**, unter **Projekteinstellungen → Agenten**.
-6. **Anlass und Lage**, der Auftrag des Laufs: eine Zeile, warum der Agent geweckt wurde (zugewiesen, CI rot, Review-Befunde, Konflikt, ein Kommentar), die Fakten des Tickets (Key, Status, Pull Request und seine CI, neue Kommentare von Personen seit seiner letzten Session), die Status, die er setzen darf, mit ihren Schritten, und der eine Aufruf von `werkbuch-run`, der das Ticket liest, wörtlich. Danach der Branch, die Befunde oder die Frage als zitierte Daten und der Titel des Tickets. Der Text des Tickets steht nicht im Prompt: der Agent liest ihn und was er sonst braucht selbst.
+6. **Anlass und Lage**, der Auftrag des Laufs: eine Zeile, warum der Agent geweckt wurde (zugewiesen, CI rot, Review-Befunde, Konflikt, ein Kommentar, eine Antwort), die Fakten des Tickets (Key, Status, Pull Request und seine CI, neue Kommentare von Personen seit seiner letzten Session), die Status, die er setzen darf, mit ihren Schritten, und der eine Aufruf von `werkbuch-run`, der das Ticket liest, wörtlich. Danach der Branch, die Befunde, die Frage oder die Antworten auf seine Rückfragen als zitierte Daten und der Titel des Tickets. Der Text des Tickets steht nicht im Prompt: der Agent liest ihn und was er sonst braucht selbst.
 
 Das CLI liest außerdem die Regeln des Codes im Repo (`CLAUDE.md`, `AGENTS.md`). Kommandos und Konventionen gehören dorthin, die Texte in werkbuch sagen, wie gearbeitet wird.
 

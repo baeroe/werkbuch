@@ -425,6 +425,14 @@ describe('the ways back', () => {
     await waitFor(() => expect(sent('POST', '/api/v1/runs/run_1/retry')).toHaveLength(1));
   });
 
+  it('says the agent waits for the answer to its question, with nothing to do here (WEBU-246)', async () => {
+    agent = state({ thread: openThread({ status: 'paused', pause_reason: 'question' }) });
+    renderItem();
+    expect(await screen.findByText('Kira wartet auf eine Antwort')).toBeTruthy();
+    expect(within(notice()!).getByText('Kira hat an diesem Item eine Rückfrage gestellt und macht weiter, sobald sie beantwortet ist.')).toBeTruthy();
+    expect(within(notice()!).queryByRole('button')).toBeNull();
+  });
+
   it('names the child an epic on its own branch works on now (WEBU-71)', async () => {
     agent = state({ thread: openThread({ child: { id: 'wi_web_52', key: 'WEB-52' } }) });
     renderItem();
@@ -581,6 +589,7 @@ describe('the causes of a run', () => {
       { kind: 'epic', keys: ['WEB-3', 'WEB-4'] },
       { kind: 'epic', keys: [] },
       { kind: 'unfinished', reason: 'no_pr' },
+      { kind: 'answer', question_id: 'q_1' },
     ].map((cause) => causeText(cause as Parameters<typeof causeText>[0]))).toEqual([
       'zugewiesen',
       'CI rot an #7',
@@ -594,6 +603,7 @@ describe('the causes of a run', () => {
       'Kinder geändert: WEB-3, WEB-4',
       'Epic übernommen',
       'Session ohne klares Ende',
+      'Antwort auf eine Rückfrage',
     ]);
   });
 });

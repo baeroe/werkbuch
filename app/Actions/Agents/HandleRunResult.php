@@ -30,7 +30,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * - `review`: the verdict and the findings as a comment at the item and at the PR (for a PR of a person a GitHub
  *   review: approve or a comment, never „request changes“); at the PR of an agent an approve may merge, findings make a
  *   correction. A review of a commit the PR has left behind changes nothing.
- * - work at the item of a strand: the table of 7.2 (causes that wait, taken, `blocked`, closed, a question answered,
+ * - work at the item of a strand: the table of 7.2 (causes that wait, taken, a question of the agent open, `blocked`, closed, a question answered,
  *   `review` with a PR, another state the agent may set, a forgotten `review`, else `unfinished` once, then a person).
  *   The final text becomes a comment of the bot only when the session wrote none at the item and it was asked or the
  *   item now waits or is closed. An epic in planning ends clearly on `working` or `blocked` only while a child is at
@@ -237,6 +237,10 @@ final class HandleRunResult
         }
 
         self::closing($run, $item, $wrote);
+        // the agent asked a person at its ticket: the strand waits for the answer, the ticket stays as it is (WEBU-246)
+        if (AwaitAnswer::run($actor, $fresh)) {
+            return 'asked';
+        }
         $openPr = EndClosedThread::openPr($fresh);
         $closed = $item->state->category->isClosed();
         $planning = $fresh->per_child && $fresh->ready_requested_at === null;
