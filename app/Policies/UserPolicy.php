@@ -30,6 +30,12 @@ final class UserPolicy
         return self::admins($user, __('problem.detail.bot_settings_admins_only'));
     }
 
+    /** The projects of a bot, kept at the bot (WEBU-273). */
+    public function manageBotProjects(User $user): Response
+    {
+        return self::admins($user, __('problem.detail.bot_projects_admins_only'));
+    }
+
     public function changeRole(User $user): Response
     {
         return self::admins($user, __('problem.detail.roles_admins_only'));

@@ -203,10 +203,12 @@ use App\Actions\Tokens\ListTokens;
 use App\Actions\Tokens\RevokeToken;
 use App\Actions\Users\CreateBot;
 use App\Actions\Users\DeactivateUser;
+use App\Actions\Users\GetBotProjects;
 use App\Actions\Users\GetMe;
 use App\Actions\Users\GetUser;
 use App\Actions\Users\ListUsers;
 use App\Actions\Users\ReactivateUser;
+use App\Actions\Users\SaveBotProjects;
 use App\Actions\Users\UpdateUser;
 use App\Actions\Users\UpdateUserRole;
 use App\Actions\Views\DeleteView;
@@ -1010,6 +1012,18 @@ return [
         },
         'allowed' => ['org_admin', 'default_bot'],
         'event' => EventType::UserReactivated,
+    ],
+    // the projects of a bot, kept at the bot (WEBU-273)
+    'GetBotProjects' => [
+        'action' => GetBotProjects::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetBotProjects::run($a, $w->bot),
+        'allowed' => ['org_admin', 'default_bot'],
+    ],
+    'SaveBotProjects' => [
+        'action' => SaveBotProjects::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => SaveBotProjects::run($a, $w->bot, ['all' => true]),
+        'allowed' => ['org_admin', 'default_bot'],
+        'event' => EventType::UserUpdated,
     ],
     'CreateBot' => [
         'action' => CreateBot::class,

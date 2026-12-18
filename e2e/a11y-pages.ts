@@ -1136,6 +1136,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   },
   {
+    name: 'bot projects dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/bots',
+    // the projects of Kira of the demo, kept at the bot: all projects or a selection, and the role (WEBU-273)
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: `${en('settings.bots.projects.edit')} ${en('settings.bots.agent.for', { name: DEMO_AGENT })}` }));
+      await expect(page.getByRole('dialog', { name: en('settings.bots.projects.title', { name: DEMO_AGENT }) }).getByRole('switch', { name: en('settings.bots.projects.all') })).toBeVisible();
+    },
+  },
+  {
     name: 'agent rules with the contract open',
     page: 'Settings/Organization',
     path: () => '/settings/agents',
@@ -1183,6 +1193,9 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 
 /** The name of the default bot of the demo (the state "bot agent of a bot that cannot be an agent"). */
 const DEFAULT_BOT = 'Automation';
+
+/** The agent of the demo (the state "bot projects dialog"). */
+const DEMO_AGENT = 'Kira';
 
 /** What `connectGitHub` made, for `disconnectGitHub`. */
 let a11yGitHub: { apps: string[]; identifier: string; login: string } | null = null;

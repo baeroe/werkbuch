@@ -78,6 +78,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
 
     Route::get('bots', [BotsController::class, 'index']);
     Route::post('bots', [BotsController::class, 'store']);
+    Route::get('bots/{user}/projects', [BotsController::class, 'projects']);
+    Route::put('bots/{user}/projects', [BotsController::class, 'updateProjects']);
 
     Route::get('invitations', [InvitationsController::class, 'index']);
     Route::post('invitations', [InvitationsController::class, 'store']);
