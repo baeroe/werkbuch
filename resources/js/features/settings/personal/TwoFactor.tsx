@@ -68,7 +68,6 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
 
   const form = useRef<HTMLFormElement>(null);
   const codeList = useRef<HTMLUListElement>(null);
-  const steps = useRef<HTMLOListElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const statusText = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
@@ -251,7 +250,7 @@ export function TwoFactorCard({ user, onCodesShown }: Props) {
         )}
 
         {phase === 'setup' && setup && (
-          <ol ref={steps} tabIndex={-1} data-focus-ring="none" className="flex flex-col gap-6 outline-none">
+          <ol className="flex flex-col gap-6">
             <Step number={1} title={t('settings.two_factor.scan.title')}>
               <p className="mt-0.5 max-w-[65ch] text-ui text-pretty text-muted">{t('settings.two_factor.scan.text')}</p>
               <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-3">
