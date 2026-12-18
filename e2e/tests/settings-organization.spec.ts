@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { api, arrowTo, createE2eProject, PEOPLE, pressMod, runId, signedInContext, tabTo, tr, variant } from '../helpers';
+import { api, arrowTo, createProjectFromSidebar, PEOPLE, pressMod, runId, signedInContext, tabTo, tr, variant } from '../helpers';
 
 // Signed in as the e2e person (Erik Ende, org admin; playwright.config.ts), in English. Whatever a test creates carries
 // the id of the run; what it changes on shared records (the name of the organization, Lene's role) it sets back.
@@ -324,7 +324,8 @@ test('puts a bot in all projects with the keyboard, and a new project gets it', 
     await openSection(page, 'bots');
     const card = page.getByRole('article', { name });
     await expect(card).toContainText(tr('en', 'settings.bots.projects.selected'));
-    await tabTo(page, card.getByRole('button', { name: `${tr('en', 'settings.bots.projects.edit')} ${tr('en', 'settings.bots.agent.for', { name })}` }));
+    // the new bot comes after the bots of the seed, each with its buttons and tokens
+    await tabTo(page, card.getByRole('button', { name: `${tr('en', 'settings.bots.projects.edit')} ${tr('en', 'settings.bots.agent.for', { name })}` }), { max: 200 });
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: tr('en', 'settings.bots.projects.title', { name }) });
     await tabTo(page, dialog.getByRole('switch', { name: tr('en', 'settings.bots.projects.all') }));
@@ -334,8 +335,8 @@ test('puts a bot in all projects with the keyboard, and a new project gets it', 
     await expect(page.getByText(tr('en', 'settings.bots.projects.saved', { name }))).toBeVisible();
     await expect(card).toContainText(tr('en', 'settings.bots.projects.all'));
 
-    const project = await createE2eProject(page, `E2E Bots ${runId()} ${variant()}`);
-    await page.goto(`/projects/${project.identifier}/settings/members`);
+    const identifier = await createProjectFromSidebar(page, `E2E Bots ${variant()} ${runId()}`);
+    await page.goto(`/projects/${identifier}/settings/members`);
     const row = page.getByRole('listitem').filter({ hasText: name });
     await expect(row).toContainText(tr('en', 'settings.project.members.all_projects'));
     await expect(row.getByRole('link', { name: tr('en', 'settings.project.members.all_projects_link') })).toHaveAttribute('href', '/settings/bots');
