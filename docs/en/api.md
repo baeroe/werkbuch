@@ -132,6 +132,7 @@ Without `sort`, every list keeps its own order (the default in the table). Fixed
 | `GET /notifications` | `unread`, `event` (the kinds; `filter[event]=mentioned` for mentions) | – | `-created_at` (newest first) | – |
 | `GET /favorites` | – | – | your order | – |
 | `GET /work-items/{item}/comments` | – | – | oldest first | – |
+| `GET /work-items/{item}/questions` | – | – | oldest first | – |
 | `GET /work-items/{item}/history` | – | – | oldest first | – |
 | `GET /work-items/{item}/pages` | – | – | title | – |
 | `GET /pages/{page}/versions` | – | – | newest first | – |
