@@ -322,7 +322,7 @@ WEB-47 is open and cannot be archived, so it keeps its priority too. The reasons
 }
 ```
 
-The types are `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` and `deleted`, and `comment.updated` (with the old and new text in `changes.body`) and `comment.deleted` (without text). A file of the file list shows up as `attachments` with `{id, filename}`. A property shows up as `values.<key>`, a description as Tiptap JSON. A relation names the other item with its current key when you see it, and only `{"label": "…", "hidden": true}` when you do not.
+The types are `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` and `deleted`, and `comment.updated` (with the old and new text in `changes.body`) and `comment.deleted` (without text), and `question.asked`, `question.answered` and `question.withdrawn` with the question in `question_id` (`reason` says why werkbuch withdrew one: `item_closed`, `item_archived`). A file of the file list shows up as `attachments` with `{id, filename}`. A property shows up as `values.<key>`, a description as Tiptap JSON. A relation names the other item with its current key when you see it, and only `{"label": "…", "hidden": true}` when you do not.
 
 ### Former keys
 

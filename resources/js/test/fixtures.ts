@@ -421,6 +421,7 @@ export function itemEvent(overrides: Partial<ItemEvent> = {}): ItemEvent {
     via: 'ui',
     comment_id: null,
     comment_author_id: null,
+    question_id: null,
     template: null,
     occurred_at: '2026-10-20T09:30:00.000Z',
     ...overrides,

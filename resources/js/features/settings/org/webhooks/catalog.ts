@@ -17,6 +17,7 @@ export const EVENT_GROUPS: readonly EventGroup[] = [
   { group: 'project', events: ['created', 'updated', 'archived', 'restored', 'deleted', 'member_added', 'member_removed'] },
   { group: 'work_item', events: ['created', 'updated', 'state_changed', 'assigned', 'archived', 'restored', 'deleted', 'relation_added', 'relation_removed'] },
   { group: 'comment', events: ['created', 'updated', 'deleted'] },
+  { group: 'question', events: ['asked', 'answered', 'withdrawn'] },
   { group: 'page', events: ['created', 'updated', 'moved', 'deleted'] },
   { group: 'bot', events: ['mentioned', 'assigned'] },
   { group: 'template', events: ['run_failed'] },

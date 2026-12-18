@@ -350,6 +350,8 @@ export interface ItemEvent {
   /** A change of a comment (`comment.updated`, `comment.deleted`): which one and whose; null for other events. */
   comment_id: string | null;
   comment_author_id: string | null;
+  /** An event of a question (`question.asked`, `question.answered`, `question.withdrawn`): which one; null elsewhere. */
+  question_id: string | null;
   /** The template an item was made from (`work_item.created`), its name as it was then; null elsewhere. */
   template: { id: string; name: string } | null;
   occurred_at: string;

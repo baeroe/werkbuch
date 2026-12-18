@@ -237,6 +237,12 @@ export function phrasesOf(event: ItemEvent, ctx: PhraseContext): ReactNode[] {
       const label = <V>{change?.label ?? t('items.detail.relations.related')}</V>;
       return [tx(added ? 'items.activity.relation.added' : 'items.activity.relation.removed', { label, item: other })];
     }
+    case 'question.asked':
+      return [t('items.activity.question.asked')];
+    case 'question.answered':
+      return [t('items.activity.question.answered')];
+    case 'question.withdrawn':
+      return [t('items.activity.question.withdrawn')];
     case 'comment.updated':
       return [t('items.activity.field.comment_updated')];
     case 'comment.deleted':

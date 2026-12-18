@@ -11,6 +11,7 @@ it('offers exactly the webhook catalog of the spec plus project.restored', funct
         'work_item.created', 'work_item.updated', 'work_item.state_changed', 'work_item.assigned', 'work_item.archived',
         'work_item.restored', 'work_item.deleted', 'work_item.relation_added', 'work_item.relation_removed',
         'comment.created', 'comment.updated', 'comment.deleted',
+        'question.asked', 'question.answered', 'question.withdrawn',
         'page.created', 'page.updated', 'page.moved', 'page.deleted',
         'bot.mentioned', 'bot.assigned',
         'template.run_failed',
