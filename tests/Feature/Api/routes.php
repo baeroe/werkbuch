@@ -235,6 +235,8 @@ return [
     }],
     'make a pairing code' => ['POST', '/api/v1/runner-pairings', 'session' => true],
     'show a pairing code' => ['GET', '/api/v1/runner-pairings/{pairing}', 'session' => true, 'params' => fn (MatrixWorld $w) => ['pairing' => CreatePairingCode::run(actor($w->account('org_admin')))['pairing']->id]],
+    'show the projects of a bot' => ['GET', '/api/v1/bots/{user}/projects', 'params' => fn (MatrixWorld $w) => ['user' => $w->bot->id]],
+    'set the projects of a bot' => ['PUT', '/api/v1/bots/{user}/projects', 'params' => fn (MatrixWorld $w) => ['user' => $w->bot->id]],
     'show the agent of a bot' => ['GET', '/api/v1/bots/{user}/agent', 'params' => fn (MatrixWorld $w) => ['user' => $w->bot->id]],
     'set the agent of a bot' => ['PUT', '/api/v1/bots/{user}/agent', 'params' => fn (MatrixWorld $w) => ['user' => $w->bot->id]],
     'show the GitHub connection' => ['GET', '/api/v1/github'],
