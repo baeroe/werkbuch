@@ -451,8 +451,8 @@ jobs:
     needs: [e2e-build, pest]
     if: "!cancelled() && needs.e2e-build.result == 'success' && (github.event_name == 'push' || github.base_ref == 'main')"
     runs-on: ubuntu-24.04
-    # a shard takes 20 to 30 minutes, its tests 16 to 26 of them (2026-12-18); slow runners take up to 1.6 times as long,
-    # so a whole project ran 28 to 53 minutes and hit the limit (WEBU-217)
+    # a shard took 15 to 21 minutes on the pull request of WEBU-217 (2026-12-18), about 30 on the slowest runner seen
+    # (1.6 times as slow); a whole project in one job ran 28 to 53 minutes and hit the limit
     timeout-minutes: 60
     strategy:
       # every shard runs to its end: the merge names each one that is missing
