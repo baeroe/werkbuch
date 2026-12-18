@@ -5,6 +5,7 @@
  * chip that says so.
  */
 
+import { Link } from '@inertiajs/react';
 import { UserMinus, UserPlus, Users } from 'lucide-react';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { AlertDialog } from '@/components/ui/AlertDialog';
@@ -21,6 +22,7 @@ import { useAddMember, useMembers, useRemoveMember, useUpdateMemberRole } from '
 import { useAllUsers, useCurrentUser } from '@/hooks/users';
 import { notifyError } from '@/lib/errors';
 import { intlLocale, t } from '@/lib/i18n';
+import { paths } from '@/lib/links';
 import type { ProjectMember, ProjectRole, User } from '@/types';
 import { Loaded, RuledList, RuledRow, SettingsCard, SettingsSkeleton } from '../frame/parts';
 import { useRemoval } from '../frame/useRemoval';
@@ -154,6 +156,14 @@ function MemberList({ project, canManage, readOnlyReason, members, users }: Proj
                       )}
                     </p>
                     <p className="truncate text-sm text-muted">{`@${user.handle}`}</p>
+                    {user.all_projects && (
+                      <p className="text-sm text-pretty text-muted">
+                        {t('settings.project.members.all_projects')}{' '}
+                        <Link href={paths.settings('bots')} className="font-medium text-accent-text underline-offset-2 hover:underline">
+                          {t('settings.project.members.all_projects_link')}
+                        </Link>
+                      </p>
+                    )}
                   </div>
                   {readOnlyReason !== null ? (
                     // the role to read, not a greyed-out select: focusable, "Role of Lene: Member", the reason as description
@@ -179,7 +189,7 @@ function MemberList({ project, canManage, readOnlyReason, members, users }: Proj
                     <IconButton
                       icon={UserMinus}
                       label={t('settings.project.members.remove', { name: user.name })}
-                      disabledReason={lead ? t('settings.project.members.lead_stays') : null}
+                      disabledReason={lead ? t('settings.project.members.lead_stays') : user.all_projects ? t('settings.project.members.all_projects_stays') : null}
                       onClick={() =>
                         removeWithUndo({
                           id: user.id,

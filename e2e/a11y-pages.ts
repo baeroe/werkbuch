@@ -1139,6 +1139,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   }),
   state({
+    name: 'bot projects dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/bots',
+    // the projects of Kira of the demo, kept at the bot: all projects or a selection, and the role (WEBU-273)
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: `${en('settings.bots.projects.edit')} ${en('settings.bots.agent.for', { name: 'Kira' })}` }));
+      await expect(page.getByRole('dialog', { name: en('settings.bots.projects.title', { name: 'Kira' }) }).getByRole('switch', { name: en('settings.bots.projects.all') })).toBeVisible();
+    },
+  }),
+  state({
     name: 'agent rules with the contract open',
     page: 'Settings/Organization',
     path: () => '/settings/agents',

@@ -61,6 +61,8 @@ export interface User {
   description?: string;
   /** Bots: wakes agents with its own token like an agent at another ticket (WEBU-187). */
   wakes_agents?: boolean;
+  /** Bots: in every project that is not archived, also in later ones (WEBU-273). */
+  all_projects?: boolean;
   disabled_at: string | null;
   avatar_url: string | null;
   locale: Locale;
@@ -1442,4 +1444,11 @@ export interface ReleaseInput {
   mode: ReleaseMode;
   tag_patterns?: string[] | null;
   branch?: string | null;
+}
+
+/** The projects of a bot, kept at the bot (WEBU-273): all, or exactly `project_ids` (not archived), with the role there. */
+export interface BotProjects {
+  all: boolean;
+  role: ProjectRole;
+  project_ids: string[];
 }
