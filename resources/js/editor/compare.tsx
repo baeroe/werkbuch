@@ -125,10 +125,12 @@ function Viewer({ ids, captions, extra }: { ids: Record<Side, string | null>; ca
       )}
       <figcaption className="rt-compare-caption">
         <span>{captions.before}</span>
-        <button type="button" className="rt-compare-mode" aria-pressed={toggle} onClick={() => setToggle(!toggle)}>
-          {t('editor.compare.mode_toggle')}
-        </button>
-        {extra}
+        <span className="rt-compare-tools">
+          <button type="button" className="rt-compare-mode" aria-pressed={toggle} onClick={() => setToggle(!toggle)}>
+            {t('editor.compare.mode_toggle')}
+          </button>
+          {extra}
+        </span>
         <span>{captions.after}</span>
       </figcaption>
     </figure>

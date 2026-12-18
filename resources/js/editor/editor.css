@@ -487,6 +487,10 @@ button.rt-compare-stage {
   line-height: 1rem;
   color: var(--muted);
 }
+.rt .rt-compare-tools {
+  display: inline-flex;
+  gap: 0.375rem;
+}
 .rt .rt-compare-mode,
 .rt .rt-compare-choose {
   min-height: 1.75rem;

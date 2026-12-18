@@ -64,6 +64,8 @@ Ein Upload gehört niemandem, bis der Text gespeichert ist, der ihn nennt; dann 
 
 Bilder und Dateien, die aus einem Text verschwinden, bleiben erhalten, damit History und Rückgängig funktionieren. Das [Aufräumen](#aufraumen) entfernt sie später.
 
+Zwei Bilder zum Vergleichen, etwa Screenshots vor und nach einer Änderung, stehen in einem Block: **Vorher/Nachher** im `/`-Menü fügt ihn mit den Beschriftungen „Vorher“ und „Nachher“ ein. Für jede Seite wählt man ein Bild mit ihrem Knopf oder zieht eins auf die Seite, die Beschriftungen ändert man in ihren Feldern; die Beschriftung ist zugleich der Alternativtext des Bilds. Bis beide Bilder da sind, bleibt der Block im Editor und wird nicht gespeichert. Ist er vollständig, zeigt ihn der Editor so, wie ihn alle lesen; **Bearbeiten** öffnet die Seiten wieder. Beim Lesen liegt eine Trennlinie über beiden Bildern: man zieht sie, klickt an die Stelle, an die sie soll, oder bewegt sie mit `←` und `→` (`Pos1` und `Ende` an die Ränder). **Umschalten per Klick** zeigt stattdessen ein Bild auf einmal; ein Klick, `Leertaste` oder `Enter` zeigt das andere. Das wählt jeder Leser für sich. Agenten schreiben den Block als Markdown, siehe [Vorher und nachher](#vorher-und-nachher).
+
 <!-- reference:start -->
 ## Markdown
 

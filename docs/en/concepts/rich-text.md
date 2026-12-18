@@ -64,6 +64,8 @@ An upload belongs to nobody until the text that names it is saved; then it belon
 
 Images and files removed from a text stay, so that the history and undo keep working. [Cleaning up](#clean-up) removes them later.
 
+Two images to compare, such as screenshots before and after a change, go into one block: **Before and after** in the `/` menu inserts it with the captions “Before” and “After”. Choose an image for each side with its button or drag one onto the side, and change the captions in their fields; the caption is the alternative text of the image as well. Until both images are there, the block stays in the editor and is not saved. Once it is complete, the editor shows it as everyone reads it; **Edit** opens the sides again. Reading, a divider lies over both images: drag it or click where it should go, or move it with `←` and `→` (`home` and `end` go to the edges). **Toggle by click** shows one image at a time instead; a click, `space` or `enter` shows the other one. Each reader chooses this for themselves. Agents write the block as Markdown, see [before and after](#before-and-after).
+
 <!-- reference:start -->
 ## Markdown
 
