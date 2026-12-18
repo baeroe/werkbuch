@@ -65,7 +65,8 @@ use SplStack;
  *   each table takes the header row and the header column of the table it was, as TableLayout pairs them (A455);
  *   single header cells and spans stay lost;
  * - a hard break inside a heading (the heading ends there, the rest becomes a paragraph);
- * - several blocks in a table cell (a list, a code block or a second paragraph flatten into its text);
+ * - several blocks in a table cell (a list, a code block or a second paragraph flatten into its text; a compare block
+ *   there becomes inline code);
  * - empty paragraphs (Enter twice in the editor);
  * - in a quote, the blanks of a line that has nothing else and a hard break that starts a paragraph (also inside a
  *   code block in the quote);
