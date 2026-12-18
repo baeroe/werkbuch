@@ -93,12 +93,7 @@ describe('EmojiPicker', () => {
     expect(fireEvent.keyDown(document.activeElement!, { key: 'x' })).toBe(true);
   });
 
-  it('up and down keep the column across the rows of the grid, which has 8 columns from md on', async () => {
-    const real = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo);
-      return element.hasAttribute('data-emoji-grid') ? ({ gridTemplateColumns: Array(8).fill('1fr').join(' ') } as CSSStyleDeclaration) : style;
-    });
+  it('up and down keep the column across the rows of the grid, which has 8 columns', async () => {
     const user = userEvent.setup();
     render(<EmojiPicker onPick={() => {}} />);
     act(() => screen.getByRole('button', { name: 'Herz' }).focus());
@@ -113,23 +108,6 @@ describe('EmojiPicker', () => {
     act(() => screen.getByRole('button', { name: 'Funkeln' }).focus());
     await user.keyboard('{ArrowDown}');
     expect(focusedName()).toBe('Funkeln');
-  });
-
-  it('on a phone the grid has 7 columns, so the last emoji of a group wraps to a row of its own', async () => {
-    const real = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const style = real(element, pseudo);
-      return element.hasAttribute('data-emoji-grid') ? ({ gridTemplateColumns: Array(7).fill('1fr').join(' ') } as CSSStyleDeclaration) : style;
-    });
-    const user = userEvent.setup();
-    render(<EmojiPicker onPick={() => {}} />);
-    act(() => screen.getByRole('button', { name: 'Rakete' }).focus());
-
-    // Rakete is the 7th of its group and Erledigt (8th) stands alone in the next row, in column 0: from there the column is kept
-    await user.keyboard('{ArrowDown}');
-    expect(focusedName()).toBe('Erledigt');
-    await user.keyboard('{ArrowDown}');
-    expect(focusedName()).toBe('Tränen lachen');
   });
 
   it('shows the name of the emoji under the pointer', () => {

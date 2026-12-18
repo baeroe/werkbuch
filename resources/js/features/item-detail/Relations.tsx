@@ -303,7 +303,7 @@ export function Relations({ detail }: { detail: WorkItemDetail }) {
               const other = entry.other;
               if (entry.hidden || !other) {
                 return (
-                  <li key={entry.relation.id} className="flex min-h-11 items-center gap-2 px-2 text-ui text-muted md:min-h-8">
+                  <li key={entry.relation.id} className="flex min-h-8 items-center gap-2 px-2 text-ui text-muted">
                     <EyeOff className="size-3.5 shrink-0" aria-hidden="true" />
                     {t('items.detail.relations.hidden')}
                   </li>

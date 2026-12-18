@@ -44,8 +44,8 @@ export function Checkbox(props: CheckboxProps) {
         // a locked box looks locked, also without a label that dims with it (T18-M1); with one, the label dims both
         !label && 'data-disabled:opacity-50',
         !label && blocked && 'cursor-not-allowed opacity-50',
-        // without a label row the 16 px box gets a larger hit area: 44 px on phones, 24 px on desktop
-        !label && 'relative after:absolute after:-inset-3.5 md:after:-inset-1',
+        // without a label row the 16 px box gets a larger hit area: 24 px
+        !label && 'relative after:absolute after:-inset-1',
       )}
       {...rest}
     >
@@ -70,7 +70,7 @@ export function Checkbox(props: CheckboxProps) {
 
   if (!label) return shown;
   return (
-    <label className={cx('flex min-h-11 items-center gap-3 text-ui text-ink md:min-h-8', locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', className)}>
+    <label className={cx('flex min-h-8 items-center gap-3 text-ui text-ink', locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', className)}>
       {shown}
       {label}
     </label>

@@ -52,14 +52,14 @@ describe('SegmentedControl', () => {
 
     const board = screen.getByRole('button', { name: 'Board' });
     expect(board.textContent).toBe('');
-    expect(board.className).toContain('md:w-6');
+    expect(board.className).toContain('w-6');
     expect(screen.getByRole('group', { name: 'Ansicht' }).className).toContain('ml-2');
   });
 
-  it('with only icons in the md size the segments are 32 px wide on desktop', () => {
+  it('with only icons in the md size the segments are 32 px wide', () => {
     render(<SegmentedControl label="Ansicht" value="board" onValueChange={() => {}} options={OPTIONS} iconOnly />);
 
-    expect(screen.getByRole('button', { name: 'Board' }).className).toContain('md:w-8');
+    expect(screen.getByRole('button', { name: 'Board' }).className).toContain('w-8');
   });
 
   it('the small size uses the small text', () => {

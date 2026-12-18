@@ -1,6 +1,6 @@
 /*
- * The frame every screen lives in (spec 5.2): the sidebar from md on, below it a top bar whose menu opens the same
- * content as a drawer; the live connection (`LiveHost`) and its banner above the screen; the preview panel of an item
+ * The frame every screen lives in (spec 5.2): the sidebar; the live connection (`LiveHost`) and its banner above the
+ * screen; the preview panel of an item
  * beside the screen; the create dialog, the command palette, the follow-up questions of the item commands and the
  * shortcut help above everything. The shell's shortcuts and commands are registered here.
  */
@@ -63,7 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
         id="main"
         tabIndex={-1}
         data-focus-ring="none"
-        className={cx('min-w-0 px-4 pt-3 pb-(--main-pb) outline-none [--main-pb:6rem]', collapsed ? 'md:pl-20' : 'md:pl-[calc(var(--side-w)+2rem)]')}
+        className={cx('min-w-0 pt-3 pr-4 pb-(--main-pb) outline-none [--main-pb:6rem]', collapsed ? 'pl-20' : 'pl-[calc(var(--side-w)+2rem)]')}
       >
         <LiveIndicator />
         {children}

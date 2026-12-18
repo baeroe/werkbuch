@@ -50,7 +50,7 @@ describe('Chip', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Label Backend entfernen' }));
 
     expect(onRemove).toHaveBeenCalledOnce();
-    expect((container.firstElementChild as HTMLElement).className).toContain('h-11');
+    expect((container.firstElementChild as HTMLElement).className).toContain('pr-0');
     expect((container.firstElementChild as HTMLElement).className).toContain('ml-2');
   });
 });

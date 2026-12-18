@@ -45,7 +45,7 @@ export function ArchivedNote({ item }: { item: WorkItem }) {
             focusWhenLost(() => detail?.querySelector<HTMLElement>('[data-item-title]'));
           }}
           disabled={pending}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-ctl border border-line-strong bg-surface px-2.5 text-sm font-semibold text-ink shadow-elev-1 transition-colors duration-120 hover:bg-sunken md:h-7"
+          className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-ctl border border-line-strong bg-surface px-2.5 text-sm font-semibold text-ink shadow-elev-1 transition-colors duration-120 hover:bg-sunken"
         >
           <ArchiveRestore className="size-4 text-muted" aria-hidden="true" />
           {t('items.detail.restore')}

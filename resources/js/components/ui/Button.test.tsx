@@ -16,10 +16,10 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Speichern' }).className).toContain(look);
   });
 
-  it.each<[ButtonSize, string, string]>([
-    ['md', 'h-11', 'md:h-8'],
-    ['sm', 'h-11', 'md:h-7'],
-  ])('the %s size has a 44 px touch target and its desktop height', (size, phone, desktop) => {
+  it.each<[ButtonSize, string]>([
+    ['md', 'h-8'],
+    ['sm', 'h-7'],
+  ])('the %s size has its height', (size, height) => {
     render(
       <Button variant="primary" size={size}>
         Speichern
@@ -27,8 +27,7 @@ describe('Button', () => {
     );
 
     const { className } = screen.getByRole('button', { name: 'Speichern' });
-    expect(className).toContain(phone);
-    expect(className).toContain(desktop);
+    expect(className).toContain(height);
   });
 
   it('is a plain button unless told otherwise and passes its own props on', () => {

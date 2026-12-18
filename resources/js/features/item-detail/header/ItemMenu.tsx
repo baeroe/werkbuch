@@ -67,7 +67,7 @@ export function OpenAsPage({ item }: { item: WorkItem }) {
       <Link
         href={paths.item(item.key)}
         aria-label={label}
-        className="inline-flex size-11 items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink md:size-7"
+        className="inline-flex size-7 items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink"
       >
         <Maximize2 className="size-4" aria-hidden="true" />
       </Link>

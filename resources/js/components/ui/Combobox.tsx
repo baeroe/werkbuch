@@ -74,18 +74,18 @@ export function Combobox({
             aria-label={ariaLabel}
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy(inputId, { hint, error })}
-            className={cx(fieldClass(Boolean(error)), fieldSize, selected && !disabled ? 'pr-24 md:pr-16' : 'pr-12 md:pr-9')}
+            className={cx(fieldClass(Boolean(error)), fieldSize, selected && !disabled ? 'pr-16' : 'pr-9')}
           />
           <span className="absolute inset-y-0 right-1 flex items-center">
             <BaseCombobox.Clear
               aria-label={t('ui.combobox.clear')}
-              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink data-disabled:hidden md:size-7"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink data-disabled:hidden"
             >
               <X className="size-3.5" aria-hidden="true" />
             </BaseCombobox.Clear>
             <BaseCombobox.Trigger
               aria-label={t('ui.combobox.open')}
-              className="group inline-flex size-11 cursor-pointer items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink md:size-7"
+              className="group inline-flex size-7 cursor-pointer items-center justify-center rounded-chip text-muted transition-colors duration-120 hover:bg-hover hover:text-ink"
             >
               <ChevronDown className="size-4 transition-transform duration-160 group-data-popup-open:rotate-180" aria-hidden="true" />
             </BaseCombobox.Trigger>

@@ -11,11 +11,10 @@
 
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { router } from '@inertiajs/react';
-import { ChevronLeft, CircleAlert, RotateCw, Search, X } from 'lucide-react';
+import { ChevronLeft, CircleAlert, RotateCw, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
-import { IconButton } from '@/components/ui/IconButton';
 import { Kbd } from '@/components/ui/Kbd';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { optionClass } from '@/components/ui/styles';
@@ -208,13 +207,13 @@ function PaletteBody({ inputRef }: { inputRef: RefObject<HTMLInputElement | null
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-edge pr-2 pl-4 md:pr-4">
+      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-edge px-4">
         {subpage ? (
           <button
             type="button"
             onClick={back}
             aria-label={t('palette.back', { label: subpage.label })}
-            className="-ml-1.5 inline-flex h-11 max-w-[45%] shrink-0 cursor-pointer items-center gap-1 rounded-chip border border-line bg-surface pr-2 pl-1 text-sm text-ink shadow-elev-1 transition-colors duration-120 hover:border-line-input md:h-7"
+            className="-ml-1.5 inline-flex h-7 max-w-[45%] shrink-0 cursor-pointer items-center gap-1 rounded-chip border border-line bg-surface pr-2 pl-1 text-sm text-ink shadow-elev-1 transition-colors duration-120 hover:border-line-input"
           >
             <ChevronLeft className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
             <span className="truncate">{subpage.label}</span>
@@ -244,10 +243,9 @@ function PaletteBody({ inputRef }: { inputRef: RefObject<HTMLInputElement | null
           }}
           onKeyDown={onKeyDown}
           data-focus-ring="none"
-          className="h-full min-w-0 flex-1 bg-transparent text-input text-ink outline-none placeholder:text-muted md:text-md"
+          className="h-full min-w-0 flex-1 bg-transparent text-md text-ink outline-none placeholder:text-muted"
         />
-        <Kbd keys="escape" aria-hidden="true" className="max-md:hidden" />
-        <BaseDialog.Close render={<IconButton icon={X} label={t('palette.close')} tooltip={false} className="md:hidden" />} />
+        <Kbd keys="escape" aria-hidden="true" />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
@@ -307,7 +305,7 @@ function PaletteBody({ inputRef }: { inputRef: RefObject<HTMLInputElement | null
       <p role="status" className="sr-only">
         {status}
       </p>
-      <div aria-hidden="true" className="hidden h-9 shrink-0 items-center gap-4 border-t border-edge px-4 text-sm text-muted md:flex">
+      <div aria-hidden="true" className="flex h-9 shrink-0 items-center gap-4 border-t border-edge px-4 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5">
           <Kbd keys="arrowup" />
           <Kbd keys="arrowdown" />
@@ -347,10 +345,9 @@ export function CommandPalette() {
           initialFocus={inputRef}
           data-focus-ring="none"
           className={cx(
-            'tracing-strong popup-motion fixed inset-x-4 top-4 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-[var(--palette-w)] flex-col overflow-hidden rounded-card text-ui text-ink outline-none',
+            'tracing-strong popup-motion fixed inset-x-4 top-12 z-50 mx-auto flex max-h-[min(40rem,calc(100dvh-6rem))] max-w-[var(--palette-w)] flex-col overflow-hidden rounded-card text-ui text-ink outline-none',
             // the palette shows the focus as a whole; the input inside has none of its own
             'focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-solid focus-within:outline-(--focus-ring)',
-            'md:top-12 md:max-h-[min(40rem,calc(100dvh-6rem))]',
           )}
         >
           <BaseDialog.Title className="sr-only">{t('palette.title')}</BaseDialog.Title>

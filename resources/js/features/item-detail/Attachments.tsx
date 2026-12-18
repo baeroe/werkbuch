@@ -241,7 +241,7 @@ export function Attachments({ detail }: { detail: WorkItemDetail }) {
                 <a
                   href={attachmentUrl(attachment, { download: !attachment.inline })}
                   {...(attachment.inline ? { target: '_blank', rel: 'noopener noreferrer' } : { download: attachment.filename })}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-chip text-ui text-ink no-underline hover:underline md:min-h-0"
+                  className="flex min-w-0 flex-1 flex-col justify-center rounded-chip text-ui text-ink no-underline hover:underline"
                 >
                   <span className="block truncate font-medium">{attachment.filename}</span>
                   <span className="block text-sm text-muted tabular-nums">{formatSize(attachment.size)}</span>
@@ -252,7 +252,7 @@ export function Attachments({ detail }: { detail: WorkItemDetail }) {
                     download={attachment.filename}
                     aria-label={t('items.attachments.download', { name: attachment.filename })}
                     title={t('items.attachments.download', { name: attachment.filename })}
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-muted hover:bg-hover hover:text-ink md:size-7"
+                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-ctl text-muted hover:bg-hover hover:text-ink"
                   >
                     <Download className="size-4" aria-hidden="true" />
                   </a>

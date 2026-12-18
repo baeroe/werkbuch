@@ -17,7 +17,7 @@ export function Tab({ className, ...rest }: Omit<ComponentProps<typeof BaseTabs.
   return (
     <BaseTabs.Tab
       className={cx(
-        '-mb-px inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-2.5 text-ui font-medium whitespace-nowrap text-muted transition-colors duration-120 hover:text-ink md:h-9',
+        '-mb-px inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-2.5 text-ui font-medium whitespace-nowrap text-muted transition-colors duration-120 hover:text-ink',
         // the list scrolls sideways and clips: the focus ring sits inside the tab
         '[--focus-offset:-2px]',
         'data-active:border-accent data-active:text-ink data-disabled:cursor-not-allowed data-disabled:opacity-50',

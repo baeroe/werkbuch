@@ -16,7 +16,7 @@ import { t } from '@/lib/i18n';
 import type { WorkItem } from '@/types';
 
 const BUTTON =
-  'inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-ctl border border-line-strong bg-surface px-2.5 text-sm font-semibold text-ink shadow-elev-1 transition-colors duration-120 hover:bg-sunken md:h-7';
+  'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-ctl border border-line-strong bg-surface px-2.5 text-sm font-semibold text-ink shadow-elev-1 transition-colors duration-120 hover:bg-sunken';
 
 export function DeferredNote({ item }: { item: WorkItem }) {
   const { today } = useToday();
@@ -38,8 +38,7 @@ export function DeferredNote({ item }: { item: WorkItem }) {
         <span className="font-semibold">{t('items.deferred.mark', { day: formatDay(item.deferred_until) })}</span> {t('items.deferred.description')}
       </p>
       {!editReason && (
-        // on a phone the buttons take a line of their own: beside them the sentence would be a column of single words
-        <span className="flex shrink-0 gap-2 max-sm:basis-full max-sm:pl-7">
+        <span className="flex shrink-0 gap-2">
           <button type="button" onClick={() => askDefer(item)} className={BUTTON}>
             <Pencil className="size-4 text-muted" aria-hidden="true" />
             {t('items.defer.change')}

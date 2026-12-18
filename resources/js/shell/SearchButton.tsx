@@ -17,13 +17,13 @@ export const openSearch = () => useUiStore.getState().setPaletteOpen(true);
 const KEYS = SHORTCUTS['shell.palette'].keys;
 
 export function SearchButton({ variant }: { variant: 'full' | 'rail' }) {
-  if (variant === 'rail') return <IconButton icon={Search} label={t('shell.search_icon')} shortcut={KEYS} onClick={openSearch} className="md:size-9" />;
+  if (variant === 'rail') return <IconButton icon={Search} label={t('shell.search_icon')} shortcut={KEYS} onClick={openSearch} className="size-9" />;
   return (
     <button
       type="button"
       aria-keyshortcuts={ariaKeyshortcuts(KEYS)}
       onClick={openSearch}
-      className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-ctl border border-line bg-surface px-2 text-ui text-muted shadow-elev-1 transition-colors duration-120 hover:text-ink md:h-8"
+      className="flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-ctl border border-line bg-surface px-2 text-ui text-muted shadow-elev-1 transition-colors duration-120 hover:text-ink"
     >
       <Search className="size-4 shrink-0" aria-hidden="true" />
       {t('shell.search')}

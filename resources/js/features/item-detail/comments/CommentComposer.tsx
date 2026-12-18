@@ -361,7 +361,7 @@ export function CommentComposer({ item }: { item: WorkItem }) {
           type="button"
           aria-keyshortcuts="M"
           onClick={() => setOpen(true)}
-          className="flex h-11 w-full cursor-text items-center gap-2 rounded-ctl border border-line bg-surface px-3 text-left text-ui text-muted shadow-[inset_0_-1.5px_0_var(--line-input)] transition-colors duration-120 hover:border-line-strong hover:text-ink md:h-9"
+          className="flex h-9 w-full cursor-text items-center gap-2 rounded-ctl border border-line bg-surface px-3 text-left text-ui text-muted shadow-[inset_0_-1.5px_0_var(--line-input)] transition-colors duration-120 hover:border-line-strong hover:text-ink"
         >
           <MessageSquare className="size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{t(empty ? 'items.comments.write' : 'items.comments.continue')}</span>
@@ -404,8 +404,7 @@ export function CommentComposer({ item }: { item: WorkItem }) {
           </p>
         )}
       </div>
-      {/* on the phone every button is a 44 px target (spec 5.1) */}
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-2 max-sm:[&_button]:min-h-11">
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
         {status}
         <Button variant="ghost" size="sm" onClick={fold}>
           {t(empty ? 'common.cancel' : 'items.comments.later')}

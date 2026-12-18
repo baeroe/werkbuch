@@ -21,7 +21,7 @@ import type { Comment } from '@/types';
 import { focusWhenLost } from '@/lib/focusOrigin';
 
 const CHIP =
-  'inline-flex h-11 items-center gap-1 rounded-chip border border-line bg-sunken px-1.5 text-sm font-medium text-ink tabular-nums transition-colors duration-120 md:h-6';
+  'inline-flex h-6 items-center gap-1 rounded-chip border border-line bg-sunken px-1.5 text-sm font-medium text-ink tabular-nums transition-colors duration-120';
 
 export function Reactions({ comment, canReact }: { comment: Comment; canReact: boolean }) {
   const me = useCurrentUser()?.id;

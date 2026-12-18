@@ -147,14 +147,8 @@ export function EmojiPicker({ onPick, defaultQuery = '', maxBytes, className }: 
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-index="${index}"]`)?.focus();
   };
 
-  /** 7 columns on phones (44 px targets), 8 from md on: read from the rendered grid. */
-  const columnCount = () => {
-    const grid = gridRef.current?.querySelector<HTMLElement>('[data-emoji-grid]');
-    return grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 8;
-  };
-
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const rows = rowsOf(groups, columnCount());
+    const rows = rowsOf(groups, 8); // the 8 columns of grid-cols-8
     const row = rows.findIndex((indices) => indices.includes(current));
     const column = rows[row]?.indexOf(current) ?? 0;
     const inRow = (target: number[] | undefined) => (target ? target[Math.min(column, target.length - 1)] : current);
@@ -204,7 +198,7 @@ export function EmojiPicker({ onPick, defaultQuery = '', maxBytes, className }: 
               <p aria-hidden="true" className="px-1 pt-1 pb-0.5 text-sm text-muted">
                 {group.label}
               </p>
-              <div data-emoji-grid className="grid grid-cols-7 md:grid-cols-8">
+              <div data-emoji-grid className="grid grid-cols-8">
                 {group.emojis.map((emoji, position) => {
                   const index = offset + position;
                   return (
@@ -237,7 +231,7 @@ export function EmojiPicker({ onPick, defaultQuery = '', maxBytes, className }: 
               <button
                 type="button"
                 onClick={() => onPick(typed)}
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-ctl px-2 font-semibold text-accent-text transition-colors duration-120 hover:bg-hover md:h-8"
+                className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl px-2 font-semibold text-accent-text transition-colors duration-120 hover:bg-hover"
               >
                 <span className="text-lg" aria-hidden="true">
                   {typed}

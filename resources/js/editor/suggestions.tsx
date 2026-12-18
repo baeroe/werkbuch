@@ -139,7 +139,7 @@ export function SuggestionMenu({ editor, label, sections, status, stale = false,
         onMouseDown={(event) => event.preventDefault()}
         onMouseEnter={() => !stale && setActive({ index: at, signature })}
         onClick={() => !stale && entry.pick()}
-        className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-ui text-ink select-none aria-disabled:cursor-default aria-disabled:opacity-50 highlighted:bg-raised highlighted:shadow-elev-1 highlighted:ring-1 highlighted:ring-line-input highlighted:ring-inset md:min-h-8"
+        className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-ui text-ink select-none aria-disabled:cursor-default aria-disabled:opacity-50 highlighted:bg-raised highlighted:shadow-elev-1 highlighted:ring-1 highlighted:ring-line-input highlighted:ring-inset"
       >
         {entry.content}
       </div>

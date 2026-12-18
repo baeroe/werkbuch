@@ -45,8 +45,8 @@ export function SegmentedControl<T extends string>({ label, value, onValueChange
           className={cx(
             'inline-flex cursor-pointer items-center gap-1.5 rounded-chip font-medium text-muted transition-colors duration-120 hover:text-ink',
             'data-pressed:bg-surface data-pressed:text-ink data-pressed:shadow-elev-1 data-disabled:cursor-not-allowed data-disabled:opacity-50',
-            size === 'md' ? 'h-11 px-2.5 text-ui md:h-8' : 'h-11 px-2 text-sm md:h-6',
-            iconOnly && (size === 'md' ? 'w-11 justify-center px-0 md:w-8' : 'w-11 justify-center px-0 md:w-6'),
+            size === 'md' ? 'h-8 px-2.5 text-ui' : 'h-6 px-2 text-sm',
+            iconOnly && (size === 'md' ? 'w-8 justify-center px-0' : 'w-6 justify-center px-0'),
           )}
         >
           {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}

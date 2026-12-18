@@ -2,8 +2,8 @@
  * The sidebar (spec 5.2, moodboard): Inbox, Meine Items, the starred views and projects (sidebar/ViewsSection,
  * sidebar/ProjectsSection; the name of a project opens its items, its chevron its parts Items, Wiki, Templates and
  * Settings), at the bottom the profile and the
- * settings. Tracing paper floating over the dot paper; collapsed it shrinks to a rail of icons. Below md the same
- * content lives in the drawer of the top bar (MobileBar). Below the wordmark the search opens the command palette
+ * settings. Tracing paper floating over the dot paper; collapsed it shrinks to a rail of icons. Below the wordmark the
+ * search opens the command palette
  * (`SearchButton`). The inbox carries the unread count (`InboxBadge`), in the sidebar and in the rail.
  */
 
@@ -40,7 +40,7 @@ function SettingsLink({ rail = false }: { rail?: boolean }) {
         aria-current={active ? 'page' : undefined}
         className={cx(
           'inline-flex shrink-0 items-center justify-center transition-colors duration-120',
-          rail ? 'size-9 rounded-ctl' : 'size-11 rounded-chip md:size-7',
+          rail ? 'size-9 rounded-ctl' : 'size-7 rounded-chip',
           active ? 'bg-raised text-accent-text shadow-elev-1 ring-1 ring-line-input ring-inset' : 'text-muted hover:bg-hover hover:text-ink',
         )}
       >
@@ -67,7 +67,7 @@ function InboxLink() {
   );
 }
 
-/** The whole sidebar content; `headerAction` sits next to the wordmark (collapse, or close in the drawer). */
+/** The whole sidebar content; `headerAction` sits next to the wordmark (collapse). */
 export function SidebarContent({ headerAction }: { headerAction?: ReactNode }) {
   return (
     <>
@@ -141,8 +141,8 @@ function SidebarRail({ inert }: { inert: boolean }) {
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const inbox = useInboxName();
   return (
-    <nav data-shell-chrome="" inert={inert} aria-label={t('shell.sidebar.label')} className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)] md:flex">
-      <IconButton icon={PanelLeftOpen} label={t('shell.sidebar.expand')} onClick={toggleSidebar} className="md:size-9" />
+    <nav data-shell-chrome="" inert={inert} aria-label={t('shell.sidebar.label')} className="tracing fixed top-2 bottom-2 left-2 z-20 flex w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)]">
+      <IconButton icon={PanelLeftOpen} label={t('shell.sidebar.expand')} onClick={toggleSidebar} className="size-9" />
       <SearchButton variant="rail" />
       <span className="my-1 h-px w-6 bg-edge" aria-hidden="true" />
       <RailLink href={paths.inbox()} end label="shell.nav.inbox" name={inbox} icon={Inbox} shortcut="shell.go.inbox" badge={<InboxBadge look="rail" />} />
@@ -157,7 +157,7 @@ function SidebarRail({ inert }: { inert: boolean }) {
   );
 }
 
-/** The sidebar from md on: full or as a rail. */
+/** The sidebar: full or as a rail. */
 export function Sidebar() {
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
@@ -169,7 +169,7 @@ export function Sidebar() {
       data-shell-chrome=""
       inert={inert}
       aria-label={t('shell.sidebar.label')}
-      className="tracing fixed top-2 bottom-2 left-2 z-20 hidden w-[var(--side-w)] flex-col gap-4 rounded-card p-2 [--glass-shadow:var(--elev-1)] md:flex"
+      className="tracing fixed top-2 bottom-2 left-2 z-20 flex w-[var(--side-w)] flex-col gap-4 rounded-card p-2 [--glass-shadow:var(--elev-1)]"
     >
       <SidebarContent headerAction={<IconButton icon={PanelLeftClose} label={t('shell.sidebar.collapse')} onClick={toggleSidebar} />} />
     </nav>

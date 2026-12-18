@@ -65,9 +65,9 @@ export interface RowActions {
 
 /** With a mouse: what shows (the buttons) and what goes (the time) while the pointer, the focus or the cursor is on a row. */
 const SHOW_ON_ROW =
-  'md:[@media(hover:hover)]:group-hover/row:opacity-100 md:[@media(hover:hover)]:group-focus-within/row:opacity-100 md:[@media(hover:hover)]:group-data-[current]/row:opacity-100';
+  '[@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-data-[current]/row:opacity-100';
 const HIDE_ON_ROW =
-  'md:[@media(hover:hover)]:group-hover/row:opacity-0 md:[@media(hover:hover)]:group-focus-within/row:opacity-0 md:[@media(hover:hover)]:group-data-[current]/row:opacity-0';
+  '[@media(hover:hover)]:group-hover/row:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-0 [@media(hover:hover)]:group-data-[current]/row:opacity-0';
 
 /** The lead of a row without a person behind it: a reminder or something the system did. */
 const SYSTEM_ICONS: Partial<Record<Notification['event'], LucideIcon>> = {
@@ -217,7 +217,7 @@ export function NotificationRow({ notification, ctx, subject, current, tabStop, 
       data-current={current || undefined}
       data-unread={unread || undefined}
       className={cx(
-        'group/row relative flex min-h-11 items-start gap-2.5 rounded-ctl px-2 py-2 transition-colors duration-120 md:min-h-9',
+        'group/row relative flex min-h-9 items-start gap-2.5 rounded-ctl px-2 py-2 transition-colors duration-120',
         current ? 'bg-wash' : 'hover:bg-hover',
         linkFocusRing,
       )}
@@ -248,18 +248,15 @@ export function NotificationRow({ notification, ctx, subject, current, tabStop, 
           <span id={sentenceId}>{sentence}</span>
           {excerpt && <span className="mt-0.5 line-clamp-2 block max-w-[65ch] text-sm break-words text-muted">{t('inbox.excerpt', { text: excerpt })}</span>}
         </a>
-        <time dateTime={notification.created_at} title={stamp} className="mt-0.5 block text-sm text-muted tabular-nums md:hidden">
-          {ago}
-        </time>
         {current && (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted max-md:hidden">
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
             <Kbd keys={unread ? 'e' : 'u'} />
             {t(unread ? 'inbox.hint.read' : 'inbox.hint.unread')}
           </p>
         )}
       </div>
       {/* the right edge: how long ago. With a mouse, the two buttons take its place while the pointer, the focus or the cursor is on the row */}
-      <div className="-mt-0.5 grid shrink-0 items-center justify-items-end max-md:hidden">
+      <div className="-mt-0.5 grid shrink-0 items-center justify-items-end">
         <time
           dateTime={notification.created_at}
           title={stamp}
@@ -267,7 +264,7 @@ export function NotificationRow({ notification, ctx, subject, current, tabStop, 
         >
           {ago}
         </time>
-        <div className={cx('relative z-10 col-start-1 row-start-1 hidden items-center gap-0.5 opacity-0 transition-opacity duration-120 md:[@media(hover:hover)]:flex', SHOW_ON_ROW)}>
+        <div className={cx('relative z-10 col-start-1 row-start-1 hidden items-center gap-0.5 opacity-0 transition-opacity duration-120 [@media(hover:hover)]:flex', SHOW_ON_ROW)}>
           {/* one button that changes its word, so it keeps the focus */}
           <IconButton
             icon={unread ? Check : CircleDot}
@@ -287,8 +284,8 @@ export function NotificationRow({ notification, ctx, subject, current, tabStop, 
           />
         </div>
       </div>
-      {/* on touch screens (a phone, a tablet without a mouse): one 44 px target with the same two actions, without opening the row */}
-      <div className="relative z-10 -my-2 md:[@media(hover:hover)]:hidden">
+      {/* on touch screens (a tablet without a mouse): one 44 px target with the same two actions, without opening the row */}
+      <div className="relative z-10 -my-2 [@media(hover:hover)]:hidden">
         <Menu>
           <MenuTrigger
             render={

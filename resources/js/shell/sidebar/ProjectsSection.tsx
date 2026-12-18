@@ -73,7 +73,7 @@ export function ProjectsSection() {
             <Link
               href={paths.project(project.identifier)}
               onClick={(event) => isPlainClick(event) && setToggled(({ [project.id]: _dropped, ...rest }) => rest)}
-              className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-ctl pl-2 text-ui font-medium text-ink md:h-8"
+              className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-ctl pl-2 text-ui font-medium text-ink"
             >
               <ProjectBadge project={project} />
               <span className="min-w-0 flex-1 truncate">{project.name}</span>
@@ -84,7 +84,7 @@ export function ProjectsSection() {
               aria-controls={areasId}
               aria-label={t('shell.nav.project_parts', { name: project.name })}
               onClick={() => setToggled((state) => ({ ...state, [project.id]: !open }))}
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-ctl text-muted hover:text-ink md:size-8"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl text-muted hover:text-ink"
             >
               <ChevronDown className={cx('size-3.5 transition-transform duration-160', !open && '-rotate-90')} aria-hidden="true" />
             </button>
