@@ -970,3 +970,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Archivierte Projekte fasst das Speichern in beiden Fällen nicht an; bei „alle“ bekommt ein Projekt den Bot beim Anlegen und beim Wiederherstellen.
   Einen Bot mit „alle“ entfernt ein Projekt nicht von Hand (409 `bot_all_projects`), sonst stimmte „alle“ nicht mehr; seine Rolle im Projekt bleibt dort änderbar.
   Falls falsch: die Prüfung in `RemoveMember` streichen; dann gilt „alle“ nur bis zum nächsten Entfernen von Hand, bis zum nächsten Speichern am Bot.
+
+- **WEBU-217 · e2e in zwei Shards je Projekt** (2026-12-18):
+  Jedes Playwright-Projekt läuft in der CI in zwei Jobs mit `--shard=<n>/2`; ein Shard brauchte auf dem PR 15 bis 21 Minuten (Lauf 50371776938), auf dem langsamsten Runner wären es rund 30, das Limit bleibt bei 60.
+  Ein ganzes Projekt brauchte 28 bis 53 Minuten; im langsamsten Lauf (49919609790) war fast jeder Test 1,2- bis 1,6-mal so langsam wie im Schwesterjob desselben Commits, die Zeit hängt also am Runner und wächst mit der Suite.
+  Alternative: ein Projekt je Job mit 90 Minuten Limit; das hielte heute, aber jedes Ticket verlängert die Suite, und ein PR wartet länger auf seine e2e.
+  Playwright teilt nach Dateien und Zahl der Tests; jeder Shard seedet seine eigene Datenbank, eine Datei darf sich also nicht auf Daten einer anderen verlassen.
+  Falls falsch: Matrix `shard` streichen, `--shard` und die Namen mit Shard in `tests.yml` und `WorkflowsTest` zurücknehmen und das Limit anheben.
