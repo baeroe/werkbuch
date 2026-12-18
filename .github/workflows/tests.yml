@@ -396,9 +396,9 @@ jobs:
           if-no-files-found: warn
 
   # The Playwright suite in three steps (A438), none of them a required check. `e2e-build` builds the instrumented
-  # frontend once and runs Vitest for its half of the merged coverage; `e2e` runs the suite once per Playwright project,
+  # frontend once and runs Vitest for its half of the merged coverage; `e2e` runs each Playwright project in two shards,
   # in parallel, each against a database, a search, a mailbox, a Reverb and workers of its own; `e2e-coverage` merges
-  # Vitest and the two projects and holds the 100 % lines (only the sum reaches them, no project on its own).
+  # Vitest and the four shards and holds the 100 % lines (only the sum reaches them, no shard on its own).
   e2e-build:
     name: e2e build (coverage build, Vitest)
     runs-on: ubuntu-24.04
@@ -441,26 +441,31 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Playwright against `php artisan serve` with MariaDB, Meilisearch and Mailpit as services, one job per project.
+  # Playwright against `php artisan serve` with MariaDB, Meilisearch and Mailpit as services, one job per shard of a
+  # project.
   # e2e, e2e-coverage, load, clickdummy and image run on main and on pull requests against main only: a pull request of
   # a child into the branch of its epic waits for the gate alone, the pull request of the epic runs everything (A821).
   e2e:
-    name: e2e (${{ matrix.project }})
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }}/2)
     # after the Pest shards, so they get the runners first (A785); a failed shard does not hold the suite back
     needs: [e2e-build, pest]
     if: "!cancelled() && needs.e2e-build.result == 'success' && (github.event_name == 'push' || github.base_ref == 'main')"
     runs-on: ubuntu-24.04
-    # one project takes about half of the suite
+    # a shard takes 20 to 30 minutes, its tests 16 to 26 of them (2026-12-18); slow runners take up to 1.6 times as long,
+    # so a whole project ran 28 to 53 minutes and hit the limit (WEBU-217)
     timeout-minutes: 60
     strategy:
-      # every project runs to its end: the merge names each one that is missing
+      # every shard runs to its end: the merge names each one that is missing
       fail-fast: false
       matrix:
-        # the projects of e2e/playwright.config.ts (`setup` runs in every job, it signs the e2e person in)
+        # the projects of e2e/playwright.config.ts (`setup` runs in every shard, it signs the e2e person in)
         project: [desktop-light, desktop-dark]
+        # Playwright splits the files of a project into halves of about the same number of tests
+        shard: [1, 2]
 
     env:
       E2E_PROJECT: ${{ matrix.project }}
+      E2E_SHARD: ${{ matrix.shard }}
 
     services:
       mariadb:
@@ -604,10 +609,10 @@ jobs:
           # browser alone is enough
           pnpm --dir e2e exec playwright install --with-deps chromium || pnpm --dir e2e exec playwright install chromium
 
-      # E2E_MERGE=0: the coverage stays in coverage/e2e/<project>/ (one project never reaches the gate on its own)
+      # E2E_MERGE=0: the coverage stays in coverage/e2e/<project>/ (one shard never reaches the gate on its own)
       - name: Tests
         id: tests
-        run: pnpm --dir e2e test --project=setup --project="$E2E_PROJECT"
+        run: pnpm --dir e2e test --project=setup --project="$E2E_PROJECT" --shard="$E2E_SHARD/2"
         env:
           CI: 'true'
           E2E_MERGE: '0'
@@ -619,25 +624,25 @@ jobs:
 
       # the raw files (well over a thousand of about 2 MB) mapped back to the sources once, as one file of a few MB;
       # also after failed tests, so the merge reports the coverage, but not in a run a newer push cancelled;
-      # `setup` counts with every project, as in a local run. A project that runs into `timeout-minutes` is cancelled
-      # too and uploads nothing: the merge then fails at `--expect-shards` (no coverage of that project) before its
+      # `setup` counts with every shard, as in a local run. A shard that runs into `timeout-minutes` is cancelled
+      # too and uploads nothing: the merge then fails at `--expect-shards` (no coverage of that shard) before its
       # report, and the run stays red
       - name: Remap the coverage
         if: "!cancelled() && steps.tests.outcome != 'skipped'"
-        run: node scripts/coverage-merge.mjs --remap-only --out "coverage/e2e-$E2E_PROJECT.json"
+        run: node scripts/coverage-merge.mjs --remap-only --out "coverage/e2e-$E2E_PROJECT-$E2E_SHARD.json"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: "!cancelled() && steps.tests.outcome != 'skipped'"
         with:
-          name: e2e-coverage-${{ matrix.project }}
-          path: coverage/e2e-${{ matrix.project }}.json
+          name: e2e-coverage-${{ matrix.project }}-${{ matrix.shard }}
+          path: coverage/e2e-${{ matrix.project }}-${{ matrix.shard }}.json
           if-no-files-found: error
           retention-days: 3
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: e2e-results-${{ matrix.project }}
+          name: e2e-results-${{ matrix.project }}-${{ matrix.shard }}
           path: |
             serve.log
             queue.log
@@ -648,8 +653,8 @@ jobs:
             e2e/test-results
           if-no-files-found: ignore
 
-  # Vitest and the two projects as one map over resources/js: fails below 100 % lines and when a project left no
-  # coverage. It runs after failed projects too (their coverage is uploaded all the same), and its last step fails
+  # Vitest and the four shards as one map over resources/js: fails below 100 % lines and when a shard left no
+  # coverage. It runs after failed shards too (their coverage is uploaded all the same), and its last step fails
   # with them: the coverage can reach 100 % while tests failed. A run a newer push cancelled merges nothing: it
   # would hold the next run of the concurrency group back.
   e2e-coverage:
@@ -679,7 +684,7 @@ jobs:
           name: unit-coverage
           path: coverage/unit
 
-      # one folder per artifact, coverage/e2e/e2e-coverage-<project>/: --expect-shards finds each project by its name
+      # one folder per artifact, coverage/e2e/e2e-coverage-<project>-<shard>/: --expect-shards finds each by its name
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: e2e-coverage-*
@@ -687,7 +692,7 @@ jobs:
           merge-multiple: false
 
       - name: Merge
-        run: pnpm coverage:merge --expect-shards=desktop-light,desktop-dark
+        run: pnpm coverage:merge --expect-shards=desktop-light-1,desktop-light-2,desktop-dark-1,desktop-dark-2
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: "!cancelled()"
@@ -699,7 +704,7 @@ jobs:
       - name: The projects passed
         if: "!cancelled() && needs.e2e.result != 'success'"
         run: |
-          echo "::error::At least one Playwright project failed (result: $E2E_RESULT)."
+          echo "::error::At least one Playwright shard failed (result: $E2E_RESULT)."
           exit 1
         env:
           E2E_RESULT: ${{ needs.e2e.result }}
