@@ -1,0 +1,191 @@
+<?php
+
+use App\Access\ProjectRole;
+use App\Domain\GitHub\CiJob;
+use App\Events\EventType;
+use App\GitHub\Manifest;
+use App\Models\GitHubInstallation;
+use App\Models\Project;
+use App\Models\User;
+use App\Models\WorkItem;
+use App\Models\WorkItemLink;
+use Tests\Support\FakeGitHub;
+
+/*
+ * The CI of the repo of a project through werkbuch (WEBU-256): the end of the log of a job, its history at the branch
+ * and starting the failed jobs of a run again, with tokens of the app; the caller never holds one.
+ */
+
+beforeEach(function () {
+    $this->github = FakeGitHub::connected();
+    $this->project = Project::factory()->identifier('WEB')->create();
+    FakeGitHub::link($this->project);
+    $this->sha = str_repeat('a', 40);
+    $this->github->jobs[7_001] = FakeGitHub::jobJson(7_001, 9_001, 'pest (3)', $this->sha);
+    $this->github->runs[9_001] = FakeGitHub::runJson(9_001, $this->sha);
+    $this->member = memberOf($this->project, ProjectRole::Member);
+    $this->actingAs($this->member, 'web');
+});
+
+$grant = fn () => GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
+
+it('reads a failed job and the end of its log from a download without the token', function () {
+    $this->github->jobLogs[7_001] = "2026-12-19T09:04:58Z Run vendor/bin/pest\n2026-12-19T09:05:00Z FAILED Tests\\Feature\\WikiTest > saves a page\n";
+
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertOk()->assertExactJson(['data' => [
+        'job' => [
+            'id' => 7_001, 'name' => 'pest (3)', 'workflow_name' => 'CI', 'workflow_run_id' => 9_001, 'run_attempt' => 1, 'head_branch' => 'feature',
+            'head_sha' => $this->sha, 'status' => 'completed', 'conclusion' => 'failure', 'html_url' => 'https://github.com/feldwerk/website/actions/runs/9001/job/7001',
+            'started_at' => '2026-12-19T09:01:00Z', 'completed_at' => '2026-12-19T09:05:00Z', 'failed_steps' => ['Run tests'],
+        ],
+        'log' => ['text' => $this->github->jobLogs[7_001], 'truncated' => false, 'bytes' => strlen($this->github->jobLogs[7_001])],
+    ]]);
+
+    expect($this->github->logDownloads)->toHaveCount(1)
+        ->and($this->github->logDownloads[0]['authorization'])->toBe([])
+        ->and(end($this->github->issued)['token'])->toBeString();
+});
+
+it('answers only the end of a long log, from the start of a line', function () {
+    $lines = array_map(fn (int $n) => sprintf('line %05d of the log', $n), range(1, 2_000));
+    $this->github->jobLogs[7_001] = implode("\n", $lines)."\n";
+
+    $log = $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertOk()->json('data.log');
+
+    expect($log['truncated'])->toBeTrue()
+        ->and($log['bytes'])->toBe(strlen($this->github->jobLogs[7_001]))
+        ->and(strlen($log['text']))->toBeLessThanOrEqual(CiJob::LOG_TAIL)
+        ->and($log['text'])->toStartWith('line ')->toEndWith("line 02000 of the log\n");
+});
+
+it('keeps the end of a log whose cut falls on a line break, and makes bytes that are no UTF-8 readable', function () {
+    expect(CiJob::tail("ab\ncd\n", 4))->toBe(['text' => "cd\n", 'truncated' => true])
+        ->and(CiJob::tail('nolinebreak', 4))->toBe(['text' => 'reak', 'truncated' => true])
+        ->and(CiJob::tail("ok \xff\n"))->toBe(['text' => "ok ?\n", 'truncated' => false])
+        ->and(CiJob::of([]))->toMatchArray(['id' => 0, 'name' => '', 'run_attempt' => 1, 'status' => 'queued', 'failed_steps' => []]);
+});
+
+it('refuses what it cannot read: an ID that is no number, a job GitHub does not know, no repo, no answer', function () {
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/abc/log')->assertNotFound();
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7002/log')->assertNotFound();
+
+    // a job GitHub knows but whose log is gone
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertNotFound();
+
+    $this->github->jobLogs[7_001] = 'log';
+    $this->github->silent[] = '/repos/*/*/actions/jobs/*';
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable');
+});
+
+it('has no CI for a project without a repo, and org admins may start it again', function () {
+    $admin = User::factory()->admin()->create();
+    Project::factory()->identifier('BARE')->create();
+    $this->actingAs($admin, 'web');
+
+    $this->getJson('/api/v1/projects/BARE/ci/jobs/7001/log')->assertNotFound();
+    $this->postJson('/api/v1/projects/BARE/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)->assertJsonPath('reason', 'no_repository');
+});
+
+it('hides the CI of a project from who does not see it', function () {
+    $this->project->forceFill(['visibility' => 'private'])->save();
+    $this->actingAs(User::factory()->create(), 'web');
+
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertNotFound();
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/history')->assertNotFound();
+});
+
+it('says when the app no longer reaches the repo, and answers 503 when GitHub breaks off the log', function () use ($grant) {
+    $this->github->jobLogs[7_001] = 'log';
+    $this->github->refuse['/jobs/*.txt'] = 500;
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable');
+
+    $grant();
+    GitHubInstallation::query()->update(['suspended_at' => now()]);
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('detail', __('problem.reason.repository_unavailable'));
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)->assertJsonPath('reason', 'repository_unavailable');
+});
+
+it('lists the job in the newest runs of its workflow at its branch, every attempt, newest first', function () {
+    $green = str_repeat('b', 40);
+    $this->github->runs[9_002] = FakeGitHub::runJson(9_002, $green, ['run_attempt' => 2]);
+    $this->github->jobs[7_010] = FakeGitHub::jobJson(7_010, 9_002, 'pest (3)', $green);
+    $this->github->jobs[7_011] = FakeGitHub::jobJson(7_011, 9_002, 'pest (3)', $green, ['run_attempt' => 2, 'conclusion' => 'success', 'steps' => []]);
+    $this->github->jobs[7_012] = FakeGitHub::jobJson(7_012, 9_002, 'lint', $green, ['conclusion' => 'success']);
+    $this->github->branchRuns['161335:feature'] = [9_002, 9_001];
+
+    $data = $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/history')->assertOk()->json('data');
+
+    expect($data['job']['id'])->toBe(7_001)
+        ->and(array_map(fn (array $row) => [$row['job_id'], $row['run_attempt'], $row['head_sha'], $row['conclusion']], $data['history']))->toBe([
+            [7_011, 2, $green, 'success'],
+            [7_010, 1, $green, 'failure'],
+            [7_001, 1, $this->sha, 'failure'],
+        ])
+        ->and($data['history'][1]['failed_steps'])->toBe(['Run tests'])
+        ->and($this->github->branchRunCalls)->toBe([['branch' => 'feature', 'per_page' => 10]]);
+});
+
+it('has no history for a job without branch', function () {
+    $this->github->jobs[7_001]['head_branch'] = null;
+
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/history')->assertOk()->assertJsonPath('data.history', []);
+});
+
+it('starts the failed jobs of a finished run again and names the items of its commit in the event', function () use ($grant) {
+    $grant();
+    $item = WorkItem::factory()->for($this->project)->create();
+    WorkItemLink::factory()->create(['work_item_id' => $item->id, 'head_sha' => $this->sha]);
+    WorkItemLink::factory()->create(['work_item_id' => WorkItem::factory()->for($this->project), 'head_sha' => str_repeat('c', 40)]);
+
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertExactJson(['data' => [
+        'workflow_run_id' => 9_001, 'workflow_name' => 'CI', 'head_branch' => 'feature', 'head_sha' => $this->sha, 'run_attempt' => 2, 'item_ids' => [$item->id],
+    ]]);
+
+    $event = eventsOf(EventType::GitHubCiRerun, $this->project)->sole();
+    expect($this->github->reruns)->toBe([9_001])
+        ->and($event->actor_id)->toBe($this->member->id)
+        ->and($event->meta)->toMatchArray(['repository' => 'feldwerk/website', 'workflow_run_id' => 9_001, 'run_attempt' => 2, 'item_ids' => [$item->id]])
+        ->and(end($this->github->issued)['token'])->toBeString();
+});
+
+it('refuses a restart the installation has no permission for, without asking GitHub', function () {
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)
+        ->assertJsonPath('reason', 'github_permission_missing')
+        ->assertJsonPath('detail', __('problem.detail.github_actions_write_missing', ['account' => 'feldwerk']));
+
+    GitHubInstallation::query()->update(['permissions' => json_encode(['actions' => 'read', 'metadata' => 'read'])]);
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)->assertJsonPath('reason', 'github_permission_missing');
+
+    expect($this->github->reruns)->toBe([])->and($this->github->issued)->toBe([]);
+});
+
+it('refuses a run that has not finished, one GitHub does not restart and a run GitHub does not know', function () use ($grant) {
+    $grant();
+    $this->github->runs[9_001]['status'] = 'in_progress';
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)->assertJsonPath('reason', 'ci_run_not_finished');
+
+    $this->github->runs[9_001]['status'] = 'completed';
+    $this->github->refuse['/repos/*/*/actions/runs/*/rerun-failed-jobs'] = 403;
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)
+        ->assertJsonPath('reason', 'ci_rerun_refused')->assertJsonPath('detail', __('problem.detail.ci_rerun_refused', ['status' => 403]));
+
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9009/rerun-failed-jobs')->assertNotFound();
+    expect($this->github->reruns)->toBe([])->and(eventsOf(EventType::GitHubCiRerun))->toHaveCount(0);
+});
+
+it('lets only who may change items of the project start CI jobs again', function () use ($grant) {
+    $grant();
+    $this->actingAs(memberOf($this->project, ProjectRole::Viewer), 'web');
+
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden()
+        ->assertJsonPath('detail', __('problem.detail.ci_rerun_editors_only'));
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/history')->assertOk();
+});
+
+it('names at each installation the permissions of the manifest it has not accepted', function () {
+    $this->actingAs(User::factory()->admin()->create(), 'web');
+    $this->getJson('/api/v1/github')->assertOk()->assertJsonPath('data.apps.0.installations.0.missing_permissions', null);
+
+    GitHubInstallation::query()->update(['permissions' => json_encode([...Manifest::PERMISSIONS, 'actions' => 'read', 'workflows' => 'admin'])]);
+    $this->getJson('/api/v1/github')->assertOk()->assertJsonPath('data.apps.0.installations.0.missing_permissions', ['actions' => 'write']);
+});

@@ -11,7 +11,7 @@ export const MANIFEST_PERMISSIONS: Readonly<Record<string, string>> = {
   contents: 'write',
   pull_requests: 'write',
   checks: 'read',
-  actions: 'read',
+  actions: 'write',
   statuses: 'read',
   metadata: 'read',
   workflows: 'write',

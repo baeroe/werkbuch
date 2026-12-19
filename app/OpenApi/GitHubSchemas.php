@@ -3,7 +3,9 @@
 namespace App\OpenApi;
 
 use App\Actions\GitHub\LinkRepository;
+use App\Actions\GitHub\ListCiJobHistory;
 use App\Actions\GitHub\StartManifest;
+use App\Domain\GitHub\CiJob;
 use App\Domain\Releases\ReleaseMode;
 use App\Domain\Releases\TagPatterns;
 
@@ -108,7 +110,9 @@ final class GitHubSchemas
             'repository_selection' => ['type' => 'string', 'description' => '`all` or `selected`.'],
             'suspended_at' => self::time(),
             'removed_at' => [...self::time(), 'description' => 'When it was uninstalled at GitHub.'],
-        ], ['id', 'installation_id', 'account_login', 'account_type', 'repository_selection', 'suspended_at', 'removed_at']);
+            'missing_permissions' => ['type' => ['object', 'null'], 'additionalProperties' => ['type' => 'string'],
+                'description' => 'The permissions of the manifest (permission → `read` or `write`) the owner has not accepted for it yet, e.g. `actions: write` for restarting CI jobs; `null` until werkbuch read them from GitHub.'],
+        ], ['id', 'installation_id', 'account_login', 'account_type', 'repository_selection', 'suspended_at', 'removed_at', 'missing_permissions']);
 
         return self::data(self::object('The GitHub apps of the instance, one per GitHub account (spec 10.2); never a private key or webhook secret.', [
             'apps' => ['type' => 'array', 'description' => 'By the login of their account.', 'items' => self::object('An app from the manifest flow.', [
@@ -209,5 +213,88 @@ final class GitHubSchemas
     public static function repositoryAnswer(): array
     {
         return self::data(['anyOf' => [self::link(), ['type' => 'null']]]);
+    }
+
+    /**
+     * A job of GitHub Actions (WEBU-256).
+     *
+     * @return array<string, mixed>
+     */
+    private static function ciJob(): array
+    {
+        $text = ['type' => ['string', 'null']];
+
+        return self::object('A job of GitHub Actions in the repo of the project.', [
+            'id' => ['type' => 'integer', 'description' => 'The ID of the job at GitHub, the same as of its check run.'],
+            'name' => ['type' => 'string', 'description' => 'As the check run is named (a matrix job with its values).'],
+            'workflow_name' => $text,
+            'workflow_run_id' => ['type' => 'integer', 'description' => 'The workflow run it belongs to.'],
+            'run_attempt' => ['type' => 'integer', 'description' => 'The attempt of the run, 1 for the first.'],
+            'head_branch' => $text,
+            'head_sha' => ['type' => 'string'],
+            'status' => ['type' => 'string', 'description' => '`queued`, `in_progress`, `completed` and other values of GitHub.'],
+            'conclusion' => [...$text, 'description' => '`success`, `failure`, `cancelled`, `timed_out` and other values of GitHub; `null` while it runs.'],
+            'html_url' => $text,
+            'started_at' => $text,
+            'completed_at' => $text,
+            'failed_steps' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The names of its failed steps: a failure in a step of the setup (checkout, a runner gone) points at GitHub, one in the tests at the code.'],
+        ], ['id', 'name', 'workflow_name', 'workflow_run_id', 'run_attempt', 'head_branch', 'head_sha', 'status', 'conclusion', 'html_url', 'started_at', 'completed_at', 'failed_steps']);
+    }
+
+    /**
+     * `GET /projects/{project}/ci/jobs/{job}/log`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function ciJobLog(): array
+    {
+        return self::data(self::object('A job and the end of its log.', [
+            'job' => self::ciJob(),
+            'log' => self::object('The end of the log as plain text, never all of it.', [
+                'text' => ['type' => 'string', 'description' => 'At most '.CiJob::LOG_TAIL.' bytes, from the start of a line.'],
+                'truncated' => ['type' => 'boolean', 'description' => 'Whether the log is longer than `text`.'],
+                'bytes' => ['type' => 'integer', 'description' => 'The size of the whole log.'],
+            ], ['text', 'truncated', 'bytes']),
+        ], ['job', 'log']));
+    }
+
+    /**
+     * `GET /projects/{project}/ci/jobs/{job}/history`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function ciJobHistory(): array
+    {
+        return self::data(self::object('A job and its history at its branch.', [
+            'job' => self::ciJob(),
+            'history' => ['type' => 'array', 'description' => 'The job of the same name in the newest '.ListCiJobHistory::RUNS.' runs of the same workflow at the same branch, every attempt a row, newest first (the job itself too). Red and green at the same commit: a flaky test.', 'items' => self::object('The job in one attempt of a run.', [
+                'job_id' => ['type' => 'integer'],
+                'workflow_run_id' => ['type' => 'integer'],
+                'run_attempt' => ['type' => 'integer'],
+                'head_sha' => ['type' => 'string'],
+                'status' => ['type' => 'string'],
+                'conclusion' => ['type' => ['string', 'null']],
+                'failed_steps' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'started_at' => ['type' => ['string', 'null']],
+                'html_url' => ['type' => ['string', 'null']],
+            ], ['job_id', 'workflow_run_id', 'run_attempt', 'head_sha', 'status', 'conclusion', 'failed_steps', 'started_at', 'html_url'])],
+        ], ['job', 'history']));
+    }
+
+    /**
+     * `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function ciRerun(): array
+    {
+        return self::data(self::object('The run whose failed jobs GitHub starts again.', [
+            'workflow_run_id' => ['type' => 'integer'],
+            'workflow_name' => ['type' => ['string', 'null']],
+            'head_branch' => ['type' => ['string', 'null']],
+            'head_sha' => ['type' => 'string'],
+            'run_attempt' => ['type' => 'integer', 'description' => 'The attempt the restart makes.'],
+            'item_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'The items whose pull request has this commit as head.'],
+        ], ['workflow_run_id', 'workflow_name', 'head_branch', 'head_sha', 'run_attempt', 'item_ids']));
     }
 }

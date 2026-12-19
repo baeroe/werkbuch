@@ -140,6 +140,9 @@ enum EventType: string
     case ProjectRepositoryChanged = 'project.repository_changed';
     case ProjectMergeGuardDetected = 'project.merge_guard_detected';
     case ProjectMergeGuardConfirmed = 'project.merge_guard_confirmed';
+    // failed CI jobs started again (WEBU-256): subject the project, `meta` names the repo, the workflow run, its new
+    // attempt, branch, commit and the items whose PR has that commit as head (`item_ids`); no webhook
+    case GitHubCiRerun = 'github.ci_rerun';
 
     // the flow of the agents (WEBU-26, spec 7.3, 10.3): the working rules of the organization (subject the organization,
     // the old and the new text) and the agent settings of a project; no webhook

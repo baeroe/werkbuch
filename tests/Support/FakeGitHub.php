@@ -142,6 +142,65 @@ final class FakeGitHub
     /** @var array<string, int> `base...head` → the `total_commits` GitHub claims instead of the real number */
     public array $totalCommits = [];
 
+    /** @var array<int, array<string, mixed>> job ID → the job as GET /actions/jobs/{id} answers it (WEBU-256) */
+    public array $jobs = [];
+
+    /** @var array<int, string> job ID → its log as plain text, behind the address GET /actions/jobs/{id}/logs answers */
+    public array $jobLogs = [];
+
+    /** @var list<array{url: string, authorization: list<string>}> the downloads of logs werkbuch made, with their Authorization header */
+    public array $logDownloads = [];
+
+    /** @var array<int, array<string, mixed>> workflow run ID → the run as GET /actions/runs/{id} answers it */
+    public array $runs = [];
+
+    /** @var array<string, list<int>> `<workflow ID>:<branch>` → the IDs of its runs, newest first (GET /actions/workflows/{id}/runs) */
+    public array $branchRuns = [];
+
+    /** @var list<array<string, mixed>> what GET /actions/workflows/{id}/runs was asked (`branch`, `per_page`) */
+    public array $branchRunCalls = [];
+
+    /** @var list<int> the workflow runs whose failed jobs werkbuch started again */
+    public array $reruns = [];
+
+    /** Where the logs of jobs lie (another host than the API, as at GitHub). */
+    public const LOGS = 'https://logs.example.com';
+
+    /**
+     * A job of GitHub Actions as GET /actions/jobs/{id} answers it: `$job` changes keys (`conclusion`, `steps` …).
+     *
+     * @param  array<string, mixed>  $job
+     * @return array<string, mixed>
+     */
+    public static function jobJson(int $id, int $runId, string $name = 'tests', string $sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', array $job = []): array
+    {
+        return [
+            'id' => $id, 'run_id' => $runId, 'run_attempt' => 1, 'workflow_name' => 'CI', 'head_branch' => 'feature', 'head_sha' => $sha,
+            'name' => $name, 'status' => 'completed', 'conclusion' => 'failure', 'html_url' => "https://github.com/feldwerk/website/actions/runs/{$runId}/job/{$id}",
+            'started_at' => '2026-12-19T09:01:00Z', 'completed_at' => '2026-12-19T09:05:00Z', 'runner_name' => 'GitHub Actions 7',
+            'steps' => [
+                ['name' => 'Set up job', 'status' => 'completed', 'conclusion' => 'success', 'number' => 1],
+                ['name' => 'Run tests', 'status' => 'completed', 'conclusion' => 'failure', 'number' => 2],
+            ],
+            ...$job,
+        ];
+    }
+
+    /**
+     * A workflow run as GET /actions/runs/{id} answers it.
+     *
+     * @param  array<string, mixed>  $run
+     * @return array<string, mixed>
+     */
+    public static function runJson(int $id, string $sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', array $run = []): array
+    {
+        return [
+            'id' => $id, 'name' => 'CI', 'workflow_id' => 161_335, 'path' => '.github/workflows/tests.yml', 'head_branch' => 'feature', 'head_sha' => $sha,
+            'run_attempt' => 1, 'status' => 'completed', 'conclusion' => 'failure', 'event' => 'pull_request',
+            'html_url' => "https://github.com/feldwerk/website/actions/runs/{$id}", ...$run,
+        ];
+    }
+
     /**
      * A commit on a branch (after its head, or with the parents given) that moves the branch, as a push does.
      *
@@ -240,7 +299,25 @@ final class FakeGitHub
 
         $page = (int) ($request->data()['page'] ?? 1);
 
+        if (str_starts_with($request->url(), self::LOGS.'/')) {
+            $this->logDownloads[] = ['url' => $request->url(), 'authorization' => $request->header('Authorization')];
+            $log = $this->jobLogs[(int) basename($path, '.txt')] ?? null;
+
+            return $log === null ? Http::response('', 404) : Http::response($log, 200, ['Content-Type' => 'text/plain']);
+        }
+
         return match (true) {
+            Str::is('/repos/*/*/actions/jobs/*/logs', $path) => isset($this->jobLogs[(int) explode('/', $path)[6]])
+                ? Http::response('', 302, ['Location' => self::LOGS.'/jobs/'.explode('/', $path)[6].'.txt?sig=fake'])
+                : Http::response(['message' => 'Not Found'], 404),
+            Str::is('/repos/*/*/actions/jobs/*', $path) => isset($this->jobs[(int) last(explode('/', $path))])
+                ? Http::response($this->jobs[(int) last(explode('/', $path))], 200) : Http::response(['message' => 'Not Found'], 404),
+            Str::is('/repos/*/*/actions/runs/*/jobs', $path) => Http::response(['total_count' => count($this->jobsOf((int) explode('/', $path)[6])),
+                'jobs' => $page === 1 ? $this->jobsOf((int) explode('/', $path)[6]) : []], 200),
+            Str::is('/repos/*/*/actions/runs/*/rerun-failed-jobs', $path) && $request->method() === 'POST' => $this->rerun((int) explode('/', $path)[6]),
+            Str::is('/repos/*/*/actions/runs/*', $path) => isset($this->runs[(int) last(explode('/', $path))])
+                ? Http::response($this->runs[(int) last(explode('/', $path))], 200) : Http::response(['message' => 'Not Found'], 404),
+            Str::is('/repos/*/*/actions/workflows/*/runs', $path) => $this->runsAt((int) explode('/', $path)[6], $request->data()),
             Str::is('/app-manifests/*/conversions', $path) => Http::response($this->conversion(), 201),
             $path === '/app/installations' => $this->asApp($request, fn (int $app) => Http::response($page === 1 ? array_values(array_filter($this->installations, fn (array $installation) => $installation['app_id'] === $app)) : [], 200)),
             Str::is('/app/installations/*/access_tokens', $path) => $this->asApp($request, fn (int $app) => $this->ofApp((int) explode('/', $path)[3], $app)
@@ -273,6 +350,35 @@ final class FakeGitHub
             Str::is('/repos/*/*/pulls', $path) && $request->method() === 'GET' => Http::response($this->openPullsOf((string) ($request->data()['head'] ?? '')), 200),
             default => Http::response(['message' => 'Not Found'], 404),
         };
+    }
+
+    /**
+     * The jobs of a run (every attempt) as GET /actions/runs/{id}/jobs?filter=all lists them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function jobsOf(int $run): array
+    {
+        return array_values(array_filter($this->jobs, fn (array $job) => $job['run_id'] === $run));
+    }
+
+    /** @param  array<string, mixed>  $query */
+    private function runsAt(int $workflow, array $query): mixed
+    {
+        $this->branchRunCalls[] = $query;
+        $ids = array_slice($this->branchRuns[$workflow.':'.($query['branch'] ?? '')] ?? [], 0, (int) ($query['per_page'] ?? 30));
+
+        return Http::response(['total_count' => count($ids), 'workflow_runs' => array_map(fn (int $id) => $this->runs[$id], $ids)], 200);
+    }
+
+    private function rerun(int $run): mixed
+    {
+        if (! isset($this->runs[$run])) {
+            return Http::response(['message' => 'Not Found'], 404);
+        }
+        $this->reruns[] = $run;
+
+        return Http::response('', 201);
     }
 
     /** `base...head` as GET /compare answers it: the commits of head its merge base with base lacks, oldest first, in pages of 100. */
