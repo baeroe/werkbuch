@@ -128,6 +128,22 @@ it('resumes a strand that waits for GitHub when the person picks retry', functio
         ->and($run->context['source'])->toBe('comments');
 });
 
+it('goes on past the brake when a strand that waits for GitHub reaches it as the person picks retry', function () use ($ask) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id]);
+    // the manager resumed it three times today: the next correction is past the brake
+    $thread = AgentThread::factory()->create([
+        'bot_id' => $this->kira->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => DisconnectGitHub::REASON,
+        'repository_github_id' => 700_000_001, 'branch' => 'agent/WEBU-1-form', 'pr_number' => 24, 'corrections' => 3,
+    ]);
+    $question = $ask($this->mara, $item, 'retry');
+
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$question->id}/answer", ['option_id' => 'go'])->assertOk()->assertJsonPath('data.state', 'answered');
+
+    expect($item->fresh()->assignee_id)->toBe($this->kira->id)
+        ->and($thread->fresh()->only(['status', 'corrections']))->toBe(['status' => AgentThread::OPEN, 'corrections' => 0])
+        ->and(AgentRun::query()->where('thread_id', $thread->id)->count())->toBe(1);
+});
+
 it('does not let a person without the right pick an option with an action, the others yes', function () use ($ask) {
     $viv = memberOf($this->project, ProjectRole::Viewer, ['name' => 'Viv']);
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);

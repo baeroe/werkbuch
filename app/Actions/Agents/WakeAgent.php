@@ -6,6 +6,7 @@ use App\Actions\AgentRuns\CancelRun;
 use App\Actions\AgentRuns\EnqueueRun;
 use App\Actions\GitHub\DetectUnauthorizedPush;
 use App\Domain\Agents\Brakes;
+use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunFlow;
 use App\Domain\Agents\RunStatus;
@@ -283,7 +284,7 @@ final class WakeAgent
             $settings = AgentProjectSettings::of($thread->project_id);
             if (! Brakes::allows($reason ?? 'comments', $thread->corrections, $thread->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
                 $findings = is_string($context['findings'] ?? null) ? "\n\n".$context['findings'] : '';
-                PauseThread::run($actor, $thread, Pause::Person, __('agents.comment.brake', [], AgentFlow::locale()).$findings);
+                PauseThread::run($actor, $thread, Pause::Person, __('agents.comment.brake', [], AgentFlow::locale()).$findings, cause: Hold::Brake);
 
                 return null;
             }

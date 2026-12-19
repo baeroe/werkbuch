@@ -3,6 +3,7 @@
 namespace App\Actions\Agents;
 
 use App\Domain\Agents\Contract;
+use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
@@ -75,7 +76,9 @@ final class HandleRunResult
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
         if ($run->thread !== null) {
-            PauseThread::run($actor, $run->thread, Pause::Person);
+            // lost twice, or its last attempt failed transiently after its retries: the manager may start it again (WEBU-257)
+            $transient = $run->status === RunStatus::Lost || ($run->status === RunStatus::Failed && $run->error_kind === 'transient');
+            PauseThread::run($actor, $run->thread, Pause::Person, cause: $transient ? Hold::Transient : Hold::Failed);
         } elseif ($run->type === RunType::Work) {
             self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)
         }
@@ -341,7 +344,7 @@ final class HandleRunResult
     {
         $last = AgentRun::query()->where('thread_id', $thread->id)->whereNotNull('finished_at')->orderByDesc('finished_at')->orderByDesc('id')->first();
         if ($last?->wokeBy('unfinished')) {
-            PauseThread::run($actor, $thread, Pause::Person, rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id);
+            PauseThread::run($actor, $thread, Pause::Person, rtrim(__('agents.comment.needs_person', [], AgentFlow::locale())."\n\n".__('agents.comment.unfinished.'.$reason, [], AgentFlow::locale())."\n\n".($said ?? '')), $last->id, Hold::Unfinished);
 
             return 'needs_person';
         }

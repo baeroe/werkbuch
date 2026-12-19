@@ -317,7 +317,7 @@ Asks a person at an item and answers or withdraws a question. A question offers 
 
 ### `todo`
 
-What waits for the account of the token: the open questions to it (`question`, with the question as `questions` gives it), then its open items an agent of its own gave back (`returned`, with the reason werkbuch commented), each oldest first. A bot has an empty list. Answer a question with `manage-questions:answer`. (Needs `read`.)
+What waits for the account of the token: the open questions to it (`question`, with the question as `questions` gives it), then its open items an agent of its own gave back (`returned`, with the reason werkbuch commented; none while there is a manager), each oldest first. A bot has an empty list. Answer a question with `manage-questions:answer`. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -483,7 +483,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 | `revoke-runner` | Revokes a runner; its runs end canceled. Answers {canceled}. | `runner` | `DELETE /runners/{runner}` |
 | `cancel-run` | Cancels a run; one on a runner ends once the runner stopped it. | `run` | `POST /runs/{run}/cancel` |
 | `retry-run` | Starts a run that ended without success again; answers the new run. | `run` | `POST /runs/{run}/retry` |
-| `resume-thread` | Resumes a strand paused by a GitHub disconnect; the brakes keep counting. Answers `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
+| `resume-thread` | Resumes a strand paused by a GitHub disconnect, in a round of the manager also one held for a reason it may lift; the brakes keep counting. Answers `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
 | `save-config` | Sets the agent configuration of a bot as a whole. | `bot`, `input` | `PUT /bots/{user}/agent` |
 | `sync-github` | Reads the installations of the GitHub apps and their repos from GitHub again (org admins). | – | `POST /github/sync` |
 | `set-repository` | Gives a project its repo (one the app reaches, one project per repo) and base branch, or none; project admins. | `project`, `input` | `PUT /projects/{project}/repository` |

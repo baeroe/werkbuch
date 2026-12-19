@@ -1055,3 +1055,12 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Gezählt wird ab Mitternacht der Zeitzone der Organisation (`ManagerRounds::nudges`); ein Kommentar einer Runde weckt keinen Agenten (`FollowEvent::manager` verlangt ein Token ohne Auftrag) und ist darum keiner.
   Alternative: ein Zähler je Ticket und Tag in einer eigenen Tabelle; der müsste neben den Events gepflegt werden, das Dashboard (WEBU-261) läse dann zwei Quellen.
   Falls falsch: eine Tabelle `manager_nudges`, die `RetryRun`, `ResumeThread` und `RerunFailedJobs` in ihrer Transaktion schreiben.
+- **WEBU-257 · Der Manager startet angehaltene Stränge nur über „Erneut starten“ und „Weitermachen“** (2026-12-19):
+  Die Runde hebt `needs_person` nur in `RetryRun` und `ResumeThread` auf (`RunTokenGuard::checkHeld($item, $actor)`); Zuweisen und Statuswechsel bleiben für sie 409 `agent_needs_person`.
+  So bleibt `WakeAgent` unverändert, und kein Weg setzt für den Manager die Bremsen des Strangs auf null wie das Zuweisen durch eine Person.
+  Alternative: das Zuweisen an den Bot und das Verschieben auf `ready` freigeben; dann müsste die Tür (`WakeAgent::strand`, `WokeBy`) den Manager von anderen Agenten unterscheiden.
+  Falls falsch: ein `WokeBy::Manager`, den `FollowEvent::manager` setzt, und in `WakeAgent::strand` ein gehaltener Strang, der für ihn mit `Hold::restartable` aufgeht, ohne die Bremsen zurückzusetzen.
+- **WEBU-257.2 · „Vorübergehend“ heißt verloren oder zuletzt vorübergehend gescheitert** (2026-12-19):
+  `FinishRun` speichert das `error_kind` des letzten Versuchs in `agent_runs.error_kind` (intern, nicht in der API); `HandleRunResult::failed` hält mit `transient`, wenn der Auftrag `lost` ist oder `failed` mit `error_kind` `transient`, sonst mit `failed`.
+  Alternative: `retries` ≥ `Protocol::MAX_RETRIES` als Zeichen nehmen; das hielt einen vierten Versuch, der aus einem echten Grund scheiterte, für vorübergehend (Befund im Review von PR #292).
+  Falls falsch: `error_kind` wandert in `result` und ins OpenAPI-Dokument, wenn Personen ihn am Auftrag sehen sollen.
