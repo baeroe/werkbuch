@@ -33,7 +33,8 @@ final class ManageQuestionsTool extends WriteTool
     protected string $title = 'Manage questions';
 
     protected string $description = 'Asks a person a question at a work item (options and/or an input), answers one (its addressee or an org admin) '
-        .'or withdraws the own one.';
+        .'or withdraws the own one. An option may carry an action (`close` closes the item, `retry` starts its held strand again): '
+        .'werkbuch does it with the rights of whoever picks it, so ask for what your own token may not do.';
 
     protected function actions(): array
     {

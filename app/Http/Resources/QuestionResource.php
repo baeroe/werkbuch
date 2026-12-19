@@ -33,7 +33,8 @@ final class QuestionResource extends JsonResource
             'summary' => $question->summary,
             'background' => $question->background === null ? null : Document::fromJson($question->background)->toMarkdown($question->rich_names),
             'background_json' => $question->background,
-            'options' => $question->options ?? [],
+            // an option with an action says whether its reader may pick it (WEBU-258)
+            'options' => array_map(fn (array $option) => isset($option['action']) ? [...$option, 'refusal' => $question->action_refusal] : $option, $question->options ?? []),
             'input' => $question->input,
             'state' => $question->state,
             'option_id' => $question->option_id,

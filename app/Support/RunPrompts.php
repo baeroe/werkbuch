@@ -218,9 +218,10 @@ final class RunPrompts
         return $ids === [] ? '' : Question::query()->whereIn('id', $ids)->where('state', Question::ANSWERED)->orderBy('id')->get()
             ->map(function (Question $question) use ($locale): string {
                 $lines = [self::t($locale, 'Question: ', 'Frage: ').$question->summary];
-                $option = collect($question->options ?? [])->firstWhere('id', $question->option_id);
+                $option = $question->chosenOption();
                 if ($option !== null) {
-                    $lines[] = 'Option: '.$option['label'];
+                    // an answered question with an action means werkbuch did it (a failure leaves the question open, WEBU-258)
+                    $lines[] = 'Option: '.$option['label'].(isset($option['action']) ? self::t($locale, " (werkbuch did `{$option['action']}`)", " (werkbuch hat `{$option['action']}` ausgeführt)") : '');
                 }
                 // a secret keeps no value, only the variable it set (WEBU-245)
                 $variable = $question->input['variable'] ?? null;

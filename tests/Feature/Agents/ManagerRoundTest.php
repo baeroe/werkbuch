@@ -119,7 +119,7 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
     $silent = $strand([]);
     AgentWorld::run($this->bob, WorkItem::query()->findOrFail($silent->work_item_id), 'task', ['thread_id' => $silent->id, 'status' => RunStatus::Succeeded, 'finished_at' => now()->subHours(2)]);
     Question::factory()->create(['work_item_id' => $backlog->id, 'asked_by' => $this->klaus->id, 'summary' => 'Ist das noch nötig?']);
-    Question::factory()->create(['work_item_id' => $backlog->id, 'asked_by' => $this->klaus->id, 'summary' => 'Schließen?', 'state' => Question::ANSWERED, 'option_id' => 'yes', 'note' => 'ja, weg damit', 'answered_at' => now()]);
+    Question::factory()->create(['work_item_id' => $backlog->id, 'asked_by' => $this->klaus->id, 'summary' => 'Schließen?', 'options' => [['id' => 'yes', 'label' => 'Ja', 'action' => 'close'], ['id' => 'no', 'label' => 'Nein']], 'state' => Question::ANSWERED, 'option_id' => 'yes', 'note' => 'ja, weg damit', 'answered_at' => now()]);
 
     $round = $queue();
     [, $token] = AgentWorld::runner();
@@ -148,7 +148,7 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
         ->toContain(WorkItem::query()->findOrFail($red->work_item_id)->key.' · Bob · #41 · red')
         ->toContain(WorkItem::query()->findOrFail($silent->work_item_id)->key.' · Bob · ')
         ->toContain("{$backlog->key} · ".User::query()->findOrFail(Question::query()->where('summary', 'Ist das noch nötig?')->value('addressee_id'))->name.' · Ist das noch nötig?')
-        ->toContain("{$backlog->key} · Schließen? · Ja · ja, weg damit")
+        ->toContain("{$backlog->key} · Schließen? · Ja (`close`) · ja, weg damit")
         ->toContain(RunPrompts::DATA);
 });
 
