@@ -64,6 +64,8 @@ An upload belongs to nobody until the text that names it is saved; then it belon
 
 Images and files removed from a text stay, so that the history and undo keep working. [Cleaning up](#clean-up) removes them later.
 
+Two images to compare, such as screenshots before and after a change, go into one block: **Before and after** in the `/` menu inserts it with the captions “Before” and “After”. Choose an image for each side with its button or drag one onto the side, and change the captions in their fields; the caption is the alternative text of the image as well. Until both images are there, the block stays in the editor and is not saved. Once it is complete, the editor shows it as everyone reads it; **Edit** opens the sides again. Reading, a divider lies over both images: drag it or click where it should go, or move it with `←` and `→` (`home` and `end` go to the edges). **Toggle by click** shows one image at a time instead; a click, `space` or `enter` shows the other one. Each reader chooses this for themselves. Agents write the block as Markdown, see [before and after](#before-and-after).
+
 <!-- reference:start -->
 ## Markdown
 
@@ -97,6 +99,19 @@ The same rules apply to Markdown and JSON, checked for the account that writes:
 | `attachment:<ulid>` of another project, or of someone else's upload no text owns | `422` at the field that sent the text, nothing is saved. |
 
 Nothing inside code blocks, inline code, link texts or alternative texts is read as a mention or reference: `` `@mara` `` and `[WEB-123](https://example.com)` stay as they are. A backslash keeps text from becoming one: `\@mara`, `WEB\-123`. When werkbuch writes Markdown, it puts that backslash in front of text that would otherwise turn into a mention or reference on the way back.
+
+### Before and after
+
+Two images to compare, such as screenshots before and after a change, go into a code block with the info `compare` and exactly two image lines, before first, then after:
+
+````markdown
+```compare
+![Before](attachment:<ulid>)
+![After](attachment:<ulid>)
+```
+````
+
+The alt text is the caption of the image; without one werkbuch shows “Before” or “After”. Both images follow the rules above. A code block `compare` with anything but exactly two such lines stays a code block. The PDF of a wiki page shows both images side by side, a mail links them. As JSON the block is a node `compare` with `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` and `afterAlt`; without one of the two images werkbuch answers `422`.
 
 ### Tables
 

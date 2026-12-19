@@ -29,6 +29,7 @@ it('reads a mention, a reference, an image and a file as the editor writes them'
             '.',
         ),
         ['type' => 'image', 'attrs' => ['attachmentId' => F::IMAGE, 'alt' => 'Screenshot des Formulars', 'src' => null, 'title' => null, 'width' => null, 'height' => null]],
+        ['type' => 'compare', 'attrs' => ['beforeAttachmentId' => strtoupper(F::IMAGE), 'beforeAlt' => 'Vorher', 'afterAttachmentId' => F::AFTER, 'afterAlt' => 'Nachher', 'mode' => 'slider']],
     );
 
     expect(Document::fromJson($sent)->toJson())->toBe(F::customNodes())
@@ -133,7 +134,7 @@ it('writes the text of the nodes', function () {
     ));
 
     // a node without text leaves no double space between the words around it (T14-M7)
-    expect($doc->toText())->toBe("Bitte @mara ansehen, siehe und : protokoll.pdf.\nScreenshot des Formulars\nOhne Label: ")
+    expect($doc->toText())->toBe("Bitte @mara ansehen, siehe und : protokoll.pdf.\nScreenshot des Formulars\nVorher\nNachher\nOhne Label: ")
         ->and(Document::fromJson(F::doc(F::p('mit ', F::reference(F::ITEM), ' zusammenhängt, ', F::reference(F::ITEM), '.')))->toText())
         ->toBe('mit zusammenhängt, .');
 });
@@ -205,6 +206,7 @@ it('renders HTML without src or path', function () {
         .'<span data-type="reference" data-id="'.F::PAGE.'" data-kind="page"></span>: '
         .'<span data-type="attachment" data-attachment-id="'.F::FILE.'" data-filename="protokoll.pdf"></span>.</p>'
         .'<img data-attachment-id="'.F::IMAGE.'" alt="Screenshot des Formulars">'
+        .'<div data-type="compare" data-before-attachment-id="'.F::IMAGE.'" data-before-alt="Vorher" data-after-attachment-id="'.F::AFTER.'" data-after-alt="Nachher"></div>'
     )->not->toContain('src=')->not->toContain('/attachments');
 });
 

@@ -528,7 +528,7 @@ Some errors come before a tool runs and are answered as HTTP: `401` without a va
 
 ## Rich text and mentions
 
-Write Markdown like over REST: `@handle` mentions a person or bot that can take work in the project (`people:mentionable` names them), a key like `WEB-12` becomes a reference when the account sees the item, `![alt](attachment:<id>)` shows an uploaded picture. The resource `werkbuch://reference/markdown` is the reference, the same as the section [Markdown](/en/concepts/rich-text#markdown) of rich text. A mention from a tool notifies like one from the interface; mentioning a bot sends `bot.mentioned` to its webhook.
+Write Markdown like over REST: `@handle` mentions a person or bot that can take work in the project (`people:mentionable` names them), a key like `WEB-12` becomes a reference when the account sees the item, `![alt](attachment:<id>)` shows an uploaded picture, a code block `compare` of two such lines two pictures before and after ([Before and after](/en/concepts/rich-text#before-and-after)). The resource `werkbuch://reference/markdown` is the reference, the same as the section [Markdown](/en/concepts/rich-text#markdown) of rich text. A mention from a tool notifies like one from the interface; mentioning a bot sends `bot.mentioned` to its webhook.
 
 ## Upload a file
 

@@ -977,3 +977,15 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: ein Projekt je Job mit 90 Minuten Limit; das hielte heute, aber jedes Ticket verlängert die Suite, und ein PR wartet länger auf seine e2e.
   Playwright teilt nach Dateien und Zahl der Tests; jeder Shard seedet seine eigene Datenbank, eine Datei darf sich also nicht auf Daten einer anderen verlassen.
   Falls falsch: Matrix `shard` streichen, `--shard` und die Namen mit Shard in `tests.yml` und `WorkflowsTest` zurücknehmen und das Limit anheben.
+
+- **WEBU-269 · Vorher/Nachher-Block als Knoten mit Attributen** (2026-12-18):
+  Der Block `compare` ist ein Block ohne Inhalt mit `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` und `afterAlt`; beide IDs sind Pflicht, ein halber Block ist `shape` und damit eine 422.
+  Für `withNodes` ist er seine zwei Bilder: Regeln beim Speichern, Kopien der Vorlagen und Aufräumen behandeln ihn ohne eigenen Zweig, bleibt nur eine Seite, wird sie ein Bild.
+  Alternative: ein Knoten mit zwei Kindern `image` (`image image`); das sparte die Seiten in `Document`, aber ein Editor mit Regler müsste die Kinder ohne `contentDOM` selbst darstellen und ändern, und jeder Weg, der ein Bild entfernt, ließe einen ungültigen Block zurück.
+  Falls falsch: Migration der gespeicherten Texte auf die Form mit Kindern, `CompareImages` und `Document::sides` entfallen.
+- **WEBU-270 · Ein halber Vorher/Nachher-Block bleibt ein Entwurf im Editor** (2026-12-18):
+  Fehlt einem Block `compare` ein Bild, lässt ihn der Editor aus dem Dokument, das er an sein Formular meldet (`withoutHalfCompares`); der Block sagt im Editor, dass er erst mit beiden Bildern gespeichert wird.
+  So speichert keins der Formulare einen halben Block, auch die, die ohne Knopf speichern (Beschreibung, Lösung, Wiki), und kein Formular braucht einen eigenen Zweig.
+  Gibt ein Formular nach dem Speichern den gespeicherten Text zurück, ersetzt er den Block nicht: `showsDoc` vergleicht mit dem Editor so, wie er sich meldet, ohne halbe Blöcke.
+  Alternative: das Speichern sperren wie bei laufenden Uploads (`useUploadsPending`); das hätte jedes Formular einzeln gebraucht und hilft beim Speichern ohne Knopf nicht.
+  Falls falsch: ein Zähler halber Blöcke neben `UploadCounter`, den die Formulare zum Sperren lesen; verlässt jemand den Editor mit einem halben Block, geht der Block heute verloren.

@@ -64,6 +64,8 @@ Ein Upload gehört niemandem, bis der Text gespeichert ist, der ihn nennt; dann 
 
 Bilder und Dateien, die aus einem Text verschwinden, bleiben erhalten, damit History und Rückgängig funktionieren. Das [Aufräumen](#aufraumen) entfernt sie später.
 
+Zwei Bilder zum Vergleichen, etwa Screenshots vor und nach einer Änderung, stehen in einem Block: **Vorher/Nachher** im `/`-Menü fügt ihn mit den Beschriftungen „Vorher“ und „Nachher“ ein. Für jede Seite wählt man ein Bild mit ihrem Knopf oder zieht eins auf die Seite, die Beschriftungen ändert man in ihren Feldern; die Beschriftung ist zugleich der Alternativtext des Bilds. Bis beide Bilder da sind, bleibt der Block im Editor und wird nicht gespeichert. Ist er vollständig, zeigt ihn der Editor so, wie ihn alle lesen; **Bearbeiten** öffnet die Seiten wieder. Beim Lesen liegt eine Trennlinie über beiden Bildern: man zieht sie, klickt an die Stelle, an die sie soll, oder bewegt sie mit `←` und `→` (`Pos1` und `Ende` an die Ränder). **Umschalten per Klick** zeigt stattdessen ein Bild auf einmal; ein Klick, `Leertaste` oder `Enter` zeigt das andere. Das wählt jeder Leser für sich. Agenten schreiben den Block als Markdown, siehe [Vorher und nachher](#vorher-und-nachher).
+
 <!-- reference:start -->
 ## Markdown
 
@@ -97,6 +99,19 @@ Für Markdown und JSON gelten dieselben Regeln, geprüft für das Konto, das sch
 | `attachment:<ulid>` eines anderen Projekts oder eines fremden Uploads ohne Text | `422` am Feld, das den Text schickte; nichts wird gespeichert. |
 
 In Code-Blöcken, Code im Text, Linktexten und Alternativtexten wird nichts als Erwähnung oder Verweis gelesen: `` `@mara` `` und `[WEB-123](https://example.com)` bleiben, wie sie sind. Ein Backslash hält Text davon ab, eins zu werden: `\@mara`, `WEB\-123`. Schreibt werkbuch Markdown, setzt es diesen Backslash vor Text, der auf dem Rückweg sonst zur Erwähnung oder zum Verweis würde.
+
+### Vorher und nachher
+
+Zwei Bilder zum Vergleichen, etwa Screenshots vor und nach einer Änderung, stehen in einem Code-Block mit der Info `compare` und genau zwei Bildzeilen, erst vorher, dann nachher:
+
+````markdown
+```compare
+![Vorher](attachment:<ulid>)
+![Nachher](attachment:<ulid>)
+```
+````
+
+Der Alternativtext ist die Beschriftung des Bilds; ohne einen zeigt werkbuch „Vorher“ bzw. „Nachher“. Für beide Bilder gelten die Regeln oben. Ein Code-Block `compare` mit etwas anderem als genau zwei solchen Zeilen bleibt ein Code-Block. Im PDF einer Wiki-Seite stehen beide Bilder nebeneinander, eine Mail verlinkt sie. Als JSON ist der Block ein Knoten `compare` mit `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` und `afterAlt`; fehlt eins der beiden Bilder, antwortet werkbuch mit `422`.
 
 ### Tabellen
 

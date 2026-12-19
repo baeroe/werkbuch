@@ -112,8 +112,8 @@ it('reads a document as blank the way the clickdummy does', function () {
         ->and(ItemValue::isBlankDoc(['type' => 'mention']))->toBeFalse();
 });
 
-it('reads a document of a reference, an image or a file alone as a value (Phase 7)', function () {
-    foreach (['reference', 'image', 'attachment'] as $node) {
+it('reads a document of a reference, an image, a compare block or a file alone as a value (Phase 7, WEBU-269)', function () {
+    foreach (['reference', 'image', 'compare', 'attachment'] as $node) {
         expect(ItemValue::isBlankDoc(['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => $node]]]]]))->toBeFalse($node);
     }
 });

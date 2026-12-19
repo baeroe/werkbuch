@@ -16,7 +16,7 @@ If the project has the property, always set it before you end.
 - The first sentence is the result. Then two to four sentences: what was, what is now, and the link to the pull request if there is one. At most half a screen together.
 - No headings, no list of files, no list of caveats. An open point becomes a ticket and stands in the proof as one line with its key.
 - The evidence follows the change:
-  - A visible change: pictures of the real user interface, before and after, with the same section and the same data. At most five pictures.
+  - A visible change: pictures of the real user interface, before and after, with the same section and the same data, each pair as a block `compare` (a code block with the info `compare`, in it the image line of before, then the one of after). At most five pictures.
   - Behavior without a user interface: the test that failed before and passes now, with its name and one line of result, or measurements before and after.
   - Text stays text: output goes into the proof shortened as a code block, never as a picture.
 - Demo data only, no secrets, no real hosts or people.

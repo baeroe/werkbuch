@@ -17,6 +17,7 @@ use League\HTMLToMarkdown\ConfigurationAwareInterface;
 use League\HTMLToMarkdown\Converter\BlockquoteConverter;
 use League\HTMLToMarkdown\Converter\ConverterInterface;
 use League\HTMLToMarkdown\Converter\DefaultConverter;
+use League\HTMLToMarkdown\Converter\DivConverter;
 use League\HTMLToMarkdown\Converter\TableConverter;
 use League\HTMLToMarkdown\Converter\TextConverter;
 use League\HTMLToMarkdown\ElementInterface;
@@ -51,7 +52,8 @@ use SplStack;
  * - `~` in text escaped, so it never becomes a strike;
  * - a mention as `@` and the reader's handle, a reference to an item the reader sees as its key, one to a page the
  *   reader sees as `[<current title>](page:<ulid>)` (spans()), any other as `[hidden](<kind>:<ulid>)`, a file as
- *   `[name](attachment:<ulid>)`, an image as `![alt](attachment:<ulid>)` on a line of its own; titles, names and alt
+ *   `[name](attachment:<ulid>)`, an image as `![alt](attachment:<ulid>)` on a line of its own, a compare block as a
+ *   code block fenced with the info `compare` and the line of each image, before and after; titles, names and alt
  *   texts on one line, escaped like text (label());
  * - text that would read as a mention or a key with a backslash before its `@` or `-` (`\@mara`, `WEB\-47`,
  *   shield()), so only mentions and references come back as nodes; not in code and the text of links, which are never
@@ -63,13 +65,15 @@ use SplStack;
  *   each table takes the header row and the header column of the table it was, as TableLayout pairs them (A455);
  *   single header cells and spans stay lost;
  * - a hard break inside a heading (the heading ends there, the rest becomes a paragraph);
- * - several blocks in a table cell (a list, a code block or a second paragraph flatten into its text);
+ * - several blocks in a table cell (a list, a code block or a second paragraph flatten into its text; a compare block
+ *   there becomes inline code);
  * - empty paragraphs (Enter twice in the editor);
  * - in a quote, the blanks of a line that has nothing else and a hard break that starts a paragraph (also inside a
  *   code block in the quote);
  * - a task item whose first paragraph is empty and followed by a block: GitHub's checkbox needs a paragraph, so the
  *   block becomes the text of the item's paragraph (a rule too: `- [ ] ---` is no rule);
  * - a fence's info string that is no language (Schema::LANGUAGE_PATTERN, A150): the code block keeps no language;
+ * - a code block of the language `compare` that holds the two lines of a compare block: it reads back as one;
  * - the code or link mark of a mention, a reference or a file (Document leaves it out: code and the text of a link are
  *   never read for them, and Markdown has no link inside a link), and the marks inside the name of a file or the alt
  *   text of an image;
@@ -79,7 +83,7 @@ use SplStack;
 final class Markdown
 {
     /** Elements that are blocks of their own; anything else in a container is put into a paragraph. */
-    private const BLOCK_TAGS = ['p', 'h1', 'h2', 'h3', 'ul', 'ol', 'pre', 'blockquote', 'hr', 'table', 'img'];
+    private const BLOCK_TAGS = ['p', 'h1', 'h2', 'h3', 'ul', 'ol', 'pre', 'blockquote', 'hr', 'table', 'img', 'div'];
 
     /** The deepest Markdown: Schema::MAX_DEPTH blocks and as many marks inside of them. */
     private const MAX_MARKDOWN_DEPTH = 2 * Schema::MAX_DEPTH;
@@ -228,6 +232,7 @@ final class Markdown
         $environment->addConverter(self::quotes());
         $environment->addConverter(self::text());
         $environment->addConverter(self::images());
+        $environment->addConverter(self::compares());
         $environment->addConverter(self::spans($names));
 
         return $converter->convert($html);
@@ -342,6 +347,40 @@ final class Markdown
             public function getSupportedTags(): array
             {
                 return ['img'];
+            }
+        };
+    }
+
+    /** A compare block: a code block `compare` of the line of each image; any other `div` as league writes it. */
+    private static function compares(): ConverterInterface
+    {
+        return new class implements ConfigurationAwareInterface, ConverterInterface
+        {
+            private DivConverter $other;
+
+            public function __construct()
+            {
+                $this->other = new DivConverter;
+            }
+
+            public function setConfig(Configuration $config): void
+            {
+                $this->other->setConfig($config);
+            }
+
+            public function convert(ElementInterface $element): string
+            {
+                if ($element->getAttribute('data-type') !== 'compare') {
+                    return $this->other->convert($element);
+                }
+                $line = fn (string $side) => '!['.Markdown::label($element->getAttribute("data-{$side}-alt")).'](attachment:'.$element->getAttribute("data-{$side}-attachment-id").')';
+
+                return "```compare\n{$line('before')}\n{$line('after')}\n```\n\n";
+            }
+
+            public function getSupportedTags(): array
+            {
+                return ['div'];
             }
         };
     }

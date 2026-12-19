@@ -531,3 +531,86 @@ test('shows the images of a comment large and goes through them with the arrows'
     await removeE2eProject(page, identifier);
   }
 });
+
+test('inserts a before and after block over /, chooses both images and saves it (WEBU-270)', async ({ page }) => {
+  const { id, identifier } = await createE2eProject(page, name('compare insert'), { types: ['Task'] });
+  try {
+    const item = await createItem(page, { project_id: id, title: 'E2E Formular vergleichen' });
+    const { section, editor } = await editDescription(page, item.key, 'E2E Formular vergleichen');
+
+    await page.keyboard.type('See:');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/before');
+    await expect(page.getByRole('option', { name: tr('en', 'editor.slash.compare') })).toBeVisible();
+    await page.keyboard.press('Enter');
+    // half a block is no part of the text yet: the text around it is saved, and the block stays when it comes back
+    await expect(section.getByText(tr('en', 'editor.compare.incomplete'))).toBeVisible();
+    await expect.poll(() => storedDescription(page, item.id), SAVED).toBe('See:');
+    await expect(section.getByText(tr('en', 'editor.compare.incomplete'))).toBeVisible();
+
+    for (const [side, file] of [
+      ['Before', 'vorher.png'],
+      ['After', 'nachher.png'],
+    ] as const) {
+      const choose = section.getByRole('button', { name: tr('en', 'editor.compare.choose', { name: side }) });
+      await tabTo(page, choose, { max: 20 });
+      const chooser = page.waitForEvent('filechooser');
+      await page.keyboard.press('Enter');
+      await (await chooser).setFiles({ name: file, mimeType: 'image/png', buffer: pngBytes(60, 40) });
+      await expect(section.getByRole('button', { name: tr('en', 'editor.compare.replace', { name: side }) })).toBeVisible();
+    }
+    await expect(section.getByText(tr('en', 'editor.compare.incomplete'))).toBeHidden();
+    await tabTo(page, editor, { max: 20, backwards: true });
+    await expect
+      .poll(() => storedDescription(page, item.id), SAVED)
+      .toMatch(/^See:\n\n```compare\n!\[Before\]\(attachment:[0-9a-z]{26}\)\n!\[After\]\(attachment:[0-9a-z]{26}\)\n```$/);
+  } finally {
+    await page.goto('/my-items');
+    await removeE2eProject(page, identifier);
+  }
+});
+
+test('compares two images of a block written as Markdown with the slider and by toggling', async ({ page }) => {
+  const { id, identifier } = await createE2eProject(page, name('compare'), { types: ['Task'] });
+  try {
+    const item = await createItem(page, { project_id: id, title: 'E2E Vorher und nachher' });
+    const before = await uploadViaApi(page, id, { name: 'vorher.png', type: 'image/png', bytes: pngBytes(60, 40) });
+    const after = await uploadViaApi(page, id, { name: 'nachher.png', type: 'image/png', bytes: pngBytes(60, 40) });
+    // as an agent writes it over REST or MCP (spec of 2026-12-18, acceptance 10)
+    const comment = await api(page, 'POST', `/api/v1/work-items/${item.id}/comments`, {
+      body: `\`\`\`compare\n![Vorher](attachment:${before.id})\n![Nachher](attachment:${after.id})\n\`\`\``,
+    });
+    expect(comment.status(), await comment.text()).toBe(201);
+
+    await page.goto(`/items/${item.key}`);
+    const slider = page.getByRole('slider', { name: tr('en', 'editor.compare.slider', { before: 'Vorher', after: 'Nachher' }) });
+    await expect(page.getByRole('img', { name: 'Vorher' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Nachher' })).toBeAttached();
+    await tabTo(page, slider, { max: 120 });
+    await expect(slider).toHaveAttribute('aria-valuenow', '50');
+    await page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveAttribute('aria-valuenow', '55');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(slider).toHaveAttribute('aria-valuenow', '45');
+    await page.keyboard.press('End');
+    await expect(slider).toHaveAttribute('aria-valuenow', '100');
+    await page.keyboard.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuenow', '0');
+
+    const mode = page.getByRole('button', { name: tr('en', 'editor.compare.mode_toggle') });
+    await tabTo(page, mode, { max: 5 });
+    await page.keyboard.press('Space');
+    await expect(mode).toHaveAttribute('aria-pressed', 'true');
+    await expect(slider).toBeHidden();
+    const shown = page.getByRole('button', { name: 'Vorher', exact: true });
+    await tabTo(page, shown, { max: 5, backwards: true });
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('button', { name: 'Nachher', exact: true })).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('button', { name: 'Vorher', exact: true })).toBeFocused();
+  } finally {
+    await page.goto('/my-items');
+    await removeE2eProject(page, identifier);
+  }
+});

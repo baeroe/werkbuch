@@ -161,6 +161,7 @@ const everyFeature: RichText = {
       ],
     },
     { type: 'image', attrs: { attachmentId: '01jattachmentimage000000000', alt: 'Formular' } },
+    { type: 'compare', attrs: { beforeAttachmentId: '01jattachmentimage000000000', beforeAlt: 'Vorher', afterAttachmentId: '01jattachmentafter000000000', afterAlt: null } },
     { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Punkt' }] }] }] },
     { type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Erstens' }] }] }] },
     { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Offen' }] }] }] },
@@ -557,6 +558,7 @@ describe('the schema of the editor', () => {
     expect(nodesOf(json, 'reference')[0].attrs).toEqual({ id: 'wi_web_47', label: null, mentionSuggestionChar: '#', kind: 'item' });
     expect(nodesOf(json, 'image')[0].attrs).toEqual({ attachmentId: '01jattachmentimage000000000', alt: 'Formular' });
     expect(nodesOf(json, 'attachment')[0].attrs).toEqual({ attachmentId: '01jattachmentfile0000000000', filename: 'angebot.pdf' });
+    expect(nodesOf(json, 'compare')[0].attrs).toEqual({ beforeAttachmentId: '01jattachmentimage000000000', beforeAlt: 'Vorher', afterAttachmentId: '01jattachmentafter000000000', afterAlt: null });
   });
 });
 
