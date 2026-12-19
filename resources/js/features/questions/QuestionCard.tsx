@@ -20,15 +20,8 @@ import { useAnswerQuestion, useWithdrawQuestion } from '@/hooks/questions';
 import { useCurrentUser } from '@/hooks/users';
 import { fieldMessage, noticeOf, notifyError } from '@/lib/errors';
 import { hasTranslation, t } from '@/lib/i18n';
-import type { Question } from '@/types';
 import type { AnswerInput } from '@/api/questions';
-
-/** Who asked: a name, or werkbuch itself. */
-export function useAskerName(question: Pick<Question, 'asked_by'>): string {
-  const users = useUserMap();
-  if (question.asked_by === null) return 'werkbuch';
-  return users.get(question.asked_by)?.name ?? t('items.fields.property.unknown_person');
-}
+import type { Question } from '@/types';
 
 /** Why the reader may not answer, in their language (the code of the 403, WEBU-245). */
 function refusalText(code: string): string {
@@ -45,8 +38,9 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
   const [note, setNote] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
   const titleId = useId();
-  const asker = useAskerName(question);
-  const addressee = users.get(question.addressee_id)?.name ?? t('items.fields.property.unknown_person');
+  const nameOf = (id: string) => users.get(id)?.name ?? t('items.fields.property.unknown_person');
+  const asker = question.asked_by === null ? 'werkbuch' : nameOf(question.asked_by);
+  const addressee = nameOf(question.addressee_id);
   const input = question.input;
   const busy = answer.isPending || withdraw.isPending;
 
