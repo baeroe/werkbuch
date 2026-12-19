@@ -327,6 +327,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `SetProjectVariables` (`manageAgentSettings`, `ProjectLock`) setzt `variables` als Ganzes: Name POSIX bis 64 Zeichen, nicht `WERKBUCH_`/`GIT_` (beliebige Schreibung), eindeutig;
   Wert 1–8000 Zeichen ohne NUL; leerer Wert behält den gespeicherten, sonst 422 `field.variable.value_required`; höchstens 30 (`field.variables.invalid`).
   Ersetzte Werte als Löschen und Neuanlegen (das Update verglichen mit dem alten Wert, der nicht entschlüsseln muss).
+  `SetProjectVariables::put` setzt eine Variable und lässt die anderen stehen (die Antwort auf eine Rückfrage mit Geheimnis, WEBU-245); der Aufrufer prüft Recht, Name und Wert und hält die Sperre des Projekts.
   Event `project.variables_updated` (`meta.added|replaced|removed`, ohne Webhook).
   REST `ProjectVariablesController` `GET|PUT /projects/{project}/variables` (auch mit persönlichem Token), Antwort `{data: [{name}]}` (`ProjectVariableResource`, `AgentSchemas::projectVariables()`/`projectVariablesBody()`), MCP `agents:list-project-variables`, `manage-agents:set-project-variables` (Helfer `AgentsTool::projectVariables`).
   Test `tests/Feature/Agents/ProjectVariablesTest.php`.
