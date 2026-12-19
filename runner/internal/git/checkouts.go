@@ -28,7 +28,8 @@ type Checkout struct {
 func (m *Manager) CheckoutsDir() string { return filepath.Join(m.Data, Checkouts) }
 
 // Checkouts brings the checkouts of a round up to date: the first round clones, later ones fetch; each is reset to
-// `origin/<branch>` (also what a round left there), the ones the list no longer names go, and in the end nothing in
+// `origin/<branch>` (also what a round left there), one the list no longer names stays until it was not fetched for
+// KeepFor (werkbuch leaves a project out between strands or while GitHub fails), and in the end nothing in
 // the folder is writable. A repo that fails stays as it was and is one of the problems; err is what leaves the folder
 // unusable or writable (the round must not start then).
 func (m *Manager) Checkouts(ctx context.Context, list []Checkout) (ws *Workspace, problems []error, err error) {
@@ -72,11 +73,17 @@ func (m *Manager) Checkouts(ctx context.Context, list []Checkout) (ws *Workspace
 	if err != nil {
 		return nil, problems, err
 	}
+	fetched := map[string]time.Time{}
+	for _, c := range m.ListCheckouts(ctx) {
+		fetched[c.Name] = c.Fetched
+	}
 	for _, e := range entries {
-		if !named[e.Name()] {
-			if err := os.RemoveAll(filepath.Join(root, e.Name())); err != nil {
-				return nil, problems, err
-			}
+		at, kept := fetched[e.Name()]
+		if named[e.Name()] || kept && time.Since(at) < KeepFor {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(root, e.Name())); err != nil {
+			return nil, problems, err
 		}
 	}
 	return &Workspace{Dir: root}, problems, nil

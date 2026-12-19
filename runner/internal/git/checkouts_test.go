@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // checkouts is a Manager whose checkouts the test can remove again (they are read-only).
@@ -93,7 +94,7 @@ func TestCheckoutsAreReadOnly(t *testing.T) {
 	}
 }
 
-func TestCheckoutsGoWhenNoLongerNamedAndAFailureStaysOne(t *testing.T) {
+func TestCheckoutsNoLongerNamedStayAWhileAndAFailureStaysOne(t *testing.T) {
 	ctx := context.Background()
 	web, shop := Origin(t), Origin(t)
 	m := checkouts(t)
@@ -108,8 +109,27 @@ func TestCheckoutsGoWhenNoLongerNamedAndAFailureStaysOne(t *testing.T) {
 	if err != nil || len(problems) != 3 {
 		t.Fatal(err, problems)
 	}
-	if names := m.ListCheckouts(ctx); len(names) != 1 || names[0].Name != "WEB" || names[0].Head == "" {
-		t.Fatalf("SHOP goes, WEB stays as it was: %+v", names)
+	if names := m.ListCheckouts(ctx); len(names) != 2 || names[0].Name != "SHOP" || names[1].Name != "WEB" || names[1].Head == "" {
+		t.Fatalf("SHOP, no longer named, stays for a while, WEB stays as it was: %+v", names)
+	}
+	gitDir, _ := os.Stat(filepath.Join(m.CheckoutsDir(), "SHOP", ".git"))
+	// named again, SHOP only fetches
+	if _, problems, err := m.Checkouts(ctx, []Checkout{{Name: "SHOP", Repo: shop, Branch: "main"}}); err != nil || len(problems) > 0 {
+		t.Fatal(err, problems)
+	}
+	if again, _ := os.Stat(filepath.Join(m.CheckoutsDir(), "SHOP", ".git")); !os.SameFile(gitDir, again) {
+		t.Fatal("SHOP was cloned again")
+	}
+	// WEB, not fetched for KeepFor and not named, goes
+	old := time.Now().Add(-KeepFor - time.Hour)
+	for _, f := range []string{"FETCH_HEAD", "packed-refs", "HEAD"} {
+		os.Chtimes(filepath.Join(m.CheckoutsDir(), "WEB", ".git", f), old, old)
+	}
+	if _, _, err := m.Checkouts(ctx, []Checkout{{Name: "SHOP", Repo: shop, Branch: "main"}}); err != nil {
+		t.Fatal(err)
+	}
+	if names := m.ListCheckouts(ctx); len(names) != 1 || names[0].Name != "SHOP" {
+		t.Fatalf("WEB goes after KeepFor: %+v", names)
 	}
 }
 

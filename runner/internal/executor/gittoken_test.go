@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -449,7 +450,15 @@ func TestARenewalGivesUpWhenWerkbuchStaysAway(t *testing.T) {
 // round never sees a token.
 func TestRoundReadsCheckoutsOfTwoInstallations(t *testing.T) {
 	w := newGitWorld(t)
-	t.Cleanup(func() { w.x.Git.Checkouts(context.Background(), nil) }) // removes them: they are read-only
+	// the checkouts are read-only: write again, so the temporary folder goes
+	t.Cleanup(func() {
+		filepath.WalkDir(w.x.Git.CheckoutsDir(), func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				os.Chmod(path, 0o700)
+			}
+			return nil
+		})
+	})
 	shop, err := w.remote.Seed("shop")
 	if err != nil {
 		t.Fatal(err)
