@@ -4,6 +4,7 @@ namespace App\OpenApi;
 
 use App\Access\OrgRole;
 use App\Access\ProjectRole;
+use App\Actions\Organization\UpdateOrganization;
 use App\Actions\Tokens\CreateToken;
 use App\Domain\Accounts\Handle;
 use App\Enums\Locale;
@@ -60,15 +61,17 @@ final class AccountSchemas
     {
         return [
             'type' => 'object',
-            'description' => 'Only the keys that are named change; the answer of the organization may come back as it is.',
+            'description' => 'Only the keys named change; the answer may come back as it is.',
             'x-werkbuch-open' => true,
             'properties' => [
                 'id' => ['type' => 'string', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
                 'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AccountInput::NAME_MAX],
-                'locale' => ['type' => 'string', 'enum' => Locale::values(), 'description' => 'The default language of the organization.'],
-                'timezone' => ['type' => 'string', 'description' => 'An IANA time zone (`Europe/Berlin`); the schedules count in it.'],
-                'week_start' => ['type' => 'integer', 'enum' => [0, 1], 'description' => 'The first day of the week: 0 Sunday, 1 Monday.'],
+                'locale' => ['type' => 'string', 'enum' => Locale::values(), 'description' => 'The default language.'],
+                'timezone' => ['type' => 'string', 'description' => 'IANA time zone (`Europe/Berlin`) of the schedules.'],
+                'week_start' => ['type' => 'integer', 'enum' => [0, 1], 'description' => 'Week start: 0 Sunday, 1 Monday.'],
                 'logo_url' => self::imageField('logo'),
+                'manager_interval' => ['type' => 'integer', 'minimum' => UpdateOrganization::INTERVAL_MIN, 'maximum' => UpdateOrganization::INTERVAL_MAX, 'description' => 'Minutes between manager rounds.'],
+                'werkbuch_project_id' => ['type' => ['string', 'null'], 'description' => 'Project for bugs of werkbuch.'],
             ],
         ];
     }

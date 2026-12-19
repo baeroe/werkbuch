@@ -9,6 +9,7 @@ use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Models\Organization;
 use App\Support\Actor;
+use App\Support\Ids;
 use App\Support\ImageInput;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -17,7 +18,8 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Changes name, language, time zone, first day of the week and logo of the organization (org admins). Only the fields
+ * Changes name, language, time zone, first day of the week, logo, the minutes between two rounds of the manager and the
+ * project for bugs of werkbuch itself (any project that is not archived, `null` none; spec Klaus 8.2, 8.3) of the organization (org admins). Only the fields
  * the input names change; the event `organization.updated` lists what really changed, and nothing changed means no
  * event and no write. A new time zone makes every schedule of a template count anew from now (RescheduleTemplates,
  * in the same transaction: a run waiting on the shared lock of the organisation counts in the new zone, K3).
@@ -27,7 +29,11 @@ final class UpdateOrganization
     use AsAction;
 
     /** The keys of the input the action reads (the document names exactly these, K15); the rest is ignored. */
-    public const FIELDS = ['name', 'locale', 'timezone', 'week_start', 'logo_url'];
+    public const FIELDS = ['name', 'locale', 'timezone', 'week_start', 'logo_url', 'manager_interval', 'werkbuch_project_id'];
+
+    public const INTERVAL_MIN = 5;
+
+    public const INTERVAL_MAX = 1440;
 
     /**
      * @param  array<string, mixed>  $input
@@ -44,6 +50,10 @@ final class UpdateOrganization
             $input['name'] = trim($input['name']);
         }
 
+        if (is_string($input['werkbuch_project_id'] ?? null)) {
+            $input['werkbuch_project_id'] = Ids::normalize($input['werkbuch_project_id']);
+        }
+
         $logo = ImageInput::url($organization, 'logo');
 
         $valid = Validator::make($input, [
@@ -52,6 +62,8 @@ final class UpdateOrganization
             'timezone' => ['sometimes', 'required', 'string', 'timezone:all'],
             'week_start' => ['sometimes', 'required', 'integer', Rule::in([0, 1])],
             'logo_url' => ['sometimes', ...ImageInput::rules($logo)],
+            'manager_interval' => ['sometimes', 'required', 'integer', 'between:'.self::INTERVAL_MIN.','.self::INTERVAL_MAX],
+            'werkbuch_project_id' => ['sometimes', 'nullable', 'string', 'ulid', Rule::exists('projects', 'id')->whereNull('archived_at')],
         ], [
             ...ImageInput::messages('logo_url'),
             'name.required' => __('field.name.required'),
@@ -65,6 +77,8 @@ final class UpdateOrganization
             'week_start.required' => __('field.week_start.invalid'),
             'week_start.integer' => __('field.week_start.invalid'),
             'week_start.in' => __('field.week_start.invalid'),
+            'manager_interval' => __('field.manager_interval.invalid', ['min' => self::INTERVAL_MIN, 'max' => self::INTERVAL_MAX]),
+            'werkbuch_project_id' => __('field.werkbuch_project_id.invalid'),
         ])->validate();
 
         $current = [
@@ -72,6 +86,8 @@ final class UpdateOrganization
             'locale' => $organization->locale->value,
             'timezone' => $organization->timezone,
             'week_start' => $organization->week_start,
+            'manager_interval' => $organization->manager_interval,
+            'werkbuch_project_id' => $organization->werkbuch_project_id,
         ];
 
         $changes = [];
@@ -81,7 +97,7 @@ final class UpdateOrganization
                 continue;
             }
 
-            $new = $field === 'week_start' ? (int) $valid[$field] : $valid[$field];
+            $new = in_array($field, ['week_start', 'manager_interval'], true) ? (int) $valid[$field] : $valid[$field];
 
             if ($new !== $old) {
                 $changes[$field] = ['old' => $old, 'new' => $new];

@@ -63,6 +63,7 @@ it('shows the organization to every account', function (Closure $account) {
 
     $this->actingAs($account())->getJson('/api/v1/organization')->assertOk()->assertExactJson(['data' => [
         'id' => $org->id, 'name' => $org->name, 'locale' => 'en', 'timezone' => 'UTC', 'week_start' => 1, 'logo_url' => null,
+        'manager_interval' => 15, 'werkbuch_project_id' => null,
     ]]);
 })->with([
     'member' => [fn () => User::factory()->create()],

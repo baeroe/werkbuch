@@ -45,6 +45,14 @@ A bot with a token of its own, a script that plans the work of the team for exam
 
 A bot switched on starts an agent the way a person does: it assigns an item in Todo to the agent, moves an item of the agent to Todo, or creates one in Todo with the agent as assignee. An item in the backlog or one that is blocked waits as it does for a person. The run and the history of the item name the bot. Against loops it counts like an agent: starting a ticket the first time is free, waking a ticket again that a strand worked on before counts as a round of the [brake](/en/concepts/agents#brakes), and a ticket werkbuch or a person stopped it does not start again (`409 agent_needs_person`, also for **Start again**). The switch gives no rights: what the bot may not do in the project it may not do with it either. Tokens of runs and templates do not depend on it. **Start again** at a stopped ticket no bot may, switched on or not. With comments a bot switched on asks, wakes and steers agents as well, limited per item, see [comments of bots](/en/concepts/agents#comments-of-bots).
 
+## The manager
+
+One bot of the organization can be the manager: it keeps the agents going and the backlog empty. Org admins choose the role at **Settings → Bots → Set up agent → Role**, **Developer** (the default) or **Manager**. An organization has one manager at most; naming a second one is refused until the first is a developer again. The manager always wakes agents: the role switches **May wake agents** on, and it stays on as long as the bot has the role. When the role goes, the switch stays as it is. A manager that is deactivated is a developer again, so another bot can take the role. Its model is chosen as for every agent, Sonnet unless you choose another one.
+
+Two settings of the organization belong to it under **Settings → General → Manager**: **Minutes between rounds** (5 to 1440, default 15) and **Project for bugs of werkbuch**, where it files a bug when werkbuch itself misbehaves (default none). Per project, under **Project settings → Agents → Manager**, project admins choose whether **The manager keeps the backlog** (default off) and how many assigned items not yet started a developer bot may wait with (**Waiting items per developer bot**, 1 to 50, default 5).
+
+Over REST and MCP these are `role` of `PUT /bots/{user}/agent` (`manage-agents:save-config`), `manager_interval` and `werkbuch_project_id` of `PATCH /organization` (`manage-organization:update`), and `manager_backlog` and `manager_max_waiting` of `PUT /projects/{project}/agents` (`manage-agents:save-project-agents`). Each one left out keeps its value.
+
 ## The default bot
 
 Every organization has one default bot, named "Automation". Automations and the schedules of templates act on its behalf, so their changes show up in the history under its name.

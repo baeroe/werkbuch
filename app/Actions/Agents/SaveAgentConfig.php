@@ -5,6 +5,7 @@ namespace App\Actions\Agents;
 use App\Access\Authorize;
 use App\Actions\AgentRuns\CancelRun;
 use App\Domain\Agents\AgentCli;
+use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventRecorder;
@@ -17,6 +18,7 @@ use App\Models\Runner;
 use App\Models\User;
 use App\Support\Actor;
 use App\Support\CatalogInput;
+use App\Support\CatalogLock;
 use App\Support\Ids;
 use App\Support\RunQueue;
 use Illuminate\Support\Facades\DB;
@@ -31,17 +33,19 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * from the fixed list of the CLI, spec 7.7) and the efforts (default and per kind, from the levels of the CLI, none for
  * the default of the CLI; keys left out keep the saved ones, WEBU-66) and the description of the bot (Markdown, at most
  * `SaveAgentRule::BODY_MAX`, empty is none, left out it stays; spec Agenten 9.3). Switching it on needs a bot that can
- * be an agent (spec 7.2): active, with a responsible person, not the default bot. No places, no time limits per bot. Only a real change is
- * written and recorded; the keys of the answer sent back are passed over.
+ * be an agent (spec 7.2): active, with a responsible person, not the default bot. The role (left out: the saved one) makes at most
+ * one bot the manager (spec Klaus 8.1, checked under the lock of the organization); a new manager wakes agents
+ * (`users.wakes_agents` on, `user.updated`), a former one keeps the switch as it is. No places, no time limits per bot.
+ * Only a real change is written and recorded; the keys of the answer sent back are passed over.
  */
 final class SaveAgentConfig
 {
     use AsAction;
 
-    public const FIELDS = ['enabled', 'runner_ids', 'cli', 'model', 'models', 'effort', 'efforts', 'instructions'];
+    public const FIELDS = ['enabled', 'role', 'runner_ids', 'cli', 'model', 'models', 'effort', 'efforts', 'instructions'];
 
     /**
-     * @param  array<array-key, mixed>  $input  `enabled`, `runner_ids`, `cli`, `model`, `models`, `effort`, `efforts`, `instructions`
+     * @param  array<array-key, mixed>  $input  `enabled`, `role`, `runner_ids`, `cli`, `model`, `models`, `effort`, `efforts`, `instructions`
      *
      * @throws Problem 403, 404 for an account that is no bot
      * @throws ValidationException
@@ -63,6 +67,7 @@ final class SaveAgentConfig
 
         $valid = Validator::make($input, [
             'enabled' => ['required', 'boolean'],
+            'role' => ['sometimes', 'required', Rule::in(AgentRole::VALUES)],
             'runner_ids' => ['present', 'array', 'list'],
             'runner_ids.*' => ['string', 'ulid', 'distinct', Rule::exists('runners', 'id')->whereNull('revoked_at')],
             'cli' => ['required', Rule::in(AgentCli::VALUES)],
@@ -75,6 +80,7 @@ final class SaveAgentConfig
             'instructions' => ['sometimes', 'nullable', 'string', 'max:'.SaveAgentRule::BODY_MAX],
         ], [
             'enabled' => __('field.boolean'),
+            'role' => __('field.role.invalid', ['allowed' => implode(', ', AgentRole::VALUES)]),
             'runner_ids' => __('field.runner_ids.invalid'),
             'runner_ids.*' => __('field.runner_ids.unknown'),
             'cli' => __('field.cli.invalid', ['allowed' => implode(', ', AgentCli::VALUES)]),
@@ -88,8 +94,12 @@ final class SaveAgentConfig
         ])->validate();
 
         $enabled = filter_var($valid['enabled'], FILTER_VALIDATE_BOOLEAN);
-        if ($enabled && ($refusal = self::refusal($bot)) !== null) {
+        $refusal = self::refusal($bot);
+        if ($enabled && $refusal !== null) {
             throw ValidationException::withMessages(['enabled' => $refusal]);
+        }
+        if (($valid['role'] ?? null) === AgentRole::Manager->value && $refusal !== null) {
+            throw ValidationException::withMessages(['role' => $refusal]);
         }
 
         $next = [
@@ -102,7 +112,17 @@ final class SaveAgentConfig
         ksort($next['models']);
 
         $saved = DB::transaction(function () use ($actor, $bot, $next, $valid, $efforts): AgentConfig {
+            $role = isset($valid['role']) ? AgentRole::from($valid['role']) : null;
+            if ($role === AgentRole::Manager) {
+                // one manager per organization: two admins naming two managers at once wait for each other here
+                CatalogLock::take();
+                $other = AgentConfig::query()->with('bot')->where('role', AgentRole::Manager->value)->where('bot_id', '!=', $bot->id)->first();
+                if ($other !== null) {
+                    throw ValidationException::withMessages(['role' => __('field.role.manager_taken', ['name' => $other->bot->name])]);
+                }
+            }
             $config = AgentConfig::query()->lockForUpdate()->where('bot_id', $bot->id)->first() ?? AgentConfig::unsaved($bot);
+            $next['role'] = ($role ?? $config->role)->value;
             // a key left out keeps the saved efforts, as far as the CLI still takes them
             $keep = fn (mixed $effort): bool => is_string($effort) && in_array($effort, $efforts, true);
             $next['effort'] = array_key_exists('effort', $valid) ? $valid['effort'] : ($keep($config->effort) ? $config->effort : null);
@@ -111,6 +131,12 @@ final class SaveAgentConfig
             $instructions = array_key_exists('instructions', $valid) ? trim((string) $valid['instructions']) : (string) $config->instructions;
             $next['instructions'] = $instructions === '' ? null : $instructions;
             $changes = CatalogInput::changes(self::snapshot($config), $next);
+
+            // the manager wakes agents as long as it has the role (spec Klaus 8.1)
+            if ($next['role'] === AgentRole::Manager->value && ! $bot->wakes_agents) {
+                $bot->update(['wakes_agents' => true]);
+                EventRecorder::record(EventType::UserUpdated, $actor, $bot, null, ['wakes_agents' => ['old' => false, 'new' => true]]);
+            }
 
             if ($changes === []) {
                 return $config;
@@ -151,7 +177,7 @@ final class SaveAgentConfig
     }
 
     /**
-     * @return array{enabled: bool, runner_ids: list<string>, cli: string, model: string, models: array<string, string>, effort: string|null, efforts: array<string, string>, instructions: string|null}
+     * @return array{enabled: bool, role: string, runner_ids: list<string>, cli: string, model: string, models: array<string, string>, effort: string|null, efforts: array<string, string>, instructions: string|null}
      */
     private static function snapshot(AgentConfig $config): array
     {
@@ -160,6 +186,6 @@ final class SaveAgentConfig
         $efforts = $config->efforts ?? [];
         ksort($efforts);
 
-        return ['enabled' => $config->enabled, 'runner_ids' => $config->runner_ids, 'cli' => $config->cli->value, 'model' => $config->model, 'models' => $models, 'effort' => $config->effort, 'efforts' => $efforts, 'instructions' => $config->instructions];
+        return ['enabled' => $config->enabled, 'role' => $config->role->value, 'runner_ids' => $config->runner_ids, 'cli' => $config->cli->value, 'model' => $config->model, 'models' => $models, 'effort' => $config->effort, 'efforts' => $efforts, 'instructions' => $config->instructions];
     }
 }

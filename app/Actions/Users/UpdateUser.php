@@ -3,10 +3,12 @@
 namespace App\Actions\Users;
 
 use App\Access\Authorize;
+use App\Domain\Agents\AgentRole;
 use App\Enums\Locale;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
+use App\Models\AgentConfig;
 use App\Models\User;
 use App\Support\AccountInput;
 use App\Support\Actor;
@@ -21,7 +23,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Changes a profile: everybody their own, org admins anybody's. Name, handle, language, time zone and avatar; the
  * e-mail address of a person and the description, responsible person and `wakes_agents` (WEBU-187) of a bot only org
- * admins (bots have no address, people none of the three), a new e-mail address only from the session of the
+ * admins (bots have no address, people none of the three; the manager keeps `wakes_agents` on, spec Klaus 8.1), a new e-mail address only from the session of the
  * interface (P6: a token could otherwise take an account over through "forgot password"). The rights are checked only
  * for the fields that really change, so a client may send the whole object back: the inherited language and time zone
  * it shows stay inherited (A391). Only the fields the input names change; a bot keeps a responsible person (`null` is
@@ -120,6 +122,9 @@ final class UpdateUser
 
         if (array_key_exists('wakes_agents', $valid)) {
             $valid['wakes_agents'] = (bool) $valid['wakes_agents'];
+            if (! $valid['wakes_agents'] && AgentConfig::query()->where('bot_id', $user->id)->where('role', AgentRole::Manager->value)->exists()) {
+                throw ValidationException::withMessages(['wakes_agents' => __('field.wakes_agents.manager')]);
+            }
         }
 
         $changes = [];

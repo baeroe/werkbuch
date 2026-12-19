@@ -5,6 +5,7 @@ import type { Locale, Organization, User } from '@/types';
 export interface SharedProps {
   /** The signed-in account as the API shows it (`UserResource`) and the rights it holds in the organization (`lib/permissions.ts`). */
   auth: { user: User | null; permissions: string[] };
+  /** As `GET /organization`; a guest gets it without `manager_interval` and `werkbuch_project_id`. */
   organization: Organization;
   locale: Locale;
   translations: Record<string, string>;

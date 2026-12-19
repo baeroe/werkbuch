@@ -253,3 +253,52 @@ test('chooses the model of an agent per kind of run, keyboard only', async ({ pa
     await api(page, 'PUT', `/api/v1/bots/${bot.id}/agent`, { enabled: false, runner_ids: [], cli: 'claude', model: 'sonnet', models: {} });
   }
 });
+
+test('makes an agent the manager, sets its round and project for bugs and lets it keep the backlog of a project, keyboard only', async ({ page }) => {
+  await page.goto('/');
+  const bot = await agentBot(page);
+  const project = await createE2eProject(page, `${prefix()} Manager`);
+  const developer = { enabled: false, role: 'developer', runner_ids: [], cli: 'claude', model: 'sonnet', models: {} };
+  try {
+    await page.goto(`/settings/bots?agent=${bot.id}`);
+    const role = page.getByRole('group', { name: label('settings.bot_agent.role.label') });
+    await tabTo(page, role.getByRole('button', { name: label('settings.bot_agent.role.developer') }), { max: 60 });
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await expect(role.getByRole('button', { name: label('settings.bot_agent.role.manager') })).toHaveAttribute('aria-pressed', 'true');
+    await pressMod(page, 'Enter');
+    await expect(page.getByText(label('settings.bot_agent.saved_off'))).toBeVisible();
+    const config = (await (await api(page, 'GET', `/api/v1/bots/${bot.id}/agent`)).json()) as { data: { role: string } };
+    expect(config.data.role).toBe('manager');
+
+    // the link of the role leads to the settings of the round
+    await tabTo(page, page.getByRole('link', { name: label('settings.bot_agent.role.settings_link') }));
+    await page.keyboard.press('Enter');
+    const interval = page.getByRole('textbox', { name: label('settings.org.general.manager_interval') });
+    await tabTo(page, interval, { max: 80 });
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('30');
+    await choose(page, page.getByRole('combobox', { name: new RegExp(`^${label('settings.org.general.werkbuch_project')}`) }), new RegExp(`^${project.identifier} · `));
+    await pressMod(page, 'Enter');
+    await expect(page.getByText(label('settings.org.general.saved'))).toBeVisible();
+    const organization = (await (await api(page, 'GET', '/api/v1/organization')).json()) as { data: { manager_interval: number; werkbuch_project_id: string } };
+    expect(organization.data).toMatchObject({ manager_interval: 30, werkbuch_project_id: project.id });
+
+    await page.goto(`/projects/${project.identifier}/settings/agents`);
+    await tabTo(page, page.getByRole('switch', { name: label('settings.project.agents.manager.backlog.title') }), { max: 120 });
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('textbox', { name: label('settings.project.agents.manager.max_waiting') })).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('3');
+    await pressMod(page, 'Enter');
+    await expect(page.getByText(label('settings.project.agents.saved'))).toBeVisible();
+    const settings = (await (await api(page, 'GET', `/api/v1/projects/${project.identifier}/agents`)).json()) as { data: { manager_backlog: boolean; manager_max_waiting: number } };
+    expect(settings.data).toMatchObject({ manager_backlog: true, manager_max_waiting: 3 });
+  } finally {
+    await api(page, 'PUT', `/api/v1/bots/${bot.id}/agent`, developer);
+    await api(page, 'PATCH', `/api/v1/users/${bot.id}`, { wakes_agents: false });
+    await api(page, 'PATCH', '/api/v1/organization', { manager_interval: 15, werkbuch_project_id: null });
+    await removeE2eProject(page, project.identifier);
+  }
+});

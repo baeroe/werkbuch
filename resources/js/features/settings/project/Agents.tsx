@@ -98,6 +98,8 @@ interface Fields {
   merge_up_to_date: boolean;
   merge_dependabot: boolean;
   ticket_base_ci: boolean;
+  manager_backlog: boolean;
+  manager_max_waiting: string;
   review_bot_id: string;
   review_person_prs: boolean;
   comment_on_pr: boolean;
@@ -164,6 +166,8 @@ const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents, varia
   merge_up_to_date: settings.merge_up_to_date,
   merge_dependabot: settings.merge_dependabot,
   ticket_base_ci: settings.ticket_base_ci,
+  manager_backlog: settings.manager_backlog,
+  manager_max_waiting: String(settings.manager_max_waiting),
   review_bot_id: settings.review_bot_id ?? NO_BOT,
   review_person_prs: settings.review_person_prs,
   comment_on_pr: settings.comment_on_pr,
@@ -184,10 +188,13 @@ const textOrNull = (text: string) => (text.trim() === '' ? null : text);
 
 /** A brake as the server takes it: a whole number of 1 to `BRAKE_MAX`; null for anything else. */
 export const BRAKE_MAX = 10;
-export function parseBrake(text: string): number | null {
+
+/** The most items a developer bot waits with (`SaveProjectAgents::WAITING_MAX`). */
+const WAITING_MAX = 50;
+export function parseBrake(text: string, max = BRAKE_MAX): number | null {
   if (!/^\s*\d{1,2}\s*$/.test(text)) return null;
   const value = Number(text);
-  return value >= 1 && value <= BRAKE_MAX ? value : null;
+  return value >= 1 && value <= max ? value : null;
 }
 
 const MERGE_METHODS: MergeMethod[] = ['squash', 'merge', 'rebase'];
@@ -631,9 +638,9 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
     event.preventDefault();
     if (!canManage || saving) return;
     if (!draft.dirty) return draft.tellNothingToSave();
-    const brakes = { max_corrections: parseBrake(value.max_corrections), max_conflicts: parseBrake(value.max_conflicts) };
+    const brakes = { max_corrections: parseBrake(value.max_corrections), max_conflicts: parseBrake(value.max_conflicts), manager_max_waiting: parseBrake(value.manager_max_waiting, WAITING_MAX) };
     const wrong = (Object.keys(brakes) as (keyof typeof brakes)[]).filter((key) => brakes[key] === null);
-    if (wrong.length > 0) return problems.show(Object.fromEntries(wrong.map((key) => [key, t('field.brake.invalid', { max: BRAKE_MAX })])));
+    if (wrong.length > 0) return problems.show(Object.fromEntries(wrong.map((key) => [key, t('field.brake.invalid', { max: key === 'manager_max_waiting' ? WAITING_MAX : BRAKE_MAX })])));
     const repoChanged = draft.changed.some((field) => REPO_FIELDS.includes(field));
     const settingsChanged = draft.changed.some((field) => !REPO_FIELDS.includes(field) && field !== 'variables');
     setSaving(true);
@@ -672,6 +679,8 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
               merge_up_to_date: value.merge_up_to_date,
               merge_dependabot: value.merge_dependabot,
               ticket_base_ci: value.ticket_base_ci,
+              manager_backlog: value.manager_backlog,
+              manager_max_waiting: brakes.manager_max_waiting!,
               setup_command: textOrNull(value.setup_command),
               stop_command: textOrNull(value.stop_command),
               teardown_command: textOrNull(value.teardown_command),
@@ -1009,6 +1018,28 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
         />
       </SettingsCard>
 
+      <SettingsCard title={t('settings.project.agents.manager.title')} description={t('settings.project.agents.manager.description')}>
+        <SwitchRow
+          title={t('settings.project.agents.manager.backlog.title')}
+          text={t('settings.project.agents.manager.backlog.text')}
+          checked={value.manager_backlog}
+          readOnly={!canManage}
+          onChange={(manager_backlog) => edit({ manager_backlog })}
+        />
+        <Input
+          label={t('settings.project.agents.manager.max_waiting')}
+          name="manager_max_waiting"
+          inputMode="numeric"
+          autoComplete="off"
+          className={cx('max-w-40', !canManage && readOnlyField)}
+          value={value.manager_max_waiting}
+          readOnly={!canManage}
+          hint={t('settings.project.agents.manager.max_waiting_hint', { max: WAITING_MAX })}
+          error={problems.errors.manager_max_waiting}
+          onChange={(event) => edit({ manager_max_waiting: event.target.value })}
+        />
+      </SettingsCard>
+
       <SettingsCard title={t('settings.project.agents.models.title')} description={t('settings.project.agents.models.description')}>
         <ModelLabels labels={labels.filter(isModelLabel)} canManage={catalog} />
         <div className="flex flex-col gap-2 border-t border-line pt-4">
@@ -1074,7 +1105,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
 }
 
 /** The fields of `PUT …/agents` a 422 is shown at. */
-const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'merge_up_to_date', 'merge_dependabot', 'ticket_base_ci', 'setup_command', 'stop_command', 'teardown_command'];
+const SETTINGS_PLACED = ['review_bot_id', 'instructions', 'models', 'max_corrections', 'max_conflicts', 'fresh_correction_session', 'merge_method', 'merge_up_to_date', 'merge_dependabot', 'ticket_base_ci', 'manager_backlog', 'manager_max_waiting', 'setup_command', 'stop_command', 'teardown_command'];
 
 export function Agents({ project, canManage, readOnlyReason }: ProjectSectionProps) {
   const link = useProjectRepository(project.id);
