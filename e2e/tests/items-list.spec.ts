@@ -215,7 +215,7 @@ test('leads the former lists of my items to the dashboard and the inbox to the h
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
   }
   await page.goto('/inbox?unread=1');
-  await expect(page).toHaveURL(/\/history$/);
+  await expect(page).toHaveURL(/\/history\?unread=1$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'inbox.title'));
 });
 

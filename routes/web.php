@@ -28,7 +28,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/', DashboardPageController::class)->name('dashboard');
     // the history of the notifications (WEBU-250, before the inbox at /inbox)
     Route::inertia('/history', 'Inbox/Index')->name('history');
-    Route::redirect('/inbox', '/history');
+    // with its filters (`?unread=1&mentions=1`): an old bookmark keeps them
+    Route::get('/inbox', fn (Request $request) => redirect()->to('/history'.($request->getQueryString() === null ? '' : '?'.$request->getQueryString())));
     // the former lists of "Meine Items" (WEBU-250): views do what they did, the dashboard is the start
     Route::redirect('/my-items', '/');
     Route::redirect('/created', '/');

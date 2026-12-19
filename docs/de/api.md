@@ -105,7 +105,7 @@ Normale Listen nehmen drei Parameter:
 
 Ein unbekannter Name ist ein `422` an `filter`, `sort` oder `include`, der die Namen nennt, die die Liste kennt; ein Wert, den ein Filter nicht nimmt, ist ein `422` an `filter.<name>`. Ein Filter grenzt nur ein, was du ohnehin siehst: Eine ID, die du nicht sehen darfst, trifft nichts und antwortet wie eine unbekannte, nie mit `404`. Schalter für die ganze Liste behalten ihren eigenen Parameter: `include_archived=1` bei den Projekten, `lean=1` bei den Vorlagen.
 
-Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle). Feste Listen nehmen keinen Filter und keine Sortierung; die Inbox und das Protokoll der Webhooks nehmen Filter, kommen aber immer neueste zuerst.
+Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle). Feste Listen nehmen keinen Filter und keine Sortierung; die Benachrichtigungen und das Protokoll der Webhooks nehmen Filter, kommen aber immer neueste zuerst.
 
 <!-- lists:start -->
 | Liste | Filter | Sortierung | Standard | Include |

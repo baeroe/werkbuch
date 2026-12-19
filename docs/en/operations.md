@@ -8,7 +8,7 @@ All work in the background goes through queues in the database. Three worker ser
 
 | Service | Queues, in this order | Does |
 |---|---|---|
-| `queue` | `mail`, `default`, `live`, `notifications`, `bulk` | hands every event to its consumers, sends the live updates to Reverb, writes the inbox and sends mails (sign-in mails first: invitations and password reset on the queue `mail`, then notifications), deletes projects, runs templates and the nightly automations, works off the deliveries of GitHub and moves the [agents](/en/concepts/agents) on (runs, reviews, merges) |
+| `queue` | `mail`, `default`, `live`, `notifications`, `bulk` | hands every event to its consumers, sends the live updates to Reverb, writes the history and sends mails (sign-in mails first: invitations and password reset on the queue `mail`, then notifications), deletes projects, runs templates and the nightly automations, works off the deliveries of GitHub and moves the [agents](/en/concepts/agents) on (runs, reviews, merges) |
 | `queue-index` | `search`, `media` | keeps the search index in step with every change, makes the previews of uploaded pictures |
 | `queue-webhooks` | `webhooks` | delivers webhooks |
 

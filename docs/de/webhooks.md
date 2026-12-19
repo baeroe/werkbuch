@@ -168,7 +168,7 @@ Was ein Empfänger wissen sollte:
 
 ## Abgeschaltet und wieder an
 
-Ist ein Webhook 24 Stunden lang gescheitert (ein geplanter Versuch scheitert, und der erste Fehlschlag seit dem letzten Erfolg ist 24 Stunden alt), schaltet werkbuch ihn ab: die Liste zeigt ihn als „Abgeschaltet“, wartende Zustellungen werden abgebrochen, und jede aktive Person mit Org-Rolle Admin bekommt die Benachrichtigung „Webhook abgeschaltet“ in die Inbox (per Mail nur, wenn sie das eingeschaltet hat, siehe [Benachrichtigungen](/de/concepts/notifications)). Ein gescheiterter Test-Ping oder ein gescheitertes **Erneut senden** zählt dafür nie; ein Erfolg von beiden setzt die Fehlschläge zurück.
+Ist ein Webhook 24 Stunden lang gescheitert (ein geplanter Versuch scheitert, und der erste Fehlschlag seit dem letzten Erfolg ist 24 Stunden alt), schaltet werkbuch ihn ab: die Liste zeigt ihn als „Abgeschaltet“, wartende Zustellungen werden abgebrochen, und jede aktive Person mit Org-Rolle Admin bekommt die Benachrichtigung „Webhook abgeschaltet“ in den Verlauf (per Mail nur, wenn sie das eingeschaltet hat, siehe [Benachrichtigungen](/de/concepts/notifications)). Ein gescheiterter Test-Ping oder ein gescheitertes **Erneut senden** zählt dafür nie; ein Erfolg von beiden setzt die Fehlschläge zurück.
 
 **Wieder aktivieren** (in der Liste, im Protokoll oder mit `"active": true` in `PUT /api/v1/webhooks/{id}`) beginnt von vorn: was in der Zeit ohne ihn geschah, wird nicht nachgeschickt. Einzelne Zustellungen schickst du bei Bedarf aus dem Protokoll erneut.
 
