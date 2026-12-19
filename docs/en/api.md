@@ -228,6 +228,52 @@ curl -g -H "Authorization: Bearer $TOKEN" \
   "https://werkbuch.example.com/api/v1/work-items?filter[assignee]=me&filter[state_category]=unstarted,started&sort=due_date&lean=1"
 ```
 
+### What waits for you
+
+`GET /todo` lists where you hold things up: the open questions to you (`question`), then your open items an agent of yours gave back (`returned`, with the reason it commented), each oldest first. A read-only token may read it; a bot gets an empty list.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
+```
+
+```json
+{
+  "data": [
+    {
+      "kind": "question",
+      "item": {"id": "01ma5svkzvxzd8aptyc31qrgka", "key": "WEB-30", "title": "Go live with the new site"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website relaunch"},
+      "question": {
+        "id": "01ma5swf57y4qq3k5h5yrms3tx",
+        "summary": "Release 0.4 today?",
+        "options": [{"id": "yes", "label": "Release"}, {"id": "later", "label": "Later"}],
+        "input": null,
+        "state": "open"
+      },
+      "reason": null,
+      "since": "2026-12-19T00:05:32.967391Z"
+    },
+    {
+      "kind": "returned",
+      "item": {"id": "01ma5svm10n1dqf2qqs4ncrfd1", "key": "WEB-41", "title": "Update the imprint"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website relaunch"},
+      "question": null,
+      "reason": "I am stuck: the CI failed twice, and my code is not the cause.",
+      "since": "2026-12-19T00:05:32.000000Z"
+    }
+  ]
+}
+```
+
+(Shortened.) A question is answered with one of its options or its input (`value`), which needs `write`:
+
+```bash
+curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yrms3tx/answer \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"option_id": "yes"}'
+```
+
 ### Create an item
 
 ```bash

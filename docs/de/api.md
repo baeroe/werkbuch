@@ -226,6 +226,52 @@ curl -g -H "Authorization: Bearer $TOKEN" \
   "https://werkbuch.example.com/api/v1/work-items?filter[assignee]=me&filter[state_category]=unstarted,started&sort=due_date&lean=1"
 ```
 
+### Was auf dich wartet
+
+`GET /todo` nennt, wo du gerade der Engpass bist: die offenen Rückfragen an dich (`question`), dann deine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus seinem Kommentar), je die älteste zuerst. Ein Token nur zum Lesen darf das lesen; ein Bot bekommt eine leere Liste.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
+```
+
+```json
+{
+  "data": [
+    {
+      "kind": "question",
+      "item": {"id": "01ma5svkzvxzd8aptyc31qrgka", "key": "WEB-30", "title": "Neue Website live schalten"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website-Relaunch"},
+      "question": {
+        "id": "01ma5swf57y4qq3k5h5yrms3tx",
+        "summary": "Release 0.4 heute freigeben?",
+        "options": [{"id": "yes", "label": "Freigeben"}, {"id": "later", "label": "Später"}],
+        "input": null,
+        "state": "open"
+      },
+      "reason": null,
+      "since": "2026-12-19T00:05:32.967391Z"
+    },
+    {
+      "kind": "returned",
+      "item": {"id": "01ma5svm10n1dqf2qqs4ncrfd1", "key": "WEB-41", "title": "Impressum aktualisieren"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website-Relaunch"},
+      "question": null,
+      "reason": "Ich komme nicht weiter: die CI ist zweimal rot, ohne dass mein Code die Ursache ist.",
+      "since": "2026-12-19T00:05:32.000000Z"
+    }
+  ]
+}
+```
+
+(Gekürzt.) Beantwortet wird eine Rückfrage mit einer ihrer Optionen oder ihrem Eingabefeld (`value`); das braucht `write`:
+
+```bash
+curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yrms3tx/answer \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"option_id": "yes"}'
+```
+
 ### Ein Item anlegen
 
 ```bash

@@ -978,3 +978,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Zurückziehen darf nur, wer gefragt hat; eine Rückfrage von werkbuch selbst (`asked_by` null) zieht nur werkbuch zurück.
   Alternative: fragen mit `item.comment` und Zurückziehen auch für Org-Admins; beides ist eine Zeile in `QuestionPolicy`.
   Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
+
+- **WEBU-248 · Woran „Zu tun“ ein zurückgegebenes Ticket erkennt** (2026-12-19):
+  Zurückgegeben ist ein offenes Item, das dem Leser zugewiesen ist und dessen Strang mit `needs_person` hält, und zwar der Strang eines Bots, dessen `owner_id` der Leser ist.
+  Grund: `PauseThread` speichert nur den Grund `needs_person`, nicht die Art (`person`, `stopped`, `left`); `person` gibt das Item dem Verantwortlichen des Bots, `stopped` lässt es beim Bot, `left` lässt es, wie eine Person es setzte.
+  Die Bedingung über den Verantwortlichen schließt `stopped` und das Weitergeben an jemand anderen aus; gibt eine Person das Item ausgerechnet dem Verantwortlichen, erscheint es auch hier, mit dem letzten Kommentar des Bots als Grund.
+  Alternative: die Art der Pause als Spalte an `agent_threads` speichern; das ist eine Migration für einen Randfall, in dem der Verantwortliche ohnehin handeln muss.
+  Falls falsch: eine Spalte `pause_kind` in `PauseThread` setzen und in `ListTodo::returned` auf `person` filtern statt auf `owner_id`.
