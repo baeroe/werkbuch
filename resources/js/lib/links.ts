@@ -14,6 +14,7 @@ const below = (base: string, part?: string) => (part === undefined ? base : `${b
 
 export const paths = {
   home: () => '/',
+  dashboard: () => '/',
   myItems: () => '/my-items',
   created: () => '/created',
   subscribed: () => '/subscribed',

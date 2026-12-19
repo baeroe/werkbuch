@@ -3,6 +3,7 @@
 use App\Access\ProjectRole;
 use App\Actions\Automations\SaveAutomation;
 use App\Actions\Comments\AddComment;
+use App\Actions\Questions\AskQuestion;
 use App\Actions\Comments\AddReaction;
 use App\Actions\Labels\SaveLabel;
 use App\Actions\Pages\CreatePage;
@@ -109,6 +110,19 @@ it("sends a comment and a reaction to the item's channel", function () use ($wor
         ['channels' => $channel, 'event' => 'live', 'payload' => $message($reacted->id, 'comment.reaction_added', $w['web']->id, $w['item']->id, $comment->id, $w['tom']->id), 'socket' => null],
     ])
         ->and(json_encode($this->live->sent()))->not->toContain('Sieht gut aus');
+});
+
+it("sends a question to the item's channel and to its project's (WEBU-249: „Zu tun“ spans projects)", function () use ($world, $message) {
+    $w = $world();
+
+    AskQuestion::run(actor($w['tom']), $w['item'], ['addressee_id' => $w['mara']->id, 'summary' => 'Freigeben?', 'options' => [['id' => 'yes', 'label' => 'Ja']]]);
+
+    $asked = eventsOf(EventType::QuestionAsked, $w['item'])->sole();
+    expect($this->live->sent())->toBe([
+        ['channels' => ["private-work-item.{$w['item']->id}"], 'event' => 'live', 'payload' => $message($asked->id, 'question.asked', $w['web']->id, null, null, $w['tom']->id), 'socket' => null],
+        ['channels' => ["private-project.{$w['web']->id}"], 'event' => 'live', 'payload' => $message($asked->id, 'question.asked', $w['web']->id, null, null, $w['tom']->id), 'socket' => null],
+    ])
+        ->and(json_encode($this->live->sent()))->not->toContain('Freigeben');
 });
 
 it("sends a subscription to the person's channel", function () use ($world, $message) {

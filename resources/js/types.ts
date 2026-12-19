@@ -318,6 +318,25 @@ export interface Question {
   created_at: string;
 }
 
+/** One entry of „Zu tun“ (`GET /todo`, WEBU-248): an open question to the reader, or an item an agent gave back to them. */
+export interface TodoEntry {
+  kind: 'question' | 'returned';
+  item: { id: string; key: string; title: string };
+  project: { id: string; identifier: string; name: string };
+  question: Question | null;
+  /** The last comment of the agent at the item, as Markdown; `null` for a question. */
+  reason: string | null;
+  since: string | null;
+}
+
+/** What a bot does right now (the prop `agents` of the dashboard, WEBU-249). */
+export interface AgentActivity {
+  bot: { id: string; name: string };
+  running: { run: AgentRun; item: { id: string; key: string; title: string } | null }[];
+  waiting: number;
+  strands: { item: { id: string; key: string; title: string }; pr_number: number; waits: 'ci' | 'merge' }[];
+}
+
 /**
  * A comment as the API sends it (A243): the text as stored Tiptap JSON (`body_json`, what the editor shows) and as
  * Markdown for its reader (`body`, with current handles and keys). Reactions in the order of each emoji's first

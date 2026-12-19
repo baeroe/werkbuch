@@ -61,6 +61,8 @@ export const qk = {
   comments: { ...resource('comments'), reaction: ['comments', 'reaction'] as const },
   /** The questions of an item (WEBU-247): `qk.questions.list({ item, pages: 'all' })`. */
   questions: resource('questions'),
+  /** „Zu tun“ of the reader (WEBU-249): the dashboard and the count in the sidebar, `qk.todo.list({})`. */
+  todo: resource('todo'),
   /** Who can be mentioned with `@`: `qk.mentions.list({ project, q })`. */
   mentions: resource('mentions'),
   /**

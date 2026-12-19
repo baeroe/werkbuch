@@ -36,16 +36,20 @@ export function useInboxName(): string {
 /** What the badge says: the count, above 99 "99+". */
 const shownCount = (count: number) => (count > MAX_SHOWN ? `${formatCount(MAX_SHOWN)}+` : formatCount(count));
 
-export function InboxBadge({ look }: { look: keyof typeof LOOK }) {
-  const count = useUnreadCount();
+/** A count on a link of the sidebar or the rail (the inbox, the dashboard): none at 0, a picture of the link's name. */
+export function CountBadge({ count, look, ...data }: { count: number; look: keyof typeof LOOK } & Record<`data-${string}`, boolean>) {
   if (count === 0) return null;
   return (
     <span
-      data-inbox-badge
+      {...data}
       aria-hidden="true"
       className={cx('inline-flex items-center justify-center rounded-full bg-accent text-2xs font-semibold text-on-accent tabular-nums', LOOK[look])}
     >
       {shownCount(count)}
     </span>
   );
+}
+
+export function InboxBadge({ look }: { look: keyof typeof LOOK }) {
+  return <CountBadge count={useUnreadCount()} look={look} data-inbox-badge />;
 }

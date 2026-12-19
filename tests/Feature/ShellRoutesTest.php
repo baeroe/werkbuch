@@ -3,11 +3,6 @@
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
-it('leads / to my items and guests to the sign-in', function () {
-    $this->get('/')->assertRedirect('/login');
-    $this->actingAs(User::factory()->create())->get('/')->assertRedirect('/my-items');
-});
-
 it('renders my items for signed-in people', function () {
     $this->actingAs(User::factory()->create())->get('/my-items')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Items/MyItems'));
