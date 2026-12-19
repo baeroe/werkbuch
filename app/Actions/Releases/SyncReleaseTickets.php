@@ -14,7 +14,6 @@ use App\Domain\GitHub\LinkKeywords;
 use App\Domain\Releases\CommitMessages;
 use App\Domain\Releases\ReleaseMode;
 use App\Domain\Releases\TagPatterns;
-use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Enums\Locale;
 use App\Exceptions\Problem;
@@ -281,8 +280,7 @@ final class SyncReleaseTickets
         if ($locked->title !== $title && $locked->archived_at === null) {
             UpdateWorkItem::apply($actor, $locked, ['title' => $title]);
         }
-        $target = $workflow->agentState(AgentStep::Merged)
-            ?? $workflow->states->sortBy('position')->first(fn (WorkflowState $state) => $state->category === StateCategory::Completed)?->id;
+        $target = $workflow->doneState();
         if ($target !== null && ! $locked->state->category->isClosed()) {
             self::move($actor, $locked, $workflow, $target);
         }
