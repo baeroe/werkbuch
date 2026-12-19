@@ -4,7 +4,11 @@ namespace App\Support;
 
 use App\Access\Permission;
 use App\Access\Visibility;
+use App\Actions\Agents\AwaitAnswer;
+use App\Actions\Agents\PauseThread;
 use App\Actions\Comments\AddComment;
+use App\Actions\GitHub\DetectUnauthorizedPush;
+use App\Actions\GitHub\DisconnectGitHub;
 use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Agents\RunStatus;
@@ -38,6 +42,9 @@ final class AgentFlow
 {
     /** How long a PR without any check waits before it counts as green, and a strand for the PR of its task (spec 7.2). */
     public const SETTLE_MINUTES = 2;
+
+    /** Why a strand pauses (`agent_threads.pause_reason`): held for a person, the guard, GitHub disconnected, a question of its agent. */
+    public const PAUSE_REASONS = [PauseThread::REASON, DetectUnauthorizedPush::REASON, DisconnectGitHub::REASON, AwaitAnswer::REASON];
 
     /** The answers of `refusal`. */
     public const REFUSALS = ['agent_off', 'default_bot', 'disabled', 'no_owner', 'archived', 'no_steps', 'not_member'];
