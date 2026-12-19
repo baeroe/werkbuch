@@ -54,6 +54,11 @@ func TestArgs(t *testing.T) {
 	if light[slices.Index(light, "--disallowedTools")+1] != "Bash,Write,Edit,MultiEdit,NotebookEdit" {
 		t.Fatalf("%v", light)
 	}
+	round := job(protocol.Manage, nil)
+	round.Run.Light = true
+	if a := Args(round); a[slices.Index(a, "--allowedTools")+1] != "Read(./**),mcp__werkbuch-run__*,Bash" || a[slices.Index(a, "--disallowedTools")+1] != "Write,Edit,MultiEdit,NotebookEdit" {
+		t.Fatalf("a round has a shell and nothing that writes: %v", a)
+	}
 	if i := slices.Index(light, "--setting-sources"); i < 0 || light[i+1] != "user" {
 		t.Fatalf("a light run reads no settings of the repository: %v", light)
 	}

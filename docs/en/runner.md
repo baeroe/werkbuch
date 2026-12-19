@@ -46,7 +46,7 @@ Running the script again with a new code replaces the service on the machine, wi
 | `~/.config/werkbuch-runner/config.yaml` | the address of the instance |
 | keychain, service `werkbuch-runner` | the runner token (on Linux without a Secret Service: `credentials.json` next to the config, readable by the user alone) |
 | `~/.local/state/werkbuch-runner` | state, the socket of the TUI, the log of the launch agent (`runner.log`) |
-| `~/.local/share/werkbuch-runner` | the clones of the repos and the worktrees of the runs |
+| `~/.local/share/werkbuch-runner` | the clones of the repos, the worktrees of the runs and, under `checkouts/`, the code the rounds of the manager read |
 
 ## The service
 
@@ -94,6 +94,7 @@ werkbuch-runner daemon    # what the service runs
 | git | `git` is installed |
 | agents | at least one CLI is installed and signed in, with its version |
 | data | the data folder is writable, with the free space |
+| checkouts | the checkouts of the rounds of the manager, each with its commit and last fetch (none before the first round) |
 | equipment | the MCP servers, skills and plugins of the CLIs |
 | werkbuch access | no MCP server of the machine reaches this instance (a warning) |
 | daemon | the daemon runs and reaches werkbuch |
@@ -190,6 +191,8 @@ Commits carry the name of the bot and `<handle>@users.noreply.<host of the insta
 
 The token for werkbuch is a token of the bot for this one run: it expires with the time limit and is revoked at the end. The rights of the bot in the project hold as for any token. A run of the kind work may with it read, create items (also with a start state and an assignee), write the description and values of an item, set its status, assign it (people, bots, nobody), set its parent, add and remove relations, comment (also in the same call as a change it may make), react, attach and write wiki pages. It sets only the statuses its workflow allows agents: those of the agent steps, the start state and the ones ticked under **Agents may set this status** (`409 agent_state_not_allowed`, the sentence names the allowed ones). It never closes an item while a pull request of an agent is open there, a draft too (`409 agent_open_pull_request`): done comes from the merge. It sets an epic to the review step or to a completed status only without open children (`409 agent_open_children`, the sentence names their keys). A ticket that waits for a person because werkbuch or a person stopped it (brake, failure, cancel) it neither gives to an agent nor moves to Todo, in progress or review (`409 agent_needs_person`); only a person starts it again. Everything else is refused (`403 agent_forbidden`): changing the type, archiving, restoring, deleting, bulk edits, deleting wiki pages and attachments, steering runs, and anything on projects, members, catalogs, workflows, views, people, tokens, webhooks, automations, templates and the settings of the agents. For a change of an item the message names the fields an agent may not change. A review run only reads. The agent never merges; werkbuch does, see [the flow](/en/concepts/agents#the-flow).
 
+A round of the [manager](/en/bots#the-manager) has no item and no worktree. It works in `checkouts/` of the data folder, which holds one checkout per project werkbuch names in the claim, as a folder named by the identifier of the project, at the default branch. The checkouts stay between rounds: the first round clones, every later one fetches only new commits and resets what is there to the default branch. A project werkbuch no longer names (its last strand ended, GitHub failed for a moment) stays and goes only after three days without a fetch. The runner fetches with a reading token of the installation of each repo (`contents: read`), several GitHub apps included, and keeps it like the token of a run that changes code. The round never sees it. Before the CLI starts, nothing in `checkouts/` is writable, and so they stay between rounds. The round reads like light work and also has a shell for `git log`, searching and reading, with git and `gh` closed as for light work (Claude Code gets `Bash` without `Write` and `Edit`, Codex runs with `--sandbox read-only`). The shell runs as the runner's user: keep no logins of GitHub on that machine you would not give the manager to read.
+
 ## Equipment of the machine
 
 MCP servers, skills, plugins and hooks of the CLI are equipment of the machine, set up for the runner's user, by hand or with a tool of your choice. werkbuch prescribes none and adds itself to every run as the MCP server `werkbuch-run`, next to what the machine has. Skills and rules that belong to the code come from the repo (`CLAUDE.md`, `AGENTS.md`, `.claude/skills`). The runner reports the names of its MCP servers, skills and plugins; the runner card and the Doctor show them.
@@ -221,4 +224,4 @@ The runner carries the version of werkbuch and is built with each release into t
 - **A run waits for a runner with its CLI:** no runner of the bot's pool has the CLI installed and signed in. `werkbuch-runner doctor` under the runner's user says which; sign in and the run starts by itself.
 - **Token refused:** the runner was revoked. Make a new code and run the command again; werkbuch then sees a new runner (see [install](#install)): set its places and tick it in the runner pools.
 - **The CLI is not found by the service** but in your shell: the service takes the `PATH` of the shell it was set up from. Run `werkbuch-runner service install` from a shell whose `PATH` finds the CLI; no new code is needed.
-- **Remove a runner:** revoke it in werkbuch, then on the machine `werkbuch-runner service uninstall`, `werkbuch-runner logout` and delete `~/.local/bin/werkbuch-runner`, `~/.config/werkbuch-runner`, `~/.local/state/werkbuch-runner` and `~/.local/share/werkbuch-runner`.
+- **Remove a runner:** revoke it in werkbuch, then on the machine `werkbuch-runner service uninstall`, `werkbuch-runner logout` and delete `~/.local/bin/werkbuch-runner`, `~/.config/werkbuch-runner`, `~/.local/state/werkbuch-runner` and `~/.local/share/werkbuch-runner`. The checkouts of the rounds are read-only: give them write first (`chmod -R u+w ~/.local/share/werkbuch-runner/checkouts`), else deleting stops there with “Permission denied”.

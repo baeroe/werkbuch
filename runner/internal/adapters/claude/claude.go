@@ -2,13 +2,14 @@
 // standard input, the contract appended to the system prompt from a private file, `--model`, `--effort`, `--resume <session>`, the
 // server `werkbuch-run` through `--mcp-config` in addition to the machine's own servers (no `--strict-mcp-config`, spec
 // 8.1, 8.7). Runs that change code bypass the permission prompts; light runs (`review`, `comment`) only get reading
-// tools (A493). A code run is steered (WEBU-95): `--input-format stream-json`, standard input stays open for comments
+// tools (A493), a round of the manager a shell besides. A code run is steered (WEBU-95): `--input-format stream-json`, standard input stays open for comments
 // of people until the last message has its result.
 package claude
 
 import (
 	"encoding/json"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,9 +30,14 @@ func Args(job adapters.Job) []string {
 	if job.Run.Light {
 		// only the settings of the runner's user: `.claude/settings.json` of the checked-out pull request could allow
 		// tools and add hooks that run whatever the mode (A493)
+		allowed, denied := adapters.ReadRules(job.Private, job.MCPServers), adapters.WriteTools
+		// a round of the manager has a shell for `git log`, searching and reading its checkouts: they are read-only and
+		// its environment has no token (spec Klaus 8.2)
+		if job.Run.Type == protocol.Manage {
+			allowed, denied = append(allowed, "Bash"), slices.DeleteFunc(slices.Clone(denied), func(t string) bool { return t == "Bash" })
+		}
 		args = append(args, "--setting-sources", "user", "--permission-mode", "dontAsk",
-			"--allowedTools", strings.Join(adapters.ReadRules(job.Private, job.MCPServers), ","),
-			"--disallowedTools", strings.Join(adapters.WriteTools, ","))
+			"--allowedTools", strings.Join(allowed, ","), "--disallowedTools", strings.Join(denied, ","))
 		if job.Private != "" {
 			args = append(args, "--add-dir", job.Private)
 		}
