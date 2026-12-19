@@ -352,6 +352,13 @@ describe('General', () => {
     expect(lastCall('PATCH', '/api/v1/organization')!.body).toEqual({ manager_interval: 'oft', werkbuch_project_id: null });
   });
 
+  it('names a project for bugs the account does not see without saying there is none (WEBU-253)', async () => {
+    signedIn = lene;
+    renderSettings('general', { 'GET /api/v1/organization': () => ({ body: { data: { ...organization, werkbuch_project_id: 'p_secret' } } }) });
+
+    expect(await screen.findByRole('button', { name: 'Projekt für Bugs an werkbuch: Ein archiviertes Projekt oder eins, das du nicht siehst' })).toBeTruthy();
+  });
+
   it('changes language and time zone', async () => {
     const user = userEvent.setup();
     renderSettings('general', { 'PATCH /api/v1/organization': (body) => ({ body: { data: { ...organization, ...(body as object) } } }) });

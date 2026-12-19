@@ -116,8 +116,9 @@ final class SaveAgentConfig
             if ($role === AgentRole::Manager) {
                 // one manager per organization: two admins naming two managers at once wait for each other here
                 CatalogLock::take();
-                if (AgentConfig::query()->where('role', AgentRole::Manager->value)->where('bot_id', '!=', $bot->id)->exists()) {
-                    throw ValidationException::withMessages(['role' => __('field.role.manager_taken')]);
+                $other = AgentConfig::query()->with('bot')->where('role', AgentRole::Manager->value)->where('bot_id', '!=', $bot->id)->first();
+                if ($other !== null) {
+                    throw ValidationException::withMessages(['role' => __('field.role.manager_taken', ['name' => $other->bot->name])]);
                 }
             }
             $config = AgentConfig::query()->lockForUpdate()->where('bot_id', $bot->id)->first() ?? AgentConfig::unsaved($bot);

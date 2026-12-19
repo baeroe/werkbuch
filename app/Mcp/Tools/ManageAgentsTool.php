@@ -52,7 +52,7 @@ final class ManageAgentsTool extends WriteTool
 
     protected string $title = 'Manage agents';
 
-    protected string $description = 'Changes runners, agent configurations, MCP servers (org admins), runs (cancel, retry), GitHub (sync), the repo, MCP servers, variables and agent settings of a project, working rules.';
+    protected string $description = 'Changes runners, agent configurations, MCP servers (org admins), runs (cancel, retry; who may change the item), GitHub (sync), repo, MCP servers, variables and agent settings of a project, working rules.';
 
     protected function actions(): array
     {

@@ -82,9 +82,13 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
   const update = useUpdateOrganization();
   const zones = useMemo(() => zoneOptions(timezone, organization.timezone), [timezone, organization.timezone]);
   const projects = useProjects();
+  const visible = (projects.data?.items ?? []).filter((project) => project.archived_at === null).map((project) => ({ value: project.id, label: `${project.identifier} · ${project.name}` }));
+  const saved = organization.werkbuch_project_id;
   const projectOptions = [
     { value: NO_PROJECT, label: t('settings.org.general.werkbuch_project_none') },
-    ...(projects.data?.items ?? []).filter((project) => project.archived_at === null).map((project) => ({ value: project.id, label: `${project.identifier} · ${project.name}` })),
+    ...visible,
+    // the saved project may be archived, or one the account does not see: it is set all the same
+    ...(saved !== null && !visible.some((option) => option.value === saved) ? [{ value: saved, label: t('settings.org.general.werkbuch_project_hidden') }] : []),
   ];
 
   const nameError = attempted && name.trim() === '' ? t('settings.org.general.name_required') : fieldMessage(update.error, 'name');

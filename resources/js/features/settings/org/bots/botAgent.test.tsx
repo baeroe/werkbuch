@@ -464,12 +464,12 @@ describe('BotAgent', () => {
     expect(puts()[0]!.body).toMatchObject({ role: 'manager', model: 'sonnet' });
 
     api!.restore();
-    api = mockApi({ 'PUT /api/v1/bots/u_kira/agent': () => problem(422, 'validation_failed', { errors: { role: ['Ein anderer Bot ist schon der Manager; eine Organisation hat höchstens einen.'] } }) });
+    api = mockApi({ 'PUT /api/v1/bots/u_kira/agent': () => problem(422, 'validation_failed', { errors: { role: ['Otto ist schon der Manager; eine Organisation hat höchstens einen.'] } }) });
     await user.click(within(role).getByRole('button', { name: 'Entwickler' }));
     await user.click(within(role).getByRole('button', { name: 'Manager' }));
     await user.click(within(role).getByRole('button', { name: 'Entwickler' }));
     await user.click(save());
-    expect(await screen.findByText('Ein anderer Bot ist schon der Manager; eine Organisation hat höchstens einen.')).toBeTruthy();
+    expect(await screen.findByText('Otto ist schon der Manager; eine Organisation hat höchstens einen.')).toBeTruthy();
   });
 
   it('saves the description of the bot, empty as none, and shows a refusal at it (WEBU-114)', async () => {

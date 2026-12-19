@@ -45,7 +45,7 @@ it('refuses a second manager, an unknown role and a bot that cannot be an agent'
     $this->putJson("/api/v1/bots/{$this->klaus->id}/agent", $body(['role' => 'manager']))->assertOk();
 
     $this->putJson("/api/v1/bots/{$this->bob->id}/agent", $body(['role' => 'manager']))->assertUnprocessable()
-        ->assertJsonPath('errors.role.0', __('field.role.manager_taken'));
+        ->assertJsonPath('errors.role.0', __('field.role.manager_taken', ['name' => 'Klaus']));
     $this->putJson("/api/v1/bots/{$this->bob->id}/agent", $body(['role' => 'boss']))->assertUnprocessable()
         ->assertJsonPath('errors.role.0', __('field.role.invalid', ['allowed' => 'developer, manager']));
     $this->putJson('/api/v1/bots/'.User::defaultBot()->id.'/agent', $body(['enabled' => false, 'role' => 'manager']))->assertUnprocessable()
@@ -76,6 +76,23 @@ it('keeps waking agents on while the bot is the manager and leaves it as it is a
     // another bot with the switch stays as it is
     $this->patchJson("/api/v1/users/{$this->bob->id}", ['wakes_agents' => true])->assertOk();
     $this->patchJson("/api/v1/users/{$this->bob->id}", ['wakes_agents' => false])->assertOk();
+});
+
+it('makes a deactivated manager a developer again, so another bot can take the role', function () use ($body) {
+    $this->actingAs($this->admin);
+    $this->putJson("/api/v1/bots/{$this->klaus->id}/agent", $body(['role' => 'manager']))->assertOk();
+
+    $this->postJson("/api/v1/users/{$this->klaus->id}/deactivate")->assertOk();
+
+    expect(AgentConfig::manager())->toBeNull()
+        ->and(eventsOf(EventType::AgentConfigUpdated)->last()->changes)->toBe(['role' => ['old' => 'manager', 'new' => 'developer']]);
+    $this->putJson("/api/v1/bots/{$this->bob->id}/agent", $body(['role' => 'manager']))->assertOk();
+    expect(AgentConfig::manager()?->bot_id)->toBe($this->bob->id);
+
+    // a developer bot deactivated keeps its configuration as it is
+    $this->postJson("/api/v1/users/{$this->klaus->id}/reactivate")->assertOk();
+    $this->postJson("/api/v1/users/{$this->klaus->id}/deactivate")->assertOk();
+    expect(eventsOf(EventType::AgentConfigUpdated)->count())->toBe(3);
 });
 
 it('lets only org admins name the manager', function () use ($body) {

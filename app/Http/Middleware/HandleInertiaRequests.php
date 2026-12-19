@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Pdf\Gotenberg;
 use App\Support\MailSetup;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -41,7 +42,8 @@ class HandleInertiaRequests extends Middleware
             // the language of this request and its texts; they travel once, a change of language reloads the page
             'locale' => $locale,
             'translations' => Inertia::once(fn () => File::json(lang_path("{$locale}.json"))),
-            'organization' => (new OrganizationResource(Organization::current()))->resolve($request),
+            // guests get no settings of the manager (WEBU-253); accounts read them over the API anyway
+            'organization' => Arr::except((new OrganizationResource(Organization::current()))->resolve($request), $request->user() === null ? ['manager_interval', 'werkbuch_project_id'] : []),
             'features' => [
                 'mail' => MailSetup::configured(),
                 // whether wiki pages can be downloaded as PDF at all (a Gotenberg is configured, WEBU-4)
