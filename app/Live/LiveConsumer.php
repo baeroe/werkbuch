@@ -22,6 +22,7 @@ use Illuminate\Broadcasting\PrivateChannel;
  * |---|---|
  * | `work_item.*` (not `subscribed`/`unsubscribed`), `project.*`, `page.*` (A318), `template.*` | `private-project.{project}` |
  * | `comment.*` (also the reactions) | `private-work-item.{item}` |
+ * | `question.*` | `private-work-item.{item}` and `private-project.{project}` (WEBU-249) |
  * | `work_item.subscribed`/`unsubscribed` | `presence-user.{actor}` |
  * | `project.member_added` | also `presence-user.{new member}` (K14: the person does not listen to the project yet) |
  * | `user.role_changed` | `presence-user.{account}` (K14) |
@@ -85,6 +86,8 @@ final class LiveConsumer implements EventConsumer, RetriesConsumption
             $event->type === EventType::UserRoleChanged => $user($event->subject_id),
             in_array($event->type->group(), ['work_item', 'project', 'page', 'template', 'agent_run'], true) => $project,
             $event->type->group() === 'comment' => [new PrivateChannel("work-item.{$event->subject_id}")],
+            // its project too (WEBU-249): „Zu tun“ on the dashboard holds questions at items of every project
+            $event->type->group() === 'question' => [new PrivateChannel("work-item.{$event->subject_id}"), ...$project],
             default => [],
         };
     }

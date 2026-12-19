@@ -41,6 +41,11 @@ enum EventType: string
     case CommentReactionAdded = 'comment.reaction_added';
     case CommentReactionRemoved = 'comment.reaction_removed';
 
+    // questions at an item (WEBU-244, spec Zu tun 6.4): subject the item, `meta.question_id`, never the value of an answer
+    case QuestionAsked = 'question.asked';
+    case QuestionAnswered = 'question.answered';
+    case QuestionWithdrawn = 'question.withdrawn';
+
     case PageCreated = 'page.created';
     case PageUpdated = 'page.updated';
     case PageMoved = 'page.moved';
@@ -180,6 +185,7 @@ enum EventType: string
             self::WorkItemArchived, self::WorkItemRestored, self::WorkItemDeleted, self::WorkItemRelationAdded,
             self::WorkItemRelationRemoved,
             self::CommentCreated, self::CommentUpdated, self::CommentDeleted,
+            self::QuestionAsked, self::QuestionAnswered, self::QuestionWithdrawn,
             self::PageCreated, self::PageUpdated, self::PageMoved, self::PageDeleted,
             self::BotMentioned, self::BotAssigned,
             self::TemplateRunFailed => true,

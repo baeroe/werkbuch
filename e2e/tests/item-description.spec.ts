@@ -90,7 +90,7 @@ test('warns the second editor of a description and keeps both versions', async (
     expect(changes.map((entry) => entry.actor_id)).toEqual([idOf(PEOPLE.e2e), idOf(PEOPLE.mara)]);
   } finally {
     await other?.context.close();
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -112,7 +112,7 @@ test('writes a heading and a checklist with Markdown shortcuts', async ({ page }
     await expect(status).toHaveText(tr('en', 'items.detail.description.saved'));
     expect(await storedDescription(page, item.id)).toBe('## Ablauf\n\n- [ ] Formular absenden');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -160,7 +160,7 @@ test('makes a table in a description over / and adds columns from alt+F10', asyn
     // never wider than the page
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });

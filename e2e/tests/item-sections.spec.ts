@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }, workerInfo) => {
   // `artisan tinker` boots the app in DDEV: seconds on its own, more under load
   test.setTimeout(120_000);
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name(`children ${workerInfo.workerIndex}`), { types: ['Task', 'Epic'] });
   const epicType = (await allEntries(page, 'work-item-types')).find((entry) => entry.is_epic === true && entry.archived_at === null) as { id: string };
   const epic = await createItem(page, { project_id: project.id, type_id: epicType.id, title: 'E2E Großes Epic' });
@@ -45,7 +45,7 @@ test.afterAll(async ({ browser }) => {
   // nothing to remove when beforeAll failed before the project existed
   if (!big) return;
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, big.identifier);
   await page.close();
 });
@@ -134,7 +134,7 @@ test('relates two items with r and removes the relation again', async ({ page })
     expect(await relationsOf(page, second.id)).toHaveLength(0);
     await expect(section.getByText(tr('en', 'items.detail.relations.empty'))).toBeVisible();
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -170,13 +170,13 @@ test('finds the target by a word of its title', async ({ page }) => {
     await expect(section.getByRole('link', { name: new RegExp(second.key) })).toBeVisible();
     expect(await relationsOf(page, first.id)).toHaveLength(1);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
 
 test('opens a wiki page that names the item from its section', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('wiki pages'), { types: ['Task'] });
   try {
     const item = await createItem(page, { project_id: project.id, title: 'E2E Newsletter versenden' });
@@ -196,7 +196,7 @@ test('opens a wiki page that names the item from its section', async ({ page }) 
     await expect(page).toHaveURL(new RegExp(`/projects/${project.identifier}/wiki/${plan.id}$`));
     await expect(page.getByRole('textbox', { name: tr('en', 'wiki.page.title_label') })).toHaveValue('Release plan');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, project.identifier);
   }
 });

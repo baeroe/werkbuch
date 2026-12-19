@@ -26,11 +26,11 @@ afterEach(() => {
 });
 
 describe('NotFound', () => {
-  it('says the page does not exist and leads to "Meine Items"', () => {
+  it('says the page does not exist and leads to the dashboard', () => {
     render(<NotFound />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Diese Seite gibt es nicht' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Meine Items öffnen' }).getAttribute('href')).toBe('/my-items');
+    expect(screen.getByRole('link', { name: 'Dashboard öffnen' }).getAttribute('href')).toBe('/');
     expect(document.title).toBe('Nicht gefunden – werkbuch');
   });
 
@@ -44,7 +44,7 @@ describe('NotFound', () => {
     signedIn = null;
     render(<NotFound />);
     expect(screen.queryByRole('button', { name: 'Suchen' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Meine Items öffnen' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Dashboard öffnen' })).toBeTruthy();
   });
 
   it('names what is missing when the screen knows more', () => {

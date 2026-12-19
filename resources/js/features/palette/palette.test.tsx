@@ -22,7 +22,7 @@ import type { Project, User } from '@/types';
 const signedIn = vi.hoisted(() => ({ user: undefined as unknown }));
 
 vi.mock('@inertiajs/react', () => ({
-  usePage: () => ({ props: { auth: { user: signedIn.user, permissions: [] } }, url: '/my-items' }),
+  usePage: () => ({ props: { auth: { user: signedIn.user, permissions: [] } }, url: '/' }),
   router: { visit: vi.fn() },
 }));
 
@@ -133,7 +133,7 @@ describe('CommandPalette', () => {
     expect(outline()).toEqual([
       ['Projekte', 'Neues Projekt'],
       ['Aktionen', 'Neues Item', 'Vorlage anwenden …', 'Theme wechseln …', 'Seitenleiste einklappen', 'Alle Tastaturkürzel'],
-      ['Navigation', 'Inbox öffnen', 'Meine Items öffnen', 'Alle Views öffnen', 'Alle Projekte öffnen', 'Wiki öffnen …', 'Vorlagen öffnen …', 'Projekteinstellungen öffnen …'],
+      ['Navigation', 'Dashboard öffnen', 'Verlauf öffnen', 'Alle Views öffnen', 'Alle Projekte öffnen', 'Wiki öffnen …', 'Vorlagen öffnen …', 'Projekteinstellungen öffnen …'],
     ]);
     // with their shortcuts, and a chevron where a list opens
     const row = (name: RegExp) => within(dialog).getByRole('option', { name });
@@ -199,12 +199,12 @@ describe('CommandPalette', () => {
     expect(outline()).toEqual([['Navigation', 'Alle Projekte öffnen']]);
     expect([...screen.getByRole('option').querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['Alle', 'Projekte']);
     await user.keyboard('{Backspace>13/}öffnen');
-    expect(active()).toBe('Inbox öffnen');
+    expect(active()).toBe('Dashboard öffnen');
     // up from the first row wraps to the last: "Projekteinstellungen öffnen …" of the parts of a project (WEBU-3, WEBU-12)
     await user.keyboard('{ArrowUp}');
     expect(active()).toBe('Projekteinstellungen öffnen …');
     await user.keyboard('{ArrowDown}{ArrowDown}');
-    expect(active()).toBe('Meine Items öffnen');
+    expect(active()).toBe('Verlauf öffnen');
     expect(input().getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[1]!.id);
 
     // an input method that composes keeps its Enter

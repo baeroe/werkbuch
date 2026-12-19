@@ -155,6 +155,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   **Daten**: `agent_rules` (nur Texte, die vom Standard abweichen, Arten `work` und `review`), `agent_project_settings` (je Projekt, `AgentProjectSettings::of($projectId)` mit `DEFAULTS`: Review-Agent, Merge-Methode, Schalter, Bremsen `max_corrections`/`max_conflicts`, `fresh_correction_session`, Modelle und Efforts je `work`/`review`, Setup und Stop), `work_item_types.agent_guidance`,
   `labels.agent_model`/`agent_effort`, `agent_configs.instructions`; an `agent_threads` `per_child`, `parent_thread_id`, `head_sha`, `pr_draft`, `review_sha`, `review_verdict`, `merge_sha`, `awaiting_pr_since`, `pushed_sha`, `ready_requested_at`, `corrections`, `conflicts`, `pending_causes`, `pause_reason` (`needs_person`, `guard`, `github`); an `agent_runs` `type` (`work`, `review`),
   `causes` (Liste `{kind, …Fakten}`, `AgentRun::CAUSES`: `assigned`, `pull_request` (`reason` `ci`/`review`/`conflict`/`comments`/`merge`/`guard`, `pr_number`, `head_sha`), `unblocked` (`keys`), `comment` (`comment_ids`), `epic` (`keys`), `unfinished`, `retry`), `light`, `context` (nur für den Prompt: Befunde, Frage, ihre Quelle und ihr Autor), `flow` (was den Ablauf steuert, WEBU-161).
+  Den Anlass `answer` (`question_id`) und `pause_reason` `question` beschreibt „Rückfragen: Agenten warten“ in `questions.md` (WEBU-246).
   `flow` liest und schreibt das Model als `App\Domain\Agents\RunFlow` mit benannten Feldern, die PHPStan kennt: `startHead` mit `headNoted`, `superseded`, `person`, `pendingCauses`.
   **Reine Regeln** in `app/Domain/Agents/`: `RunType`, `Contract`, `RunPrompt::build`/`quote`, `ModelChoice`/`EffortChoice` (Label → Projekt → Bot → Standard, A564), `AgentModel`, `Brakes::allows`.
   **Lesen** in `app/Support/`: `AgentRules` (Standards `resources/agents/rules/{en,de}/{work,review}.md`, im Image per `COPY resources/agents`), `RunModels`, `RunPrompts::for($run)` (beim Claim),
@@ -236,6 +237,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Geht die Zustellung der letzten Suite verloren, entsteht kein Ticket (Doku `github.md`).
   Tests: `tests/Feature/GitHub/BaseCiTicketTest.php`.
 - **Scheitern, Abbruch, „Erneut starten“** (WEBU-125, A830, Spec Agenten 7.3, 7.4): `PauseThread::run($actor, $thread, $how, $said, $runId)`: `person` (`blocked`, verantwortliche Person, Kommentar), `stopped` (`blocked`, bleibt beim Bot) oder `left` (Item unverändert), immer `pause_reason` `needs_person` (Migration `…_000600_fold_pause_reasons_into_needs_person`).
+  Die Art steht in `pause_kind`, der Zeitpunkt in `paused_at` (WEBU-248): „Zu tun“ zeigt nur `person` als zurückgegeben, nach `paused_at`, weil `HandleAgentPullRequest` auch einen gehaltenen Strang schreibt und `updated_at` mitzieht.
   Aufrufer: Bremse in `WakeAgent::pullRequest`, `HandleRunResult::failed` (`agents.comment.failed`; ohne Strang nur der Kommentar) und `::unfinished`, `GiveUpOnThread` (Merge- und Ready-Job scheitern, A601), `MergeThread::refused`, `SweepAgentThreads::noPush`, `ReadyEpic` (`no_pr`), `CancelRun::handle` (`stopped`), `WakeAgent` (`left`).
   `CompleteThread(closed)` (PR ohne Merge geschlossen): `blocked` mit Kommentar.
   `RetryRun` sperrt Item → Auftrag, reiht mit Anlass `retry` und den Anlässen des alten ein und löst `needs_person` (`restore`: offen, `AgentFlow::assign` an den Bot, `move` auf `review` bzw. `working`, als `Actor::agent`).
@@ -327,6 +329,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `SetProjectVariables` (`manageAgentSettings`, `ProjectLock`) setzt `variables` als Ganzes: Name POSIX bis 64 Zeichen, nicht `WERKBUCH_`/`GIT_` (beliebige Schreibung), eindeutig;
   Wert 1–8000 Zeichen ohne NUL; leerer Wert behält den gespeicherten, sonst 422 `field.variable.value_required`; höchstens 30 (`field.variables.invalid`).
   Ersetzte Werte als Löschen und Neuanlegen (das Update verglichen mit dem alten Wert, der nicht entschlüsseln muss).
+  `SetProjectVariables::put` setzt eine Variable und lässt die anderen stehen (die Antwort auf eine Rückfrage mit Geheimnis, WEBU-245); der Aufrufer prüft Recht, Name und Wert und hält die Sperre des Projekts.
   Event `project.variables_updated` (`meta.added|replaced|removed`, ohne Webhook).
   REST `ProjectVariablesController` `GET|PUT /projects/{project}/variables` (auch mit persönlichem Token), Antwort `{data: [{name}]}` (`ProjectVariableResource`, `AgentSchemas::projectVariables()`/`projectVariablesBody()`), MCP `agents:list-project-variables`, `manage-agents:set-project-variables` (Helfer `AgentsTool::projectVariables`).
   Test `tests/Feature/Agents/ProjectVariablesTest.php`.

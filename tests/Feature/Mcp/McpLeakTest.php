@@ -14,6 +14,7 @@ use App\Models\Notification;
 use App\Models\Page;
 use App\Models\PageVersion;
 use App\Models\Project;
+use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\Template;
 use App\Models\User;
@@ -98,6 +99,7 @@ $world = function (): array {
         'webItem' => $webItem, 'opsItem' => $opsItem, 'opsOther' => $opsOther, 'opsClosed' => $opsClosed, 'opsArchived' => $opsArchived,
         'opsComment' => Comment::factory()->for($opsItem, 'workItem')->create(['author_id' => $mara->id]),
         'webComment' => Comment::factory()->for($webItem, 'workItem')->create(['author_id' => $mara->id]),
+        'opsQuestion' => Question::factory()->create(['work_item_id' => $opsItem->id, 'asked_by' => $mara->id, 'addressee_id' => $olaf->id]),
         'opsImage' => Attachment::factory()->forItem($opsItem)->stored('geheim', 'image/png', 'geheim.png')->create(['uploaded_by' => $mara->id]),
         'webImage' => Attachment::factory()->forItem($webItem)->stored('offen', 'image/png', 'offen.png')->create(['uploaded_by' => $mara->id]),
         'opsPage' => $opsPage, 'opsVersion' => $opsVersion, 'opsParent' => $opsParent, 'webPage' => $webPage, 'webFolder' => $webFolder,
@@ -157,6 +159,8 @@ $refusals = fn (): array => [
     'relations' => ['relations', fn ($w, $hide) => ['item' => $hide($w['opsItem']->key)]],
     'comments list' => ['comments', fn ($w, $hide) => ['action' => 'list', 'item' => $hide($w['opsItem']->key)]],
     'comments get' => ['comments', fn ($w, $hide) => ['action' => 'get', 'comment' => $hide($w['opsComment']->id)]],
+    'questions list' => ['questions', fn ($w, $hide) => ['action' => 'list', 'item' => $hide($w['opsItem']->key)]],
+    'questions get' => ['questions', fn ($w, $hide) => ['action' => 'get', 'question' => $hide($w['opsQuestion']->id)]],
     'attachments get' => ['attachments', fn ($w, $hide) => ['action' => 'get', 'attachment' => $hide($w['opsImage']->id)]],
     'attachments content' => ['attachments', fn ($w, $hide) => ['action' => 'content', 'attachment' => $hide($w['opsImage']->id)]],
     'pages tree' => ['pages', fn ($w, $hide) => ['action' => 'tree', 'project' => $hide('OPS')]],
@@ -207,6 +211,9 @@ $refusals = fn (): array => [
     'manage-comments react' => ['manage-comments', fn ($w, $hide) => ['action' => 'react', 'comment' => $hide($w['opsComment']->id), 'input' => ['emoji' => '👍']]],
     'manage-comments unreact' => ['manage-comments', fn ($w, $hide) => ['action' => 'unreact', 'comment' => $hide($w['opsComment']->id), 'input' => ['emoji' => '👍']]],
     'manage-comments delete' => ['manage-comments', fn ($w, $hide) => ['action' => 'delete', 'comment' => $hide(Comment::factory()->for($w['opsItem'], 'workItem')->create()->id)]],
+    'manage-questions ask' => ['manage-questions', fn ($w, $hide) => ['action' => 'ask', 'item' => $hide($w['opsItem']->key), 'input' => ['addressee_id' => $w['olaf']->id, 'summary' => 'Geheim?', 'options' => [['id' => 'ja', 'label' => 'Ja']]]]],
+    'manage-questions answer' => ['manage-questions', fn ($w, $hide) => ['action' => 'answer', 'question' => $hide(Question::factory()->create(['work_item_id' => $w['opsItem']->id, 'asked_by' => $w['olaf']->id, 'addressee_id' => $w['mara']->id])->id), 'input' => ['option_id' => 'yes']]],
+    'manage-questions withdraw' => ['manage-questions', fn ($w, $hide) => ['action' => 'withdraw', 'question' => $hide(Question::factory()->create(['work_item_id' => $w['opsItem']->id, 'asked_by' => $w['mara']->id, 'addressee_id' => $w['olaf']->id])->id)]],
     'manage-attachments' => ['manage-attachments', fn ($w, $hide) => ['attachment' => $hide(Attachment::factory()->forItem($w['opsItem'], 'file')->create(['uploaded_by' => $w['mara']->id])->id)]],
     'manage-pages create' => ['manage-pages', fn ($w, $hide) => ['action' => 'create', 'project' => $hide('OPS'), 'input' => ['title' => 'Eingeschmuggelt']]],
     'manage-pages update' => ['manage-pages', fn ($w, $hide) => ['action' => 'update', 'page' => $hide($w['opsPage']->id), 'input' => ['title' => 'Umbenannt']]],
@@ -277,8 +284,8 @@ it('answers an outsider on everything of a private project as on an unknown id',
     }
 
     expect(array_keys($tools))->toEqualCanonicalizing([
-        'work-items', 'relations', 'comments', 'attachments', 'pages', 'templates', 'projects', 'organization', 'people',
-        'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-attachments', 'manage-pages', 'manage-templates',
+        'work-items', 'relations', 'comments', 'questions', 'attachments', 'pages', 'templates', 'projects', 'organization', 'people',
+        'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-questions', 'manage-attachments', 'manage-pages', 'manage-templates',
         'manage-projects', 'manage-notifications', 'agents', 'manage-agents',
     ]);
 });
@@ -347,6 +354,10 @@ it('shows an outsider nothing of a private project in lists and the search', fun
         ->and($templates($mara, ['project_id' => $w['ops']->id]))->toBe(['Geheime Vorlage']);
     expect(array_column($ok($ida->call('notifications', ['action' => 'list']))['data'], 'id'))->toBe([$w['webNote']->id])
         ->and(Notification::query()->where('user_id', $w['ida']->id)->pluck('id')->all())->toContain($w['opsNote']->id);
+    // „Zu tun“ (WEBU-248): a question to Ida from her time in OPS stays there
+    $webQuestion = Question::factory()->create(['work_item_id' => $w['webItem']->id, 'asked_by' => $w['mara']->id, 'addressee_id' => $w['ida']->id]);
+    Question::factory()->create(['work_item_id' => $w['opsItem']->id, 'asked_by' => $w['mara']->id, 'addressee_id' => $w['ida']->id]);
+    expect(array_column(array_column($ok($ida->call('todo', ['action' => 'list']))['data'], 'question'), 'id'))->toBe([$webQuestion->id]);
     $read = fn (string $id) => $ok($ida->call('manage-notifications', ['action' => 'read', 'input' => ['ids' => [$id]]]));
     expect($read($w['opsNote']->id))->toBe(['updated' => 0])
         ->and($read(LEAK_UNKNOWN_ULID))->toBe(['updated' => 0])
@@ -546,10 +557,10 @@ it('probes every tool of the server', function () use ($world) {
     // the tools the tests of this file call: the refusals (computed there) and the four tests above; the automations
     // name no project since WEBU-73, their own tests cover them
     $probed = [
-        'work-items', 'relations', 'comments', 'attachments', 'pages', 'templates', 'projects', 'automations', 'organization', 'people',
-        'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-attachments', 'manage-pages', 'manage-templates',
+        'work-items', 'relations', 'comments', 'questions', 'attachments', 'pages', 'templates', 'projects', 'automations', 'organization', 'people',
+        'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-questions', 'manage-attachments', 'manage-pages', 'manage-templates',
         'manage-automations', 'manage-projects', 'manage-notifications',
-        'search', 'manage-views', 'views', 'notifications', 'webhooks', 'manage-webhooks', 'manage-organization', 'whoami', 'manage-people',
+        'search', 'manage-views', 'views', 'notifications', 'webhooks', 'manage-webhooks', 'manage-organization', 'whoami', 'manage-people', 'todo',
         'agents', 'manage-agents', 'skills', 'manage-skills',
     ];
     $w = $world();

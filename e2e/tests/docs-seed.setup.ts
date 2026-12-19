@@ -36,7 +36,7 @@ for (const locale of ['de', 'en'] as const) {
 
     await page.goto('/login');
     await login(page, DOCS_PEOPLE[locale].email, DOCS_PEOPLE[locale].password);
-    await expect(page).toHaveURL(/\/my-items$/);
+    await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
     await page.context().storageState({ path: docsAuthFile(locale) });
   });
 }

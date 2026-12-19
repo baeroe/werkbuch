@@ -4,6 +4,7 @@ namespace App\Actions\WorkItems;
 
 use App\Access\Authorize;
 use App\Access\RunTokenGuard;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -80,6 +81,7 @@ final class ArchiveWorkItem
             'archived_at' => ['old' => null, 'new' => $locked->archived_at->toJSON()],
             ...($deferred === null ? [] : ['deferred_until' => ['old' => $deferred, 'new' => null]]),
         ]);
+        WithdrawQuestion::openOf($actor, $locked, WithdrawQuestion::ITEM_ARCHIVED);
 
         return true;
     }

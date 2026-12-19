@@ -68,7 +68,7 @@ Fill in `.env` before the first start. The passwords are empty in the template o
 | `APP_KEY` | no | Encryption key of the app. Empty: made on the first start and kept in the data volume. Never change it later, see [What lives where](#what-lives-where). |
 | `REVERB_APP_KEY`, `REVERB_APP_SECRET` | no | Key and secret of the live updates (Reverb). Empty: made on the first start and kept in the data volume. |
 | `TRUSTED_PROXIES` | no | IP addresses or CIDR networks (no host names) whose `X-Forwarded-*` headers werkbuch believes, comma-separated. Empty: localhost and the private networks. Narrow it to your proxy, see [Reverse proxy](/en/reverse-proxy#what-werkbuch-trusts). |
-| `MAIL_MAILER` | no | `log` (default) writes mails to the log and sends nothing: invitations are handed on as links, “Forgot password” is hidden and notifications stay in the inbox. `smtp` sends them. |
+| `MAIL_MAILER` | no | `log` (default) writes mails to the log and sends nothing: invitations are handed on as links, “Forgot password” is hidden and notifications stay in the history. `smtp` sends them. |
 | `MAIL_SCHEME` | no | `smtps` for TLS from the first byte. Empty: `smtps` on port 465, otherwise `smtp`, which switches to TLS when the server offers it. |
 | `MAIL_HOST`, `MAIL_PORT` | with `smtp` | Mail server and port (default `587`). |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | with `smtp` | Login at the mail server, if it needs one. |

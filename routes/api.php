@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\ProjectsController;
 use App\Http\Controllers\Api\ProjectSkillsController;
 use App\Http\Controllers\Api\ProjectVariablesController;
 use App\Http\Controllers\Api\PropertiesController;
+use App\Http\Controllers\Api\QuestionsController;
 use App\Http\Controllers\Api\RelationsController;
 use App\Http\Controllers\Api\RelationTypesController;
 use App\Http\Controllers\Api\ResolutionsController;
@@ -44,6 +45,7 @@ use App\Http\Controllers\Api\StateUsageController;
 use App\Http\Controllers\Api\SubscribersController;
 use App\Http\Controllers\Api\SystemController;
 use App\Http\Controllers\Api\TemplatesController;
+use App\Http\Controllers\Api\TodoController;
 use App\Http\Controllers\Api\TokensController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Controllers\Api\UsersController;
@@ -197,6 +199,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
         // the wiki pages that name the item (A456)
         Route::get('work-items/{item}/pages', [PagesController::class, 'item']);
         Route::post('work-items/{item}/comments', [CommentsController::class, 'store']);
+        Route::get('work-items/{item}/questions', [QuestionsController::class, 'index']);
+        Route::post('work-items/{item}/questions', [QuestionsController::class, 'store']);
         // the strand of an agent goes on after GitHub was disconnected (WEBU-28)
         Route::post('work-items/{item}/agent/resume', [AgentThreadsController::class, 'resume']);
     });
@@ -206,6 +210,11 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::put('comments/{comment}/reactions', [CommentsController::class, 'react']);
     Route::delete('comments/{comment}/reactions', [CommentsController::class, 'unreact']);
     Route::delete('relations/{relation}', [RelationsController::class, 'destroy']);
+    Route::get('questions/{question}', [QuestionsController::class, 'show']);
+    Route::post('questions/{question}/answer', [QuestionsController::class, 'answer']);
+    Route::post('questions/{question}/withdraw', [QuestionsController::class, 'withdraw']);
+    // what waits for the own account (WEBU-248): open questions and items an agent gave back
+    Route::get('todo', [TodoController::class, 'index']);
 
     Route::get('views', [ViewsController::class, 'index']);
     Route::post('views', [ViewsController::class, 'store']);

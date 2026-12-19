@@ -175,7 +175,7 @@ test('shows a switched-off webhook in the inbox and turns it on again', async ({
     expect(receiver.requests.length).toBeGreaterThan(0);
 
     // the row of the inbox leads to the log of that webhook, with the way back
-    await page.goto('/inbox');
+    await page.goto('/history');
     const row = page.getByRole('link', { name: new RegExp(label('inbox.kind.webhook_disabled_named', { name: title }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first();
     await expect(row).toBeVisible();
     await row.click();

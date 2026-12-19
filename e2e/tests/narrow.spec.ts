@@ -28,7 +28,7 @@ async function narrowThenWide(page: Page, path: string, title: string): Promise<
 }
 
 test('covers a page of a signed-in person below 768 px', async ({ page }) => {
-  await narrowThenWide(page, '/my-items', tr('en', 'items.my.title'));
+  await narrowThenWide(page, '/', tr('en', 'dashboard.title'));
 });
 
 test('covers the sign-in below 768 px', async ({ page }) => {

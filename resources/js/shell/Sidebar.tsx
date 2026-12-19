@@ -1,15 +1,15 @@
 /*
- * The sidebar (spec 5.2, moodboard): Inbox, Meine Items, the starred views and projects (sidebar/ViewsSection,
+ * The sidebar (spec 5.2, moodboard): Dashboard with the count of „Zu tun“ (WEBU-249), the history, the starred views and projects (sidebar/ViewsSection,
  * sidebar/ProjectsSection; the name of a project opens its items, its chevron its parts Items, Wiki, Templates and
  * Settings), at the bottom the profile and the
  * settings. Tracing paper floating over the dot paper; collapsed it shrinks to a rail of icons. Below the wordmark the
  * search opens the command palette
- * (`SearchButton`). The inbox carries the unread count (`InboxBadge`), in the sidebar and in the rail.
+ * (`SearchButton`). The count of „Zu tun“ is the only number; the history carries none (WEBU-250, spec Zu tun 7.3).
  */
 
 import { Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
-import { FolderKanban, Inbox, Layers, PanelLeftClose, PanelLeftOpen, Settings, UserRoundCheck } from 'lucide-react';
+import { FolderKanban, History, LayoutDashboard, Layers, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '@/components/ui/cx';
 import { IconButton } from '@/components/ui/IconButton';
@@ -19,7 +19,7 @@ import { t, type TranslationKey } from '@/lib/i18n';
 import { paths, useActivePath } from '@/lib/links';
 import { SHORTCUTS } from '@/lib/shortcuts/catalog';
 import { useUiStore } from '@/store/ui';
-import { InboxBadge, useInboxName } from './InboxBadge';
+import { DashboardBadge, useDashboardName } from './DashboardBadge';
 import { ProfileMenu } from './ProfileMenu';
 import { SearchButton } from './SearchButton';
 import { ProjectsSection } from './sidebar/ProjectsSection';
@@ -50,19 +50,18 @@ function SettingsLink({ rail = false }: { rail?: boolean }) {
   );
 }
 
-/** The inbox row: its name says the unread count, the badge shows it. */
-function InboxLink() {
-  const name = useInboxName();
+/** The dashboard row: its name says how much waits in „Zu tun“, the badge shows it (WEBU-249). */
+function DashboardLink() {
   return (
     <SideLink
-      href={paths.inbox()}
+      href={paths.dashboard()}
       end
       strong
-      label={name}
-      leading={<Inbox className="size-4" aria-hidden="true" />}
-      trailing={<InboxBadge look="full" />}
+      label={useDashboardName()}
+      leading={<LayoutDashboard className="size-4" aria-hidden="true" />}
+      trailing={<DashboardBadge look="full" />}
     >
-      {t('shell.nav.inbox')}
+      {t('shell.nav.dashboard')}
     </SideLink>
   );
 }
@@ -72,16 +71,15 @@ type RailLinkProps = {
   label: TranslationKey;
   icon: LucideIcon;
   end?: boolean;
-  also?: string[];
   shortcut: keyof typeof SHORTCUTS;
-  /** A name other than the label, e.g. the inbox with its unread count. */
+  /** A name other than the label, e.g. the dashboard with its count. */
   name?: string;
-  /** On the corner of the icon, e.g. the unread badge of the inbox. */
+  /** On the corner of the icon, e.g. the count of the dashboard. */
   badge?: ReactNode;
 };
 
-function RailLink({ href, label, icon: Icon, end = false, also = [], shortcut, name = t(label), badge }: RailLinkProps) {
-  const active = useActivePath(href, end, also);
+function RailLink({ href, label, icon: Icon, end = false, shortcut, name = t(label), badge }: RailLinkProps) {
+  const active = useActivePath(href, end);
   const keys = SHORTCUTS[shortcut].keys;
   return (
     <Tooltip content={name} shortcut={keys} side="right">
@@ -105,14 +103,14 @@ function RailLink({ href, label, icon: Icon, end = false, also = [], shortcut, n
 /** The collapsed sidebar: a rail of icons with tooltips. */
 function SidebarRail({ inert }: { inert: boolean }) {
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
-  const inbox = useInboxName();
+  const dashboard = useDashboardName();
   return (
     <nav data-shell-chrome="" inert={inert} aria-label={t('shell.sidebar.label')} className="tracing fixed top-2 bottom-2 left-2 z-20 flex w-12 flex-col items-center gap-1 rounded-card py-2 [--glass-shadow:var(--elev-1)]">
       <IconButton icon={PanelLeftOpen} label={t('shell.sidebar.expand')} onClick={toggleSidebar} className="size-9" />
       <SearchButton variant="rail" />
       <span className="my-1 h-px w-6 bg-edge" aria-hidden="true" />
-      <RailLink href={paths.inbox()} end label="shell.nav.inbox" name={inbox} icon={Inbox} shortcut="shell.go.inbox" badge={<InboxBadge look="rail" />} />
-      <RailLink href={paths.myItems()} end also={[paths.created(), paths.subscribed()]} label="shell.nav.my_items" icon={UserRoundCheck} shortcut="shell.go.my_items" />
+      <RailLink href={paths.dashboard()} end label="shell.nav.dashboard" name={dashboard} icon={LayoutDashboard} shortcut="shell.go.dashboard" badge={<DashboardBadge look="rail" />} />
+      <RailLink href={paths.inbox()} end label="shell.nav.inbox" icon={History} shortcut="shell.go.inbox" />
       <RailLink href={paths.views()} label="shell.nav.views" icon={Layers} shortcut="shell.go.views" />
       <RailLink href={paths.projects()} label="shell.nav.projects" icon={FolderKanban} shortcut="shell.go.projects" />
       <div className="mt-auto flex flex-col items-center gap-1">
@@ -146,11 +144,11 @@ export function Sidebar() {
       <SearchButton variant="full" />
       <ul className="flex shrink-0 flex-col gap-0.5">
         <li>
-          <InboxLink />
+          <DashboardLink />
         </li>
         <li>
-          <SideLink href={paths.myItems()} end also={[paths.created(), paths.subscribed()]} strong leading={<UserRoundCheck className="size-4" aria-hidden="true" />}>
-            {t('shell.nav.my_items')}
+          <SideLink href={paths.inbox()} end strong leading={<History className="size-4" aria-hidden="true" />}>
+            {t('shell.nav.inbox')}
           </SideLink>
         </li>
       </ul>

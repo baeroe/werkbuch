@@ -13,7 +13,7 @@ let shared: { id: string; identifier: string };
 
 test.beforeAll(async ({ browser }, workerInfo) => {
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   shared = await createE2eProject(page, name(workerInfo.workerIndex), { types: ['Task'] });
   for (const title of ['Swap the logo', 'Check the footer', 'Rework the start page']) await createItem(page, { project_id: shared.id, title });
   await page.close();
@@ -21,7 +21,7 @@ test.beforeAll(async ({ browser }, workerInfo) => {
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, shared.identifier);
   await page.close();
 });

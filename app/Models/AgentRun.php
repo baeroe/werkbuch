@@ -88,9 +88,9 @@ final class AgentRun extends Model
 
     /**
      * Why a run was woken (spec Agenten 4.1, 6.2), the `kind` of each entry of `causes`; its other keys are the facts
-     * (`pull_request`: `reason`, `pr_number`, `head_sha`; `comment`: `comment_ids`; `retry`: `run_id`).
+     * (`pull_request`: `reason`, `pr_number`, `head_sha`; `comment`: `comment_ids`; `retry`: `run_id`; `answer`: `question_id`).
      */
-    public const CAUSES = ['assigned', 'pull_request', 'unblocked', 'comment', 'epic', 'unfinished', 'retry'];
+    public const CAUSES = ['assigned', 'pull_request', 'unblocked', 'comment', 'epic', 'unfinished', 'retry', 'answer'];
 
     /** Where the model of a run came from (spec 7.7): a model label, the project, the bot per kind, the bot's default. */
     public const MODEL_SOURCES = ['label', 'project', 'bot', 'default'];

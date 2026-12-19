@@ -293,6 +293,55 @@ export interface Relation {
 }
 
 /**
+ * A question at a work item (WEBU-244): to one person, answered by a button (`options`), an input or both. An answered
+ * `secret` holds no `value`: it set the project variable `input.variable`. `answer_refusal` says why its reader may not
+ * answer (`question_addressee_only`, `question_secret_forbidden`), null when they may.
+ */
+export interface Question {
+  id: string;
+  work_item_id: string;
+  /** Null: werkbuch itself asked. */
+  asked_by: string | null;
+  addressee_id: string;
+  run_id: string | null;
+  summary: string;
+  background: string | null;
+  background_json: RichText | null;
+  options: { id: string; label: string }[];
+  input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string } | null;
+  state: 'open' | 'answered' | 'withdrawn';
+  option_id: string | null;
+  value: string | null;
+  note: string | null;
+  answered_by: string | null;
+  answer_refusal: string | null;
+  answered_at: string | null;
+  withdrawn_at: string | null;
+  created_at: string;
+}
+
+/** One entry of „Zu tun“ (`GET /todo`, WEBU-248): an open question to the reader, or an item an agent gave back to them. */
+export interface TodoEntry {
+  kind: 'question' | 'returned';
+  item: { id: string; key: string; title: string };
+  project: { id: string; identifier: string; name: string };
+  question: Question | null;
+  /** The last comment of the agent at the item, as Markdown; `null` for a question. */
+  reason: string | null;
+  /** The same comment as stored, for the dashboard to render. */
+  reason_json: RichText | null;
+  since: string | null;
+}
+
+/** What a bot does right now (the prop `agents` of the dashboard, WEBU-249). */
+export interface AgentActivity {
+  bot: { id: string; name: string };
+  running: { run: AgentRun; item: { id: string; key: string; title: string } | null }[];
+  waiting: number;
+  strands: { item: { id: string; key: string; title: string }; pr_number: number | null; waits: 'answer' | 'ci' | 'merge' }[];
+}
+
+/**
  * A comment as the API sends it (A243): the text as stored Tiptap JSON (`body_json`, what the editor shows) and as
  * Markdown for its reader (`body`, with current handles and keys). Reactions in the order of each emoji's first
  * reaction, the people in the order they reacted.
@@ -352,6 +401,8 @@ export interface ItemEvent {
   /** A change of a comment (`comment.updated`, `comment.deleted`): which one and whose; null for other events. */
   comment_id: string | null;
   comment_author_id: string | null;
+  /** An event of a question (`question.asked`, `question.answered`, `question.withdrawn`): which one; null elsewhere. */
+  question_id: string | null;
   /** The template an item was made from (`work_item.created`), its name as it was then; null elsewhere. */
   template: { id: string; name: string } | null;
   occurred_at: string;
@@ -1209,7 +1260,7 @@ export type ModelSource = 'label' | 'project' | 'bot' | 'default';
 /** A run of an agent (spec 7.5, 10.6). */
 /** Why a run was woken (spec Agenten 4.1, 6.2): the kind and its facts. */
 export interface RunCause {
-  kind: 'assigned' | 'pull_request' | 'unblocked' | 'comment' | 'epic' | 'unfinished' | 'retry';
+  kind: 'assigned' | 'pull_request' | 'unblocked' | 'comment' | 'epic' | 'unfinished' | 'retry' | 'answer';
   /** `pull_request`: `ci`, `review`, `conflict`, `comments`, `guard`; `unfinished`: `open`, `no_pr`, `epic`. */
   reason?: string;
   pr_number?: number | null;
@@ -1313,7 +1364,7 @@ export interface WorkItemLink {
 export type AgentRefusal = 'agent_off' | 'default_bot' | 'disabled' | 'no_owner' | 'archived' | 'no_steps' | 'not_member';
 
 /** Why a strand pauses (spec 7.2, 11.3). */
-export type PauseReason = 'needs_person' | 'guard' | 'github';
+export type PauseReason = 'needs_person' | 'guard' | 'github' | 'question';
 
 /** What an agent does at an item (`include=agent`): its strand, why the assigned bot is no agent here, brakes, repo, guard. */
 export interface ItemAgentState {

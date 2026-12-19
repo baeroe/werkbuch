@@ -19,8 +19,8 @@ werkbuch geht ohne Maus. Mit <kbd>?</kbd> zeigt jeder Bildschirm die Kürzel, di
 
 | Taste | Aktion |
 | --- | --- |
-| <kbd>G</kbd>, dann <kbd>I</kbd> | Inbox |
-| <kbd>G</kbd>, dann <kbd>M</kbd> | Meine Items |
+| <kbd>G</kbd>, dann <kbd>D</kbd> | Dashboard |
+| <kbd>G</kbd>, dann <kbd>I</kbd> | Verlauf |
 | <kbd>G</kbd>, dann <kbd>V</kbd> | Views |
 | <kbd>G</kbd>, dann <kbd>P</kbd> | Projekte |
 
@@ -101,7 +101,7 @@ werkbuch geht ohne Maus. Mit <kbd>?</kbd> zeigt jeder Bildschirm die Kürzel, di
 | <kbd>⌥ / Alt</kbd>+<kbd>←</kbd> | Epic kürzer machen |
 | <kbd>⌥ / Alt</kbd>+<kbd>→</kbd> | Epic länger machen |
 
-## Inbox
+## Verlauf
 
 | Taste | Aktion |
 | --- | --- |

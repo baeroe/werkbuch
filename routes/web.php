@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttachmentFileController;
 use App\Http\Controllers\ChannelBatchController;
+use App\Http\Controllers\DashboardPageController;
 use App\Http\Controllers\EmailChangePageController;
 use App\Http\Controllers\GitHubPageController;
 use App\Http\Controllers\ItemPageController;
@@ -23,12 +24,16 @@ use Laravel\Sanctum\Http\Middleware\AuthenticateSession as SanctumAuthenticateSe
 require __DIR__.'/auth.php';
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/my-items');
-    // the three lists of "Meine Items": assigned, created, watched; their state (filter, layout …) lives in the query
-    Route::inertia('/my-items', 'Items/MyItems')->name('my-items');
-    Route::inertia('/created', 'Items/Created')->name('created');
-    Route::inertia('/subscribed', 'Items/Subscribed')->name('subscribed');
-    Route::inertia('/inbox', 'Inbox/Index')->name('inbox');
+    // the dashboard (WEBU-249): „Zu tun“ and what the agents do
+    Route::get('/', DashboardPageController::class)->name('dashboard');
+    // the history of the notifications (WEBU-250, before the inbox at /inbox)
+    Route::inertia('/history', 'Inbox/Index')->name('history');
+    // with its filters (`?unread=1&mentions=1`): an old bookmark keeps them
+    Route::get('/inbox', fn (Request $request) => redirect()->to('/history'.($request->getQueryString() === null ? '' : '?'.$request->getQueryString())));
+    // the former lists of "Meine Items" (WEBU-250): views do what they did, the dashboard is the start
+    Route::redirect('/my-items', '/');
+    Route::redirect('/created', '/');
+    Route::redirect('/subscribed', '/');
     // the settings of the organization, one address per section; an unknown section is the page's business (it says so
     // and keeps the list)
     Route::redirect('/settings', '/settings/general');

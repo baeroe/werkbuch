@@ -978,6 +978,62 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Playwright teilt nach Dateien und Zahl der Tests; jeder Shard seedet seine eigene Datenbank, eine Datei darf sich also nicht auf Daten einer anderen verlassen.
   Falls falsch: Matrix `shard` streichen, `--shard` und die Namen mit Shard in `tests.yml` und `WorkflowsTest` zurücknehmen und das Limit anheben.
 
+- **WEBU-244 · Wer fragt, und wann keine Rückfrage geht** (2026-12-18):
+  Eine Rückfrage stellt, wer das Item ändern darf (`item.edit`: Mitglieder, Admins, Bots, das Run-Token), nicht jeder, der kommentieren darf.
+  Grund: eine Rückfrage landet im „Zu tun“ einer Person; Betrachter und Außenstehende eines öffentlichen Projekts sollen das nicht füllen können.
+  Ein geschlossenes oder archiviertes Item nimmt keine Rückfrage (409 `item_closed` bzw. `archived`), weil Schließen offene Rückfragen ohnehin zurückzieht.
+  Zurückziehen darf nur, wer gefragt hat; eine Rückfrage von werkbuch selbst (`asked_by` null) zieht nur werkbuch zurück.
+  Alternative: fragen mit `item.comment` und Zurückziehen auch für Org-Admins; beides ist eine Zeile in `QuestionPolicy`.
+  Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
+
+- **WEBU-245 · Wer ein Geheimnis beantwortet, und woran der Leser das sieht** (2026-12-19):
+  Das Recht für die Antwort auf ein `secret` ist `manageAgentSettings` am Projekt, dasselbe wie für `PUT /projects/{project}/variables`, geprüft in `QuestionPolicy::answer` nach der Adressaten-Regel.
+  Die Policy gibt ihren Grund als Code der `Response` mit (`question_addressee_only`, `question_secret_forbidden`), `Authorize::check` macht ihn zum `reason` des 403, und `GetQuestion::loaded` legt denselben Grund als `answer_refusal` an die Ressource.
+  Grund: eine Regel an einer Stelle; die Oberfläche (WEBU-247) und die API sagen dasselbe, ohne dass die Action die Policy nachbaut.
+  Die Absage an Nicht-Adressaten hieß vorher `forbidden`; der neue Grund kam vor jedem Release der Rückfragen.
+  Alternative: das Recht auf Variablen erst in `AnswerQuestion` prüfen und `answer_refusal` aus einer zweiten Kopie der Regel bilden.
+  Falls falsch: den Zweig `secret` aus `QuestionPolicy::answer` in `AnswerQuestion` ziehen, `answer_refusal` aus der Ressource nehmen und den Code-Zweig in `Authorize::check` zurücknehmen.
+
+- **WEBU-246 · Wann der Strang auf eine Antwort wartet, und welche Antwort weckt** (2026-12-19):
+  Der Strang wartet erst am Ende der Session (`HandleRunResult::own`, `AwaitAnswer`), wenn eine Rückfrage eines seiner Aufträge am Item noch offen ist, nicht schon beim Fragen.
+  Grund: die Session läuft nach der Frage weiter; eine Antwort, die noch während des Laufs kommt, wartet am Strang (`pending_causes`) und weckt am Ende wie jeder andere Anlass.
+  Jede Antwort und jeder Rückzug löst das Warten im eigenen Commit (`AwaitAnswer::release`), jede Antwort weckt einmal; ist danach noch eine Rückfrage offen, wartet der Strang am Ende der nächsten Session wieder.
+  Grund: der Agent kann mit einer Antwort schon weiterarbeiten, und der Strang ist offen, wenn die Tür weckt, also beginnen die Bremsen nicht neu wie bei `needs_person`.
+  Alternative: warten, bis alle Rückfragen des Strangs beantwortet sind, und erst dann mit allen Antworten wecken.
+  Falls falsch: in `release` nur lösen, wenn `asks()` nichts Offenes mehr findet, und in `FollowEvent::answered` nur dann wecken.
+
+- **WEBU-248 · Woran „Zu tun“ ein zurückgegebenes Ticket erkennt** (2026-12-19):
+  Zurückgegeben ist ein offenes Item, das dem Leser zugewiesen ist und dessen Strang `PauseThread` mit `person` hält; die Art steht dazu in `agent_threads.pause_kind`.
+  Grund: `pause_reason` `needs_person` gilt auch für `stopped` und `left`; übernimmt der Verantwortliche das Item seines Agenten selbst, hielt die Ableitung über `owner_id` das für eine Rückgabe (Review von PR #282).
+  Die Migration gibt Strängen, die vor dem Update mit `needs_person` hielten und deren Item beim Verantwortlichen des Bots liegt, die Art `person`, damit keine Rückgabe aus „Zu tun“ fällt.
+  Alter und Reihenfolge kommen aus `paused_at`, nicht aus `updated_at`: ein Push auf den PR eines gehaltenen Strangs ändert ihn (`HandleAgentPullRequest`); für den Bestand nimmt die Migration `updated_at`.
+  Alternative: ohne Spalte aus den Events ableiten, wer das Item zuletzt zugewiesen hat; das liest JSON in `events` je Abfrage und hängt an einer Regel von `UpdateWorkItem`.
+  Falls falsch: `pause_kind` entfernen und in `ListTodo::returned` wieder über die Zuweisung filtern.
+
+- **WEBU-249 · Wie „Zu tun“ live wird** (2026-12-19):
+  `question.*` geht zusätzlich an `private-project.{project}`; kein neuer Kanal.
+  Grund: der Tab hält die Kanäle aller Projekte, die die Person sieht, schon; wer den Kanal des Projekts bekommt, darf das Item sehen, die Nachricht trägt nur IDs, die Rechte ändern sich also nicht.
+  Alternative: die Rückfrage an `presence-user.{adressat}` schicken; das erreicht nur den Adressaten, nicht den Org-Admin, der für ihn antwortet, und nicht die zurückgegebenen Items.
+  Falls falsch: in `LiveConsumer::channels` `question` wieder nur an `work-item.{item}` schicken und im Browser `qk.todo` an `presence-user` hängen.
+
+- **WEBU-249.2 · Woher der Block „Agenten“ seine Daten hat** (2026-12-19):
+  Ein Prop der Seite `/` aus `ListAgentActivity`, neu geladen als partieller Besuch, keine neue Route unter `/api/v1`.
+  Grund: die wartenden Stränge gibt es in keiner Liste der API, eine neue Liste braucht OpenAPI, MCP-Zwilling und Doku für eine Ansicht, die nur das Dashboard braucht.
+  Alternative: `GET /api/v1/agent-activity` mit Tool in MCP; dann käme der Block über TanStack Query wie „Zu tun“.
+  Falls falsch: die Action hinter einen Controller unter `/api/v1` hängen und `DashboardScreen` auf eine Abfrage umstellen.
+
+- **WEBU-250 · Wer die View „Mir zugewiesen“ bekommt** (2026-12-19):
+  Jede aktive Person bekommt sie einmal mit der Migration `2026_12_19_000200_create_assigned_views` als eigene View mit Stern; Bots, deaktivierte und später kommende Personen bekommen keine.
+  Grund: Views sind teamweit, je Person eine gleiche View füllt die Übersicht, und wer neu kommt, hatte nie „Meine Items“ und startet auf dem Dashboard; eine deaktivierte Person darf keine View anlegen.
+  Alternative: eine View für alle mit Stern für jede Person (Ersteller ein Org-Admin); dann könnte niemand außer ihm sie löschen, und löscht er sie, fehlt sie allen.
+  Falls falsch: `CreateAssignedViews::run()` beim Anlegen einer Person aufrufen (Einladung, `app:ensure-admin`) bzw. eine Migration mit einer gemeinsamen View schreiben.
+
+- **WEBU-250.2 · Adresse und Kürzel des Verlaufs** (2026-12-19):
+  Der Verlauf liegt unter `/history` (Name `history`), `/inbox` leitet um; das Kürzel bleibt `g i`, Code, Schlüssel und REST heißen weiter `inbox`.
+  Grund: die Spec verlangt nur eine neue Adresse; `g i` kennt jede Person schon, und ein Umbenennen von Code und API brächte nichts außer Unruhe (`/api/v1` bleibt laut Spec unverändert).
+  Alternative: `g h` und `features/history`.
+  Falls falsch: das Kürzel im Katalog umstellen, `shortcuts:doc` laufen lassen und den Eintrag in `e2e/keyboard-flows.ts` anpassen.
+
 - **WEBU-269 · Vorher/Nachher-Block als Knoten mit Attributen** (2026-12-18):
   Der Block `compare` ist ein Block ohne Inhalt mit `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` und `afterAlt`; beide IDs sind Pflicht, ein halber Block ist `shape` und damit eine 422.
   Für `withNodes` ist er seine zwei Bilder: Regeln beim Speichern, Kopien der Vorlagen und Aufräumen behandeln ihn ohne eigenen Zweig, bleibt nur eine Seite, wird sie ein Bild.

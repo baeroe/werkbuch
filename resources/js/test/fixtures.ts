@@ -26,6 +26,7 @@ import type {
   PageSummary,
   Project,
   ProjectRole,
+  Question,
   Property,
   RelationEntry,
   RelationType,
@@ -421,6 +422,7 @@ export function itemEvent(overrides: Partial<ItemEvent> = {}): ItemEvent {
     via: 'ui',
     comment_id: null,
     comment_author_id: null,
+    question_id: null,
     template: null,
     occurred_at: '2026-10-20T09:30:00.000Z',
     ...overrides,
@@ -500,6 +502,35 @@ export function makeAttachment(overrides: Partial<Attachment> = {}): Attachment 
     url: `/attachments/${id}`,
     preview_url: null,
     uploaded_by: 'u_mara',
+    created_at: '2026-10-28T09:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** An open question Ida asked Lene at WEB-48 with two buttons; override what the test is about. */
+export function makeQuestion(overrides: Partial<Question> = {}): Question {
+  return {
+    id: 'q_1',
+    work_item_id: 'wi_web_48',
+    asked_by: 'u_ida',
+    addressee_id: 'u_lene',
+    run_id: null,
+    summary: 'Soll der Newsletter-Block auf die Startseite?',
+    background: null,
+    background_json: null,
+    options: [
+      { id: 'yes', label: 'Ja' },
+      { id: 'no', label: 'Nein' },
+    ],
+    input: null,
+    state: 'open',
+    option_id: null,
+    value: null,
+    note: null,
+    answered_by: null,
+    answer_refusal: null,
+    answered_at: null,
+    withdrawn_at: null,
     created_at: '2026-10-28T09:00:00.000Z',
     ...overrides,
   };

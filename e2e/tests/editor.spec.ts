@@ -74,7 +74,7 @@ test('pastes an image into the description and shows it after a reload', async (
     // the picture itself loads, with the session's cookie
     await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBe(1);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -104,7 +104,7 @@ test('chooses a file over / and downloads it', async ({ page }) => {
     for await (const chunk of stream) chunks.push(chunk as Buffer);
     expect(Buffer.concat(chunks).toString()).toBe('Treffpunkt 9 Uhr am Funkmast.');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -123,7 +123,7 @@ test('highlights code typed after ``` and a language', async ({ page }) => {
     // the highlighting is decoration only: the server stores the text and the language
     await expect.poll(() => storedDescription(page, item.id), SAVED).toBe('```typescript\nconst answer = 42;\n```');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -155,7 +155,7 @@ test('mentions over @ and refers over #', async ({ page }) => {
     // Markdown names the handle and the key the item has now
     await expect.poll(() => storedDescription(page, item.id), SAVED).toMatch(new RegExp(`^Bitte @mara prüfen, siehe ${target.key}\\s*$`));
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -197,7 +197,7 @@ test('refers to a wiki page with # in a description', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`/projects/${identifier}/wiki/${target.id}$`));
     await expect(page.getByRole('textbox', { name: tr('en', 'wiki.page.title_label') })).toHaveValue(`E2E Leuchtfeuer ${searchToken()}`);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -249,7 +249,7 @@ test('opens a reference of a wiki page from its editor with the arrows and Enter
     await expect(page).toHaveURL(new RegExp(`/projects/${identifier}/wiki/${plan.id}$`));
     await expect(page.getByRole('textbox', { name: tr('en', 'wiki.page.title_label') })).toHaveValue('E2E Bauplan');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -286,7 +286,7 @@ test('opens a reference in a description with a click, in a new tab with a modif
     // the description is as it was
     await expect.poll(() => storedDescription(page, item.id), SAVED).toBe(`${target.key} first`);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -354,7 +354,7 @@ test('inserts a table over /, moves and closes the list with the keyboard and ed
       }, { timeout: 10_000 })
       .toBe(rows + 1);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -403,7 +403,7 @@ test('shows a pasted image large with Enter and edits its alternative text from 
     await page.keyboard.press('ArrowUp');
     await expect.poll(() => outlineOf(described)).toBe('none');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -437,7 +437,7 @@ test('frames an image selected with a click and lets the frame go with the selec
     await page.keyboard.press('ArrowUp');
     await expect.poll(() => outlineOf(picture)).toBe('none');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -463,7 +463,7 @@ test('frames the box of an image that does not load once it is selected (WEBU-15
     await expect.poll(() => outlineOf(box)).toBe('none');
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -492,7 +492,7 @@ test('leaves no frame on an image of a comment after it was shown large (WEBU-15
     await expect(card.locator('.ProseMirror-selectednode')).toHaveCount(1);
     expect(await outlineOf(picture)).toBe('none');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -527,7 +527,7 @@ test('shows the images of a comment large and goes through them with the arrows'
     await expect(viewer).toBeHidden();
     await expect(open).toBeFocused();
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -565,7 +565,7 @@ test('inserts a before and after block over /, chooses both images and saves it 
       .poll(() => storedDescription(page, item.id), SAVED)
       .toMatch(/^See:\n\n```compare\n!\[Before\]\(attachment:[0-9a-z]{26}\)\n!\[After\]\(attachment:[0-9a-z]{26}\)\n```$/);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -610,7 +610,7 @@ test('compares two images of a block written as Markdown with the slider and by 
     await page.keyboard.press('Space');
     await expect(page.getByRole('button', { name: 'Vorher', exact: true })).toBeFocused();
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });

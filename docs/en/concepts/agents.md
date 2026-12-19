@@ -60,6 +60,7 @@ werkbuch reads no line of the answer of the agent. When a session at an item wit
 |---|---|
 | comments or findings wait at the strand | wakes the agent with them, nothing else |
 | no longer assigned to the bot | nothing |
+| a question of the agent at the item is open | nothing; the strand waits for the answer, which wakes the agent |
 | **In review** with an open pull request | CI and review run |
 | `blocked` (usually **Pending**) | nothing; it waits for a comment or its blocker. If the last blocker closed during the session, the agent wakes at once |
 | closed, without a new commit and without an open pull request | the strand ends |
@@ -68,7 +69,7 @@ werkbuch reads no line of the answer of the agent. When a session at an item wit
 | **In progress** or **Todo**, an open, ready pull request and a new commit | werkbuch sets **In review** in the name of the bot |
 | anything else (commits but no pull request after a few minutes, **In review** without a pull request, no change) | wakes the agent once more (`unfinished`); if that session ends so too, the item goes to **Pending** and to the responsible person of the bot, with a comment of what is missing, and the strand pauses |
 
-The final text of the session stays in the log of the run. It becomes a comment of the bot only when the session wrote no comment at the item itself and either a comment woke it or the item now waits (`blocked`) or is closed. So every question gets an answer and every wait a reason, without double comments.
+The final text of the session stays in the log of the run. It becomes a comment of the bot only when the session wrote no comment at the item itself and either a comment woke it, an answer to a question woke a run without a strand, the item now waits (`blocked`) or is closed. So every question gets an answer and every wait a reason, without double comments.
 
 ## Kinds of runs
 
@@ -127,7 +128,9 @@ Comments of bots (except [switched on ones](#comments-of-bots)), edits of a comm
 
 ## When the agent is stuck
 
-If the agent needs something from a person (information, access, a decision), it creates an item for that person, assigns it and links it as a blocker of its own; for a short question a comment is enough. Then it sets its item to the step `blocked` (usually **Pending**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) and ends its session. werkbuch posts its final text as a comment if it wrote none; no review and no merge run while the item waits. The agent goes on when the blocker closes or someone comments. When a child of an epic waits so, werkbuch wakes the agent at the epic; the epic is not marked ready while a child is open. Without the step `blocked` the agent gives the item to the person with a comment instead.
+If the agent needs something from a person (information, access, a decision), it asks that person a question at its item, with buttons, an input or both ([`manage-questions`](/en/mcp#manage-questions)), and ends its session. The item stays with the bot and on its state; the strand waits, and the item says "Bob waits for an answer". The answer wakes the agent, with the question, the chosen option, the input and the note in its prompt as data. Each answer wakes it once; if another of its questions at the item is still open after that session, the strand waits again. A comment of a person wakes it meanwhile as usual. A run without a strand at the agent's own item (a mention while the item is in the backlog) asks the same way; the answer wakes a run that answers in a comment. Closing, archiving or deleting the item withdraws its open questions and ends the wait without a run.
+
+For work only the person can do, the agent creates an item for that person, assigns it and links it as a blocker of its own. Then it sets its item to the step `blocked` (usually **Pending**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) and ends its session. werkbuch posts its final text as a comment if it wrote none; no review and no merge run while the item waits. The agent goes on when the blocker closes or someone comments. When a child of an epic waits so, werkbuch wakes the agent at the epic; the epic is not marked ready while a child is open. Without the step `blocked` the agent gives the item to the person with a comment instead.
 
 ## Items without code
 
@@ -186,7 +189,7 @@ werkbuch builds the prompt of every run in layers, in this order:
 3. **Working rules** for the whole organization, two of them: **Work** (implement and check against the ticket, the proof, findings and conflicts, new tickets, answers, leading an epic, what repeats) and **Review** (requirements, lenses, severity, the answer), under **Settings → Agents**: prefilled with the standard of werkbuch in the language of the organization, **Restore the standard** per kind. They say how to work; what werkbuch needs stands in the contract. Org admins change them.
 4. **Guidance for agents** of the item's type, in the type dialog.
 5. **Project information and rules for agents**, under **Project settings → Agents**.
-6. **Cause and situation**, the job of the run: a line why the agent woke (assigned, CI red, review findings, conflict, a comment), the facts of the ticket (key, state, pull request and its CI, new comments of people since its last session), the states it may set with their steps, and the one call of `werkbuch-run` that reads the ticket, word for word. Then the branch, the findings or the question as quoted data and the title of the ticket. The text of the ticket is not in the prompt: the agent reads it and what else it needs itself.
+6. **Cause and situation**, the job of the run: a line why the agent woke (assigned, CI red, review findings, conflict, a comment, an answer), the facts of the ticket (key, state, pull request and its CI, new comments of people since its last session), the states it may set with their steps, and the one call of `werkbuch-run` that reads the ticket, word for word. Then the branch, the findings, the question or the answers to its questions as quoted data and the title of the ticket. The text of the ticket is not in the prompt: the agent reads it and what else it needs itself.
 
 The CLI also reads the rules of the code in the repo (`CLAUDE.md`, `AGENTS.md`). Commands and conventions belong there, the texts in werkbuch say how to work.
 

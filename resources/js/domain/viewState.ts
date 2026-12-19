@@ -1,7 +1,7 @@
 /*
  * The state of an item list (spec 4.11): its filter and its display (layout, grouping, sorting, fields, sub-items).
  *
- * Every list starts from a base: a saved view, or one of the built-in lists (`presetState`). What somebody changes on
+ * Every list starts from a base: a saved view, or the built-in list of a project (`projectState`). What somebody changes on
  * top of it lives in the URL, so a link shows the same list (spec: "Der Stand steckt in der URL"):
  *
  *   ?filter=[{"field":"priority","op":"in","value":["urgent"]}]&group=assignee&sort=due_date:desc
@@ -21,14 +21,13 @@
  *   a different filter is (ItemsScreen), since grouping and fields are just how one looks at it. Conditions are compared by meaning:
  *   their order, the order of the values of "eines von", and `is x` against `in [x]` change nothing.
  *
- * The built-in lists also have a scope the filter bar does not show (`scopeConditions`): the project of the project
- * list, "mir zugewiesen" of Meine Items, "von mir erstellt", "beobachtet" (the server's field `subscribed`, P28). A
- * view saved from such a list takes the scope along.
+ * The list of a project also has a scope the filter bar does not show (`scopeConditions`): the project. A view saved
+ * from it takes the scope along.
  */
 
 import type { Condition, ConditionOp, Display, Filter, GroupBy, SortSpec, StateCategory, View, ViewDisplay } from '@/types';
 
-export type ItemsPreset = 'my' | 'created' | 'subscribed' | 'view' | 'project';
+export type ItemsPreset = 'view' | 'project';
 
 export interface ViewState {
   filter: Filter;
@@ -225,42 +224,12 @@ const listDisplay = (group_by: GroupBy, sort: SortSpec, fields = DEFAULT_FIELDS)
 
 const noFilter = (): Filter => ({ version: 1, conditions: [] });
 
-/**
- * The base of a built-in list. The project list is grouped by status in the manual order; the lists across projects
- * group by category (their items have several workflows) and sort by what matters there.
- */
-export function presetState(preset: Exclude<ItemsPreset, 'view'>): ViewState {
-  switch (preset) {
-    case 'project':
-      return { filter: noFilter(), display: listDisplay('state', { field: 'rank', direction: 'asc' }) };
-    case 'my':
-      return {
-        filter: { version: 1, conditions: [{ field: 'state_category', op: 'in', value: [...OPEN_CATEGORIES] }] },
-        // every item is mine: no assignee chip; a board of the categories (WEBU-47)
-        display: { ...listDisplay('category', { field: 'priority', direction: 'asc' }, DEFAULT_FIELDS.filter((field) => field !== 'assignee')), layout: 'board' },
-      };
-    case 'created':
-      return { filter: noFilter(), display: listDisplay('category', { field: 'created_at', direction: 'desc' }) };
-    case 'subscribed':
-      return { filter: noFilter(), display: listDisplay('category', { field: 'updated_at', direction: 'desc' }) };
-  }
+/** The base of a project's list: grouped by status in the manual order. */
+export function projectState(): ViewState {
+  return { filter: noFilter(), display: listDisplay('state', { field: 'rank', direction: 'asc' }) };
 }
 
-/**
- * What a built-in list always holds besides its filter: the project, "mir zugewiesen", "von mir erstellt", "beobachtet"
- * (`subscribed is true`: the account of the reader, the server knows who that is).
- */
+/** What a project's list always holds besides its filter: the project. */
 export function scopeConditions(preset: ItemsPreset, projectId?: string): Condition[] {
-  switch (preset) {
-    case 'project':
-      return projectId ? [{ field: 'project', op: 'is', value: projectId }] : [];
-    case 'my':
-      return [{ field: 'assignee', op: 'is', value: 'me' }];
-    case 'created':
-      return [{ field: 'created_by', op: 'is', value: 'me' }];
-    case 'subscribed':
-      return [{ field: 'subscribed', op: 'is', value: true }];
-    default:
-      return [];
-  }
+  return preset === 'project' && projectId ? [{ field: 'project', op: 'is', value: projectId }] : [];
 }

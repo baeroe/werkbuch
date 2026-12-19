@@ -22,7 +22,7 @@ async function invite(page: Page, tag: string): Promise<{ email: string; link: s
 
 /**
  * Ends the session of the context: from here on the page is that of the invited person. The page leaves the app first:
- * a call of My items still on its way would set the session cookie again with its answer (Sanctum, stateful).
+ * a call of the dashboard still on its way would set the session cookie again with its answer (Sanctum, stateful).
  */
 async function signOutQuietly(page: Page): Promise<void> {
   await page.goto('about:blank');
@@ -30,18 +30,18 @@ async function signOutQuietly(page: Page): Promise<void> {
 }
 
 /**
- * My items as the e2e person, once the calls of the sidebar (favorites, projects) are answered: one that came back
+ * The dashboard as the e2e person, once the calls of the sidebar (favorites, projects) are answered: one that came back
  * after `signOutQuietly` would find no session and reload the page under the next `goto`.
  */
-async function openMyItems(page: Page): Promise<void> {
+async function openDashboard(page: Page): Promise<void> {
   const answered = (path: string) => page.waitForResponse((response) => new URL(response.url()).pathname === path);
   const sidebar = Promise.all([answered('/api/v1/favorites'), answered('/api/v1/projects')]);
-  await page.goto('/my-items');
+  await page.goto('/');
   await sidebar;
 }
 
 test('accepts an invitation with the keyboard only', async ({ page }) => {
-  await openMyItems(page);
+  await openDashboard(page);
   const { link } = await invite(page, 'accept');
   await signOutQuietly(page);
 
@@ -56,12 +56,12 @@ test('accepts an invitation with the keyboard only', async ({ page }) => {
   await page.keyboard.type('e2e-invitation-password');
   await page.keyboard.press('Enter');
 
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
   await expect(page.getByText(tr('en', 'invitation.welcome', { name: 'Lea Sommer', organization: ORGANIZATION }))).toBeVisible();
 });
 
 test('shows a closed link for a replaced invitation and leads to the sign-in', async ({ page }) => {
-  await openMyItems(page);
+  await openDashboard(page);
   const first = await invite(page, 'closed');
   // a second invitation to the same address replaces the first
   const second = await invite(page, 'closed');
@@ -82,7 +82,7 @@ test('shows a closed link for a replaced invitation and leads to the sign-in', a
 });
 
 test('names the empty fields and focuses the first one', async ({ page }) => {
-  await openMyItems(page);
+  await openDashboard(page);
   const { link } = await invite(page, 'empty');
   await signOutQuietly(page);
 

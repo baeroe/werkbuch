@@ -24,6 +24,7 @@ use App\Actions\AgentRuns\RenewGitToken;
 use App\Actions\AgentRuns\RetryRun;
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\ApproveAndMerge;
+use App\Actions\Agents\AwaitAnswer;
 use App\Actions\Agents\CheckThreadMergeability;
 use App\Actions\Agents\CompleteThread;
 use App\Actions\Agents\EndClosedThread;
@@ -35,6 +36,7 @@ use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\HandleAgentPullRequest;
 use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\HandleRunResult;
+use App\Actions\Agents\ListAgentActivity;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\Agents\ListProjectVariables;
 use App\Actions\Agents\MarkThreadReady;
@@ -150,6 +152,11 @@ use App\Actions\Properties\DeleteProperty;
 use App\Actions\Properties\GetProperty;
 use App\Actions\Properties\ListProperties;
 use App\Actions\Properties\SaveProperty;
+use App\Actions\Questions\AnswerQuestion;
+use App\Actions\Questions\AskQuestion;
+use App\Actions\Questions\GetQuestion;
+use App\Actions\Questions\ListQuestions;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Actions\RelationTypes\DeleteRelationType;
 use App\Actions\RelationTypes\GetRelationType;
 use App\Actions\RelationTypes\ListRelationTypes;
@@ -198,6 +205,7 @@ use App\Actions\Templates\RunDueTemplates;
 use App\Actions\Templates\RunScheduledTemplate;
 use App\Actions\Templates\RunTemplate;
 use App\Actions\Templates\SaveTemplate;
+use App\Actions\Todo\ListTodo;
 use App\Actions\Tokens\CreateToken;
 use App\Actions\Tokens\ListTokens;
 use App\Actions\Tokens\RevokeToken;
@@ -281,6 +289,7 @@ use App\Models\NotificationMail;
 use App\Models\PageVersion;
 use App\Models\ProjectSkill;
 use App\Models\Property;
+use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Skill;
@@ -723,6 +732,48 @@ return [
         'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
         'hidden' => ['outsider_private'],
         'event' => EventType::CommentReactionRemoved,
+    ],
+    // questions (WEBU-244): whoever sees the item reads them; asking wants `item.edit` (a run token too)
+    'ListQuestions' => [
+        'action' => ListQuestions::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListQuestions::run($a, $w->item($column), []),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'GetQuestion' => [
+        'action' => GetQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetQuestion::run($a, Question::factory()->create(['work_item_id' => $w->item($column)->id, 'addressee_id' => $w->target->id])),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'AskQuestion' => [
+        'action' => AskQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AskQuestion::run($a, $w->item($column), ['addressee_id' => $w->target->id, 'summary' => 'Matrix?', 'options' => [['id' => 'ok', 'label' => 'OK']]]),
+        'allowed' => $agentWriters,
+        'hidden' => ['outsider_private'],
+        'event' => EventType::QuestionAsked,
+    ],
+    // a question to the column's own account; an org admin answering another's is QuestionsApiTest's
+    'AnswerQuestion' => [
+        'action' => AnswerQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AnswerQuestion::run($a, Question::factory()->create(['work_item_id' => $w->item($column)->id, 'addressee_id' => $a->user->id]), ['option_id' => 'yes']),
+        'allowed' => $notThroughRuns(array_values(array_diff($everyone, ['outsider_private']))),
+        'hidden' => ['outsider_private'],
+        'event' => EventType::QuestionAnswered,
+    ],
+    // the column's own question
+    'WithdrawQuestion' => [
+        'action' => WithdrawQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => WithdrawQuestion::run($a, Question::factory()->create(['work_item_id' => $w->item($column)->id, 'asked_by' => $a->user->id, 'addressee_id' => $w->target->id])),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+        'event' => EventType::QuestionWithdrawn,
+    ],
+    // „Zu tun“ (WEBU-248): the own, for every account (a bot's is empty)
+    'ListTodo' => [
+        'action' => ListTodo::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListTodo::run($a),
+        'allowed' => $everyone,
     ],
     'ListRelations' => [
         'action' => ListRelations::class,
@@ -1749,6 +1800,12 @@ return [
     ],
     // the runs of agents (spec 6.4, 10.6): who sees the project reads them, who may change items (and org admins) steers
     // them; the agent itself, through the token of its run, reads but never steers
+    // the block „Agenten“ of the dashboard (WEBU-249): whoever may sign in reads it, only from the projects they see
+    'ListAgentActivity' => [
+        'action' => ListAgentActivity::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListAgentActivity::run($a),
+        'allowed' => $everyone,
+    ],
     'ListRuns' => [
         'action' => ListRuns::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListRuns::run($a, ['filter' => ['work_item_id' => $w->run($column)->work_item_id]]),
@@ -2000,6 +2057,11 @@ return [
     'PauseThread' => [
         'action' => PauseThread::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), Pause::Left),
+        'system' => true,
+    ],
+    'AwaitAnswer' => [
+        'action' => AwaitAnswer::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AwaitAnswer::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::OPEN])),
         'system' => true,
     ],
     'HandleRunResult' => [

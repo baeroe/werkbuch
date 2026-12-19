@@ -33,6 +33,12 @@ final class SetProjectVariables
 
     public const VALUE_MAX = 8000;
 
+    /** A POSIX name of at most NAME_MAX characters. */
+    public const NAME = '/^[A-Za-z_][A-Za-z0-9_]{0,63}\z/';
+
+    /** The prefixes the runner sets itself, in any case. */
+    public const RESERVED = '/^(WERKBUCH|GIT)_/i';
+
     /**
      * @param  array<array-key, mixed>  $input  `variables`
      * @return Collection<int, ProjectVariable> the variables afterwards, by name
@@ -52,24 +58,53 @@ final class SetProjectVariables
             $stored = $rows->map(fn (ProjectVariable $row): ?string => $row->storedValue())->all();
             $next = self::validate($input, $stored);
 
-            $added = array_values(array_diff(array_keys($next), array_keys($stored)));
-            $removed = array_values(array_diff(array_keys($stored), array_keys($next)));
-            $replaced = array_keys(array_filter($next, fn (string $value, string $name) => array_key_exists($name, $stored) && $stored[$name] !== $value, ARRAY_FILTER_USE_BOTH));
-
-            if ($added !== [] || $removed !== [] || $replaced !== []) {
-                // replaced as deleted and created anew: updating a row compares with its old value, which may not decrypt
-                ProjectVariable::query()->where('project_id', $locked->id)->whereIn('name', [...$removed, ...$replaced])->delete();
-                foreach ([...$added, ...$replaced] as $name) {
-                    ProjectVariable::query()->create(['project_id' => $locked->id, 'name' => $name, 'value' => $next[$name]]);
-                }
-                sort($added, SORT_STRING);
-                sort($replaced, SORT_STRING);
-                sort($removed, SORT_STRING);
-                EventRecorder::record(EventType::ProjectVariablesUpdated, $actor, $locked, $locked, meta: ['added' => $added, 'replaced' => $replaced, 'removed' => $removed]);
-            }
+            self::write($actor, $locked, $stored, $next);
 
             return ProjectVariable::query()->where('project_id', $locked->id)->orderBy('name')->get();
         }, 3);
+    }
+
+    /**
+     * Sets one variable, the answer to a secret question (WEBU-245, spec Zu tun 6.3), and keeps the others as they are.
+     * The caller has checked the right, the name and the value as validate() does, and holds the lock of the project.
+     *
+     * @throws ValidationException at `value` when the project has MAX variables and this would be one more
+     */
+    public static function put(Actor $actor, Project $locked, string $name, string $value): void
+    {
+        $rows = ProjectVariable::query()->where('project_id', $locked->id)->get()->keyBy('name');
+        if (! $rows->has($name) && $rows->count() >= self::MAX) {
+            throw ValidationException::withMessages(['value' => __('field.variables.invalid', ['max' => self::MAX])]);
+        }
+        $stored = $rows->map(fn (ProjectVariable $row): ?string => $row->storedValue())->all();
+
+        self::write($actor, $locked, $stored, [...$stored, $name => $value], keep: true);
+    }
+
+    /**
+     * Writes the variables `$next` over `$stored` and records what changed; `$keep` leaves the names `$next` lacks.
+     *
+     * @param  array<string, string|null>  $stored
+     * @param  array<string, string|null>  $next
+     */
+    private static function write(Actor $actor, Project $locked, array $stored, array $next, bool $keep = false): void
+    {
+        $added = array_values(array_diff(array_keys($next), array_keys($stored)));
+        $removed = $keep ? [] : array_values(array_diff(array_keys($stored), array_keys($next)));
+        $replaced = array_keys(array_filter($next, fn (?string $value, string $name) => array_key_exists($name, $stored) && $stored[$name] !== $value, ARRAY_FILTER_USE_BOTH));
+        if ($added === [] && $removed === [] && $replaced === []) {
+            return;
+        }
+
+        // replaced as deleted and created anew: updating a row compares with its old value, which may not decrypt
+        ProjectVariable::query()->where('project_id', $locked->id)->whereIn('name', [...$removed, ...$replaced])->delete();
+        foreach ([...$added, ...$replaced] as $name) {
+            ProjectVariable::query()->create(['project_id' => $locked->id, 'name' => $name, 'value' => $next[$name]]);
+        }
+        sort($added, SORT_STRING);
+        sort($replaced, SORT_STRING);
+        sort($removed, SORT_STRING);
+        EventRecorder::record(EventType::ProjectVariablesUpdated, $actor, $locked, $locked, meta: ['added' => $added, 'replaced' => $replaced, 'removed' => $removed]);
     }
 
     /**
@@ -95,8 +130,8 @@ final class SetProjectVariables
             $name = is_array($entry) ? ($entry['name'] ?? null) : null;
             $value = is_array($entry) ? ($entry['value'] ?? null) : null;
             $error = match (true) {
-                ! is_string($name) || preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,'.(self::NAME_MAX - 1).'}\z/', $name) !== 1 => __('field.variable.name_invalid', ['max' => self::NAME_MAX]),
-                preg_match('/^(WERKBUCH|GIT)_/i', $name) === 1 => __('field.variable.name_reserved'),
+                ! is_string($name) || preg_match(self::NAME, $name) !== 1 => __('field.variable.name_invalid', ['max' => self::NAME_MAX]),
+                preg_match(self::RESERVED, $name) === 1 => __('field.variable.name_reserved'),
                 array_key_exists($name, $next) => __('field.variable.name_taken'),
                 default => null,
             };

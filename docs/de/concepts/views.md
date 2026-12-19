@@ -2,20 +2,13 @@
 
 Eine View ist eine gespeicherte Liste von [Work Items](/de/concepts/work-items): ein Filter und eine Art, das Gefundene zu zeigen. Views gehören dem ganzen Team und gelten projektübergreifend; das Projekt ist ein Filter wie jeder andere. Jede Person sieht in einer View nur Items aus Projekten, die sie sehen darf; dieselbe View kann Mara also mehr Items zeigen als Ida.
 
-Jede Item-Liste in werkbuch funktioniert gleich, gespeichert oder nicht: **Meine Items**, die Liste eines Projekts und jede View haben die Filterleiste, das Menü **Anzeige** und die vier Layouts. Filtern, Sortieren, Gruppieren und Blättern macht der Server; der Browser zeigt nur, was zurückkommt.
+Jede Item-Liste in werkbuch funktioniert gleich, gespeichert oder nicht: die Liste eines Projekts und jede View haben die Filterleiste, das Menü **Anzeige** und die vier Layouts. Filtern, Sortieren, Gruppieren und Blättern macht der Server; der Browser zeigt nur, was zurückkommt.
 
 ## Views und eingebaute Listen
 
-Vier Listen sind eingebaut und lassen sich nicht löschen:
+Jedes Projekt hat eine eingebaute Liste unter `/projects/WEB`: die Items des Projekts, nach Status gruppiert in der manuellen Reihenfolge. Sie lässt sich nicht löschen. Eine eingebaute Liste ist eine View, die nie gespeichert wird. Du kannst sie filtern und ihre Anzeige ändern; als ungespeicherte Änderung zählt nur ein anderer Filter. **Als neue View speichern …** (in der Leiste der ungespeicherten Änderungen oder am Ende von **Anzeige**) macht aus dem, was du siehst, eine View und behält das Projekt als Bedingung: „Projekt ist Website“.
 
-| Liste | Adresse | Enthält | Beginnt mit |
-|---|---|---|---|
-| Meine Items: Zugewiesen | `/my-items` | Offene Items, die dir zugewiesen sind | Board nach Kategorie gruppiert, nach Priorität sortiert |
-| Meine Items: Erstellt | `/created` | Items, die du angelegt hast | Nach Kategorie gruppiert, neueste zuerst |
-| Meine Items: Beobachtet | `/subscribed` | Items, die du beobachtest | Nach Kategorie gruppiert, zuletzt geänderte zuerst |
-| Projekt | `/projects/WEB` | Die Items des Projekts | Nach Status gruppiert, manuelle Reihenfolge |
-
-Eine eingebaute Liste ist eine View, die nie gespeichert wird. Du kannst sie filtern und ihre Anzeige ändern; als ungespeicherte Änderung zählt nur ein anderer Filter. **Als neue View speichern …** (in der Leiste der ungespeicherten Änderungen oder am Ende von **Anzeige**) macht aus dem, was du siehst, eine View und behält, wofür die Liste steht, als Bedingung: „Projekt ist Website“, „Assignee ist ich“, „Ersteller ist ich“ oder „Beobachtet ist ja“.
+Listen deiner eigenen Items sind Views mit einer Bedingung auf dich: „Assignee ist ich“, „Ersteller ist ich“ oder „Beobachtet ist ja“. Jede zeigt die Items dessen, der sie liest, also reicht eine View für das ganze Team. Als die festen Listen von „Meine Items“ wegfielen, hat das Update jeder Person eine View **Mir zugewiesen** (offene Items, die dir zugewiesen sind, nach Kategorie gruppiert, nach Priorität sortiert) mit Stern gegeben; du kannst sie ändern oder löschen wie jede eigene View.
 
 Gespeicherte Views stehen unter **Views** (`/views`) und unter `/views/<id>`. Ein Stern legt eine View in die Seitenleiste, in deiner eigenen Reihenfolge; wird eine View gelöscht, verschwindet sie aus allen Seitenleisten.
 
@@ -35,13 +28,13 @@ Ein Filter darf ein Projekt, eine Person oder ein Item nennen, das der Leser nic
 
 ## Layouts
 
-`1` bis `4` wechseln zwischen den Layouts; der Schalter steht auch im Kopf jeder Liste. Jede Liste merkt sich das Layout, das du dort zuletzt gewählt hast, für dich und in diesem Browser: Meine Items, Erstellt, Beobachtet, jedes Projekt und jede View. Eine Liste, die du nie umgeschaltet hast, beginnt in ihrem Standard (das Board bei Meine Items, sonst die Liste). Das Layout gehört nicht zu einer gespeicherten View und macht eine Liste nie ungespeichert; ein Link mit `?layout=board` zeigt zuerst sein Layout.
+`1` bis `4` wechseln zwischen den Layouts; der Schalter steht auch im Kopf jeder Liste. Jede Liste merkt sich das Layout, das du dort zuletzt gewählt hast, für dich und in diesem Browser: jedes Projekt und jede View. Eine Liste, die du nie umgeschaltet hast, beginnt als Liste. Das Layout gehört nicht zu einer gespeicherten View und macht eine Liste nie ungespeichert; ein Link mit `?layout=board` zeigt zuerst sein Layout.
 
 ### Liste
 
 Items in Gruppen, die sich einklappen lassen, die Felder der Anzeige als Chips hinter dem Titel, Kind-Items eingerückt unter ihrem Epic. Jede Gruppe zeigt die Zahl ihrer Items vom Server und lädt ihre Items seitenweise beim Scrollen; eingeklappte oder weit entfernte Gruppen laden nichts.
 
-![Meine Items als Liste, nach Kategorie gruppiert, weil die Items in zwei Workflows liegen](/screenshots/de/my-items.png)
+![Die Liste eines Projekts, nach Status gruppiert](/screenshots/de/list.png)
 
 ### Board
 
@@ -191,15 +184,15 @@ Archivierte Items bleiben aus jeder Liste draußen, außer eine Bedingung auf `a
 
 ## Zurückgestellte Items
 
-Ein [zurückgestelltes Item](./work-items.md#zuruckstellen) fehlt bis zu seinem Tag in jeder Liste, in jedem Layout und in den Zahlen der Liste und ihrer Gruppen, außer die Liste zeigt Zurückgestellte. Lässt eine Liste welche aus, sagt sie unter der Filterleiste, wie viele („2 zurückgestellt“); ein Klick darauf zeigt sie. **Anzeige → Zurückgestellte zeigen** schaltet das an und aus; eingeblendet trägt ein zurückgestelltes Item ein Zeichen mit seinem Tag in der Zeile, auf der Karte und in der Tabelle. Eine View speichert den Schalter für alle (`show_deferred` in ihrer Anzeige, nur wenn an); Meine Items, Erstellt, Beobachtet und die Projekte merken ihn sich für dich, wie den Rest ihrer Anzeige. Ab seinem Tag steht ein Item allein durch das Datum wieder in jeder Liste.
+Ein [zurückgestelltes Item](./work-items.md#zuruckstellen) fehlt bis zu seinem Tag in jeder Liste, in jedem Layout und in den Zahlen der Liste und ihrer Gruppen, außer die Liste zeigt Zurückgestellte. Lässt eine Liste welche aus, sagt sie unter der Filterleiste, wie viele („2 zurückgestellt“); ein Klick darauf zeigt sie. **Anzeige → Zurückgestellte zeigen** schaltet das an und aus; eingeblendet trägt ein zurückgestelltes Item ein Zeichen mit seinem Tag in der Zeile, auf der Karte und in der Tabelle. Eine View speichert den Schalter für alle (`show_deferred` in ihrer Anzeige, nur wenn an); die Projekte merken ihn sich für dich, wie den Rest ihrer Anzeige. Ab seinem Tag steht ein Item allein durch das Datum wieder in jeder Liste.
 
 ## Blockierte Items
 
-**Anzeige → Blockierte ausblenden** lässt die Items aus, die ein offener Blocker aufhält, in jedem Layout und in den Zahlen der Liste und ihrer Gruppen; im Board bleibt nur die Arbeit, die gerade gehen kann. Ein Item, das andere blockiert, aber selbst auf nichts wartet, bleibt. Ist sein letzter offener Blocker erledigt oder abgebrochen, ist das Item ohne Neuladen wieder da. Eine View speichert den Schalter für alle (`hide_blocked` in ihrer Anzeige, nur wenn an); Meine Items, Erstellt, Beobachtet und die Projekte merken ihn sich für dich, wie den Rest ihrer Anzeige. Der Filter `blocked` bleibt, wie er ist.
+**Anzeige → Blockierte ausblenden** lässt die Items aus, die ein offener Blocker aufhält, in jedem Layout und in den Zahlen der Liste und ihrer Gruppen; im Board bleibt nur die Arbeit, die gerade gehen kann. Ein Item, das andere blockiert, aber selbst auf nichts wartet, bleibt. Ist sein letzter offener Blocker erledigt oder abgebrochen, ist das Item ohne Neuladen wieder da. Eine View speichert den Schalter für alle (`hide_blocked` in ihrer Anzeige, nur wenn an); die Projekte merken ihn sich für dich, wie den Rest ihrer Anzeige. Der Filter `blocked` bleibt, wie er ist.
 
 ## Zustand in der Adresse
 
-Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus), `hidden` (die ausgeblendeten Spalten des Boards, durch Kommas getrennt; `hidden=` zeigt alle), `deferred` (`1` zeigt zurückgestellte Items, `0` lässt sie aus), `blocked` (`0` blendet blockierte Items aus, `1` zeigt sie) und in der Timeline `zoom`. Eine Adresse mit anderer Gruppierung als der gespeicherten und ohne `hidden` blendet keine Spalte aus. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. Meine Items, Erstellt, Beobachtet und jedes Projekt merken sich auch den Rest ihrer Anzeige, für dich und in diesem Browser: Gruppierung, Sortierung, Felder, Kind-Items, leere und ausgeblendete Spalten, die du dort änderst, bleiben, wenn du wiederkommst, und verlassen die Adresse; nur der Filter steht dann noch darin. Eine View nicht: sie zeigt, was sie gespeichert hat, und eine Änderung bleibt ungespeichert, bis du speicherst oder verwirfst. **Verwerfen** kehrt zum gespeicherten Stand zurück.
+Alles, was du in einer Liste änderst, steht in ihrer Adresse, soweit es von der gespeicherten View oder der eingebauten Liste abweicht: `filter` (die Bedingungen als JSON), `group`, `sort` (`due_date:desc`), `fields` (durch Kommas getrennt), `sub` (`0` blendet Kind-Items aus), `empty` (`0` blendet die leeren Spalten des Boards aus), `hidden` (die ausgeblendeten Spalten des Boards, durch Kommas getrennt; `hidden=` zeigt alle), `deferred` (`1` zeigt zurückgestellte Items, `0` lässt sie aus), `blocked` (`0` blendet blockierte Items aus, `1` zeigt sie) und in der Timeline `zoom`. Eine Adresse mit anderer Gruppierung als der gespeicherten und ohne `hidden` blendet keine Spalte aus. Ein Link zeigt jemand anderem dieselbe Liste, und Neuladen behält sie. Das Layout wird stattdessen gemerkt (siehe Layouts); ein `layout` in einem Link, den du öffnest, wird gelesen und gewinnt. Jedes Projekt merkt sich auch den Rest seiner Anzeige, für dich und in diesem Browser: Gruppierung, Sortierung, Felder, Kind-Items, leere und ausgeblendete Spalten, die du dort änderst, bleiben, wenn du wiederkommst, und verlassen die Adresse; nur der Filter steht dann noch darin. Eine View nicht: sie zeigt, was sie gespeichert hat, und eine Änderung bleibt ungespeichert, bis du speicherst oder verwirfst. **Verwerfen** kehrt zum gespeicherten Stand zurück.
 
 ## Tastatur
 

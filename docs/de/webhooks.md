@@ -42,6 +42,9 @@ Beim Anlegen zeigt werkbuch das **Geheimnis** einmal: `whsec_` und 43 weitere Ze
 | `comment.created` | Ein Kommentar wurde geschrieben |
 | `comment.updated` | Ein Kommentar wurde bearbeitet |
 | `comment.deleted` | Ein Kommentar wurde gelöscht |
+| `question.asked` | Einer Person wurde an einem Item eine Rückfrage gestellt |
+| `question.answered` | Eine Rückfrage wurde beantwortet |
+| `question.withdrawn` | Eine Rückfrage wurde zurückgezogen, von der fragenden Person oder weil ihr Item geschlossen, archiviert oder gelöscht wurde |
 | `page.created` | Eine Wiki-Seite wurde angelegt |
 | `page.updated` | Eine Wiki-Seite wurde gespeichert oder eine Version wiederhergestellt |
 | `page.moved` | Eine Wiki-Seite wurde verschoben oder umsortiert |
@@ -98,6 +101,7 @@ Der Body entsteht **einmal**, wenige Sekunden nach dem Ereignis, und geht bei je
 | `work_item.deleted` | `{id, key, title}` |
 | `comment.created`, `comment.updated` | Der Kommentar (`body` als Markdown und `body_json`) mit seinem Item in der kurzen Form der Listen als `work_item` |
 | `comment.deleted` | `{id, work_item_id, author_id}`, kein Text |
+| `question.*` | Die Rückfrage wie `GET /api/v1/questions/{id}`, mit ihrem Item in der kurzen Form der Listen als `work_item`; `null`, sobald das Item gelöscht ist |
 | `page.created`, `page.updated`, `page.moved` | Die Seite mit ihrem Inhalt als Markdown und JSON |
 | `page.deleted` | `{id, title, page_ids}`: die gelöschte Seite und jede Seite ihres Teilbaums |
 | `bot.mentioned` | `{bot, item, source, comment}`: `source` ist `description`, `values` oder `comment`; `comment` nur, solange es ihn gibt |
@@ -164,7 +168,7 @@ Was ein Empfänger wissen sollte:
 
 ## Abgeschaltet und wieder an
 
-Ist ein Webhook 24 Stunden lang gescheitert (ein geplanter Versuch scheitert, und der erste Fehlschlag seit dem letzten Erfolg ist 24 Stunden alt), schaltet werkbuch ihn ab: die Liste zeigt ihn als „Abgeschaltet“, wartende Zustellungen werden abgebrochen, und jede aktive Person mit Org-Rolle Admin bekommt die Benachrichtigung „Webhook abgeschaltet“ in die Inbox (per Mail nur, wenn sie das eingeschaltet hat, siehe [Benachrichtigungen](/de/concepts/notifications)). Ein gescheiterter Test-Ping oder ein gescheitertes **Erneut senden** zählt dafür nie; ein Erfolg von beiden setzt die Fehlschläge zurück.
+Ist ein Webhook 24 Stunden lang gescheitert (ein geplanter Versuch scheitert, und der erste Fehlschlag seit dem letzten Erfolg ist 24 Stunden alt), schaltet werkbuch ihn ab: die Liste zeigt ihn als „Abgeschaltet“, wartende Zustellungen werden abgebrochen, und jede aktive Person mit Org-Rolle Admin bekommt die Benachrichtigung „Webhook abgeschaltet“ in den Verlauf (per Mail nur, wenn sie das eingeschaltet hat, siehe [Benachrichtigungen](/de/concepts/notifications)). Ein gescheiterter Test-Ping oder ein gescheitertes **Erneut senden** zählt dafür nie; ein Erfolg von beiden setzt die Fehlschläge zurück.
 
 **Wieder aktivieren** (in der Liste, im Protokoll oder mit `"active": true` in `PUT /api/v1/webhooks/{id}`) beginnt von vorn: was in der Zeit ohne ihn geschah, wird nicht nachgeschickt. Einzelne Zustellungen schickst du bei Bedarf aus dem Protokoll erneut.
 

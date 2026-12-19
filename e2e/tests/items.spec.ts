@@ -43,7 +43,7 @@ async function openItem(page: Page, key: string, title: string) {
  * (a change settling, the focus coming back) and report the 404.
  */
 async function cleanUp(page: Page, identifier: string) {
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, identifier);
 }
 
@@ -205,7 +205,7 @@ test('deletes an item with mod+backspace and undoes it with mod+z', async ({ pag
 
     // an open item: deleted, with the page left at once
     await pressMod(page, 'Backspace');
-    await expect(page).toHaveURL(/\/my-items$/);
+    await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
     await expect(page.getByText(tr('en', 'items.commands.deleted', { key: item.key }))).toBeVisible();
 
     await pressMod(page, 'z');

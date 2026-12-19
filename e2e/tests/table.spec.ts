@@ -19,7 +19,7 @@ async function openTable(page: Page, identifier: string, first: string, query: s
 }
 
 test('edits the priority of an item in the table with the keyboard', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('priority'), { types: ['Task'] });
   try {
     const login = await createItem(page, { project_id: project.id, title: 'Login form' });
@@ -61,7 +61,7 @@ test('edits the priority of an item in the table with the keyboard', async ({ pa
 });
 
 test('jumps to the edges of the grid with Home, End and mod, and extends the selection with shift', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('edges'), { types: ['Task'] });
   try {
     const items: { id: string; key: string }[] = [];
@@ -100,7 +100,7 @@ test('jumps to the edges of the grid with Home, End and mod, and extends the sel
 });
 
 test('edits a property value in its cell', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   // a bug has the effort of the built-in catalog, and in the demo data a required environment
   const project = await createE2eProject(page, name('property'), { types: ['Bug'] });
   try {
@@ -130,7 +130,7 @@ test('edits a property value in its cell', async ({ page }) => {
 });
 
 test('scrolls a long table freely while the cell of the cursor stays rendered', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('scroll'), { types: ['Task'] });
   try {
     const items: { id: string; key: string }[] = [];
@@ -183,7 +183,7 @@ test('scrolls a long table freely while the cell of the cursor stays rendered', 
 });
 
 test('scrolls only the table, not the page (WEBU-154)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('page'), { types: ['Task'] });
   try {
     for (let number = 1; number <= 30; number += 1) await createItem(page, { project_id: project.id, title: `Item ${number}` });

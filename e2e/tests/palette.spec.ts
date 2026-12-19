@@ -6,8 +6,8 @@ import { createE2ePage, createE2eProject, createE2eTemplate, createItem, pressMo
 // index), in front of the word typed: the search matches only the last word as a prefix.
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/my-items');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
 });
 
 /** Opens the palette with mod+k and waits until its input has the focus. */
@@ -43,7 +43,7 @@ test('lists the shortcuts of the palette in the help', async ({ page }) => {
 });
 
 test('closes with Escape and mod+k, and gives the focus back', async ({ page }) => {
-  const link = page.getByRole('link', { name: tr('en', 'items.empty.projects_link') });
+  const link = page.getByRole('link', { name: tr('en', 'shell.nav.all_views') });
   await tabTo(page, link);
 
   const palette = await openPalette(page);
@@ -94,7 +94,7 @@ test('Vorlage anwenden … opens the dialog with the template', async ({ page })
     await createE2eTemplate(page, id, { name, title: 'E2E Wochenrückblick KW {week}' });
     // the command reads the templates once the page is there: a fresh page knows the new one
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
 
     const palette = await openPalette(page);
     await page.keyboard.type(tr('en', 'templates.apply.label').replace(' …', ''));

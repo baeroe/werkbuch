@@ -340,7 +340,7 @@ it('sends one reminder mail per person and day', function () use ($world, $due, 
         // the oldest due date first
         ->assertSeeInOrderInHtml(['WEB-2', 'Impressum', 'Überfällig seit 28. Oktober 2026', 'WEB-1', 'Kontaktformular', 'Heute fällig'])
         ->assertSeeInHtml('https://werkbuch.example.com/items/WEB-2')
-        ->assertSeeInHtml('https://werkbuch.example.com/my-items')
+        ->assertSeeInHtml('https://werkbuch.example.com/history')
         ->assertSeeInOrderInText(['WEB-2 Impressum', 'Überfällig seit 28. Oktober 2026', 'https://werkbuch.example.com/items/WEB-2', 'WEB-1 Kontaktformular', 'Heute fällig'])
         ->assertDontSeeInHtml('Server umziehen');
 });
@@ -400,7 +400,7 @@ it('writes the reminder mail in the language of the person', function () use ($w
     Mail::sent(NotificationDigest::class)->sole()
         ->assertHasSubject('Your due and overdue items')
         ->assertSeeInHtml('Overdue since November 2, 2026')
-        ->assertSeeInText('Open my items');
+        ->assertSeeInText('Open history');
 });
 
 it('follows the reminder preferences', function () use ($world, $due, $remind, $remindersOf) {

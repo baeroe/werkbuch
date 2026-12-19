@@ -11,6 +11,7 @@ use App\Models\Notification;
 use App\Models\PageVersion;
 use App\Models\ProjectSkill;
 use App\Models\Property;
+use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Skill;
@@ -146,6 +147,13 @@ return [
     'resume the strand of an agent at a work item' => ['POST', '/api/v1/work-items/{item}/agent/resume', 'params' => fn (MatrixWorld $w) => ['item' => $w->resumable('org_admin')->key]],
     'list the comments of a work item' => ['GET', '/api/v1/work-items/{item}/comments', 'params' => fn (MatrixWorld $w) => ['item' => $w->item('project_admin')->key]],
     'comment on a work item' => ['POST', '/api/v1/work-items/{item}/comments', 'params' => fn (MatrixWorld $w) => ['item' => $w->item('project_admin')->key], 'body' => ['body' => 'Matrix']],
+    // the org admin answers any question and withdraws their own (WEBU-244); asking without an addressee is a 422
+    'list the questions of a work item' => ['GET', '/api/v1/work-items/{item}/questions', 'params' => fn (MatrixWorld $w) => ['item' => $w->item('project_admin')->key]],
+    'ask a question at a work item' => ['POST', '/api/v1/work-items/{item}/questions', 'params' => fn (MatrixWorld $w) => ['item' => $w->item('project_admin')->key], 'body' => ['summary' => 'Matrix?']],
+    'show a question' => ['GET', '/api/v1/questions/{question}', 'params' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id])->id]],
+    'answer a question' => ['POST', '/api/v1/questions/{question}/answer', 'params' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id])->id], 'body' => ['option_id' => 'yes']],
+    'withdraw a question' => ['POST', '/api/v1/questions/{question}/withdraw', 'params' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id, 'asked_by' => $w->account('org_admin')->id])->id]],
+    'list what waits for the own account' => ['GET', '/api/v1/todo'],
     'show a comment' => ['GET', '/api/v1/comments/{comment}', 'params' => fn (MatrixWorld $w) => ['comment' => Comment::factory()->for($w->item('project_admin'), 'workItem')->create()->id]],
     // the tokens are the org admin's: their own comment
     'edit a comment' => ['PATCH', '/api/v1/comments/{comment}', 'params' => fn (MatrixWorld $w) => ['comment' => Comment::factory()->for($w->item('project_admin'), 'workItem')->create(['author_id' => $w->account('org_admin')->id])->id], 'body' => ['body' => 'Matrix']],

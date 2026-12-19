@@ -226,6 +226,34 @@ describe('useLiveSync', () => {
     expect(items.fetches()).toBe(1);
   });
 
+  it('makes the questions and the activity stale on question events (WEBU-247)', async () => {
+    const questions = await shown(qk.questions.list({ item: 'wi_web_47', pages: 'all' }));
+    const activity = await shown(qk.activity.list({ item: 'wi_web_47' }));
+    const comments = await shown(qk.comments.list({ item: 'wi_web_47', pages: 'all' }));
+    renderHook(() => useLiveSync(), { wrapper });
+
+    send({ type: 'question.answered', item_id: 'wi_web_47' });
+    await pass(LIVE_BURST_MS);
+
+    expect(questions.fetches()).toBe(2);
+    expect(activity.fetches()).toBe(2);
+    expect(comments.fetches()).toBe(1);
+  });
+
+  it('makes „Zu tun“ stale on questions, items and the end of a run, never on a comment (WEBU-249)', async () => {
+    const todo = await shown(qk.todo.list({}));
+    renderHook(() => useLiveSync(), { wrapper });
+
+    for (const [n, type] of ['question.asked', 'work_item.updated', 'work_item.state_changed', 'agent_run.finished'].entries()) {
+      send({ event_id: `ev_${n}`, type, item_id: 'wi_web_47' });
+      await pass(LIVE_BURST_MS);
+    }
+    send({ event_id: 'ev_comment', type: 'comment.created', item_id: 'wi_web_47' });
+    await pass(LIVE_BURST_MS);
+
+    expect(todo.fetches()).toBe(5);
+  });
+
   it('loads the projects again on project events and a new org role, so the channels follow (K14)', async () => {
     const projects = await shown(qk.projects.list({ include_archived: true }));
     const members = await shown(qk.members.list({ project: 'p_web' }));
@@ -526,7 +554,7 @@ describe('useLiveSync', () => {
       const projects = await shown(qk.projects.list({ include_archived: true }));
       const project = await shown(qk.projects.detail('WEB'));
       queryClient.setQueryData(qk.projects.detail('WEB'), { id: 'p_web', identifier: 'WEB' });
-      const items = await shown(qk.workItems.list({ preset: 'my' }));
+      const items = await shown(qk.workItems.list({ preset: 'view' }));
       const inbox = await shown(qk.notifications.list({}));
       const { unmount } = renderHook(() => useLiveSync(), { wrapper });
 
@@ -594,7 +622,7 @@ describe('useLiveSync', () => {
     queryClient.setQueryData(qk.projects.detail('WEB'), { id: 'p_web', identifier: 'WEB' });
     const members = await shown(qk.members.list({ project: 'p_web' }));
     const list = await shown(qk.workItems.list({ filter: { conditions: [{ field: 'project', op: 'is', value: 'p_web' }] } }));
-    const mine = await shown(qk.workItems.list({ preset: 'my' }));
+    const mine = await shown(qk.workItems.list({ preset: 'view' }));
     const detail = await shown(qk.workItems.detail('APP-3'));
     queryClient.setQueryData(qk.workItems.detail('APP-3'), { item: { id: 'wi_app_3' } });
     const activity = await shown(qk.activity.list({ item: 'wi_app_3', pages: 'all' }));

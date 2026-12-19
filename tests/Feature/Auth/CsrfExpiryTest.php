@@ -21,7 +21,7 @@ it('leads an expired session back to the sign-in with a readable message', funct
 });
 
 it('leads a guest to the sign-in even from a page that needs an account', function () {
-    $this->from('/my-items')->withHeader('X-Inertia', 'true')->post('_t/expired')->assertRedirect('/login');
+    $this->from('/')->withHeader('X-Inertia', 'true')->post('_t/expired')->assertRedirect('/login');
 
     expect(session('error'))->toBe(__('errors.page_expired'));
 });

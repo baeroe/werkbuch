@@ -46,7 +46,7 @@ describe('a11y pages', () => {
     const pages = files('resources/js/pages')
       .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
       .map((file) => file.replace('resources/js/pages/', '').replace(/\.tsx$/, ''));
-    expect(pages.length).toBeGreaterThan(20);
+    expect(pages.length).toBeGreaterThan(15);
     const listed = new Set(literals('page'));
     expect(pages.filter((page) => !listed.has(page))).toEqual([]);
   });
@@ -81,7 +81,7 @@ describe('a11y pages', () => {
       'token dialog with the plain text',
       'webhook dialog',
       'webhook secret',
-      'inbox with cards',
+      'history with cards',
       'system page',
     ];
     expect(states.filter((state) => !listed.has(state))).toEqual([]);

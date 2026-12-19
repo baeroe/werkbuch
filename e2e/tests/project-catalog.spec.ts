@@ -25,7 +25,7 @@ async function readProject(page: Page, identifier: string): Promise<Project> {
 
 /** A project of this run over the API, as the signed-in person. */
 async function createProject(page: Page, letter: string, body: Record<string, unknown> = {}): Promise<Project> {
-  await page.goto('/my-items');
+  await page.goto('/');
   const response = await api(page, 'POST', '/api/v1/projects', { name: `${prefix()} ${letter}`, identifier: identifierFor(letter), visibility: 'public', ...body });
   expect(response.status(), await response.text()).toBe(201);
   return ((await response.json()) as { data: Project }).data;
@@ -45,7 +45,7 @@ async function removeProject(page: Page, identifier: string): Promise<void> {
 
 test('creates a project with the agency workflow and the types it picks', async ({ page }) => {
   const identifier = identifierFor('C');
-  await page.goto('/my-items');
+  await page.goto('/');
   try {
     const navigation = openNavigation(page, 'en');
     await tabTo(page, navigation.getByRole('link', { name: tr('en', 'shell.nav.create_project') }));
@@ -141,7 +141,7 @@ test('assigns a workflow with restricted transitions to a project', async ({ pag
     // switching back (`project.updated`) may reach the page only after the project is deleted, and the project it
     // loads again then answers 404
     try {
-      await page.goto('/my-items');
+      await page.goto('/');
       const standard = (await allEntries(page, 'workflows')).find((workflow) => workflow.is_default === true)!;
       const back = await api(page, 'PUT', `/api/v1/projects/${project.identifier}/workflow`, { workflow_id: standard.id, mapping: {} });
       expect(back.status(), await back.text()).toBe(200);
@@ -156,7 +156,7 @@ test('assigns a workflow with restricted transitions to a project', async ({ pag
 });
 
 test('switches a type on and makes it the default', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const types = await idsByName(page, 'work-item-types');
   const project = await createProject(page, 'T', { enabled_type_ids: [types.Task], default_type_id: types.Task });
   const use = (type: string) => page.getByRole('checkbox', { name: tr('en', 'settings.project.types.use', { name: type }), exact: true });

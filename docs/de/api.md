@@ -105,7 +105,7 @@ Normale Listen nehmen drei Parameter:
 
 Ein unbekannter Name ist ein `422` an `filter`, `sort` oder `include`, der die Namen nennt, die die Liste kennt; ein Wert, den ein Filter nicht nimmt, ist ein `422` an `filter.<name>`. Ein Filter grenzt nur ein, was du ohnehin siehst: Eine ID, die du nicht sehen darfst, trifft nichts und antwortet wie eine unbekannte, nie mit `404`. Schalter für die ganze Liste behalten ihren eigenen Parameter: `include_archived=1` bei den Projekten, `lean=1` bei den Vorlagen.
 
-Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle). Feste Listen nehmen keinen Filter und keine Sortierung; die Inbox und das Protokoll der Webhooks nehmen Filter, kommen aber immer neueste zuerst.
+Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle). Feste Listen nehmen keinen Filter und keine Sortierung; die Benachrichtigungen und das Protokoll der Webhooks nehmen Filter, kommen aber immer neueste zuerst.
 
 <!-- lists:start -->
 | Liste | Filter | Sortierung | Standard | Include |
@@ -130,6 +130,7 @@ Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle)
 | `GET /notifications` | `unread`, `event` (die Arten; `filter[event]=mentioned` für Erwähnungen) | – | `-created_at` (neueste zuerst) | – |
 | `GET /favorites` | – | – | deine Reihenfolge | – |
 | `GET /work-items/{item}/comments` | – | – | älteste zuerst | – |
+| `GET /work-items/{item}/questions` | – | – | älteste zuerst | – |
 | `GET /work-items/{item}/history` | – | – | älteste zuerst | – |
 | `GET /work-items/{item}/pages` | – | – | Titel | – |
 | `GET /pages/{page}/versions` | – | – | neueste zuerst | – |
@@ -223,6 +224,52 @@ curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/me
 ```bash
 curl -g -H "Authorization: Bearer $TOKEN" \
   "https://werkbuch.example.com/api/v1/work-items?filter[assignee]=me&filter[state_category]=unstarted,started&sort=due_date&lean=1"
+```
+
+### Was auf dich wartet
+
+`GET /todo` nennt, wo du gerade der Engpass bist: die offenen Rückfragen an dich (`question`), dann deine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus seinem Kommentar als Markdown in `reason` und wie gespeichert in `reason_json`), je die älteste zuerst. Ein Token nur zum Lesen darf das lesen; ein Bot bekommt eine leere Liste.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
+```
+
+```json
+{
+  "data": [
+    {
+      "kind": "question",
+      "item": {"id": "01ma5svkzvxzd8aptyc31qrgka", "key": "WEB-30", "title": "Neue Website live schalten"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website-Relaunch"},
+      "question": {
+        "id": "01ma5swf57y4qq3k5h5yrms3tx",
+        "summary": "Release 0.4 heute freigeben?",
+        "options": [{"id": "yes", "label": "Freigeben"}, {"id": "later", "label": "Später"}],
+        "input": null,
+        "state": "open"
+      },
+      "reason": null,
+      "since": "2026-12-19T00:05:32.967391Z"
+    },
+    {
+      "kind": "returned",
+      "item": {"id": "01ma5svm10n1dqf2qqs4ncrfd1", "key": "WEB-41", "title": "Impressum aktualisieren"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website-Relaunch"},
+      "question": null,
+      "reason": "Ich komme nicht weiter: die CI ist zweimal rot, ohne dass mein Code die Ursache ist.",
+      "since": "2026-12-19T00:05:32.000000Z"
+    }
+  ]
+}
+```
+
+(Gekürzt.) Beantwortet wird eine Rückfrage mit einer ihrer Optionen oder ihrem Eingabefeld (`value`); das braucht `write`:
+
+```bash
+curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yrms3tx/answer \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"option_id": "yes"}'
 ```
 
 ### Ein Item anlegen

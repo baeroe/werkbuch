@@ -184,7 +184,7 @@ describe('the large view', () => {
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
     expect(viewerNow()?.index).toBe(1);
 
-    act(() => void document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: { url: '/my-items' } } })));
+    act(() => void document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: { url: '/' } } })));
     expect(viewerNow()).toBeNull();
   });
 

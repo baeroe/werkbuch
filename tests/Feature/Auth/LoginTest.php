@@ -13,12 +13,12 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 it('shows the sign-in page to guests and leads signed-in people on', function () {
     $this->get('/login')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Auth/Login'));
-    $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/my-items');
+    $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/');
 });
 
 it('signs a person in with any case of the email and leads to my items', function () {
     User::factory()->create(['email' => 'mara@example.com', 'password' => 'secret-pass']);
-    $this->post('/login', ['email' => ' Mara@Example.com ', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => ' Mara@Example.com ', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -75,7 +75,7 @@ it('rehashes an outdated password on sign-in', function () {
     $user = User::factory()->create(['email' => 'mara@example.com']);
     DB::table('users')->where('id', $user->id)->update(['password' => $old]); // past the hashed cast, which refuses foreign settings
 
-    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
 
     $hash = (string) $user->fresh()?->password;
     expect($hash)->not->toBe($old)
@@ -87,7 +87,7 @@ it('leaves a current hash alone on sign-in', function () {
     $user = User::factory()->create(['email' => 'mara@example.com', 'password' => 'secret-pass']);
     $hash = (string) $user->password;
 
-    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
 
     expect($user->fresh()?->password)->toBe($hash);
 });
@@ -99,14 +99,14 @@ it('refuses known and unknown addresses alike with argon2id as the hasher', func
     expect(Hash::needsRehash(Authenticate::dummyHash()))->toBeFalse();
     $this->from('/login')->post('/login', ['email' => $email, 'password' => 'wrong-pass'])
         ->assertRedirect('/login')->assertSessionHasErrors(['email' => __('auth.failed')]);
-    $this->from('/login')->post('/login', ['email' => 'x@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->from('/login')->post('/login', ['email' => 'x@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
 })->with(['known' => 'x@example.com', 'unknown' => 'nobody@example.com']);
 
 it('signs in the account of app:ensure-admin', function () {
     config(['werkbuch.admin.email' => 'owner@example.com', 'werkbuch.admin.password' => 'secret-pass']);
     $this->artisan('app:ensure-admin')->assertSuccessful();
 
-    $this->post('/login', ['email' => 'owner@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'owner@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 

@@ -119,6 +119,8 @@ const FLOWS = [
   'hide a column of the board', // 4.11, WEBU-140
   'defer an item', // 4.8, WEBU-141
   'show the deferred items of a view', // 4.11, WEBU-141
+  'answer a question', // WEBU-247
+  'ask a question', // WEBU-247
   'hide the blocked items of a list', // 4.11, WEBU-196
   'change the display of a list', // 4.11, 5.2 Item-Listen
   'star a view', // 4.11, 5.2 Seitenleiste

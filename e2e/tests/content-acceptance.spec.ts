@@ -82,7 +82,7 @@ test('Flow 4: mentions Mara with @ma in a comment, and Mara watches the item', a
     const handles = ((await subscribers.json()) as { data: { handle: string }[] }).data.map((user) => user.handle);
     expect(handles).toContain('mara');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -131,7 +131,7 @@ test('pastes an image into the description and into a comment', async ({ page })
     await page.reload();
     await expect.poll(() => loadedWidth(card.getByRole('img', { name: 'druck.png' })), { timeout: 15_000 }).toBeGreaterThan(0);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -176,7 +176,7 @@ test('refuses an image of another project in the description', async ({ page, al
     await expect(editor).not.toHaveAttribute('aria-invalid', 'true');
     await expect.poll(() => storedDescription(page, item.id), { timeout: 15_000 }).toBe('Ohne Bild.');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, own.identifier);
     await removeE2eProject(page, other.identifier);
   }

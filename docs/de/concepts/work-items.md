@@ -71,6 +71,12 @@ Wer kommentieren darf, kann mit jedem Emoji reagieren, je Person einmal pro Emoj
 
 Ein archiviertes Item oder ein Item in einem archivierten Projekt nimmt keine neuen Kommentare und Reaktionen, und seine Kommentare lassen sich weder bearbeiten noch löschen. Ein Kommentar ändert die Zeit „geändert“ des Items nicht; die Sortierung danach meint seine Felder.
 
+## Rückfragen
+
+Eine Rückfrage fragt eine Person an einem Item etwas und wartet auf die Antwort. Eine offene Rückfrage steht oben im Item, über der Beschreibung: wer wen fragt, die Lage in Kürze, der eingeklappte **Hintergrund**, dann die Antwort. Jeder Button sendet sich selbst, zusammen mit der vorher getippten **Notiz**; eine Eingabe sendet mit **Senden** oder `enter`. Eine Eingabe der Art Geheimnis bleibt beim Tippen verdeckt: Ihre Antwort wird die [Projekt-Variable](/de/concepts/agents#variablen), die die Rückfrage nennt, und wird nie in der Rückfrage gespeichert; dort steht nur „Variable `X` gesetzt“. Beantwortete und zurückgezogene Rückfragen stehen in der Aktivität, mit dem, was gefragt und geantwortet wurde.
+
+Antworten dürfen nur die gefragte Person und Org-Admins, ein Geheimnis nur, wer die Variablen des Projekts ändern darf; alle anderen sehen die Rückfrage mit dem Grund, warum sie nicht antworten können. Wer gefragt hat, kann sie **Zurückziehen**; Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. **⋯ → Rückfrage stellen …** oder die Palette (`mod+k`, „Rückfrage“) stellt eine: wen, die Lage (höchstens 500 Zeichen), einen Hintergrund, Buttons (einer je Zeile, höchstens sechs) und eine Eingabe (einzeilig, mehrzeilig oder ein Geheimnis mit dem Namen seiner Variable). Das braucht das Recht, das Item zu ändern. Neue und beantwortete Rückfragen erscheinen ohne Neuladen. Agenten fragen über die API und MCP (`/api/v1/work-items/{item}/questions`, die Tools `questions` und `manage-questions`).
+
 ## Dateien
 
 Der Abschnitt **Dateien** eines Items listet die angehängten Dateien: Bilder mit einer kleinen Vorschau, andere Dateien mit einem Icon, je mit Name und Größe. Ein Bild öffnet sich in einem neuen Tab, daneben steht sein Download; jede andere Datei wird heruntergeladen. **Datei hochladen** oder das Ziehen von Dateien auf den Abschnitt hängt sie an, jede mit eigenem Fortschritt; **Entfernen** nimmt eine weg, mit Rückgängig. Beides braucht das Recht, das Item zu ändern, und beides steht in der History. Dateien bleiben im Projekt: Herunterladen kann sie nur, wer das Item sieht.
@@ -79,7 +85,7 @@ Bilder und Dateien in einem Text (der Beschreibung, einem Kommentar) gehören ni
 
 ## Beobachten
 
-Wer ein Item beobachtet, erfährt von Kommentaren, Statuswechseln und anderen Änderungen in der Inbox und, wenn gewünscht, per Mail; wer wovon erfährt, steht unter [Benachrichtigungen](/de/concepts/notifications). Wer ein Item anlegt, wem es zugewiesen wird, wer es kommentiert und wer darin erwähnt wird, beobachtet es automatisch. Wer ein Item lesen kann, kann es beobachten oder nicht mehr beobachten, auch als Viewer und auch in einem archivierten Projekt. Wer sich abmeldet, bleibt abgemeldet, bis das Item ihm erneut zugewiesen wird oder er darin neu erwähnt wird; Kommentieren meldet ihn nicht wieder an. Bots beobachten keine Items.
+Wer ein Item beobachtet, erfährt von Kommentaren, Statuswechseln und anderen Änderungen im Verlauf und, wenn gewünscht, per Mail; wer wovon erfährt, steht unter [Benachrichtigungen](/de/concepts/notifications). Wer ein Item anlegt, wem es zugewiesen wird, wer es kommentiert und wer darin erwähnt wird, beobachtet es automatisch. Wer ein Item lesen kann, kann es beobachten oder nicht mehr beobachten, auch als Viewer und auch in einem archivierten Projekt. Wer sich abmeldet, bleibt abgemeldet, bis das Item ihm erneut zugewiesen wird oder er darin neu erwähnt wird; Kommentieren meldet ihn nicht wieder an. Bots beobachten keine Items.
 
 ## Archivieren und Löschen
 
@@ -94,10 +100,10 @@ Wer ein Item beobachtet, erfährt von Kommentaren, Statuswechseln und anderen Ä
 Manche Items sind erst in Monaten wieder dran, etwa wenn ein Kunde interessiert ist, aber gerade kein Budget hat. **Zurückstellen** räumt so ein Item aus dem Weg und bringt es von selbst zurück. Anders als ein Due-Date ist es keine Frist: Nichts erinnert daran als überfällig.
 
 - **Zurückstellen:** am Item über das Menü **⋯ → Zurückstellen …** oder die Palette (`mod+k`, „Zurückstellen“). Unter **Bis** einen Tag nach heute wählen und, wenn du magst, einen **Grund**, der dein Kommentar am Item wird. Wer das Item ändern darf, darf es zurückstellen.
-- **Das Item bleibt in seinem Status.** Es fehlt bis zu dem Tag in jeder Liste und jedem Layout: Meine Items, Projekte und Views. Auch die Zahlen der Liste und ihrer Gruppen zählen es nicht mit. Eine Liste sagt, wie viele sie auslässt („2 zurückgestellt“); ein Klick darauf zeigt sie, und **Anzeige → Zurückgestellte zeigen** schaltet es an und aus (siehe [Views](/de/concepts/views#zuruckgestellte-items)). Eingeblendet trägt ein zurückgestelltes Item ein Zeichen mit seinem Tag.
+- **Das Item bleibt in seinem Status.** Es fehlt bis zu dem Tag in jeder Liste und jedem Layout: Projekte und Views. Auch die Zahlen der Liste und ihrer Gruppen zählen es nicht mit. Eine Liste sagt, wie viele sie auslässt („2 zurückgestellt“); ein Klick darauf zeigt sie, und **Anzeige → Zurückgestellte zeigen** schaltet es an und aus (siehe [Views](/de/concepts/views#zuruckgestellte-items)). Eingeblendet trägt ein zurückgestelltes Item ein Zeichen mit seinem Tag.
 - **Immer da:** in der Suche, über seinen Link, in Relationen und unter den Kindern auf der Seite seines Epics.
 - **Am Item:** „Zurückgestellt bis 01.04.2027“ mit **Ändern** und **Aufheben**.
-- **Der Tag kommt:** Ab diesem Tag (Kalender der Organisation, wie `today` im Filter) steht das Item allein durch das Datum wieder in den Listen. Morgens um 08:00 in seiner Zeitzone erfährt es der Assignee einmal in der Inbox; ohne Assignee, oder wenn er ein Bot ist, wer das Item angelegt hat. Der Lauf leert danach das Feld, die History zeigt das als Änderung von werkbuch. War der Server um 08:00 aus, holt der nächste Lauf es nach, ohne zweite Nachricht.
+- **Der Tag kommt:** Ab diesem Tag (Kalender der Organisation, wie `today` im Filter) steht das Item allein durch das Datum wieder in den Listen. Morgens um 08:00 in seiner Zeitzone erfährt es der Assignee einmal im Verlauf; ohne Assignee, oder wenn er ein Bot ist, wer das Item angelegt hat. Der Lauf leert danach das Feld, die History zeigt das als Änderung von werkbuch. War der Server um 08:00 aus, holt der nächste Lauf es nach, ohne zweite Nachricht.
 - **Solange es zurückgestellt ist,** bekommt das Item keine [Due-Erinnerungen](/de/concepts/notifications#erinnerungen), und [Auto-Close](/de/concepts/automations#auto-close) übergeht es. Das Ende der Zurückstellung zählt als Aktivität, Auto-Close schließt das Item also nicht gleich in der nächsten Nacht.
 - **Schließen und Archivieren** beenden die Zurückstellung ohne Nachricht. Andere Statuswechsel ändern sie nicht.
 
@@ -322,7 +328,7 @@ WEB-47 ist offen und lässt sich nicht archivieren, also behält es auch seine P
 }
 ```
 
-Die Typen sind `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` und `deleted`, dazu `comment.updated` (mit altem und neuem Text in `changes.body`) und `comment.deleted` (ohne Text). Eine Datei der Dateiliste erscheint als `attachments` mit `{id, filename}`. Eine Property erscheint als `values.<key>`, eine Beschreibung als Tiptap-JSON. Eine Relation nennt das andere Item mit seinem aktuellen Key, wenn du es siehst, und sonst nur `{"label": "…", "hidden": true}`.
+Die Typen sind `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` und `deleted`, dazu `comment.updated` (mit altem und neuem Text in `changes.body`) und `comment.deleted` (ohne Text), außerdem `question.asked`, `question.answered` und `question.withdrawn` mit der Rückfrage in `question_id` (`reason` sagt, warum werkbuch eine zurückzog: `item_closed`, `item_archived`). Eine Datei der Dateiliste erscheint als `attachments` mit `{id, filename}`. Eine Property erscheint als `values.<key>`, eine Beschreibung als Tiptap-JSON. Eine Relation nennt das andere Item mit seinem aktuellen Key, wenn du es siehst, und sonst nur `{"label": "…", "hidden": true}`.
 
 ### Frühere Keys
 

@@ -107,16 +107,14 @@ export function tr(locale: Locale, key: string, params: Record<string, string | 
 }
 
 /**
- * The name of the inbox link for `count` unread notifications, as the shell says it in English: the badge shows "99+"
- * above 99, so the name says that and the whole number; none without a count.
+ * The history (`/history`, before the inbox) says `count` unread notifications in its head, in English; the link of the
+ * sidebar stays quiet: its name is the plain "History", without a badge (WEBU-250).
  */
-export function inboxName(count: number): string {
-  if (count === 0) return tr('en', 'shell.nav.inbox');
-  return count > 99 ? tr('en', 'shell.nav.inbox_unread_over', { shown: '99+', count }) : tr('en', 'shell.nav.inbox_unread', { count });
+export async function expectHistoryCount(page: Page, count: number, options: { timeout?: number } = {}): Promise<void> {
+  const said = count === 0 ? tr('en', 'inbox.all_read') : tr('en', `inbox.unread_count.${count === 1 ? 'one' : 'other'}`, { count });
+  await expect(page.getByRole('main').getByRole('status').filter({ hasText: /unread|All read/ })).toHaveText(said, options);
+  await expect(page.getByRole('link', { name: tr('en', 'shell.nav.inbox'), exact: true }).filter({ visible: true })).toHaveText(tr('en', 'shell.nav.inbox'));
 }
-
-/** Any name of the inbox link (`inboxName`), to find it before the count is known. */
-export const INBOX_NAMED = /^Inbox(, \S+ unread.*)?$/;
 
 const frameworkTexts: Partial<Record<string, Record<string, string>>> = {};
 
@@ -257,7 +255,7 @@ export function channelHeld(page: Page, channel: string, { prefix = false } = {}
   const named = (name: string) => (prefix ? name.startsWith(channel) : name === channel);
   return page.waitForResponse(async (response) => {
     if (!response.url().endsWith('/broadcasting/batch') || !response.ok()) return false;
-    // the answer of a page the browser has left since (the sign-in's `/my-items`) has no body any more: not this one
+    // the answer of a page the browser has left since (the sign-in's dashboard) has no body any more: not this one
     const body = (await response.json().catch(() => null)) as { channels?: Record<string, { auth?: unknown }> } | null;
     const channels = body?.channels ?? {};
     return Object.entries(channels).some(([name, answer]) => named(name) && typeof answer.auth === 'string');
@@ -293,7 +291,7 @@ export async function signedInContext(
   watchPageErrors(page, accountPageErrors, person.email);
   await page.goto('/login');
   await login(page, person.email, person.password);
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
   // an account in another language than the sign-in page loads the page anew right after the visit: wait for that load,
   // or the test's first `goto` is interrupted by it
   await expect(page.locator('html')).toHaveAttribute('lang', person.locale ?? 'en');
@@ -633,7 +631,7 @@ export function makeTemplateDue(id: string): void {
 
 /**
  * Deletes a project of a spec with its items (cleanup in `finally`): the answer is 202, the purge runs in the queue; a
- * project that is gone already (404) is fine. The page leaves the app for the delete and comes back on `/my-items`
+ * project that is gone already (404) is fine. The page leaves the app for the delete and comes back on `/views`
  * afterwards: a page that shows the project, or only joins its live channel, would load it once more while the delete
  * is on its way (a live message of something else, the join of a list from just before) and get a 404 or a refused
  * channel (403) for it; the page that comes back never sees the project.
@@ -644,7 +642,7 @@ export async function removeE2eProject(page: Page, identifier: string): Promise<
   if (inApp) await page.goto('about:blank');
   const response = await api(page, 'DELETE', `/api/v1/projects/${identifier}`);
   expect([202, 404], await response.text()).toContain(response.status());
-  if (inApp) await page.goto('/my-items');
+  if (inApp) await page.goto('/views');
 }
 
 /**
@@ -957,6 +955,82 @@ export async function removeE2eRunner(page: Page, id: string): Promise<void> {
   await ensureCsrfCookie(page);
   const response = await api(page, 'DELETE', `/api/v1/runners/${id}`);
   expect([200, 404], await response.text()).toContain(response.status());
+}
+
+/** The bot of a kind of spec and this Playwright project that works as the agent: made once, found by its handle afterwards. */
+async function agentBot(page: Page, kind: string): Promise<{ id: string; name: string }> {
+  const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
+  const handle = `e2e-${kind}-${variant()}`;
+  const name = `E2E ${variant()} ${kind[0]!.toUpperCase()}${kind.slice(1)}`;
+  let bot = (await allEntries(page, 'bots')).find((entry) => entry.handle === handle) as { id: string; disabled_at: string | null } | undefined;
+  if (!bot) {
+    const created = await api(page, 'POST', '/api/v1/bots', { name, handle, description: '', owner_id: me.data.id });
+    expect(created.status(), await created.text()).toBe(201);
+    bot = ((await created.json()) as { data: { id: string; disabled_at: null } }).data;
+  }
+  if (bot.disabled_at !== null) {
+    const reactivated = await api(page, 'POST', `/api/v1/users/${bot.id}/reactivate`);
+    expect(reactivated.status(), await reactivated.text()).toBeLessThan(300);
+  }
+  return { id: bot.id, name };
+}
+
+/** The agent of the bot: on with only this runner, or off again. */
+async function setAgent(page: Page, botId: string, runnerIds: string[] | null): Promise<void> {
+  const saved = await api(page, 'PUT', `/api/v1/bots/${botId}/agent`, { enabled: runnerIds !== null, runner_ids: runnerIds ?? [], cli: 'claude', model: 'sonnet', models: {} });
+  expect(saved.status(), await saved.text()).toBe(200);
+}
+
+/**
+ * What a test of the runs needs before its first key: a workflow `E2E …` with the four steps of the agents, a project
+ * with it, the bot of this project as its member and agent with only the false runner in its pool, and an item of the
+ * project (`beforeAssign` writes what should be older than the first run). One bot per kind of spec (`bot`, by default
+ * `runs`: `e2e-runs-<variant>`), so specs that run side by side never share the pool of one agent. `cleanup` sets the agent back to off, revokes the runner and takes project and workflow away.
+ */
+export async function createE2eAgentWorld(
+  page: Page,
+  what: string,
+  { bot: kind = 'runs', beforeAssign }: { bot?: string; beforeAssign?: (item: { id: string; key: string }) => Promise<void> } = {},
+) {
+  await page.goto('/');
+  const name = `E2E ${variant()} ${runId()} ${what}`;
+  const workflow = await api(page, 'POST', '/api/v1/workflows', {
+    name,
+    description: '',
+    is_default: false,
+    is_free: true,
+    initial_state_id: 'a',
+    states: [
+      { id: 'a', name: 'Open', icon: 'circle', category: 'unstarted', position: 0 },
+      { id: 'b', name: 'Doing', icon: 'half', category: 'started', position: 1 },
+      { id: 'c', name: 'In review', icon: 'three-quarter', category: 'started', position: 2 },
+      { id: 'd', name: 'Done', icon: 'check', category: 'completed', position: 3 },
+    ],
+    transitions: [],
+    agent_states: { working: 'b', review: 'c', merged: 'd' },
+  });
+  expect(workflow.status(), await workflow.text()).toBe(201);
+  const workflowId = ((await workflow.json()) as { data: { id: string } }).data.id;
+  const project = await createE2eProject(page, `E2E ${variant()} ${runId()} Agent ${what}`, { workflow: name });
+  const bot = await agentBot(page, kind);
+  const runner = await createE2eFakeRunner(page, what);
+  const member = await api(page, 'POST', `/api/v1/projects/${project.id}/members`, { user_id: bot.id, role: 'member' });
+  expect(member.status(), await member.text()).toBe(201);
+  await setAgent(page, bot.id, [runner.id]);
+  const item = await createItem(page, { project_id: project.id, title: `E2E ${variant()} ${runId()} Cookie banner` });
+  await beforeAssign?.(item);
+  // assigned to the agent: werkbuch queues a task
+  const assigned = await api(page, 'PATCH', `/api/v1/work-items/${item.id}`, { assignee_id: bot.id });
+  expect(assigned.status(), await assigned.text()).toBe(200);
+  const cleanup = async () => {
+    await setAgent(page, bot.id, null);
+    await removeE2eRunner(page, runner.id);
+    await removeE2eProject(page, project.identifier);
+    // a project being deleted still holds its workflow until it is purged: the E2eSeeder takes it away then
+    const removed = await api(page, 'DELETE', `/api/v1/workflows/${workflowId}`);
+    expect([204, 404, 409], await removed.text()).toContain(removed.status());
+  };
+  return { bot, runner, item, cleanup };
 }
 
 /** A run of an agent on a runner of a spec: running since now, or waiting for it (offline). */

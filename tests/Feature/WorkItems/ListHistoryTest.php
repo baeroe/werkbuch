@@ -134,6 +134,7 @@ it('names who did it, how and why', function () use ($world, $history) {
         // no comment: an item's own change
         'comment_id' => null,
         'comment_author_id' => null,
+        'question_id' => null,
         'template' => null,
         'occurred_at' => Event::query()->findOrFail($patched['id'])->occurred_at->toJSON(),
     ])

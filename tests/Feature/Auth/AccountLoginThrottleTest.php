@@ -45,7 +45,7 @@ $lockMara = function (string ...$ips) use ($from): void {
 /** Mara signs in and out again; returns the device cookie her browser got (decrypted, as the server reads it). */
 $deviceOfMara = function () use ($from): string {
     $device = $from('10.1.1.1')->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])
-        ->assertRedirect('/my-items')->getCookie(KnownDevice::NAME)?->getValue();
+        ->assertRedirect('/')->getCookie(KnownDevice::NAME)?->getValue();
     test()->post('/logout');
     test()->assertGuest();
     expect($device)->toBeString();
@@ -124,7 +124,7 @@ it('counts the address in any case, with spaces and accents', function () use ($
 
 it('clears the account after a sign-in', function () use ($from, $lockMara, $locked) {
     $lockMara('10.0.0.1', '10.0.0.2');
-    $from('10.0.0.3')->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $from('10.0.0.3')->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     expect(RateLimiter::attempts('login-account:mara@example.com'))->toBe(0);
     $this->post('/logout');
 
@@ -142,7 +142,7 @@ it('signs in from a known device while the account is locked', function () use (
     $this->assertGuest();
 
     $from('10.0.0.6')->withCookie(KnownDevice::NAME, $device)
-        ->post('/login', ['email' => 'Mara@Example.com ', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+        ->post('/login', ['email' => 'Mara@Example.com ', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -161,7 +161,7 @@ it('keeps the lock per address and IP on a known device', function () use ($from
 it('ignores the device cookie of another address', function () use ($from, $lockMara, $locked) {
     User::factory()->create(['email' => 'ida@example.com', 'password' => 'secret-pass']);
     $device = (string) $this->post('/login', ['email' => 'ida@example.com', 'password' => 'secret-pass'])
-        ->assertRedirect('/my-items')->getCookie(KnownDevice::NAME)?->getValue();
+        ->assertRedirect('/')->getCookie(KnownDevice::NAME)?->getValue();
     $this->post('/logout');
     $lockMara();
 
@@ -205,7 +205,7 @@ it('sets the device cookie after the second factor', function () use ($withTwoFa
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])
         ->assertRedirect('/two-factor-challenge')->assertCookieMissing(KnownDevice::NAME);
 
-    $device = $this->post('/two-factor-challenge', ['code' => $code($mara)])->assertRedirect('/my-items')
+    $device = $this->post('/two-factor-challenge', ['code' => $code($mara)])->assertRedirect('/')
         ->getCookie(KnownDevice::NAME)?->getValue();
 
     expect($device)->toBe($tokenOfMara((string) config('app.key')));
@@ -218,7 +218,7 @@ it('clears the account after the second factor', function () use ($from, $lockMa
     $from('10.0.0.3')->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/two-factor-challenge');
     expect(RateLimiter::attempts('login-account:mara@example.com'))->toBe(2);
 
-    $from('10.0.0.3')->post('/two-factor-challenge', ['code' => $code($mara)])->assertRedirect('/my-items');
+    $from('10.0.0.3')->post('/two-factor-challenge', ['code' => $code($mara)])->assertRedirect('/');
 
     expect(RateLimiter::attempts('login-account:mara@example.com'))->toBe(0);
 });
@@ -236,7 +236,7 @@ it('clears the account and the day of codes with a new password', function () us
 
     expect(RateLimiter::attempts('login-account:mara@example.com'))->toBe(0)
         ->and(RateLimiter::attempts(TwoFactorDay::cacheKey($mara->id)))->toBe(0);
-    $from('10.0.0.5')->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertRedirect('/my-items');
+    $from('10.0.0.5')->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertRedirect('/');
     $this->assertAuthenticatedAs($mara);
 });
 
@@ -246,7 +246,7 @@ it('forgets the known devices with a new password', function () use ($from, $loc
     $this->post('/reset-password', ['token' => Password::createToken($mara), 'email' => 'mara@example.com', 'password' => 'new-password', 'password_confirmation' => 'new-password'])
         ->assertSessionHasNoErrors();
     $new = (string) $from('10.1.1.2')->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])
-        ->assertRedirect('/my-items')->getCookie(KnownDevice::NAME)?->getValue();
+        ->assertRedirect('/')->getCookie(KnownDevice::NAME)?->getValue();
     $this->post('/logout');
     $lockMara();
 
@@ -255,12 +255,12 @@ it('forgets the known devices with a new password', function () use ($from, $loc
     $this->assertGuest();
 
     $from('10.0.0.6')->withCookie(KnownDevice::NAME, $new)
-        ->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertRedirect('/my-items');
+        ->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertRedirect('/');
     $this->assertAuthenticatedAs($mara);
 });
 
 it('sets the device cookie of the own browser anew with a changed password', function () use ($from, $lockMara, $locked, $tokenOfMara) {
-    $login = $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $login = $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $old = (string) $login->getCookie(KnownDevice::NAME)?->getValue();
     $session = (string) $login->getCookie(config('session.cookie'))?->getValue();
     Auth::forgetGuards();
@@ -280,7 +280,7 @@ it('sets the device cookie of the own browser anew with a changed password', fun
         ->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertSessionHasErrors($locked());
     $this->assertGuest();
     $from('10.0.0.6')->withCookie(KnownDevice::NAME, (string) $new)
-        ->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertRedirect('/my-items');
+        ->post('/login', ['email' => 'mara@example.com', 'password' => 'new-password'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -288,7 +288,7 @@ it('leaves other accounts alone', function () use ($from, $lockMara) {
     User::factory()->create(['email' => 'ida@example.com', 'password' => 'secret-pass']);
     $lockMara();
 
-    $from('10.0.0.3')->post('/login', ['email' => 'ida@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $from('10.0.0.3')->post('/login', ['email' => 'ida@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -306,7 +306,7 @@ it('releases after the decay', function () use ($from, $lockMara) {
 
     $this->travel(3601)->seconds();
 
-    $from('10.0.0.4')->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $from('10.0.0.4')->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 

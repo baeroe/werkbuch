@@ -8,7 +8,6 @@ import { Link } from '@inertiajs/react';
 import { ChartGantt, ChevronRight, List, SquareKanban, Table2 } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ViewIcon } from '@/components/ui/ViewIcon';
-import type { ItemsPreset } from '@/domain/viewState';
 import { FavoriteToggle } from '@/features/favorites/FavoriteToggle';
 import { ProjectHeader } from '@/features/projects/ProjectHeader';
 import { t } from '@/lib/i18n';
@@ -17,21 +16,19 @@ import { SHORTCUTS } from '@/lib/shortcuts/catalog';
 import { useShortcut } from '@/lib/shortcuts/useShortcut';
 import type { Display, Project, View } from '@/types';
 import { LAYOUT_OPTIONS } from './layouts';
-import { isMyPreset, MyTabs } from './MyTabs';
 
 const LAYOUT_ICONS = { list: List, board: SquareKanban, table: Table2, timeline: ChartGantt };
 
 const TITLE = 'truncate font-display text-lg font-bold tracking-title text-ink';
 
 interface ListHeaderProps {
-  preset: ItemsPreset;
   project?: Project;
   view?: View;
   layout: Display['layout'];
   onLayout(layout: Display['layout']): void;
 }
 
-export function ListHeader({ preset, project, view, layout, onLayout }: ListHeaderProps) {
+export function ListHeader({ project, view, layout, onLayout }: ListHeaderProps) {
   useShortcut('list.layout.list', () => onLayout('list'));
   useShortcut('list.layout.board', () => onLayout('board'));
   useShortcut('list.layout.table', () => onLayout('table'));
@@ -77,11 +74,9 @@ export function ListHeader({ preset, project, view, layout, onLayout }: ListHead
               <FavoriteToggle kind="view" id={view.id} name={view.name} />
             </>
           )}
-          {isMyPreset(preset) && <h1 className={TITLE}>{t('items.my.title')}</h1>}
         </div>
         <div className="ml-auto">{layoutSwitch}</div>
       </header>
-      {isMyPreset(preset) && <MyTabs preset={preset} />}
     </>
   );
 }

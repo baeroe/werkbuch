@@ -14,10 +14,9 @@ const below = (base: string, part?: string) => (part === undefined ? base : `${b
 
 export const paths = {
   home: () => '/',
-  myItems: () => '/my-items',
-  created: () => '/created',
-  subscribed: () => '/subscribed',
-  inbox: () => '/inbox',
+  dashboard: () => '/',
+  /** The history of the notifications (WEBU-250; before the inbox). */
+  inbox: () => '/history',
   views: () => '/views',
   view: (id: string) => `/views/${segment(id)}`,
   /** The overview with the dialog "New view" open (the sidebar's "Create view"). */
@@ -63,9 +62,9 @@ export function useSearchParam(name: string): string | null {
   return new URL(url, window.location.origin).searchParams.get(name);
 }
 
-/** Whether the current page is `to` (with `end`) or lies below it, or is one of `also`; the query is ignored. */
-export function useActivePath(to: string, end = false, also: string[] = []): boolean {
+/** Whether the current page is `to` (with `end`) or lies below it; the query is ignored. */
+export function useActivePath(to: string, end = false): boolean {
   const { url } = usePage();
   const path = url.split(/[?#]/)[0].replace(/(?<=.)\/$/, '');
-  return (end ? path === to : path === to || path.startsWith(`${to}/`)) || also.includes(path);
+  return end ? path === to : path === to || path.startsWith(`${to}/`);
 }

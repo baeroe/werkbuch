@@ -13,7 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { preloadEditor } from '@/editor/RichTextEditor';
 import { initI18n } from '@/lib/i18n';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
-import { ida, itemEvent, labels, lene, list, makeComment, makeWorkItem, mara, organization, person, project, properties, resolutions, standard, types, web48 } from '@/test/fixtures';
+import { ida, itemEvent, labels, lene, list, makeComment, makeQuestion, makeWorkItem, mara, organization, person, project, properties, resolutions, standard, types, web48 } from '@/test/fixtures';
 import type { ActivityEntry, Comment, ItemEvent, Organization, Property, RichText, User, WorkItem, WorkItemDetail } from '@/types';
 import en from '../../../../../lang/en.json';
 import { ItemDetailProvider } from '../ItemBody';
@@ -452,6 +452,53 @@ describe('phrases', () => {
     await within(timeline).findByText('Erste Fassung.');
     await user.click(earlier[0]!);
     expect(timeline.textContent).not.toContain('Erste Fassung.');
+  });
+
+  it('reads the events of a question, and why werkbuch withdrew one', async () => {
+    const question = { question_id: 'q_1', changes: null };
+    renderActivity(() =>
+      historyPage([
+        event('ev_1', 0, { ...question, type: 'question.asked', actor_id: 'u_lene' }),
+        event('ev_2', 10, { ...question, type: 'question.answered' }),
+        event('ev_3', 20, { ...question, type: 'question.withdrawn', actor_id: 'u_lene' }),
+        event('ev_4', 30, { question_id: 'q_2', changes: null, type: 'question.withdrawn', reason: 'item_closed' }),
+      ]),
+    );
+
+    expect(await oldestFirst()).toEqual([
+      'Lene Vogt hat eine Rückfrage gestellt. heute 01:00',
+      'Mara Lindqvist hat eine Rückfrage beantwortet. heute 01:10',
+      'Lene Vogt hat eine Rückfrage zurückgezogen. heute 01:20',
+      'Mara Lindqvist hat eine Rückfrage zurückgezogen. heute 01:30 | Zurückgezogen, weil das Item geschlossen wurde',
+    ]);
+  });
+
+  it('shows what a question said and its answer under its line, a secret only as the variable it set', async () => {
+    const asked = makeQuestion({ id: 'q_1', state: 'answered', option_id: 'no', note: 'Erst nach dem Launch.', answered_by: 'u_lene' });
+    const typed = makeQuestion({ id: 'q_2', summary: 'Wie heißt die Kampagne?', options: [], input: { kind: 'text', label: 'Name' }, state: 'answered', value: 'Herbst' });
+    const secret = makeQuestion({ id: 'q_3', summary: 'Es fehlt der Schlüssel.', options: [], input: { kind: 'secret', label: 'API-Schlüssel', variable: 'MAPS_KEY' }, state: 'answered' });
+    const open = makeQuestion({ id: 'q_4', summary: 'Noch offen?' });
+    renderActivity(
+      () =>
+        historyPage([
+          event('ev_1', 0, { question_id: 'q_1', changes: null, type: 'question.asked', actor_id: 'u_ida' }),
+          event('ev_2', 1, { question_id: 'q_1', changes: null, type: 'question.answered', actor_id: 'u_ida' }),
+          event('ev_3', 10, { question_id: 'q_2', changes: null, type: 'question.answered' }),
+          event('ev_4', 20, { question_id: 'q_3', changes: null, type: 'question.answered' }),
+          event('ev_5', 30, { question_id: 'q_4', changes: null, type: 'question.asked' }),
+          // a question the list does not know (yet) reads as the line alone
+          event('ev_6', 40, { question_id: 'q_9', changes: null, type: 'question.asked' }),
+        ]),
+      { routes: { 'GET /api/v1/work-items/wi_web_48/questions': () => ({ body: list([asked, typed, secret, open]) }) } },
+    );
+
+    const answer = (id: string) => document.querySelector(`[data-question-answer="${id}"]`)?.textContent;
+    await waitFor(() => expect(answer('q_1')).toBe('Soll der Newsletter-Block auf die Startseite?GewähltNeinNotizErst nach dem Launch.'));
+    // asked and answered in one line show the question once
+    expect(document.querySelectorAll('[data-question-answer="q_1"]')).toHaveLength(1);
+    expect(answer('q_2')).toBe('Wie heißt die Kampagne?NameHerbst');
+    expect(answer('q_3')).toBe('Es fehlt der Schlüssel.API-SchlüsselVariable MAPS_KEY gesetzt');
+    expect(answer('q_4')).toBe('Noch offen?');
   });
 
   it('reads an added and a removed file', async () => {

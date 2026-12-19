@@ -79,7 +79,7 @@ describe('keyboard docs', () => {
       'View',
       'Board',
       'Timeline',
-      'Inbox',
+      'History',
       'Wiki',
       'Template',
       'Preview',
@@ -93,7 +93,7 @@ describe('keyboard docs', () => {
     ]);
     // one line for the keys of the same action
     expect(page).toContain('| <kbd>J</kbd> / <kbd>↓</kbd> | Next item |');
-    expect(page).toContain('| <kbd>G</kbd> then <kbd>I</kbd> | Inbox |');
+    expect(page).toContain('| <kbd>G</kbd> then <kbd>I</kbd> | History |');
     expect(page).toContain('| <kbd>#</kbd> | Delete notification |');
     expect(page).toContain('| <kbd>⌘ / Ctrl</kbd>+<kbd>↵ / Enter</kbd> | Save the page now |');
   });

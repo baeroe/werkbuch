@@ -22,7 +22,7 @@ async function resetAgent(page: Page, id: string): Promise<void> {
  * handle; a run that broke off may have left it deactivated or as an agent.
  */
 async function agentBot(page: Page): Promise<{ id: string; name: string }> {
-  await page.goto('/my-items');
+  await page.goto('/');
   const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
   const handle = `e2e-agent-${variant()}`;
   const name = `E2E ${variant()} Agent`;
@@ -94,7 +94,7 @@ test('sets up a bot as an agent with the keyboard: on, one runner as its pool, C
 });
 
 test('sets the steps of the agents in a workflow with the keyboard: takes the proposal, ticks a status the agents may set and saves it', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const name = `${prefix()} Agents`;
   let id: string | null = null;
   try {

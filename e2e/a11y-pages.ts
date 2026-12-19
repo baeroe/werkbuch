@@ -40,8 +40,8 @@ export type A11yEntry = {
   guest?: boolean;
   /** The status the page, or a call its state makes, answers with when it is no 200 (the browser reports it as a console error). */
   status?: 403 | 404 | 422;
-  /** Signed in as this person of the demo instead of Erik Ende (`signedInContext`). */
-  person?: 'mara';
+  /** Signed in as this person of the demo instead of Erik Ende (`signedInContext`): Lene is no org admin (WEBU-247). */
+  person?: 'mara' | 'lene';
   /** The path of a section of a settings screen: the spec checks that its link in the list of sections is current. */
   section?: string;
   /** Visits a fresh invitation link (`ids.invitation`), which the spec makes before and takes away after the test. */
@@ -119,6 +119,42 @@ async function removeA11yDeferred(page: Page): Promise<void> {
   if (deferredProject !== null) await removeE2eProject(page, deferredProject);
   deferredProject = null;
 }
+
+/** The project of the question states (WEBU-247). */
+let questionsProject: string | null = null;
+
+/** An item of a project of its own with a question to the e2e person; `answered` answers it over the API. */
+async function a11yQuestion(page: Page, answered: boolean): Promise<string> {
+  const project = await createE2eProject(page, e2eName());
+  questionsProject = project.identifier;
+  const { key } = await createItem(page, { project_id: project.id, title: 'Newsletter block' });
+  const me = ((await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } }).data.id;
+  const asked = await api(page, 'POST', `/api/v1/work-items/${key}/questions`, {
+    addressee_id: me,
+    summary: 'Should the newsletter block go on the start page?',
+    background: 'The customer asked for it in the **last meeting**.',
+    options: [{ id: 'yes', label: 'Ship it' }, { id: 'no', label: 'Not yet' }],
+    input: { kind: 'text', label: 'Something else' },
+  });
+  expect(asked.status()).toBe(201);
+  if (answered) {
+    const { data } = (await asked.json()) as { data: { id: string } };
+    expect((await api(page, 'POST', `/api/v1/questions/${data.id}/answer`, { option_id: 'no', note: 'After the launch' })).status()).toBe(200);
+  }
+  return key;
+}
+
+async function removeA11yQuestion(page: Page): Promise<void> {
+  if (questionsProject !== null) await removeE2eProject(page, questionsProject);
+  questionsProject = null;
+}
+
+/** The runner and the question of the dashboard state (WEBU-249), revoked and withdrawn in its clean-up. */
+let dashboardRunner: string | null = null;
+let dashboardQuestion: string | null = null;
+
+/** The question Lene asked Mara at an open item of WEB (Lene can make no project of her own); withdrawn in the clean-up. */
+let lenesQuestion: string | null = null;
 
 /** The project of the variables state (WEBU-178). */
 let variablesProject: string | null = null;
@@ -326,11 +362,10 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 
   // signed in as Erik Ende (org admin)
   { name: 'not found', page: 'Errors/NotFound', status: 404, path: () => '/a11y-nowhere' },
-  { name: 'my items', page: 'Items/MyItems', path: () => '/my-items' },
-  { name: 'created items', page: 'Items/Created', path: () => '/created' },
-  { name: 'watched items', page: 'Items/Subscribed', path: () => '/subscribed' },
+  // the dashboard of Lene: as a rule nothing waits for her (WEBU-249)
+  { name: 'dashboard', page: 'Dashboard/Index', path: () => '/', person: 'lene' },
   { name: 'item page', page: 'Items/Show', path: () => '/items/WEB-47' },
-  { name: 'inbox', page: 'Inbox/Index', path: () => '/inbox' },
+  { name: 'history', page: 'Inbox/Index', path: () => '/history' },
   { name: 'projects', page: 'Projects/Index', path: () => '/projects' },
   { name: 'project items', page: 'Projects/Show', path: () => '/projects/WEB' },
   { name: 'project settings', page: 'Projects/Settings', path: () => '/projects/WEB/settings/general' },
@@ -344,8 +379,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   // the states of the screens
   {
     name: 'narrow window',
-    page: 'Items/MyItems',
-    path: () => '/my-items',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
     // below 768 px the notice covers every page (shell/PageStates.tsx)
     state: async (page) => {
       await page.setViewportSize({ width: 600, height: 800 });
@@ -354,8 +389,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   },
   {
     name: 'palette',
-    page: 'Items/MyItems',
-    path: () => '/my-items',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
     state: async (page) => {
       await pressMod(page, 'k');
       await expect(page.getByRole('dialog', { name: en('palette.title') }).getByRole('option').first()).toBeVisible();
@@ -363,8 +398,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   },
   {
     name: 'shortcut help',
-    page: 'Items/MyItems',
-    path: () => '/my-items',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
     state: async (page) => {
       await page.keyboard.press('?');
       await expect(page.getByRole('dialog', { name: en('shortcuts.help.title') })).toBeVisible();
@@ -413,6 +448,75 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(palette.getByRole('option', { name: new RegExp(`^${en('items.commands.defer')}`) })).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: en('items.defer.title', { key: 'WEB-47' }) })).toBeVisible();
+    },
+  },
+  // questions at an item (WEBU-247): an open one with its form, an answered one in the activity, one the reader may not answer
+  {
+    name: 'open question',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    state: async (page) => {
+      const key = await a11yQuestion(page, false);
+      await page.goto(`/items/${key}`);
+      await expect(page.locator('[data-question-card]')).toBeVisible();
+      await page.locator('[data-question-card] summary').press('Enter');
+    },
+    cleanup: (page) => removeA11yQuestion(page),
+  },
+  // the dashboard with a question to Erik and a run of Kira on a runner, another waiting, all at WEB-47 (WEBU-249): no
+  // project of its own, the identifiers of the a11y projects are few
+  {
+    name: 'dashboard with entries',
+    page: 'Dashboard/Index',
+    path: () => '/',
+    state: async (page) => {
+      const me = ((await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } }).data.id;
+      const asked = await api(page, 'POST', '/api/v1/work-items/WEB-47/questions', { addressee_id: me, summary: 'Ship the contact form?', options: [{ id: 'yes', label: 'Ship it' }, { id: 'no', label: 'Not yet' }] });
+      expect(asked.status(), await asked.text()).toBe(201);
+      dashboardQuestion = ((await asked.json()) as { data: { id: string } }).data.id;
+      const item = ((await (await api(page, 'GET', '/api/v1/work-items/WEB-47')).json()) as { data: { id: string } }).data.id;
+      dashboardRunner = createE2eRunnerRow('a11y dashboard', { runs: [{ itemId: item, status: 'running' }, { itemId: item, status: 'waiting' }] }).id;
+      await page.goto('/');
+      await expect(page.locator('[data-question-card]').filter({ hasText: 'Ship the contact form?' })).toBeVisible();
+      await expect(page.getByRole('region', { name: en('dashboard.agents.title') }).getByRole('link', { name: /^WEB-47 / }).first()).toBeVisible();
+    },
+    cleanup: async (page) => {
+      if (dashboardRunner !== null) await removeE2eRunner(page, dashboardRunner);
+      if (dashboardQuestion !== null) expect([200, 409]).toContain((await api(page, 'POST', `/api/v1/questions/${dashboardQuestion}/withdraw`)).status());
+      dashboardRunner = null;
+      dashboardQuestion = null;
+    },
+  },
+  {
+    name: 'answered question',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    state: async (page) => {
+      const key = await a11yQuestion(page, true);
+      await page.goto(`/items/${key}`);
+      await expect(page.locator('[data-question-answer]')).toBeVisible();
+    },
+    cleanup: (page) => removeA11yQuestion(page),
+  },
+  {
+    name: 'question the reader may not answer',
+    page: 'Items/Show',
+    person: 'lene',
+    path: () => '/items/WEB-47',
+    state: async (page) => {
+      const users = (await (await api(page, 'GET', '/api/v1/users?per_page=100')).json()) as { data: { id: string; email?: string; handle: string }[] };
+      const mara = users.data.find((user) => user.handle === 'mara')!;
+      const items = (await (await api(page, 'GET', '/api/v1/work-items?filter[project]=WEB&filter[state_category]=unstarted&per_page=1')).json()) as { data: { key: string }[] };
+      const key = items.data[0]!.key;
+      const asked = await api(page, 'POST', `/api/v1/work-items/${key}/questions`, { addressee_id: mara.id, summary: 'Is the imprint final?', options: [{ id: 'yes', label: 'Yes' }] });
+      expect(asked.status()).toBe(201);
+      lenesQuestion = ((await asked.json()) as { data: { id: string } }).data.id;
+      await page.goto(`/items/${key}`);
+      await expect(page.locator(`[data-question-card="${lenesQuestion}"]`)).toContainText(tr('de', 'questions.card.cannot_answer'));
+    },
+    cleanup: async (page) => {
+      if (lenesQuestion !== null) await api(page, 'POST', `/api/v1/questions/${lenesQuestion}/withdraw`);
+      lenesQuestion = null;
     },
   },
   // a deferred item (WEBU-141): its note, the list that leaves it out and says so, and the list that shows it with its mark
@@ -581,7 +685,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: async (page) => {
       const response = await api(page, 'GET', '/api/v1/projects?per_page=100&include_archived=1');
       const { data } = (await response.json()) as { data: { identifier: string; name: string }[] };
-      await page.goto('/my-items');
+      await page.goto('/');
       for (const project of data.filter((entry) => entry.name === e2eName())) await removeE2eProject(page, project.identifier);
     },
   },
@@ -610,7 +714,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: async (page) => {
       const response = await api(page, 'GET', '/api/v1/projects?per_page=100&include_archived=1');
       const { data } = (await response.json()) as { data: { identifier: string; name: string }[] };
-      await page.goto('/my-items');
+      await page.goto('/');
       for (const project of data.filter((entry) => entry.name === e2eName())) await removeE2eProject(page, project.identifier);
     },
   },
@@ -1031,10 +1135,10 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: (page) => removeA11yRunners(page),
   },
   {
-    name: 'inbox with cards',
+    name: 'history with cards',
     page: 'Inbox/Index',
     person: 'mara',
-    path: () => '/inbox',
+    path: () => '/history',
     state: async (page) => {
       await expect(page.getByRole('article').first()).toBeVisible();
     },

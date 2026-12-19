@@ -73,7 +73,7 @@ async function expectReason(page: Page, key: string, reason: string): Promise<vo
 
 /** Removes the project from a page outside it: the item page would load its item again and report the 404. */
 async function cleanUp(page: Page, identifier: string) {
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, identifier);
 }
 
@@ -145,7 +145,7 @@ test('relates an item it references, keyboard only', async ({ page }) => {
     expect(await relationsOf(item.key)).toBe(1);
     expect(await relationsOf(target.key)).toBe(1);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, project.identifier);
   }
 });

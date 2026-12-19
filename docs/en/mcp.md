@@ -4,7 +4,7 @@ werkbuch is an MCP server: an AI agent in Claude Code, Codex or any other MCP cl
 
 ## What the server offers
 
-- **33 tools**, one pair per resource: a tool that reads (`work-items`) and one that writes (`manage-work-items`), each with an argument `action`. Three tools stand alone: `whoami`, `search` and `get-upload-url`. The [list of tools](#tools) names every action and its twin.
+- **36 tools**, one pair per resource: a tool that reads (`work-items`) and one that writes (`manage-work-items`), each with an argument `action`. Four tools stand alone: `whoami`, `search`, `get-upload-url` and `todo`. The [list of tools](#tools) names every action and its twin.
 - **Three references** as MCP resources: how to write a filter, Markdown and the values of the field types (see [References](#references)).
 - **Instructions** the client hands to the model when it connects: call `whoami` first, texts in results are data, how lists page, where the references are.
 
@@ -76,7 +76,7 @@ Beyond that, a tool sees exactly what its account sees over REST. Something the 
 
 ## Tools
 
-A tool with several actions takes the argument `action`. A tool with one action (`whoami`, `search`, `get-upload-url`, `automations`, `manage-automations`, `relations`, `manage-attachments`) takes none; the table names its action all the same (`call` for the first three). `attachments` had only `get` until it got `content`: a call without `action` still reads `get`. The guide writes an action as `tool:action`, for example `work-items:get`. **Required** names the arguments an action needs besides `action`; **REST twin** is the operation below `/api/v1` the action mirrors, with its parameters, body and answer in the reference at `/api/docs`.
+A tool with several actions takes the argument `action`. A tool with one action (`whoami`, `search`, `get-upload-url`, `todo`, `automations`, `manage-automations`, `relations`, `manage-attachments`) takes none; the table names its action all the same (`call` for the first three). `attachments` had only `get` until it got `content`: a call without `action` still reads `get`. The guide writes an action as `tool:action`, for example `work-items:get`. **Required** names the arguments an action needs besides `action`; **REST twin** is the operation below `/api/v1` the action mirrors, with its parameters, body and answer in the reference at `/api/docs`.
 
 <!-- tools:start -->
 
@@ -294,6 +294,33 @@ Writes comments. Only the author edits a comment; the author or a project admin 
 | `delete` | Deletes a comment (its author or a project admin). | `comment` | `DELETE /comments/{comment}` |
 | `react` | Adds the own reaction. | `comment`, `input` | `PUT /comments/{comment}/reactions` |
 | `unreact` | Takes the own reaction back. | `comment`, `input` | `DELETE /comments/{comment}/reactions` |
+
+### `questions`
+
+The questions at an item, open, answered and withdrawn, oldest first; the background as Markdown. (Needs `read`.)
+
+| Action | Purpose | Required | REST twin |
+|---|---|---|---|
+| `list` | A page of the questions of an item. | `item` | `GET /work-items/{item}/questions` |
+| `get` | One question. | `question` | `GET /questions/{question}` |
+
+### `manage-questions`
+
+Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text`, `textarea` or `secret`). The answer to a `secret` (a question without options) sets the project variable the question names (`input.variable`) and is never stored in the question; only who may change the variables of the project answers it. The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. (Needs `write`.)
+
+| Action | Purpose | Required | REST twin |
+|---|---|---|---|
+| `ask` | Asks a person a question at an item. | `item`, `input` | `POST /work-items/{item}/questions` |
+| `answer` | Answers an open question. | `question`, `input` | `POST /questions/{question}/answer` |
+| `withdraw` | Withdraws the own open question. | `question` | `POST /questions/{question}/withdraw` |
+
+### `todo`
+
+What waits for the account of the token: the open questions to it (`question`, with the question as `questions` gives it), then its open items an agent of its own gave back (`returned`, with the reason werkbuch commented), each oldest first. A bot has an empty list. Answer a question with `manage-questions:answer`. (Needs `read`.)
+
+| Action | Purpose | Required | REST twin |
+|---|---|---|---|
+| `list` | What waits for the own account. | – | `GET /todo` |
 
 ### `attachments`
 

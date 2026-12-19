@@ -107,7 +107,7 @@ Plain lists take three parameters:
 
 An unknown name is a `422` at `filter`, `sort` or `include` that lists the names the list knows; a value a filter does not take is a `422` at `filter.<name>`. A filter only narrows what you see anyway: an ID you may not see matches nothing and answers like an unknown one, never with a `404`. Flags that apply to the whole list keep their own parameter: `include_archived=1` in the projects, `lean=1` in the templates.
 
-Without `sort`, every list keeps its own order (the default in the table). Fixed lists take no filter and no sort; the inbox and the webhook log take filters, but always come newest first.
+Without `sort`, every list keeps its own order (the default in the table). Fixed lists take no filter and no sort; the notifications and the webhook log take filters, but always come newest first.
 
 <!-- lists:start -->
 | List | Filters | Sorts | Default order | Include |
@@ -132,6 +132,7 @@ Without `sort`, every list keeps its own order (the default in the table). Fixed
 | `GET /notifications` | `unread`, `event` (the kinds; `filter[event]=mentioned` for mentions) | – | `-created_at` (newest first) | – |
 | `GET /favorites` | – | – | your order | – |
 | `GET /work-items/{item}/comments` | – | – | oldest first | – |
+| `GET /work-items/{item}/questions` | – | – | oldest first | – |
 | `GET /work-items/{item}/history` | – | – | oldest first | – |
 | `GET /work-items/{item}/pages` | – | – | title | – |
 | `GET /pages/{page}/versions` | – | – | newest first | – |
@@ -225,6 +226,52 @@ curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/me
 ```bash
 curl -g -H "Authorization: Bearer $TOKEN" \
   "https://werkbuch.example.com/api/v1/work-items?filter[assignee]=me&filter[state_category]=unstarted,started&sort=due_date&lean=1"
+```
+
+### What waits for you
+
+`GET /todo` lists where you hold things up: the open questions to you (`question`), then your open items an agent of yours gave back (`returned`, with the reason it commented as Markdown in `reason` and as stored in `reason_json`), each oldest first. A read-only token may read it; a bot gets an empty list.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
+```
+
+```json
+{
+  "data": [
+    {
+      "kind": "question",
+      "item": {"id": "01ma5svkzvxzd8aptyc31qrgka", "key": "WEB-30", "title": "Go live with the new site"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website relaunch"},
+      "question": {
+        "id": "01ma5swf57y4qq3k5h5yrms3tx",
+        "summary": "Release 0.4 today?",
+        "options": [{"id": "yes", "label": "Release"}, {"id": "later", "label": "Later"}],
+        "input": null,
+        "state": "open"
+      },
+      "reason": null,
+      "since": "2026-12-19T00:05:32.967391Z"
+    },
+    {
+      "kind": "returned",
+      "item": {"id": "01ma5svm10n1dqf2qqs4ncrfd1", "key": "WEB-41", "title": "Update the imprint"},
+      "project": {"id": "01ma5svkvaa9yrh4stwxffx0k4", "identifier": "WEB", "name": "Website relaunch"},
+      "question": null,
+      "reason": "I am stuck: the CI failed twice, and my code is not the cause.",
+      "since": "2026-12-19T00:05:32.000000Z"
+    }
+  ]
+}
+```
+
+(Shortened.) A question is answered with one of its options or its input (`value`), which needs `write`:
+
+```bash
+curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yrms3tx/answer \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"option_id": "yes"}'
 ```
 
 ### Create an item

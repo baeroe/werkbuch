@@ -71,6 +71,12 @@ Anyone who may comment can react with any emoji, once per emoji and person; pres
 
 An archived item, or an item in an archived project, takes no new comments and reactions, and its comments can be neither edited nor deleted. A comment does not change the item's "updated" time; sorting by it means its fields.
 
+## Questions
+
+A question asks one person something at an item and waits for the answer. An open question stands at the top of the item, above the description: who asks whom, the situation in short, the **Background** folded, then the answer. Each button sends itself, together with the **Note** typed before it; an input sends with **Send** or `enter`. An input of the kind secret is hidden while you type: its answer becomes the [project variable](/en/concepts/agents#variables) the question names and is never stored in the question, which only says "Variable `X` set". Answered and withdrawn questions stand in the activity with what was asked and answered.
+
+Only the person asked and org admins answer, a secret only whoever may change the variables of the project; anyone else sees the question with the reason why they cannot answer it. Whoever asked can **Withdraw** it; closing, archiving or deleting the item withdraws its open questions. **⋯ → Ask a question …** or the palette (`mod+k`, "Ask") asks one: whom, the situation (at most 500 characters), a background, buttons (one per line, at most six) and an input (one line, several lines or a secret with the name of its variable). It takes the right to change the item. New and answered questions show without reloading. Agents ask over the API and MCP (`/api/v1/work-items/{item}/questions`, the tools `questions` and `manage-questions`).
+
 ## Files
 
 The **Files** section of an item lists the files attached to it: images with a small preview, other files with an icon, each with name and size. An image opens in a new tab, with its download beside it; any other file downloads. **Upload file** or dragging files onto the section adds them, each with its own progress; **Remove** takes one away, with undo. Both take the right to change the item, and both are part of the history. Files stay inside the project: only someone who sees the item can download them.
@@ -79,7 +85,7 @@ Images and files inside a text (the description, a comment) are not part of this
 
 ## Watching
 
-Watchers hear about comments, state changes and other changes of the item in their inbox and, if they like, by mail; who hears about what is on [Notifications](/en/concepts/notifications). The person who creates an item, the person it is assigned to, whoever comments on it and whoever is mentioned in it watch it automatically. Anyone who can read an item can start or stop watching it, viewers included, also in an archived project. Whoever stops watching stays away until the item is assigned to them again or they are mentioned in it anew; commenting does not bring them back. Bots do not watch items.
+Watchers hear about comments, state changes and other changes of the item in their history and, if they like, by mail; who hears about what is on [Notifications](/en/concepts/notifications). The person who creates an item, the person it is assigned to, whoever comments on it and whoever is mentioned in it watch it automatically. Anyone who can read an item can start or stop watching it, viewers included, also in an archived project. Whoever stops watching stays away until the item is assigned to them again or they are mentioned in it anew; commenting does not bring them back. Bots do not watch items.
 
 ## Archive and delete
 
@@ -94,10 +100,10 @@ Watchers hear about comments, state changes and other changes of the item in the
 Some items are not due for months, say a customer is interested but has no budget yet. **Defer** keeps such an item out of the way and brings it back by itself. Unlike a due date, it is no deadline: nothing reminds you of it as overdue.
 
 - **Defer:** on the item, the menu **⋯ → Defer …** or the palette (`mod+k`, "Defer"). Pick a day after today under **Until** and, if you like, a **Reason**, which becomes your comment on the item. Whoever may change the item may defer it.
-- **The item keeps its status.** It is out of every list until that day, in every layout: Meine Items, projects and views. The numbers of the list and its groups leave it out too. A list says how many it leaves out ("2 deferred"); a click on it shows them, and **Display → Show deferred** switches it on and off (see [Views](/en/concepts/views#deferred-items)). Shown, a deferred item carries a mark with its day.
+- **The item keeps its status.** It is out of every list until that day, in every layout: projects and views. The numbers of the list and its groups leave it out too. A list says how many it leaves out ("2 deferred"); a click on it shows them, and **Display → Show deferred** switches it on and off (see [Views](/en/concepts/views#deferred-items)). Shown, a deferred item carries a mark with its day.
 - **Always there:** in the search, under its own link, in relations and among the children on the page of its epic.
 - **On the item:** "Deferred until 01/04/2027" with **Change** and **Lift**.
-- **The day comes:** from that day on (the calendar of the organization, like `today` in a filter) the item is back in the lists by its date alone. In the morning, at 08:00 in their time zone, its assignee hears of it once in the inbox; without an assignee, or when it is a bot, whoever created the item. The run then empties the field, which the history shows as a change by werkbuch. When the server was off at 08:00, the next run makes up for it, without a second notice.
+- **The day comes:** from that day on (the calendar of the organization, like `today` in a filter) the item is back in the lists by its date alone. In the morning, at 08:00 in their time zone, its assignee hears of it once in the history; without an assignee, or when it is a bot, whoever created the item. The run then empties the field, which the history shows as a change by werkbuch. When the server was off at 08:00, the next run makes up for it, without a second notice.
 - **While it is deferred** the item gets no [due reminders](/en/concepts/notifications#reminders) and [Auto-close](/en/concepts/automations#auto-close) passes it over. The end of the deferral counts as activity, so Auto-close does not close it the next night.
 - **Closing and archiving** end the deferral without a notice. Other moves of the status keep it.
 
@@ -322,7 +328,7 @@ WEB-47 is open and cannot be archived, so it keeps its priority too. The reasons
 }
 ```
 
-The types are `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` and `deleted`, and `comment.updated` (with the old and new text in `changes.body`) and `comment.deleted` (without text). A file of the file list shows up as `attachments` with `{id, filename}`. A property shows up as `values.<key>`, a description as Tiptap JSON. A relation names the other item with its current key when you see it, and only `{"label": "…", "hidden": true}` when you do not.
+The types are `work_item.created`, `updated`, `state_changed`, `assigned`, `archived`, `restored`, `relation_added`, `relation_removed` and `deleted`, and `comment.updated` (with the old and new text in `changes.body`) and `comment.deleted` (without text), and `question.asked`, `question.answered` and `question.withdrawn` with the question in `question_id` (`reason` says why werkbuch withdrew one: `item_closed`, `item_archived`). A file of the file list shows up as `attachments` with `{id, filename}`. A property shows up as `values.<key>`, a description as Tiptap JSON. A relation names the other item with its current key when you see it, and only `{"label": "…", "hidden": true}` when you do not.
 
 ### Former keys
 

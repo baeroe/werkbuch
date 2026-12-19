@@ -3,8 +3,8 @@
  * runtime, and the shortcut reference of the docs is generated from it. A phase that adds a shortcut adds it here, under
  * a dot path of the shortcut's area (`detail.title.${surface}` becomes `detail.title` with an `instance`).
  *
- * Ids are dot paths with underscores (`shell.go.my_items`, `list.select_all`): where the clickdummy wrote hyphens
- * (`shell.go.my-items`), the app uses underscores like its translation keys.
+ * Ids are dot paths with underscores (`shell.go.dashboard`, `list.select_all`): where the clickdummy wrote hyphens, the
+ * app uses underscores like its translation keys.
  *
  * Keys follow the notation of `registry.ts`. Labels and groups are translation keys.
  */
@@ -27,8 +27,8 @@ export const SHORTCUTS = {
   // the palette, ready to search; in an item list `list.search` (the title search) wins, and the help names only that
   'shell.search': { keys: '/', scope: 'global', label: 'shortcuts.shell.search', group: 'shortcuts.group.general' },
   'shell.undo': { keys: 'mod+z', scope: 'global', label: 'shortcuts.shell.undo', group: 'shortcuts.group.general' },
+  'shell.go.dashboard': { keys: 'g d', scope: 'global', label: 'shortcuts.shell.go.dashboard', group: 'shortcuts.group.navigation' },
   'shell.go.inbox': { keys: 'g i', scope: 'global', label: 'shortcuts.shell.go.inbox', group: 'shortcuts.group.navigation' },
-  'shell.go.my_items': { keys: 'g m', scope: 'global', label: 'shortcuts.shell.go.my_items', group: 'shortcuts.group.navigation' },
   'shell.go.views': { keys: 'g v', scope: 'global', label: 'shortcuts.shell.go.views', group: 'shortcuts.group.navigation' },
   'shell.go.projects': { keys: 'g p', scope: 'global', label: 'shortcuts.shell.go.projects', group: 'shortcuts.group.navigation' },
   'dialog.submit': { keys: 'mod+enter', scope: 'dialog', label: 'shortcuts.dialog.submit', group: 'shortcuts.group.dialog' },
@@ -88,7 +88,7 @@ export const SHORTCUTS = {
   'list.move_down': { keys: 'alt+down', scope: 'list', label: 'shortcuts.list.move_down', group: 'shortcuts.group.list' },
   'list.shorter': { keys: 'alt+left', scope: 'list', label: 'shortcuts.list.shorter', group: 'shortcuts.group.timeline', repeat: true },
   'list.longer': { keys: 'alt+right', scope: 'list', label: 'shortcuts.list.longer', group: 'shortcuts.group.timeline', repeat: true },
-  // the inbox (`features/inbox/InboxScreen.tsx`); its cursor moves with `list.next`/`list.prev`, Enter opens the preview.
+  // the history (`features/inbox/InboxScreen.tsx`); its cursor moves with `list.next`/`list.prev`, Enter opens the preview.
   // e of the preview's title (`item.title`, detail) acts only with the focus in the preview or nowhere (`previewKeysAct`)
   'inbox.read': { keys: 'e', scope: 'list', label: 'shortcuts.inbox.read', group: 'shortcuts.group.inbox' },
   'inbox.unread': { keys: 'u', scope: 'list', label: 'shortcuts.inbox.unread', group: 'shortcuts.group.inbox' },

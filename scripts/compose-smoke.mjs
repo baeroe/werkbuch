@@ -377,8 +377,8 @@ export async function run(env, log = (line) => console.log(line)) {
   }
 
   // (g) the browser's live address is APP_URL (never reverb:6001)
-  const page = await session.request('GET', '/my-items', { headers: { Accept: 'text/html' } });
-  expectStatus(page, 200, 'GET /my-items');
+  const page = await session.request('GET', '/', { headers: { Accept: 'text/html' } });
+  expectStatus(page, 200, 'GET /');
   const live = inertiaPage(page.text).props?.features?.live;
   const port = Number(base.port || (base.protocol === 'https:' ? 443 : 80));
   check(typeof live?.key === 'string' && live.key !== '', `features.live has no key: ${JSON.stringify(live)}`);

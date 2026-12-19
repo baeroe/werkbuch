@@ -8,9 +8,9 @@
  */
 
 import { Link } from '@inertiajs/react';
-import { Archive, ArchiveRestore, ArrowRightLeft, CornerDownRight, Ellipsis, Eye, Hourglass, Link2, Maximize2, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, CornerDownRight, Ellipsis, Eye, Hourglass, Link2, Maximize2, MessageCircleQuestion, Trash2 } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
-import { askDefer } from '@/components/fields/ItemDialogs';
+import { askDefer, askQuestionAt } from '@/components/fields/ItemDialogs';
 import { useEditReason } from '@/components/fields/itemData';
 import { IconButton } from '@/components/ui/IconButton';
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/Menu';
@@ -123,6 +123,11 @@ export function ItemMenu({ detail }: { detail: WorkItemDetail }) {
         {!editReason && !closed && (
           <MenuItem icon={Hourglass} onClick={() => askDefer(item)}>
             {t('items.commands.defer')}
+          </MenuItem>
+        )}
+        {!editReason && !closed && (
+          <MenuItem icon={MessageCircleQuestion} onClick={() => askQuestionAt(item)}>
+            {t('items.commands.ask')}
           </MenuItem>
         )}
       </MenuGroup>
