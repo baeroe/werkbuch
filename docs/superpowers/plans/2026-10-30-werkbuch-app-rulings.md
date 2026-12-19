@@ -1045,3 +1045,12 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Gibt ein Formular nach dem Speichern den gespeicherten Text zurück, ersetzt er den Block nicht: `showsDoc` vergleicht mit dem Editor so, wie er sich meldet, ohne halbe Blöcke.
   Alternative: das Speichern sperren wie bei laufenden Uploads (`useUploadsPending`); das hätte jedes Formular einzeln gebraucht und hilft beim Speichern ohne Knopf nicht.
   Falls falsch: ein Zähler halber Blöcke neben `UploadCounter`, den die Formulare zum Sperren lesen; verlässt jemand den Editor mit einem halben Block, geht der Block heute verloren.
+- **WEBU-254 · Runden nur ab Protokoll 4, die anderen Aufträge auf Protokoll 3** (2026-12-19):
+  Eine Runde (`manage`) bekommt nur ein Runner, der `X-Werkbuch-Protocol` ab `Protocol::MANAGE_VERSION` (4) sendet; `Protocol::VERSION` bleibt 3, ältere Runner holen weiter Arbeit und Review.
+  So arbeitet der heutige Go-Runner weiter, bis WEBU-255 ihn auf 4 hebt, und keine Runde landet bei einem Runner, der weder `repositories` noch eine Runde ohne Repo kennt.
+  Alternative: `Protocol::VERSION` auf 4 heben; dann bekäme jeder Runner bis zum Update gar keinen Auftrag mehr, und `RunnerProtocolPinTest` verlangte den Go-Runner im selben PR.
+  Falls falsch: `MANAGE_VERSION` entfällt, sobald `VERSION` 4 ist; die Bedingung in `ClaimRun::take` geht mit.
+- **WEBU-254.2 · Die Bremse zählt Events der Runden** (2026-12-19):
+  Ein Anstoß ist ein Event mit `meta.run_id` einer Runde an einem Ticket: `agent_run.queued` (Neustart, Fortsetzen) mit `meta.item_id` und `github.ci_rerun` mit `meta.item_ids`, gezählt ab Mitternacht der Zeitzone der Organisation (`ManagerRounds::nudges`).
+  Alternative: ein Zähler je Ticket und Tag in einer eigenen Tabelle; der müsste neben den Events gepflegt werden, das Dashboard (WEBU-261) läse dann zwei Quellen.
+  Falls falsch: eine Tabelle `manager_nudges`, die `RetryRun`, `ResumeThread` und `RerunFailedJobs` in ihrer Transaktion schreiben.
