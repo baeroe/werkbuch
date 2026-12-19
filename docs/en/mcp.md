@@ -304,7 +304,7 @@ The questions at an item, open, answered and withdrawn, oldest first; the backgr
 
 ### `manage-questions`
 
-Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text` or `textarea`). The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. (Needs `write`.)
+Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text`, `textarea` or `secret`). The answer to a `secret` (a question without options) sets the project variable the question names (`input.variable`) and is never stored in the question; only who may change the variables of the project answers it. The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|

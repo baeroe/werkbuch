@@ -979,6 +979,14 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fragen mit `item.comment` und Zurückziehen auch für Org-Admins; beides ist eine Zeile in `QuestionPolicy`.
   Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
 
+- **WEBU-245 · Wer ein Geheimnis beantwortet, und woran der Leser das sieht** (2026-12-19):
+  Das Recht für die Antwort auf ein `secret` ist `manageAgentSettings` am Projekt, dasselbe wie für `PUT /projects/{project}/variables`, geprüft in `QuestionPolicy::answer` nach der Adressaten-Regel.
+  Die Policy gibt ihren Grund als Code der `Response` mit (`question_addressee_only`, `question_secret_forbidden`), `Authorize::check` macht ihn zum `reason` des 403, und `GetQuestion::loaded` legt denselben Grund als `answer_refusal` an die Ressource.
+  Grund: eine Regel an einer Stelle; die Oberfläche (WEBU-247) und die API sagen dasselbe, ohne dass die Action die Policy nachbaut.
+  Die Absage an Nicht-Adressaten hieß vorher `forbidden`; der neue Grund kam vor jedem Release der Rückfragen.
+  Alternative: das Recht auf Variablen erst in `AnswerQuestion` prüfen und `answer_refusal` aus einer zweiten Kopie der Regel bilden.
+  Falls falsch: den Zweig `secret` aus `QuestionPolicy::answer` in `AnswerQuestion` ziehen, `answer_refusal` aus der Ressource nehmen und den Code-Zweig in `Authorize::check` zurücknehmen.
+
 - **WEBU-248 · Woran „Zu tun“ ein zurückgegebenes Ticket erkennt** (2026-12-19):
   Zurückgegeben ist ein offenes Item, das dem Leser zugewiesen ist und dessen Strang `PauseThread` mit `person` hält; die Art steht dazu in `agent_threads.pause_kind`.
   Grund: `pause_reason` `needs_person` gilt auch für `stopped` und `left`; übernimmt der Verantwortliche das Item seines Agenten selbst, hielt die Ableitung über `owner_id` das für eine Rückgabe (Review von PR #282).

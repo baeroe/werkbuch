@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Actor;
 use App\Support\ReaderNames;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -31,7 +32,7 @@ final class GetQuestion
 
     /**
      * Loads what QuestionResource reads for its reader, for one question or a page: the names of the backgrounds
-     * (ReaderNames), with a fixed number of queries.
+     * (ReaderNames) and whether the reader may answer (QuestionPolicy::answer), with a fixed number of queries.
      *
      * @template T of Collection<int, Question>|Question
      *
@@ -42,7 +43,12 @@ final class GetQuestion
     {
         $all = $questions instanceof Question ? $questions->newCollection([$questions]) : $questions;
         $names = ReaderNames::of($all->map(fn (Question $question) => $question->background)->filter()->all(), $reader);
-        $all->each(fn (Question $question) => $question->rich_names = $names);
+        $all->loadMissing('workItem.project');
+        $all->each(function (Question $question) use ($names, $reader): void {
+            $question->rich_names = $names;
+            $refusal = Gate::forUser($reader)->inspect('answer', $question);
+            $question->answer_refusal = $refusal->allowed() ? null : (is_string($refusal->code()) ? $refusal->code() : 'forbidden');
+        });
 
         return $questions;
     }

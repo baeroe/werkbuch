@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string $summary
  * @property array<string, mixed>|null $background
  * @property list<array{id: string, label: string}>|null $options
- * @property array{kind: string, label: string}|null $input
+ * @property array{kind: string, label: string, variable?: string}|null $input
  * @property string $state
  * @property string|null $option_id
  * @property string|null $value
@@ -57,6 +57,9 @@ final class Question extends Model
 
     /** Set by GetQuestion::loaded(), never stored: what its reader may see of the mentions and references of the background. */
     public ?RichTextNames $rich_names = null;
+
+    /** Set by GetQuestion::loaded(), never stored: why its reader may not answer it (the reason of the 403), `null` when they may. */
+    public ?string $answer_refusal = null;
 
     /**
      * The open questions to a person, oldest first: what waits for them (Zu tun, WEBU-248). Whether the person still

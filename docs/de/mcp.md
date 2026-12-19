@@ -304,7 +304,7 @@ Die Rückfragen an einem Item, offene, beantwortete und zurückgezogene, ältest
 
 ### `manage-questions`
 
-Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht sie zurück. Eine Rückfrage bietet bis zu 6 Optionen (`id`, `label`) und/oder ein Eingabefeld (`text` oder `textarea`). Beantworten darf die gefragte Person oder ein Org-Admin, zurückziehen, wer gefragt hat; das Token eines Auftrags fragt und zieht zurück, beantwortet aber nie. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. (Braucht `write`.)
+Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht sie zurück. Eine Rückfrage bietet bis zu 6 Optionen (`id`, `label`) und/oder ein Eingabefeld (`text`, `textarea` oder `secret`). Die Antwort auf ein `secret` (eine Rückfrage ohne Optionen) setzt die Projekt-Variable, die die Rückfrage nennt (`input.variable`), und steht nie in der Rückfrage; beantworten darf sie nur, wer die Variablen des Projekts ändern darf. Beantworten darf die gefragte Person oder ein Org-Admin, zurückziehen, wer gefragt hat; das Token eines Auftrags fragt und zieht zurück, beantwortet aber nie. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|

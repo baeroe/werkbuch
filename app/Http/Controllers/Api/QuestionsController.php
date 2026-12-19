@@ -61,7 +61,9 @@ final class QuestionsController extends Controller
     /**
      * Answer a question.
      *
-     * Its addressee or an org admin, never the token of a run. A question that is not open is 409 `question_not_open`, one in an
+     * Its addressee or an org admin, never the token of a run (else 403 `question_addressee_only`). The answer to a secret
+     * becomes the project variable `input.variable` and is never stored in the question; it needs the right to set the
+     * variables of the project (else 403 `question_secret_forbidden`). A question that is not open is 409 `question_not_open`, one in an
      * archived project 409.
      */
     #[Body(ContentSchemas::class, 'answer')]
