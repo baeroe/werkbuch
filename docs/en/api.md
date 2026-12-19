@@ -312,7 +312,7 @@ curl -X POST https://werkbuch.example.com/api/v1/attachments \
   -F file=@offer.pdf
 ```
 
-`kind=file` puts the file into the file list of the item. For a picture in a text, upload with `kind=inline` and name it in the text as `![alt](attachment:<ulid>)` ([rich text](/en/concepts/rich-text#upload-a-file)).
+`kind=file` puts the file into the file list of the item. For a picture in a text, upload with `kind=inline` and name it in the text as `![alt](attachment:<ulid>)` ([rich text](/en/concepts/rich-text#upload-a-file)); two pictures before and after go into a code block `compare` ([before and after](/en/concepts/rich-text#before-and-after)).
 
 ### Check a limit
 

@@ -16,7 +16,7 @@ Hat das Projekt die Property, setz sie immer, bevor du endest.
 - Der erste Satz ist das Ergebnis. Danach zwei bis vier Sätze: was war, was jetzt ist, und der Link zum Pull Request, wenn es einen gibt. Zusammen höchstens ein halber Bildschirm.
 - Keine Zwischenüberschriften, keine Liste der Dateien, keine Liste von Vorbehalten. Ein offener Punkt wird ein Ticket und steht im Nachweis als eine Zeile mit seinem Key.
 - Der Beleg richtet sich nach der Änderung:
-  - Sichtbare Änderung: Bilder der echten Oberfläche, vorher und nachher, mit demselben Ausschnitt und denselben Daten. Höchstens fünf Bilder.
+  - Sichtbare Änderung: Bilder der echten Oberfläche, vorher und nachher, mit demselben Ausschnitt und denselben Daten, je Paar als Block `compare` (ein Codeblock mit der Info `compare`, darin die Bildzeile von vorher, dann die von nachher). Höchstens fünf Bilder.
   - Verhalten ohne Oberfläche: der Test, der vorher rot war und jetzt grün ist, mit Name und einer Zeile Ergebnis, oder Messwerte vorher und nachher.
   - Text bleibt Text: eine Ausgabe steht gekürzt als Codeblock im Nachweis, nie als Bild.
 - Nur Demo-Daten, keine Geheimnisse, keine echten Hosts oder Personen.

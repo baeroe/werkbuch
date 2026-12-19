@@ -3,9 +3,9 @@
  * among the people can neither be demoted nor deactivated; the default bot does not count and cannot be deactivated.
  */
 
-import type { Invitation, OrgRole, ProjectRole, User } from '@/types';
+import type { BotProjects, Invitation, OrgRole, ProjectRole, User } from '@/types';
 import type { Page, PageArgs } from './client';
-import { getPage, one, patch as sendPatch, post, put } from './http';
+import { get, getPage, one, patch as sendPatch, post, put } from './http';
 
 export interface ListUsersArgs extends PageArgs {
   type?: User['type'];
@@ -65,4 +65,13 @@ export type UpdateUserPatch = Partial<Pick<User, 'name' | 'handle' | 'email' | '
 /** The profile of a person (themselves) or of anybody (admins): name, handle, language, time zone, avatar. */
 export function updateUser(user_id: string, patch: UpdateUserPatch): Promise<User> {
   return one(sendPatch<{ data: User }>(`/users/${user_id}`, patch));
+}
+
+/** The projects of a bot (org admins, WEBU-273): all, also later ones, or exactly a selection, with the role there. */
+export function getBotProjects(bot_id: string): Promise<BotProjects> {
+  return one(get<{ data: BotProjects }>(`/bots/${encodeURIComponent(bot_id)}/projects`));
+}
+
+export function saveBotProjects(bot_id: string, input: BotProjects): Promise<BotProjects> {
+  return one(put<{ data: BotProjects }>(`/bots/${encodeURIComponent(bot_id)}/projects`, input));
 }

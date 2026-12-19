@@ -963,6 +963,13 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: ein Blackboard, das Agenten selbst führen oder der Runner aus dem Worktree füllt; Textkonflikte waren seit zwei Plätzen je Repo selten und billig (3 Aufträge, 4 Minuten vom 10. bis 16.12.), und fast jedes Ticket ändert dieselben Sammeldateien.
   Der Text des Epics und das Briefing stehen nicht im Prompt, nur der Hinweis, sie zu lesen.
   Falls falsch: die Regel „Ein Epic leiten“ auf „ein Kind nach dem anderen“ zurückstellen; der Prompt des Kindes schadet auch dann nicht.
+- **WEBU-273 · Projekte eines Bots am Bot: „alle“ ist eine eigene Wahl, die Auswahl sind die Mitgliedschaften** (2026-12-18, „alle“ als eigene Wahl entschieden von Rafael):
+  `users.all_projects` und `users.projects_role` halten nur „alle Projekte“ und die Rolle; eine Auswahl wird nicht gespeichert, sie sind die Mitgliedschaften des Bots in nicht archivierten Projekten.
+  Alternative: eine eigene Tabelle der gewählten Projekte; sie hätte neben den Mitgliedschaften eine zweite Wahrheit gehalten, die ein Projekt-Admin mit `add-member` sofort verfälscht.
+  Eine leere Auswahl heißt keine Projekte, nicht „alle“: sonst landete der Bot beim Abwählen des letzten Projekts überall.
+  Archivierte Projekte fasst das Speichern in beiden Fällen nicht an; bei „alle“ bekommt ein Projekt den Bot beim Anlegen und beim Wiederherstellen, ein deaktivierter Bot nach dem Reaktivieren die Projekte, die ihm dazwischen fehlen.
+  Einen Bot mit „alle“ entfernt ein Projekt nicht von Hand (409 `bot_all_projects`), sonst stimmte „alle“ nicht mehr; seine Rolle im Projekt bleibt dort änderbar.
+  Falls falsch: die Prüfung in `RemoveMember` streichen; dann gilt „alle“ nur bis zum nächsten Entfernen von Hand, bis zum nächsten Speichern am Bot.
 
 - **WEBU-217 · e2e in zwei Shards je Projekt** (2026-12-18):
   Jedes Playwright-Projekt läuft in der CI in zwei Jobs mit `--shard=<n>/2`; ein Shard brauchte auf dem PR 15 bis 21 Minuten (Lauf 50371776938), auf dem langsamsten Runner wären es rund 30, das Limit bleibt bei 60.
@@ -1026,3 +1033,15 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Grund: die Spec verlangt nur eine neue Adresse; `g i` kennt jede Person schon, und ein Umbenennen von Code und API brächte nichts außer Unruhe (`/api/v1` bleibt laut Spec unverändert).
   Alternative: `g h` und `features/history`.
   Falls falsch: das Kürzel im Katalog umstellen, `shortcuts:doc` laufen lassen und den Eintrag in `e2e/keyboard-flows.ts` anpassen.
+
+- **WEBU-269 · Vorher/Nachher-Block als Knoten mit Attributen** (2026-12-18):
+  Der Block `compare` ist ein Block ohne Inhalt mit `beforeAttachmentId`, `beforeAlt`, `afterAttachmentId` und `afterAlt`; beide IDs sind Pflicht, ein halber Block ist `shape` und damit eine 422.
+  Für `withNodes` ist er seine zwei Bilder: Regeln beim Speichern, Kopien der Vorlagen und Aufräumen behandeln ihn ohne eigenen Zweig, bleibt nur eine Seite, wird sie ein Bild.
+  Alternative: ein Knoten mit zwei Kindern `image` (`image image`); das sparte die Seiten in `Document`, aber ein Editor mit Regler müsste die Kinder ohne `contentDOM` selbst darstellen und ändern, und jeder Weg, der ein Bild entfernt, ließe einen ungültigen Block zurück.
+  Falls falsch: Migration der gespeicherten Texte auf die Form mit Kindern, `CompareImages` und `Document::sides` entfallen.
+- **WEBU-270 · Ein halber Vorher/Nachher-Block bleibt ein Entwurf im Editor** (2026-12-18):
+  Fehlt einem Block `compare` ein Bild, lässt ihn der Editor aus dem Dokument, das er an sein Formular meldet (`withoutHalfCompares`); der Block sagt im Editor, dass er erst mit beiden Bildern gespeichert wird.
+  So speichert keins der Formulare einen halben Block, auch die, die ohne Knopf speichern (Beschreibung, Lösung, Wiki), und kein Formular braucht einen eigenen Zweig.
+  Gibt ein Formular nach dem Speichern den gespeicherten Text zurück, ersetzt er den Block nicht: `showsDoc` vergleicht mit dem Editor so, wie er sich meldet, ohne halbe Blöcke.
+  Alternative: das Speichern sperren wie bei laufenden Uploads (`useUploadsPending`); das hätte jedes Formular einzeln gebraucht und hilft beim Speichern ohne Knopf nicht.
+  Falls falsch: ein Zähler halber Blöcke neben `UploadCounter`, den die Formulare zum Sperren lesen; verlässt jemand den Editor mit einem halben Block, geht der Block heute verloren.

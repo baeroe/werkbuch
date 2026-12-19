@@ -7,6 +7,7 @@ use App\Actions\Invitations\InviteUser;
 use App\Actions\Organization\UpdateOrganization;
 use App\Actions\Tokens\CreateToken;
 use App\Actions\Users\CreateBot;
+use App\Actions\Users\SaveBotProjects;
 use App\Actions\Users\UpdateUser;
 use App\Actions\Users\UpdateUserRole;
 use App\Models\Project;
@@ -51,7 +52,7 @@ $operations = [
     'GET /organization' => 200, 'PATCH /organization' => 200,
     'GET /users' => 200, 'GET /users/{user}' => 200, 'PATCH /users/{user}' => 200, 'PUT /users/{user}/role' => 200,
     'POST /users/{user}/deactivate' => 200, 'POST /users/{user}/reactivate' => 200,
-    'GET /bots' => 200, 'POST /bots' => 201,
+    'GET /bots' => 200, 'POST /bots' => 201, 'GET /bots/{user}/projects' => 200, 'PUT /bots/{user}/projects' => 200,
     'GET /invitations' => 200, 'POST /invitations' => 201,
     'GET /tokens' => 200, 'POST /tokens' => 201, 'DELETE /tokens/{token}' => 204,
     'GET /me' => 200,
@@ -165,6 +166,7 @@ $bodies = [
     'PATCH /users/{user}' => [UpdateUser::class, [], ['id', 'type', 'org_role', 'is_default_bot', 'disabled_at']],
     'PUT /users/{user}/role' => [UpdateUserRole::class, ['org_role'], []],
     'POST /bots' => [CreateBot::class, ['name', 'handle'], []],
+    'PUT /bots/{user}/projects' => [SaveBotProjects::class, ['all'], []],
     'POST /invitations' => [InviteUser::class, ['email', 'org_role'], []],
     'POST /tokens' => [CreateToken::class, ['name', 'abilities'], []],
     'PUT /me/password' => [ChangePassword::class, ['current_password', 'password', 'password_confirmation'], []],
@@ -224,6 +226,7 @@ it('lets a client send every key the document names', function () use ($bodies, 
     $this->patchJson("/api/v1/users/{$bot['id']}", [
         'name' => 'Kira', 'handle' => 'kira-x', 'description' => 'Writes more notes.', 'owner_id' => $admin->id, 'avatar_url' => null, 'wakes_agents' => true,
     ])->assertOk();
+    $this->putJson("/api/v1/bots/{$bot['id']}/projects", ['all' => false, 'role' => 'viewer', 'project_ids' => [$project->id]])->assertOk();
     $this->putJson("/api/v1/users/{$lene->id}/role", ['org_role' => 'admin'])->assertOk();
     $this->postJson('/api/v1/invitations', [
         'email' => 'new@example.com', 'org_role' => 'member', 'projects' => [['project_id' => $project->id, 'role' => 'member']],

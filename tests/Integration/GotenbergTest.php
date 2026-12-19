@@ -2,12 +2,14 @@
 
 use App\Access\ProjectRole;
 use App\Actions\Pages\ExportPagePdf;
+use App\Models\Attachment;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\User;
 use App\Pdf\Gotenberg;
 use App\Pdf\PdfUnavailable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\RichTextFixtures as F;
 
 /*
@@ -27,6 +29,22 @@ it('renders a page with its subpages as a PDF', function () {
     expect($pdf)->toStartWith('%PDF-')
         // contents, then one sheet per page
         ->and(preg_match_all('~/Type\s*/Page[^s]~', $pdf))->toBeGreaterThanOrEqual(3);
+});
+
+it('shows both pictures of a compare block (WEBU-269)', function () {
+    Storage::fake('local');
+    $mara = User::factory()->create(['name' => 'Mara']);
+    $web = Project::factory()->identifier('WEB')->member($mara, ProjectRole::Admin)->create(['lead_id' => $mara->id]);
+    $page = Page::factory()->create(['project_id' => $web->id, 'title' => 'Formular']);
+    $png = fn (int $width, int $height): string => (string) base64_decode(substr(imageDataUrl('png', $width, $height), strlen('data:image/png;base64,')), true);
+    $before = Attachment::factory()->forPage($page)->stored($png(40, 30), 'image/png', 'vorher.png')->create(['uploaded_by' => $mara->id]);
+    $after = Attachment::factory()->forPage($page)->stored($png(30, 40), 'image/png', 'nachher.png')->create(['uploaded_by' => $mara->id]);
+    $page->forceFill(['content' => F::doc(F::compare($before->id, 'Vorher', $after->id, 'Nachher'))])->save();
+
+    $pdf = ExportPagePdf::run(actor($mara), $page, [])['pdf'];
+
+    expect($pdf)->toStartWith('%PDF-')
+        ->and(preg_match_all('~/Subtype\s*/Image~', $pdf))->toBe(2);
 });
 
 it('loads nothing from an address, also when the HTML asks for it', function () {

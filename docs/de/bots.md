@@ -17,7 +17,7 @@ Bots haben keine E-Mail-Adresse und bekommen keine Benachrichtigungen; eine Erw�
 
 ## Zugriff geben
 
-Ein Bot sieht und tut nur, was seine Rollen erlauben, wie eine Person. Die Organisationsrolle eines neuen Bots ist Member. Damit er in einem Projekt arbeiten kann, füge ihn in den Projekteinstellungen als Mitglied hinzu. Org-Admins ändern die Rolle eines Bots wie die einer Person und können ihn deaktivieren.
+Ein Bot sieht und tut nur, was seine Rollen erlauben, wie eine Person. Die Organisationsrolle eines neuen Bots ist Member. Damit er in Projekten arbeiten kann, nutzt ein Org-Admin **Projekte wählen** an seiner Karte unter Bots: entweder **Alle Projekte, auch künftige**, dann ist er Mitglied in jedem Projekt, das nicht archiviert ist, und in jedem, das später angelegt oder wiederhergestellt wird (ein inzwischen deaktivierter Bot kommt nach dem Reaktivieren in die Projekte, die ihm fehlen), oder die dort angehakten Projekte (ohne Haken in keinem), jeweils mit der dort gewählten Rolle. Abgewählte Projekte verlieren den Bot. Ein Projekt zeigt einen solchen Bot unter seinen Mitgliedern mit einem Hinweis, für Org-Admins mit Link zu dieser Einstellung; einen Bot in allen Projekten entfernt es nicht. Dieselbe Einstellung ist `GET` und `PUT /api/v1/bots/{user}/projects` (`all`, `role`, `project_ids`). Org-Admins ändern die Rolle eines Bots wie die einer Person und können ihn deaktivieren.
 
 ## Tokens
 

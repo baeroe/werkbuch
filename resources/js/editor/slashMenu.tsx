@@ -3,8 +3,8 @@
  * atom, `slashAllowed`), it lists the blocks the editor's level knows (presets.ts); typing narrows the list, Enter
  * turns the line into the block. Each entry shows its Markdown shortcut, which works while typing as well. Tables where
  * the level sets `slashTable` (`description`, `page`; WEBU-8), the rule only on `page`; inside a table a group "Tabelle" edits its rows, columns and
- * headers (tables.tsx); "Bild oder Datei" opens the file choice (Task 17) and is there only with a project and a way
- * to upload.
+ * headers (tables.tsx); "Bild oder Datei" opens the file choice (Task 17) and "Vorher/Nachher" inserts two pictures to
+ * compare (compare.tsx, WEBU-270), both there only with a project and a way to upload.
  */
 
 import type { ResolvedPos } from '@tiptap/pm/model';
@@ -12,8 +12,9 @@ import { PluginKey } from '@tiptap/pm/state';
 import { Extension, type Editor, type Range } from '@tiptap/react';
 import Suggestion from '@tiptap/suggestion';
 import type { LucideIcon } from 'lucide-react';
-import { Heading1, Heading2, Heading3, ImagePlus, List, ListChecks, ListOrdered, Minus, SquareCode, Table2, TextQuote } from 'lucide-react';
+import { Columns2, Heading1, Heading2, Heading3, ImagePlus, List, ListChecks, ListOrdered, Minus, SquareCode, Table2, TextQuote } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { newCompare } from './compare';
 import type { EditorEnv, EditorEnvRef } from './EditorEnv';
 import { PRESETS, type EditorPreset, type PresetFeatures } from './presets';
 import { popupRenderer, SuggestionMenu, type PopupProps, type SuggestionEntry, type SuggestionSection } from './suggestions';
@@ -111,6 +112,14 @@ export const SLASH_ITEMS: SlashItem[] = [
     keywords: () => t('editor.slash.keywords.file'),
     offered: (_features, env) => env.projectId !== null && env.chooseFiles !== undefined,
     run: (editor, env) => env.chooseFiles?.(editor),
+  },
+  {
+    id: 'compare',
+    label: () => t('editor.slash.compare'),
+    icon: Columns2,
+    keywords: () => t('editor.slash.keywords.compare'),
+    offered: (_features, env) => env.projectId !== null && env.chooseFiles !== undefined,
+    run: (editor) => editor.chain().focus().insertContent(newCompare()).run(),
   },
   {
     id: 'rule',

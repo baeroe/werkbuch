@@ -56,9 +56,6 @@ const en = (key: string, params?: Record<string, string | number>) => tr('en', k
  */
 const e2eName = () => `E2E ${variant()} ${runId()} a11y`;
 
-/** A state of a screen: marks the entry as one in the list. */
-const state = (entry: A11yEntry): A11yEntry => entry;
-
 /** A section of a settings screen as an entry; `name` without a third argument: `<kind> settings: <slug>`. */
 function settings(kind: 'organization' | 'personal' | 'project', slug: string, name = `${kind} settings: ${slug}`): A11yEntry {
   const page = { organization: 'Settings/Organization', personal: 'Settings/Personal', project: 'Projects/Settings' }[kind];
@@ -380,7 +377,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   { name: 'wiki', page: 'Wiki/Show', path: () => '/projects/WEB/wiki' },
 
   // the states of the screens
-  state({
+  {
     name: 'narrow window',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -389,8 +386,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.setViewportSize({ width: 600, height: 800 });
       await expect(page.getByRole('heading', { level: 1, name: en('shell.narrow.title') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'palette',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -398,8 +395,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await pressMod(page, 'k');
       await expect(page.getByRole('dialog', { name: en('palette.title') }).getByRole('option').first()).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'shortcut help',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -407,8 +404,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.keyboard.press('?');
       await expect(page.getByRole('dialog', { name: en('shortcuts.help.title') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'item preview',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -416,7 +413,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, 'j', ' ');
       await expect(page.getByRole('dialog', { name: en('items.peek.label') }).locator('[data-item-title]')).toBeVisible();
     },
-  }),
+  },
   // the preview of a child names its epic in its head (WEBU-83)
   {
     name: 'item preview of a child',
@@ -427,7 +424,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('items.peek.label') }).locator('[data-peek-epic]')).toBeVisible();
     },
   },
-  state({
+  {
     name: 'create dialog',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -436,8 +433,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       const dialog = page.getByRole('dialog', { name: en('items.create.title') });
       await expect(dialog.getByRole('textbox', { name: new RegExp(`^${en('items.create.title_label')}`) })).toBeFocused();
     },
-  }),
-  state({
+  },
+  {
     name: 'defer dialog',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -452,9 +449,9 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: en('items.defer.title', { key: 'WEB-47' }) })).toBeVisible();
     },
-  }),
+  },
   // questions at an item (WEBU-247): an open one with its form, an answered one in the activity, one the reader may not answer
-  state({
+  {
     name: 'open question',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -465,10 +462,10 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.locator('[data-question-card] summary').press('Enter');
     },
     cleanup: (page) => removeA11yQuestion(page),
-  }),
+  },
   // the dashboard with a question to Erik and a run of Kira on a runner, another waiting, all at WEB-47 (WEBU-249): no
   // project of its own, the identifiers of the a11y projects are few
-  state({
+  {
     name: 'dashboard with entries',
     page: 'Dashboard/Index',
     path: () => '/',
@@ -489,8 +486,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       dashboardRunner = null;
       dashboardQuestion = null;
     },
-  }),
-  state({
+  },
+  {
     name: 'answered question',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -500,8 +497,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.locator('[data-question-answer]')).toBeVisible();
     },
     cleanup: (page) => removeA11yQuestion(page),
-  }),
-  state({
+  },
+  {
     name: 'question the reader may not answer',
     page: 'Items/Show',
     person: 'lene',
@@ -521,9 +518,9 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       if (lenesQuestion !== null) await api(page, 'POST', `/api/v1/questions/${lenesQuestion}/withdraw`);
       lenesQuestion = null;
     },
-  }),
+  },
   // a deferred item (WEBU-141): its note, the list that leaves it out and says so, and the list that shows it with its mark
-  state({
+  {
     name: 'deferred item',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -533,8 +530,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.locator('[data-deferred-note]')).toBeVisible();
     },
     cleanup: (page) => removeA11yDeferred(page),
-  }),
-  state({
+  },
+  {
     name: 'list with deferred items left out',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -544,8 +541,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.locator('[data-show-deferred]')).toBeVisible();
     },
     cleanup: (page) => removeA11yDeferred(page),
-  }),
-  state({
+  },
+  {
     name: 'list with deferred items shown',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -555,8 +552,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.locator('[data-deferred]').first()).toBeVisible();
     },
     cleanup: (page) => removeA11yDeferred(page),
-  }),
-  state({
+  },
+  {
     name: 'item with agent runs',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -568,8 +565,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('list', { name: en('items.prs.list', { key: running }) })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'item with agent notices',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -586,8 +583,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByText(en('items.agents.ci.pending', { number: 9, done: 1, total: 2 }))).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'item with a run waiting for its retry',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -599,8 +596,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('button', { name: en('items.agents.waiting.retry_now') })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'item its agent put on blocked',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -614,8 +611,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByText(en('items.agents.waits.answer_title', { bot: 'Kira' }))).toBeVisible();
     },
     cleanup: (page) => removeA11yWaits(page),
-  }),
-  state({
+  },
+  {
     name: 'item with agent stopped by GitHub',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -632,8 +629,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await disconnectGitHub(page);
       await removeA11yRunners(page);
     },
-  }),
-  state({
+  },
+  {
     name: 'cancel run dialog',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -645,8 +642,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('alertdialog', { name: en('items.agents.cancel.title', { run: en('settings.runners.run.type.work') }) })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'item menu',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -654,8 +651,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('button', { name: en('items.detail.more') }));
       await expect(page.getByRole('menu')).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'comment reply',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -666,8 +663,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(editor).toBeFocused();
       await expect(editor.locator('.rt-mention')).toHaveCount(1);
     },
-  }),
-  state({
+  },
+  {
     name: 'image viewer',
     page: 'Items/Show',
     path: () => '/items/WEB-47',
@@ -691,8 +688,37 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.goto('/');
       for (const project of data.filter((entry) => entry.name === e2eName())) await removeE2eProject(page, project.identifier);
     },
-  }),
-  state({
+  },
+  {
+    name: 'compare block',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    // a comment with a before and after block (WEBU-270), written as Markdown like an agent does, in the editor of the
+    // description too, opened for editing; a project of its own, as for the image viewer
+    state: async (page) => {
+      const project = await createE2eProject(page, e2eName(), { types: ['Task'] });
+      const item = await createItem(page, { project_id: project.id, title: e2eName() });
+      const before = await uploadViaApi(page, project.id, { name: 'vorher.png', type: 'image/png', bytes: pngBytes(40, 30) });
+      const after = await uploadViaApi(page, project.id, { name: 'nachher.png', type: 'image/png', bytes: pngBytes(40, 30) });
+      const block = `\`\`\`compare\n![Vorher](attachment:${before.id})\n![Nachher](attachment:${after.id})\n\`\`\``;
+      expect((await api(page, 'POST', `/api/v1/work-items/${item.id}/comments`, { body: block })).status()).toBe(201);
+      expect((await api(page, 'PATCH', `/api/v1/work-items/${item.id}`, { description: block })).status()).toBe(200);
+      await page.goto(`/items/${item.key}`);
+      await expect(page.getByRole('slider', { name: tr('en', 'editor.compare.slider', { before: 'Vorher', after: 'Nachher' }) })).toHaveCount(2);
+      const edit = page.getByRole('button', { name: tr('en', 'editor.compare.edit') });
+      await press(page, edit);
+      await expect(page.getByRole('textbox', { name: tr('en', 'editor.compare.caption_before') })).toBeVisible();
+      await press(page, page.getByRole('button', { name: tr('en', 'editor.compare.mode_toggle') }));
+      await expect(page.getByRole('button', { name: 'Vorher', exact: true })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      const response = await api(page, 'GET', '/api/v1/projects?per_page=100&include_archived=1');
+      const { data } = (await response.json()) as { data: { identifier: string; name: string }[] };
+      await page.goto('/');
+      for (const project of data.filter((entry) => entry.name === e2eName())) await removeE2eProject(page, project.identifier);
+    },
+  },
+  {
     name: 'display menu',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -700,8 +726,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('button', { name: en('items.display.label') }));
       await expect(page.getByRole('dialog')).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'display menu with blocked items hidden',
     page: 'Projects/Show',
     path: () => '/projects/WEB?blocked=0',
@@ -709,8 +735,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('button', { name: en('items.display.label') }));
       await expect(page.getByRole('switch', { name: en('items.display.hide_blocked'), checked: true })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'board',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -718,8 +744,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, '1');
       await expect(page.locator('[data-board-list]').first()).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'board with empty columns hidden',
     page: 'Projects/Show',
     path: () => '/projects/WEB?empty=0',
@@ -727,8 +753,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, '1');
       await expect(page.locator('[data-board-list]').first()).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'board with a column hidden by hand',
     page: 'Projects/Show',
     path: () => '/projects/WEB?group=priority&hidden=none',
@@ -736,8 +762,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, '1');
       await expect(page.locator('[data-show-column]').first()).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'table',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -745,8 +771,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, '3');
       await expect(page.getByRole('grid')).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'timeline',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -754,8 +780,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, '4');
       await expect(page.locator('[data-timeline-scroller]')).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'filter menu',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -763,8 +789,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, 'f');
       await expect(page.getByRole('combobox', { name: en('items.filter.add.search') })).toBeFocused();
     },
-  }),
-  state({
+  },
+  {
     name: 'bulk bar',
     page: 'Projects/Show',
     path: () => '/projects/WEB',
@@ -773,8 +799,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await onList(page, 'j', 'x');
       await expect(page.getByRole('group', { name: en('items.bulk.label') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'wiki page in the editor',
     page: 'Wiki/Show',
     path: (ids) => `/projects/WEB/wiki/${ids.wikiPage}`,
@@ -784,8 +810,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await editor.focus();
       await expect(editor).toBeFocused();
     },
-  }),
-  state({
+  },
+  {
     name: 'versions dialog',
     page: 'Wiki/Show',
     path: (ids) => `/projects/WEB/wiki/${ids.wikiPage}`,
@@ -793,16 +819,16 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('button', { name: en('wiki.versions.open') }));
       await expect(page.getByRole('dialog').getByRole('radio').first()).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'template editor with a schedule',
     page: 'Templates/Index',
     path: (ids) => `/projects/WEB/templates/${ids.template}`,
     state: async (page) => {
       await expect(page.getByRole('heading', { name: en('templates.editor.schedule') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'template editor with a status chosen',
     page: 'Templates/Index',
     path: (ids) => `/projects/WEB/templates/${ids.template}`,
@@ -820,8 +846,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(state).toContainText('Todo');
       await expect(page.getByText(en('templates.editor.state_hint'))).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'template editor with several labels',
     page: 'Templates/Index',
     path: (ids) => `/projects/WEB/templates/${ids.template}`,
@@ -842,8 +868,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(labels).toContainText('Performance');
       expect((await labels.boundingBox())?.height).toBeGreaterThan(44);
     },
-  }),
-  state({
+  },
+  {
     name: 'token dialog with the plain text',
     page: 'Settings/Personal',
     path: () => '/me/api',
@@ -861,8 +887,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
         expect((await api(page, 'DELETE', `/api/v1/tokens/${token.id}`)).status()).toBe(204);
       }
     },
-  }),
-  state({
+  },
+  {
     name: 'webhook dialog',
     page: 'Settings/Organization',
     path: () => '/settings/webhooks',
@@ -870,8 +896,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('button', { name: en('settings.webhooks.create') }).first());
       await expect(page.getByRole('dialog', { name: en('settings.webhooks.dialog.new_title') }).getByRole('textbox', { name: en('settings.webhooks.dialog.name') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'webhook secret',
     page: 'Settings/Organization',
     path: () => '/settings/webhooks',
@@ -891,8 +917,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       const { data } = (await response.json()) as { data: { id: string; name: string }[] };
       for (const webhook of data.filter((entry) => entry.name === e2eName())) await removeE2eWebhook(page, webhook.id);
     },
-  }),
-  state({
+  },
+  {
     name: 'mcp servers with a server of each kind',
     page: 'Settings/Organization',
     path: () => '/settings/mcp-servers',
@@ -911,8 +937,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
         expect((await api(page, 'DELETE', `/api/v1/mcp-servers/${server.id}`)).status()).toBe(204);
       }
     },
-  }),
-  state({
+  },
+  {
     name: 'mcp server dialog',
     page: 'Settings/Organization',
     path: () => '/settings/mcp-servers',
@@ -924,8 +950,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, dialog.getByRole('button', { name: en('settings.mcp_servers.dialog.add_env') }));
       await expect(dialog.getByRole('textbox', { name: en('settings.mcp_servers.dialog.value_name', { n: 1 }) })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'project agents with an MCP server',
     page: 'Projects/Settings',
     path: () => '/projects/WEB/settings/agents',
@@ -943,9 +969,9 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
         expect((await api(page, 'DELETE', `/api/v1/mcp-servers/${server.id}`)).status()).toBe(204);
       }
     },
-  }),
+  },
   // the skills (WEBU-169): a skill of each state with an open proposal, a proposed new one, and every dialog
-  state({
+  {
     name: 'skills with a proposal of each kind',
     page: 'Settings/Organization',
     path: () => '/settings/skills',
@@ -955,8 +981,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('article', { name: a11ySkill('new') })).toBeVisible();
     },
     cleanup: (page) => removeA11ySkills(page),
-  }),
-  state({
+  },
+  {
     name: 'skill dialog',
     page: 'Settings/Organization',
     path: () => '/settings/skills',
@@ -967,8 +993,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await pressMod(page, 'Enter');
       await expect(dialog.getByText(en('settings.skills.dialog.name_required'))).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'skill versions dialog',
     page: 'Settings/Organization',
     path: () => '/settings/skills',
@@ -979,8 +1005,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('settings.skills.versions_dialog.title', { name: a11ySkill('notes') }) }).getByRole('radio').nth(1)).toBeVisible();
     },
     cleanup: (page) => removeA11ySkills(page),
-  }),
-  state({
+  },
+  {
     name: 'skill proposal dialog',
     page: 'Settings/Organization',
     path: () => '/settings/skills',
@@ -996,8 +1022,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(dialog.getByText(en('settings.skills.proposal.reason_required'))).toBeVisible();
     },
     cleanup: (page) => removeA11ySkills(page),
-  }),
-  state({
+  },
+  {
     name: 'project agents with a skill',
     page: 'Projects/Settings',
     path: () => '/projects/WEB/settings/agents',
@@ -1007,9 +1033,9 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('switch', { name: a11ySkill('notes') })).toBeVisible();
     },
     cleanup: (page) => removeA11ySkills(page),
-  }),
+  },
   // the variables of the worktree commands (WEBU-178): a stored one, a new row the server refused at its name
-  state({
+  {
     name: 'project agents with variables',
     page: 'Projects/Settings',
     path: () => '/projects/WEB/settings/agents',
@@ -1025,8 +1051,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('textbox', { name: en('settings.project.agents.variables.name', { n: 1 }) })).toHaveValue('STRIPE_TEST_KEY');
     },
     cleanup: (page) => removeA11yVariables(page),
-  }),
-  state({
+  },
+  {
     name: 'runners with a runner',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1038,8 +1064,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByText(en('settings.runners.waiting.one', { count: 1, name: offline.name }))).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'pairing dialog',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1048,8 +1074,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       // a fresh code with its command (making it ends no runner; the code just runs out)
       await expect(page.getByRole('dialog', { name: en('settings.runners.connect') }).getByText(en('settings.runners.pairing.waiting'))).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'pairing dialog connected',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1062,8 +1088,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('settings.runners.pairing.connected_title', { name: runner.name }) })).toBeVisible({ timeout: 15_000 });
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'runner places dialog',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1073,8 +1099,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('settings.runners.slots.title', { name: runner.name }) }).getByRole('textbox', { name: en('settings.runners.pot.total') })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'runner rename dialog',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1084,8 +1110,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('settings.runners.rename.title', { name: runner.name }) }).getByRole('textbox', { name: en('settings.runners.rename.name') })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'runner revoke dialog',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1095,8 +1121,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('alertdialog', { name: en('settings.runners.revoke.title', { name: runner.name }) })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'run cancel dialog',
     page: 'Settings/Organization',
     path: () => '/settings/runners',
@@ -1107,8 +1133,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('alertdialog', { name: en('settings.runners.cancel.title', { run: task, key: item.key }) })).toBeVisible();
     },
     cleanup: (page) => removeA11yRunners(page),
-  }),
-  state({
+  },
+  {
     name: 'history with cards',
     page: 'Inbox/Index',
     person: 'mara',
@@ -1116,7 +1142,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     state: async (page) => {
       await expect(page.getByRole('article').first()).toBeVisible();
     },
-  }),
+  },
 
   // every section of the settings (the start views are above)
   settings('organization', 'people'),
@@ -1142,7 +1168,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   settings('project', 'workflow'),
   settings('project', 'types'),
   settings('project', 'agents'),
-  state({
+  {
     name: 'github connected',
     page: 'Settings/Organization',
     path: () => '/settings/github',
@@ -1156,8 +1182,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('region', { name: en('settings.github.app.title', { login: `${login}-me` }) })).toBeVisible();
     },
     cleanup: disconnectGitHub,
-  }),
-  state({
+  },
+  {
     name: 'add GitHub app dialog',
     page: 'Settings/Organization',
     path: () => '/settings/github',
@@ -1168,8 +1194,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('dialog', { name: en('settings.github.add.title') })).toBeVisible();
     },
     cleanup: disconnectGitHub,
-  }),
-  state({
+  },
+  {
     name: 'disconnect GitHub dialog',
     page: 'Settings/Organization',
     path: () => '/settings/github',
@@ -1181,8 +1207,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('alertdialog', { name: en('settings.github.disconnect.question', { login }) })).toBeVisible();
     },
     cleanup: disconnectGitHub,
-  }),
-  state({
+  },
+  {
     name: 'project agents with guard',
     page: 'Projects/Settings',
     path: () => '/projects/WEB/settings/agents',
@@ -1193,8 +1219,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('alert', { name: en('settings.project.agents.guard.title', { identifier }) })).toBeVisible();
     },
     cleanup: disconnectGitHub,
-  }),
-  state({
+  },
+  {
     name: 'project agents release tags with error',
     page: 'Projects/Settings',
     path: () => '/projects/WEB/settings/agents',
@@ -1206,8 +1232,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('textbox', { name: new RegExp(`^${en('settings.project.agents.release.tag_patterns')}`) })).toBeVisible();
     },
     cleanup: disconnectGitHub,
-  }),
-  state({
+  },
+  {
     name: 'project agents release branches',
     page: 'Projects/Settings',
     path: () => '/projects/WEB/settings/agents',
@@ -1219,8 +1245,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('textbox', { name: new RegExp(`^${en('settings.project.agents.release.branch')}`) })).toBeVisible();
     },
     cleanup: disconnectGitHub,
-  }),
-  state({
+  },
+  {
     name: 'workflow editor with agent steps',
     page: 'Settings/Organization',
     path: () => '/settings/workflows',
@@ -1231,8 +1257,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await expect(page.getByRole('region', { name: en('settings.workflows.agents.title') })).toBeVisible();
       await expect(page.getByRole('group', { name: en('settings.workflows.agents.allowed.title') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'bot agent',
     page: 'Settings/Organization',
     path: () => '/settings/bots',
@@ -1241,8 +1267,18 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('link', { name: new RegExp(`${en('settings.bots.agent.for', { name: 'Kira' })}$`) }));
       await expect(page.getByRole('switch', { name: en('settings.bot_agent.enabled') })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
+    name: 'bot projects dialog',
+    page: 'Settings/Organization',
+    path: () => '/settings/bots',
+    // the projects of Kira of the demo, kept at the bot: all projects or a selection, and the role (WEBU-273)
+    state: async (page) => {
+      await press(page, page.getByRole('button', { name: `${en('settings.bots.projects.edit')} ${en('settings.bots.agent.for', { name: DEMO_AGENT })}` }));
+      await expect(page.getByRole('dialog', { name: en('settings.bots.projects.title', { name: DEMO_AGENT }) }).getByRole('switch', { name: en('settings.bots.projects.all') })).toBeVisible();
+    },
+  },
+  {
     name: 'agent rules with the contract open',
     page: 'Settings/Organization',
     path: () => '/settings/agents',
@@ -1252,8 +1288,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByText(en('settings.agent_rules.contract.title', { type: en('settings.runners.run.type.review') })));
       await expect(page.locator('pre[lang="en"]')).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'type dialog',
     page: 'Settings/Organization',
     path: () => '/settings/types',
@@ -1262,8 +1298,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('button', { name: en('settings.types.create'), exact: true }).first());
       await expect(page.getByRole('dialog', { name: en('settings.types.create') }).getByRole('textbox', { name: new RegExp(en('settings.types.dialog.guidance_label').replace(/[()]/g, '\\$&')) })).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'label dialog with a model',
     page: 'Settings/Organization',
     path: () => '/settings/labels',
@@ -1275,8 +1311,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('option', { name: 'haiku', exact: true }));
       await expect(dialog.getByText(en('settings.agents.model_for_cli', { cli: 'Claude Code' }))).toBeVisible();
     },
-  }),
-  state({
+  },
+  {
     name: 'bot agent of a bot that cannot be an agent',
     page: 'Settings/Organization',
     path: () => '/settings/bots',
@@ -1285,11 +1321,14 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await press(page, page.getByRole('link', { name: new RegExp(`${en('settings.bots.agent.for', { name: DEFAULT_BOT })}$`) }));
       await expect(page.getByText(en('settings.bot_agent.cannot.title', { name: DEFAULT_BOT }))).toBeVisible();
     },
-  }),
+  },
 ];
 
 /** The name of the default bot of the demo (the state "bot agent of a bot that cannot be an agent"). */
 const DEFAULT_BOT = 'Automation';
+
+/** The agent of the demo (the state "bot projects dialog"). */
+const DEMO_AGENT = 'Kira';
 
 /** What `connectGitHub` made, for `disconnectGitHub`. */
 let a11yGitHub: { apps: string[]; identifier: string; login: string } | null = null;

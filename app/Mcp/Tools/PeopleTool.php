@@ -5,8 +5,10 @@ namespace App\Mcp\Tools;
 use App\Actions\Invitations\ListInvitations;
 use App\Actions\RichText\ListMentionables;
 use App\Actions\Tokens\ListTokens;
+use App\Actions\Users\GetBotProjects;
 use App\Actions\Users\GetUser;
 use App\Actions\Users\ListUsers;
+use App\Http\Resources\BotProjectsResource;
 use App\Http\Resources\InvitationResource;
 use App\Http\Resources\TokenResource;
 use App\Http\Resources\UserResource;
@@ -66,6 +68,15 @@ final class PeopleTool extends ReadTool
                 run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::list(ListUsers::run($actor, $args->query(array_keys($bots)), bots: true), UserResource::class),
                 parameters: $bots,
                 twin: 'GET bots',
+            ),
+            new McpAction(
+                name: 'get-bot-projects',
+                summary: 'The projects of a bot: `all`, or `project_ids`, and the role it gets there (org admins).',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new BotProjectsResource(GetBotProjects::run($actor, References::ulid(User::class, $args->reference('id'))))),
+                parameters: ['id' => ToolSchema::reference('user')],
+                required: ['id'],
+                twin: 'GET bots/{user}/projects',
+                path: ['user' => 'id'],
             ),
             new McpAction(
                 name: 'list-invitations',

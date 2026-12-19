@@ -89,6 +89,7 @@ describe('keyboard docs', () => {
       'Page tree of the wiki',
       'Editors and fields',
       'Large view of an image',
+      'Before and after',
     ]);
     // one line for the keys of the same action
     expect(page).toContain('| <kbd>J</kbd> / <kbd>↓</kbd> | Next item |');

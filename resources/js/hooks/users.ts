@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import {
   createBot,
   deactivateUser,
+  getBotProjects,
   inviteUser,
   listInvitations,
   listUsers,
   reactivateUser,
+  saveBotProjects,
   updateUser,
   updateUserRole,
   type ListUsersArgs,
@@ -14,7 +16,7 @@ import {
 } from '@/api/users';
 import type { Page } from '@/api/client';
 import { useSharedProps } from '@/lib/page';
-import type { OrgRole, User } from '@/types';
+import type { BotProjects, OrgRole, User } from '@/types';
 import { qk } from './keys';
 import { useApiMutation } from './mutation';
 import { allPages } from './pages';
@@ -87,4 +89,14 @@ export function useUpdateUser() {
       if (user_id === me?.id) router.reload();
     },
   });
+}
+
+/** The projects of a bot; waits without an id. */
+export function useBotProjects(botId: string | null | undefined) {
+  return useQuery({ queryKey: [...qk.users.detail(botId ?? ''), 'projects'], queryFn: () => getBotProjects(botId!), enabled: !!botId });
+}
+
+/** Variables: `{ botId, input }`; the memberships of projects change with it. */
+export function useSaveBotProjects() {
+  return useApiMutation(({ botId, input }: { botId: string; input: BotProjects }) => saveBotProjects(botId, input), [qk.users.all, qk.projects.all, qk.members.all]);
 }

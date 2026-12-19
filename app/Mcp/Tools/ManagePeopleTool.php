@@ -7,8 +7,10 @@ use App\Actions\Tokens\RevokeToken;
 use App\Actions\Users\CreateBot;
 use App\Actions\Users\DeactivateUser;
 use App\Actions\Users\ReactivateUser;
+use App\Actions\Users\SaveBotProjects;
 use App\Actions\Users\UpdateUser;
 use App\Actions\Users\UpdateUserRole;
+use App\Http\Resources\BotProjectsResource;
 use App\Http\Resources\InvitationResource;
 use App\Http\Resources\UserResource;
 use App\Mcp\Support\McpAction;
@@ -28,7 +30,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
  * `manage-people` (spec 6.2), the pair of `people`: change an account, its role, (de)activate it, create a bot, invite
- * an address and revoke a token. No token is created here: that is the session of the web app alone (P6), and so is a
+ * an address, set the projects of a bot and revoke a token. No token is created here: that is the session of the web app alone (P6), and so is a
  * new e-mail address (`update-user` answers 403 `session_required`, A55).
  */
 #[IsDestructive]
@@ -91,6 +93,16 @@ final class ManagePeopleTool extends WriteTool
                 input: AccountSchemas::bot(),
                 required: ['input'],
                 twin: 'POST bots',
+            ),
+            new McpAction(
+                name: 'set-bot-projects',
+                summary: 'Sets the projects of a bot: `all` (also later ones) or exactly `project_ids`, with `role`.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::resource(new BotProjectsResource(SaveBotProjects::run($actor, self::user($args), $args->input()))),
+                parameters: ['id' => ToolSchema::reference('user')],
+                input: AccountSchemas::botProjects(),
+                required: ['id', 'input'],
+                twin: 'PUT bots/{user}/projects',
+                path: ['user' => 'id'],
             ),
             new McpAction(
                 name: 'invite',

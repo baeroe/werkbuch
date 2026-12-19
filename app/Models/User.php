@@ -37,6 +37,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $owner_id
  * @property string|null $description
  * @property bool $wakes_agents
+ * @property bool $all_projects
+ * @property string $projects_role
  * @property string|null $email
  * @property string|null $password
  * @property string|null $two_factor_secret
@@ -50,7 +52,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'type', 'name', 'handle', 'is_default_bot', 'owner_id', 'description', 'wakes_agents', 'email', 'password', 'locale', 'timezone',
+    'type', 'name', 'handle', 'is_default_bot', 'owner_id', 'description', 'wakes_agents', 'all_projects', 'projects_role', 'email', 'password', 'locale', 'timezone',
     'disabled_at', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
 ])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'default_bot_guard'])]
@@ -71,6 +73,7 @@ class User extends Authenticatable implements HasLocalePreference, HasMedia
             'locale' => Locale::class,
             'is_default_bot' => 'boolean',
             'wakes_agents' => 'boolean',
+            'all_projects' => 'boolean',
             'disabled_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
@@ -172,6 +175,21 @@ class User extends Authenticatable implements HasLocalePreference, HasMedia
     public function isBot(): bool
     {
         return $this->type === AccountType::Bot;
+    }
+
+    /**
+     * The projects the account is a member of that are not archived (nor being deleted), by ULID (WEBU-273).
+     *
+     * @return list<string>
+     */
+    public function activeProjectIds(): array
+    {
+        // no pluck(): its inferred type would leak into the Collection types of Scramble (the OpenAPI document)
+        $projects = Project::query()->whereNull('archived_at')->whereNull('deleting_at')
+            ->whereIn('id', ProjectMember::query()->where('user_id', $this->id)->select('project_id'))
+            ->orderBy('id')->get(['id'])->all();
+
+        return array_values(array_map(fn (Project $project): string => $project->id, $projects));
     }
 
     public function isDisabled(): bool

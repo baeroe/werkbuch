@@ -149,6 +149,21 @@ it('takes an image another text of the project owns', function () use ($world, $
     expect($save($w, F::doc(F::image($owned->id, 'Kopie')))?->toJson())->toBe(F::doc(F::image($owned->id, 'Kopie')));
 });
 
+it('checks both images of a compare block and keeps the side that is left of a gone one (WEBU-269)', function () use ($world, $save) {
+    $w = $world();
+    $own = Attachment::factory()->create(['project_id' => $w['web']->id, 'uploaded_by' => $w['mara']->id]);
+    $foreign = Attachment::factory()->create(['project_id' => $w['ops']->id, 'uploaded_by' => $w['mara']->id]);
+    $gone = (string) str()->ulid()->toBase32();
+    $markdown = "```compare\n![Vorher](attachment:{$own->id})\n![Nachher](attachment:{$foreign->id})\n```";
+    $before = Document::fromJson(F::doc(F::compare($gone, 'Vorher', $own->id, 'Nachher')));
+
+    expect(invalidOf(fn () => $save($w, F::doc(F::compare($own->id, 'Vorher', $foreign->id, 'Nachher')))))->toBe(['description_json' => [__('field.rich_text.attachment')]])
+        ->and(invalidOf(fn () => $save($w, $markdown)))->toBe(['description' => [__('field.rich_text.attachment')]])
+        ->and($save($w, F::doc(F::compare($own->id, 'Vorher', $own->id, null)))?->toJson())->toBe(F::doc(F::compare($own->id, 'Vorher', $own->id, null)))
+        // a picture the text had before and that is gone leaves an empty paragraph, the other side stays a picture
+        ->and($save($w, $before->toJson(), $before)?->toJson())->toBe(F::doc(['type' => 'paragraph'], F::image($own->id, 'Nachher')));
+});
+
 it('fills the file name of a file node from the row', function () use ($world, $save) {
     $w = $world();
     $file = Attachment::factory()->create(['project_id' => $w['web']->id, 'uploaded_by' => $w['mara']->id, 'filename' => 'protokoll.pdf']);

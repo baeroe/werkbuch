@@ -193,3 +193,11 @@ werkbuch geht ohne Maus. Mit <kbd>?</kbd> zeigt jeder Bildschirm die Kürzel, di
 | --- | --- |
 | <kbd>←</kbd> / <kbd>→</kbd> | Vorheriges oder nächstes Bild des Texts |
 | <kbd>Esc</kbd> | Schließen, zurück zum Bild |
+
+## Vorher/Nachher
+
+| Taste | Aktion |
+| --- | --- |
+| <kbd>←</kbd> / <kbd>→</kbd> | Trennlinie verschieben |
+| <kbd>Pos1</kbd> / <kbd>Ende</kbd> | Trennlinie an den Anfang oder das Ende |
+| <kbd>Leertaste</kbd> | Das andere Bild zeigen (Umschalten per Klick) |

@@ -17,7 +17,7 @@ Bots have no e-mail address, and they get no notifications; mentioning a bot or 
 
 ## Give it access
 
-A bot sees and does only what its roles allow, like a person. The organization role of a new bot is member. To let it work in a project, add it as a member of that project, in the project settings. Org admins can change the role of a bot like that of a person, and deactivate it.
+A bot sees and does only what its roles allow, like a person. The organization role of a new bot is member. To let it work in projects, an org admin uses **Choose projects** on its card under Bots: either **All projects, also future ones**, which makes it a member of every project that is not archived and of every project created or restored later (a bot deactivated meanwhile joins the ones it missed once it is reactivated), or the projects ticked there (none ticked is no project), each with the role chosen there. Unticked projects lose the bot. A project lists such a bot among its members with a note, for org admins with a link to this setting; it cannot remove a bot that is in all projects. The same setting is `GET` and `PUT /api/v1/bots/{user}/projects` (`all`, `role`, `project_ids`). Org admins can change the role of a bot like that of a person, and deactivate it.
 
 ## Tokens
 

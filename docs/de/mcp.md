@@ -160,6 +160,7 @@ Konten: Personen und Bots, offene Einladungen, API-Tokens (die eigenen; Org-Admi
 | `list-users` | Die Konten, Personen vor Bots (`filter.type` nimmt `person` und `bot`). | – | `GET /users` |
 | `get-user` | Ein Konto. | `id` | `GET /users/{user}` |
 | `list-bots` | Die Bots. | – | `GET /bots` |
+| `get-bot-projects` | Die Projekte eines Bots: `all` oder `project_ids` und die Rolle, die er dort bekommt (Org-Admins). | `id` | `GET /bots/{user}/projects` |
 | `list-invitations` | Die offenen Einladungen. | – | `GET /invitations` |
 | `list-tokens` | Die API-Tokens des eigenen Kontos oder des Kontos in `filter.user_id`. | – | `GET /tokens` |
 | `mentionable` | Wer in einem Projekt erwähnt werden kann. | `project` | `GET /mentions` |
@@ -175,6 +176,7 @@ Konten: Personen und Bots, offene Einladungen, API-Tokens (die eigenen; Org-Admi
 | `deactivate` | Deaktiviert ein Konto; seine Tokens und Sitzungen enden. | `id` | `POST /users/{user}/deactivate` |
 | `reactivate` | Aktiviert ein Konto wieder; Tokens kommen nicht zurück. | `id` | `POST /users/{user}/reactivate` |
 | `create-bot` | Legt einen Bot an. | `input` | `POST /bots` |
+| `set-bot-projects` | Setzt die Projekte eines Bots: `all` (auch spätere) oder genau `project_ids`, mit `role`. | `id`, `input` | `PUT /bots/{user}/projects` |
 | `invite` | Lädt eine Adresse ein; antwortet `{link, invitation}`. | `input` | `POST /invitations` |
 | `revoke-token` | Widerruft ein API-Token. | `id` | `DELETE /tokens/{token}` |
 
@@ -553,7 +555,7 @@ Manche Fehler kommen, bevor ein Tool läuft, und sind HTTP-Antworten: `401` ohne
 
 ## Rich Text und Erwähnungen
 
-Schreib Markdown wie über REST: `@handle` erwähnt eine Person oder einen Bot, die im Projekt Arbeit übernehmen können (`people:mentionable` nennt sie), ein Key wie `WEB-12` wird ein Verweis, wenn das Konto das Item sieht, `![alt](attachment:<id>)` zeigt ein hochgeladenes Bild. Die Referenz ist die Resource `werkbuch://reference/markdown`, derselbe Text wie der Abschnitt [Markdown](/de/concepts/rich-text#markdown) bei Rich Text. Eine Erwähnung aus einem Tool benachrichtigt wie eine aus der Oberfläche; die Erwähnung eines Bots schickt `bot.mentioned` an seinen Webhook.
+Schreib Markdown wie über REST: `@handle` erwähnt eine Person oder einen Bot, die im Projekt Arbeit übernehmen können (`people:mentionable` nennt sie), ein Key wie `WEB-12` wird ein Verweis, wenn das Konto das Item sieht, `![alt](attachment:<id>)` zeigt ein hochgeladenes Bild, ein Code-Block `compare` mit zwei solchen Zeilen zwei Bilder vorher und nachher ([Vorher und nachher](/de/concepts/rich-text#vorher-und-nachher)). Die Referenz ist die Resource `werkbuch://reference/markdown`, derselbe Text wie der Abschnitt [Markdown](/de/concepts/rich-text#markdown) bei Rich Text. Eine Erwähnung aus einem Tool benachrichtigt wie eine aus der Oberfläche; die Erwähnung eines Bots schickt `bot.mentioned` an seinen Webhook.
 
 ## Datei hochladen
 

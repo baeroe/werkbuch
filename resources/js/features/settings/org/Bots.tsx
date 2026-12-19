@@ -10,7 +10,7 @@
 
 import { Link } from '@inertiajs/react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Bot as BotIcon, BotMessageSquare, Pencil, Plus, Trash2, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { Bot as BotIcon, BotMessageSquare, FolderKanban, Pencil, Plus, Trash2, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button, buttonClass } from '@/components/ui/Button';
@@ -39,6 +39,7 @@ import { useRemoval } from '../frame/useRemoval';
 import { AdminWarning } from '../tokens/AdminWarning';
 import { TokenDialog } from '../tokens/TokenDialog';
 import { BotAgent } from './bots/BotAgent';
+import { BotProjectsDialog } from './bots/BotProjectsDialog';
 import type { SectionProps } from './sections';
 
 /** "Rita Prüfer" becomes "rita-pruefer": the handle a name suggests (a–z, 0–9 and hyphens, at most 32). */
@@ -302,6 +303,7 @@ function BotCard({ bot, owner, onEdit, agent, runnerNames }: BotCardProps) {
   const reactivate = useReactivateUser();
   const disabled = bot.disabled_at !== null;
   const titleId = `bot-${bot.id}`;
+  const [projectsOpen, setProjectsOpen] = useState(false);
 
   function runReactivate() {
     settle(reactivate.mutateAsync(bot.id), {
@@ -351,6 +353,8 @@ function BotCard({ bot, owner, onEdit, agent, runnerNames }: BotCardProps) {
               <dd className="text-ink">{t(`roles.org.${bot.org_role}`)}</dd>
               <dt className="text-muted">{t('settings.bots.agent.label')}</dt>
               <dd className="text-ink">{agentLine(bot, agent, runnerNames)}</dd>
+              <dt className="text-muted">{t('settings.bots.projects.label')}</dt>
+              <dd className="text-ink">{bot.all_projects ? t('settings.bots.projects.all') : t('settings.bots.projects.selected')}</dd>
               <dt className="text-muted">{t('settings.bots.wakes_agents')}</dt>
               <dd className="text-ink">{bot.wakes_agents ? t('settings.bots.wakes_agents_on') : t('settings.bots.wakes_agents_off')}</dd>
             </dl>
@@ -365,6 +369,11 @@ function BotCard({ bot, owner, onEdit, agent, runnerNames }: BotCardProps) {
               {agent?.data?.enabled ? t('settings.bots.agent.edit') : t('settings.bots.agent.set_up')} <span className="sr-only">{t('settings.bots.agent.for', { name: bot.name })}</span>
             </span>
           </Link>
+          {!disabled && (
+            <Button variant="secondary" icon={FolderKanban} onClick={() => setProjectsOpen(true)}>
+              {t('settings.bots.projects.edit')} <span className="sr-only">{t('settings.bots.agent.for', { name: bot.name })}</span>
+            </Button>
+          )}
           <Button variant="secondary" icon={Pencil} onClick={onEdit}>
             {t('settings.bots.edit')} <span className="sr-only">{bot.name}</span>
           </Button>
@@ -381,6 +390,7 @@ function BotCard({ bot, owner, onEdit, agent, runnerNames }: BotCardProps) {
         </div>
       </div>
       <BotTokens bot={bot} />
+      <BotProjectsDialog open={projectsOpen} onOpenChange={setProjectsOpen} bot={bot} />
     </article>
   );
 }

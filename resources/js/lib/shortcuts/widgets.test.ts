@@ -22,7 +22,7 @@ describe('keys of the widgets', () => {
     }
   });
 
-  it('lists six groups, each with entries', () => {
+  it('lists seven groups, each with entries', () => {
     expect(WIDGET_KEYS.map((group) => group.group)).toEqual([
       'shortcuts.widget.group.palette',
       'shortcuts.widget.group.table',
@@ -30,6 +30,7 @@ describe('keys of the widgets', () => {
       'shortcuts.widget.group.tree',
       'shortcuts.widget.group.editor',
       'shortcuts.widget.group.viewer',
+      'shortcuts.widget.group.compare',
     ]);
     for (const group of WIDGET_KEYS) expect(group.entries.length).toBeGreaterThan(0);
   });

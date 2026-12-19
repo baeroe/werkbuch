@@ -96,4 +96,14 @@ export const WIDGET_KEYS: WidgetGroup[] = [
       { keys: 'escape', label: 'shortcuts.widget.viewer.close' },
     ],
   },
+  {
+    group: 'shortcuts.widget.group.compare',
+    entries: [
+      { keys: 'left', label: 'shortcuts.widget.compare.move' },
+      { keys: 'right', label: 'shortcuts.widget.compare.move' },
+      { keys: 'home', label: 'shortcuts.widget.compare.ends' },
+      { keys: 'end', label: 'shortcuts.widget.compare.ends' },
+      { keys: 'space', label: 'shortcuts.widget.compare.toggle' },
+    ],
+  },
 ];

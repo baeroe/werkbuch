@@ -98,6 +98,7 @@ const FLOWS = [
   // more of chapters 4 and 5.2 that a keyboard-only test already goes through
   'invite a person', // 4.2
   'create a bot with a token', // 4.2
+  'put a bot in all projects', // 4.2, WEBU-273
   'change the profile', // 5.2 Persönlich
   'change the password', // 4.2, 5.2 Persönlich
   'change the own address', // 4.2, 5.2 Persönlich (WEBU-54)
