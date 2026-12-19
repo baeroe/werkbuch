@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\CheckPullRequestMergeability;
@@ -52,7 +53,7 @@ final class ReadyEpic
                 if (self::merged($locked)->whereNotNull('pr_number')->exists()) {
                     return 'waiting'; // AdvanceEpic opens it, then asks again
                 }
-                PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.no_pr', [], AgentFlow::locale()));
+                PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.no_pr', [], AgentFlow::locale()), cause: Hold::NoPr);
 
                 return 'no_pr';
             }

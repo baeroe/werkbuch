@@ -19,7 +19,8 @@ final class TodoController extends Controller
      * List what waits for the own account.
      *
      * `{data: TodoEntry[]}`, without a page: open questions to the reader (`question`), then open items an agent of the
-     * reader gave back (`returned`), each oldest first. A bot has none.
+     * reader gave back (`returned`; none while the organization has a manager, whose rounds take them first), each
+     * oldest first. A bot has none.
      */
     public function index(Request $request): AnonymousResourceCollection
     {

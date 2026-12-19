@@ -34,6 +34,7 @@
     "agents.findings.guard": "Der Wächter gegen einen eigenmächtigen Merge hat den letzten Auftrag angehalten; ein Admin hat bestätigt. Sieh dir den Branch an und mach weiter.",
     "agents.findings.no_comments": "Seit dem letzten Auftrag hat niemand etwas geschrieben: sieh dir Item und Pull Request noch einmal an.",
     "agents.findings.resume": "GitHub ist wieder verbunden, und eine Person hat den Strang fortgesetzt. Sieh dir Branch und Pull Request an und mach weiter.",
+    "agents.findings.resume_held": "werkbuch hatte diesen Strang für eine Person angehalten, und der Manager hat ihn wieder angestoßen. Lies in den letzten Kommentaren am Ticket, warum er stand, sieh dir Branch und Pull Request an und mach weiter.",
     "agents.findings.steered": "Diese Kommentare kamen, während der letzte Auftrag lief, und erreichten ihn nicht:",
     "agents.log.retry": "Vorübergehender Fehler: :reason. Erneuter Versuch :n von :max in :minutes min.",
     "agents.log.retry_unknown": "ohne Grund",
