@@ -36,6 +36,7 @@ import { useLabels, useResolutions } from '@/hooks/catalog';
 import { useAllUsers, useCurrentUser } from '@/hooks/users';
 import { useProperties } from '@/hooks/properties';
 import { useItemQuestions } from '@/hooks/questions';
+import { useLiveGone } from '@/lib/liveGone';
 import { useActivity } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { t, tn } from '@/lib/i18n';
@@ -97,7 +98,9 @@ export function Activity({ detail, runs = [] }: { detail: WorkItemDetail; runs?:
   const { item } = detail;
   const activity = useActivity(item.id);
   const users = useUserMap();
-  const questions = useItemQuestions(detail.item.id);
+  // a deleted item answers 404: its questions are not asked for again (as `Questions`)
+  const gone = useLiveGone(item.id, item.project_id);
+  const questions = useItemQuestions(item.id, { enabled: !gone });
   const catalogs = [useAllUsers(), useLabels(), useResolutions(), useWorkItemTypes(), useProperties()] as const;
   const [, labelsQuery, resolutionsQuery, typesQuery, propertiesQuery] = catalogs;
   const labels = labelsQuery.data?.items;

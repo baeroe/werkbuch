@@ -25,7 +25,7 @@ import { useUiStore } from '@/store/ui';
 import { askDefer, askQuestionAt } from '../ItemDialogs';
 import { apply, archiveTargets, deleteManyWithUndo, deleteWithUndo } from './actions';
 import { removalVerdict, selectionVerdict } from './bulk';
-import { editReason, rulesOf, type ItemCommandContext, type ItemCommandSource } from './context';
+import { editReason, isClosed, rulesOf, type ItemCommandContext, type ItemCommandSource } from './context';
 import {
   assign,
   assigneeOptions,
@@ -257,7 +257,8 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
       group: source.group,
       icon: createElement(MessageCircleQuestion),
       keywords: [t('items.commands.keywords.ask')],
-      when: deferrable,
+      // a closed item takes no question (409 `item_closed`), as the menu of the item says
+      when: () => deferrable() && !isClosed(ctx(), ctx().targets[0]!),
       run: () => askQuestionAt(ctx().targets[0]!),
     }),
   );
