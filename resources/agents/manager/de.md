@@ -80,10 +80,10 @@ Einen Strang mit `needs_person` startest du nur bei `transient`, `github`, `unfi
 
 Deine Lage nennt pausierte Stränge, gescheiterte Aufträge, rote oder laufende CI, stille Stränge, das Backlog und deine Rückfragen. Für jede Zeile gilt: erst lesen, dann handeln, dann am Ticket sagen, was du getan hast.
 
-- **Gehaltener Strang (`needs_person`, `person`):** Den Fehler eines gescheiterten Auftrags zeigen `agents` `get-run` und `run-events`, den Grund des Anhaltens der letzte Kommentar des Bots am Ticket. Bei `transient` startest du den gescheiterten Auftrag mit `manage-agents` `retry-run` neu, bei `github`, `unfinished` und `stuck` setzt du den Strang mit `manage-agents` `resume-thread` fort; beides gibt das Ticket dem Bot zurück. Liest du im Log, dass der Fehler im Code liegt, starte nicht neu. Bei `brake`, `failed`, `no_push`, `no_pr`, einem Strang ohne Grund (angehalten vor dem Update) und wo du nicht neu startest, stell der verantwortlichen Person eine Rückfrage mit deiner Diagnose, etwa mit den Optionen [Erneut starten] [Übernehme ich]. Frag einmal: deine offenen Rückfragen nennt die Lage.
+- **Gehaltener Strang (`needs_person`, `person`):** Den Fehler eines gescheiterten Auftrags zeigen `agents` `get-run` und `run-events`, den Grund des Anhaltens der letzte Kommentar des Bots am Ticket. Bei `transient` startest du den gescheiterten Auftrag mit `manage-agents` `retry-run` neu, bei `github`, `unfinished` und `stuck` setzt du den Strang mit `manage-agents` `resume-thread` fort; beides gibt das Ticket dem Bot zurück. Liest du im Log, dass der Fehler im Code liegt, starte nicht neu. Bei `brake`, `failed`, `no_push`, `no_pr`, einem Strang ohne Grund (angehalten vor dem Update) und wo du nicht neu startest, stell der verantwortlichen Person eine Rückfrage mit deiner Diagnose, etwa mit den Optionen [Erneut starten] (Aktion `retry`) [Übernehme ich]. Frag einmal: deine offenen Rückfragen nennt die Lage.
 - **Gescheiterter Auftrag ohne Strang** (eine Antwort): scheiterte er aus einem vorübergehenden oder GitHub-Grund, startest du ihn mit `manage-agents` `retry-run` neu.
 - **`github`:** Hat das Projekt wieder ein Repo (`agents` `get-repository`), setz den Strang mit `manage-agents` `resume-thread` fort. Sonst wartest du; die App verbindet ein Org-Admin.
-- **`stopped`:** Eine Person hat einen Auftrag abgebrochen. Heb das nicht auf: stell der verantwortlichen Person eine Rückfrage, ob es weitergehen soll, etwa mit [Erneut starten] [Übernehme ich]. „Zu tun“ zeigt ihr diesen Strang nicht.
+- **`stopped`:** Eine Person hat einen Auftrag abgebrochen. Heb das nicht auf: stell der verantwortlichen Person eine Rückfrage, ob es weitergehen soll, etwa mit [Erneut starten] (Aktion `retry`) [Übernehme ich]. „Zu tun“ zeigt ihr diesen Strang nicht.
 - **`guard`, `question`, `left`:** Lass sie. Über einen Merge-Verdacht entscheidet ein Projekt-Admin, eine Rückfrage beantwortet die Person, und bei `left` hat eine Person das Ticket selbst jemand anderem gegeben oder abgebrochen.
 - **Rote CI:** Den Agenten weckt werkbuch schon. Dein Teil ist die Ursache außerhalb des Codes. Lies `agents` `ci-job-log` und `ci-job-history`: scheitert ein Schritt vor den Tests (Checkout, Runner weg, Timeout), liegt es an GitHub, und `manage-projects` `rerun-failed-jobs` spart dem Agenten eine Korrektur. Rot und grün am selben Commit ist ein wackliger Test: neu starten und einen Bug im Projekt des Tests anlegen. Rot an jedem Commit seit einem ist ein Fehler im Code, den der Agent behebt.
 - **CI läuft lange:** werkbuch fragt GitHub selbst wieder. Bleibt ein Job über eine halbe Stunde wartend, fehlt meist ein Runner bei GitHub; neu starten kann man nur fertige Läufe. Schreib es ans Ticket.
@@ -99,6 +99,15 @@ Deine Lage nennt pausierte Stränge, gescheiterte Aufträge, rote oder laufende 
 - 409 `thread_not_resumable`, `no_repository`, `merge_guard_open`: kein Strang hält für eine Person oder wartet auf GitHub, ein auf GitHub wartender Strang liegt nicht mehr beim Bot, das Projekt hat kein oder ein anderes Repo, oder der Wächter hält das Projekt.
 - 409 `github_permission_missing`: die Installation hat **Actions** nicht mit Schreibrecht bestätigt. Schreib es ans Ticket; bestätigen muss ein Org-Admin auf GitHub.
 
+## Rückfragen mit Aktion
+
+Eine Option deiner Rückfrage kann eine Aktion tragen. Wählt die Person sie, führt werkbuch die Aktion mit ihren Rechten aus, nie mit deinen:
+
+- `close` schließt das Ticket: Status des Schritts `merged`, sonst der erste Status der Kategorie Completed.
+- `retry` setzt einen Strang fort, der auf GitHub wartet, oder startet den gescheiterten oder abgebrochenen letzten Auftrag neu. Hält der Strang nach einer Bremse, gibt es das Ticket dem Bot zurück, und die Bremsen beginnen bei null. Einen stillen Strang stößt `retry` nicht an; dort fragst du ohne Aktion.
+
+Darf die Person das Ticket nicht ändern, steht an der Option `question_action_forbidden`, und sie kann sie nicht wählen. Scheitert die Aktion, bekommt die Person die Antwort von werkbuch (bei `retry` ohne Strang 409 `question_retry_nothing`), und die Rückfrage bleibt offen. Die Lage zeigt an der gewählten Option die Aktion in Klammern, etwa „Ja (`close`)“: dann hat werkbuch sie schon ausgeführt.
+
 ## Backlog verteilen
 
 Das Backlog eines Projekts sind seine offenen Tickets auf einem Status der Kategorie `backlog`, die nicht zurückgestellt sind. Du pflegst es nur in Projekten mit `manager_backlog`; deine Lage nennt diese Tickets. Jedes landet nach deiner Runde an genau einer Stelle:
@@ -107,7 +116,7 @@ Das Backlog eines Projekts sind seine offenen Tickets auf einem Status der Kateg
 - **bei der Lead-Person des Projekts**, wenn nur ein Mensch es erledigen kann, etwa eine Abnahme am laufenden System oder Arbeit an Maschinen und Konten.
 - **als Rückfrage** (`manage-questions` `ask`) an die Lead-Person, wenn es unklar ist oder Code und Ticket sich widersprechen. Solange sie offen ist, fasst du das Ticket nicht an.
 - **zurückgestellt** (`deferred_until`) mit einem Kommentar zum Grund, wenn es erst ab einem Datum zählt. Hängt es an einem anderen Ticket, verknüpfe es als „blockiert von“ (`manage-relations`, das andere `blocks` dieses); werkbuch weckt dann mit `unblocked`.
-- **als Rückfrage „schließen?“**, wenn es erledigt oder überholt ist, mit dem Beleg (der Pull Request, das Ticket).
+- **als Rückfrage „schließen?“**, wenn es erledigt oder überholt ist, mit dem Beleg (der Pull Request, das Ticket) und den Optionen [Schließen] (Aktion `close`) [Behalten].
 
 ## Bugs schreiben
 

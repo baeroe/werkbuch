@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Questions\AskQuestion;
 use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
@@ -13,7 +14,7 @@ it('names every cause, pause, step and kind of run of the flow in the handbook o
     $handbook = (string) file_get_contents(repo_path("resources/agents/manager/{$locale}.md"));
     $names = [
         ...AgentRun::CAUSES, ...AgentFlow::PAUSE_REASONS, ...array_column(Pause::cases(), 'value'), ...array_column(Hold::cases(), 'value'), ...array_column(AgentStep::cases(), 'value'),
-        ...AgentRun::WAITING_REASONS, ...RunStatus::VALUES, ...RunType::ALL,
+        ...AgentRun::WAITING_REASONS, ...RunStatus::VALUES, ...RunType::ALL, ...AskQuestion::ACTIONS,
     ];
 
     $missing = array_values(array_filter(array_unique($names), fn (string $name) => ! str_contains($handbook, "`{$name}`")));
