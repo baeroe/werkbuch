@@ -152,6 +152,10 @@ async function removeA11yQuestion(page: Page): Promise<void> {
   questionsProject = null;
 }
 
+/** The runner and the question of the dashboard state (WEBU-249), revoked and withdrawn in its clean-up. */
+let dashboardRunner: string | null = null;
+let dashboardQuestion: string | null = null;
+
 /** The question Lene asked Mara at an open item of WEB (Lene can make no project of her own); withdrawn in the clean-up. */
 let lenesQuestion: string | null = null;
 
@@ -361,6 +365,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 
   // signed in as Erik Ende (org admin)
   { name: 'not found', page: 'Errors/NotFound', status: 404, path: () => '/a11y-nowhere' },
+  // the dashboard of Lene: as a rule nothing waits for her (WEBU-249)
+  { name: 'dashboard', page: 'Dashboard/Index', path: () => '/', person: 'lene' },
   { name: 'my items', page: 'Items/MyItems', path: () => '/my-items' },
   { name: 'created items', page: 'Items/Created', path: () => '/created' },
   { name: 'watched items', page: 'Items/Subscribed', path: () => '/subscribed' },
@@ -462,6 +468,30 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.locator('[data-question-card] summary').press('Enter');
     },
     cleanup: (page) => removeA11yQuestion(page),
+  }),
+  // the dashboard with a question to Erik and a run of Kira on a runner, another waiting, all at WEB-47 (WEBU-249): no
+  // project of its own, the identifiers of the a11y projects are few
+  state({
+    name: 'dashboard with entries',
+    page: 'Dashboard/Index',
+    path: () => '/',
+    state: async (page) => {
+      const me = ((await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } }).data.id;
+      const asked = await api(page, 'POST', '/api/v1/work-items/WEB-47/questions', { addressee_id: me, summary: 'Ship the contact form?', options: [{ id: 'yes', label: 'Ship it' }, { id: 'no', label: 'Not yet' }] });
+      expect(asked.status(), await asked.text()).toBe(201);
+      dashboardQuestion = ((await asked.json()) as { data: { id: string } }).data.id;
+      const item = ((await (await api(page, 'GET', '/api/v1/work-items/WEB-47')).json()) as { data: { id: string } }).data.id;
+      dashboardRunner = createE2eRunnerRow('a11y dashboard', { runs: [{ itemId: item, status: 'running' }, { itemId: item, status: 'waiting' }] }).id;
+      await page.goto('/');
+      await expect(page.locator('[data-question-card]').filter({ hasText: 'Ship the contact form?' })).toBeVisible();
+      await expect(page.getByRole('region', { name: en('dashboard.agents.title') }).getByRole('link', { name: /^WEB-47 / }).first()).toBeVisible();
+    },
+    cleanup: async (page) => {
+      if (dashboardRunner !== null) await removeE2eRunner(page, dashboardRunner);
+      if (dashboardQuestion !== null) expect([200, 409]).toContain((await api(page, 'POST', `/api/v1/questions/${dashboardQuestion}/withdraw`)).status());
+      dashboardRunner = null;
+      dashboardQuestion = null;
+    },
   }),
   state({
     name: 'answered question',

@@ -959,6 +959,82 @@ export async function removeE2eRunner(page: Page, id: string): Promise<void> {
   expect([200, 404], await response.text()).toContain(response.status());
 }
 
+/** The bot of a kind of spec and this Playwright project that works as the agent: made once, found by its handle afterwards. */
+async function agentBot(page: Page, kind: string): Promise<{ id: string; name: string }> {
+  const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
+  const handle = `e2e-${kind}-${variant()}`;
+  const name = `E2E ${variant()} ${kind[0]!.toUpperCase()}${kind.slice(1)}`;
+  let bot = (await allEntries(page, 'bots')).find((entry) => entry.handle === handle) as { id: string; disabled_at: string | null } | undefined;
+  if (!bot) {
+    const created = await api(page, 'POST', '/api/v1/bots', { name, handle, description: '', owner_id: me.data.id });
+    expect(created.status(), await created.text()).toBe(201);
+    bot = ((await created.json()) as { data: { id: string; disabled_at: null } }).data;
+  }
+  if (bot.disabled_at !== null) {
+    const reactivated = await api(page, 'POST', `/api/v1/users/${bot.id}/reactivate`);
+    expect(reactivated.status(), await reactivated.text()).toBeLessThan(300);
+  }
+  return { id: bot.id, name };
+}
+
+/** The agent of the bot: on with only this runner, or off again. */
+async function setAgent(page: Page, botId: string, runnerIds: string[] | null): Promise<void> {
+  const saved = await api(page, 'PUT', `/api/v1/bots/${botId}/agent`, { enabled: runnerIds !== null, runner_ids: runnerIds ?? [], cli: 'claude', model: 'sonnet', models: {} });
+  expect(saved.status(), await saved.text()).toBe(200);
+}
+
+/**
+ * What a test of the runs needs before its first key: a workflow `E2E …` with the four steps of the agents, a project
+ * with it, the bot of this project as its member and agent with only the false runner in its pool, and an item of the
+ * project (`beforeAssign` writes what should be older than the first run). One bot per kind of spec (`bot`, by default
+ * `runs`: `e2e-runs-<variant>`), so specs that run side by side never share the pool of one agent. `cleanup` sets the agent back to off, revokes the runner and takes project and workflow away.
+ */
+export async function createE2eAgentWorld(
+  page: Page,
+  what: string,
+  { bot: kind = 'runs', beforeAssign }: { bot?: string; beforeAssign?: (item: { id: string; key: string }) => Promise<void> } = {},
+) {
+  await page.goto('/my-items');
+  const name = `E2E ${variant()} ${runId()} ${what}`;
+  const workflow = await api(page, 'POST', '/api/v1/workflows', {
+    name,
+    description: '',
+    is_default: false,
+    is_free: true,
+    initial_state_id: 'a',
+    states: [
+      { id: 'a', name: 'Open', icon: 'circle', category: 'unstarted', position: 0 },
+      { id: 'b', name: 'Doing', icon: 'half', category: 'started', position: 1 },
+      { id: 'c', name: 'In review', icon: 'three-quarter', category: 'started', position: 2 },
+      { id: 'd', name: 'Done', icon: 'check', category: 'completed', position: 3 },
+    ],
+    transitions: [],
+    agent_states: { working: 'b', review: 'c', merged: 'd' },
+  });
+  expect(workflow.status(), await workflow.text()).toBe(201);
+  const workflowId = ((await workflow.json()) as { data: { id: string } }).data.id;
+  const project = await createE2eProject(page, `E2E ${variant()} ${runId()} Agent ${what}`, { workflow: name });
+  const bot = await agentBot(page, kind);
+  const runner = await createE2eFakeRunner(page, what);
+  const member = await api(page, 'POST', `/api/v1/projects/${project.id}/members`, { user_id: bot.id, role: 'member' });
+  expect(member.status(), await member.text()).toBe(201);
+  await setAgent(page, bot.id, [runner.id]);
+  const item = await createItem(page, { project_id: project.id, title: `E2E ${variant()} ${runId()} Cookie banner` });
+  await beforeAssign?.(item);
+  // assigned to the agent: werkbuch queues a task
+  const assigned = await api(page, 'PATCH', `/api/v1/work-items/${item.id}`, { assignee_id: bot.id });
+  expect(assigned.status(), await assigned.text()).toBe(200);
+  const cleanup = async () => {
+    await setAgent(page, bot.id, null);
+    await removeE2eRunner(page, runner.id);
+    await removeE2eProject(page, project.identifier);
+    // a project being deleted still holds its workflow until it is purged: the E2eSeeder takes it away then
+    const removed = await api(page, 'DELETE', `/api/v1/workflows/${workflowId}`);
+    expect([204, 404, 409], await removed.text()).toContain(removed.status());
+  };
+  return { bot, runner, item, cleanup };
+}
+
 /** A run of an agent on a runner of a spec: running since now, or waiting for it (offline). */
 export type E2eRunnerRun = { itemId: string; status: 'running' | 'waiting' };
 
