@@ -69,7 +69,7 @@ werkbuch reads no line of the answer of the agent. When a session at an item wit
 | **In progress** or **Todo**, an open, ready pull request and a new commit | werkbuch sets **In review** in the name of the bot |
 | anything else (commits but no pull request after a few minutes, **In review** without a pull request, no change) | wakes the agent once more (`unfinished`); if that session ends so too, the item goes to **Pending** and to the responsible person of the bot, with a comment of what is missing, and the strand pauses |
 
-The final text of the session stays in the log of the run. It becomes a comment of the bot only when the session wrote no comment at the item itself and either a comment woke it or the item now waits (`blocked`) or is closed. So every question gets an answer and every wait a reason, without double comments.
+The final text of the session stays in the log of the run. It becomes a comment of the bot only when the session wrote no comment at the item itself and either a comment woke it, an answer to a question woke a run without a strand, the item now waits (`blocked`) or is closed. So every question gets an answer and every wait a reason, without double comments.
 
 ## Kinds of runs
 
