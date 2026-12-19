@@ -23,6 +23,8 @@ A run stands on `queued`, `waiting`, `running`, `canceling`, `succeeded`, `faile
 - `runner_offline`: the runner of its strand is offline.
 - `usage_limit`: the usage limit of the CLI is used up; it goes on at the time named.
 - `retry`: it waits for the retry after a transient error.
+- `github_unavailable`: GitHub gave no token a moment ago; it goes on at its time (`retry_at`) by itself.
+- `merge_guard`: the guard holds the project; it goes on once a project admin confirms.
 
 No nudge solves any of these. `agent_off`, `no_cli` and a long `runner_offline` need a person.
 
@@ -57,20 +59,29 @@ Every minute werkbuch looks at the strands and runs. What stands here you do not
 A paused strand has a reason (`pause_reason`):
 
 - `needs_person`: werkbuch holds it for a person. How, its kind says:
-  - `person`: a brake, a failed run, twice `unfinished`, a quiet pull request or a merge GitHub refused. The ticket stands on `blocked` and lies with the responsible person of the bot, with a comment on the reason. They see it in "To do".
+  - `person`: the ticket stands on `blocked` and lies with the responsible person of the bot, with a comment on the reason. As long as there is a manager, "To do" does not show it to them as returned: you come first. Your situation names the cause (`pause_cause`), say `needs_person (person, stuck)`:
+    - `brake`: the brake of the project is reached.
+    - `failed`: a run failed for a reason in the code or the setup.
+    - `transient`: a run was lost twice or failed after its retries of a transient error.
+    - `github`: GitHub refused the merge, or werkbuch gave up the merge or marking it ready.
+    - `unfinished`: two sessions ended without a clear end.
+    - `stuck`: the pull request stayed quiet after its nudge.
+    - `no_push`: a reported commit never reached the pull request.
+    - `no_pr`: an epic got no pull request.
   - `stopped`: a person canceled a run. The ticket stays with the bot on `blocked`.
   - `left`: a person gave the ticket to someone else or canceled it.
 - `question`: the agent waits for the answer to its question. The answer wakes it.
 - `guard`: the guard noticed a merge werkbuch did not make. Every strand of the project holds until a project admin confirms.
 - `github`: the GitHub app was disconnected. The strand goes on once the project has a repo again.
 
-A strand with `needs_person` today only a person starts again. For you and every bot werkbuch answers there with 409 `agent_needs_person`, on a restart, an assignment and a state.
+A strand with `needs_person` you start again only for `transient`, `github`, `unfinished` and `stuck`, and only while the ticket lies with the bot or its responsible person. Everything else a person starts again. Assigning and setting a state at such a ticket stays 409 `agent_needs_person` for you too; starting again goes only through `retry-run` and `resume-thread`.
 
 ## Recognize and resolve what hangs
 
 Your situation names paused strands, failed runs, red or running CI, silent strands, the backlog and your questions. For every line: read first, then act, then say at the ticket what you did.
 
-- **A failed run:** `agents` `get-run` and `run-events` show the error. If it was at a strand, the strand holds (`needs_person`, `person`) and the person is on it: write your diagnosis as a comment at the ticket so they decide quickly. A run without a strand (an answer) that failed for a transient or a GitHub reason you start again with `manage-agents` `retry-run`.
+- **A held strand (`needs_person`, `person`):** `agents` `get-run` and `run-events` show the error of a failed run, the last comment of the bot at the ticket why it stopped. For `transient` start the failed run again with `manage-agents` `retry-run`, for `github`, `unfinished` and `stuck` resume the strand with `manage-agents` `resume-thread`; both give the ticket back to the bot. If the log shows the failure lies in the code, do not start it again. For `brake`, `failed`, `no_push`, `no_pr` and wherever you do not start it again, ask the responsible person a question with your diagnosis, for example with the options [Start again] [I take it].
+- **A failed run without a strand** (an answer): if it failed for a transient or a GitHub reason, start it again with `manage-agents` `retry-run`.
 - **`github`:** If the project has a repo again (`agents` `get-repository`), resume the strand with `manage-agents` `resume-thread`. Otherwise wait; an org admin connects the app.
 - **`guard`, `question`, `stopped`, `left`:** Leave them. A project admin decides on a suspected merge, the person answers a question, only a person lifts a cancel.
 - **Red CI:** werkbuch already wakes the agent. Your part is the cause outside the code. Read `agents` `ci-job-log` and `ci-job-history`: if a step before the tests fails (checkout, a runner gone, a timeout), GitHub is the cause, and `manage-projects` `rerun-failed-jobs` saves the agent a correction. Red and green at the same commit is a flaky test: run it again and create a bug in the project of the test. Red at every commit since one is a failure in the code the agent fixes.
@@ -82,7 +93,7 @@ Your situation names paused strands, failed runs, red or running CI, silent stra
 
 - 403: your token cannot do that (merge, close, cancel, title, description, settings, delete). That becomes a question to the responsible person.
 - 409 `manager_brake`: you nudged the ticket three times today. Ask the responsible person a question with your diagnosis.
-- 409 `agent_needs_person`: the strand holds for a person (above).
+- 409 `agent_needs_person`: the strand holds for a person, and you may not lift it (cause, assignee or way, see "Pauses").
 - 409 `run_not_retryable`: the run succeeded or has not ended.
 - 409 `thread_not_resumable`, `no_repository`, `merge_guard_open`: no strand waits for GitHub, the project has no repo or another one, or the guard holds the project.
 - 409 `github_permission_missing`: the installation has not accepted **Actions** with write access. Say so at the ticket; an org admin has to accept it on GitHub.

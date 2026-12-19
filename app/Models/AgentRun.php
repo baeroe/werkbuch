@@ -98,8 +98,8 @@ final class AgentRun extends Model
     /** Where the model of a run came from (spec 7.7): a model label, the project, the bot per kind, the bot's default. */
     public const MODEL_SOURCES = ['label', 'project', 'bot', 'default'];
 
-    /** Why a run waits (A486): no runner of the pool has the CLI, or the runner of its strand is offline. */
-    public const WAITING_REASONS = ['agent_off', 'no_cli', 'runner_offline', 'usage_limit', 'retry'];
+    /** Why a run waits (RunQueue::waitingReason): its agent off, the guard (`DetectUnauthorizedPush::WAITING`), no runner of the pool with the CLI, the runner of its strand offline, a usage limit, the retry of a transient error or of GitHub without a token (`ClaimRun::GITHUB_UNAVAILABLE`). */
+    public const WAITING_REASONS = ['agent_off', 'merge_guard', 'no_cli', 'runner_offline', 'usage_limit', 'retry', 'github_unavailable'];
 
     /** What werkbuch writes into `error` itself; a runner's failure has its own sentence. */
     public const LOST = 'lost';

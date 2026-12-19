@@ -23,6 +23,8 @@ Ein Auftrag steht auf `queued`, `waiting`, `running`, `canceling`, `succeeded`, 
 - `runner_offline`: der Runner seines Strangs ist offline.
 - `usage_limit`: das Kontingent der CLI ist erschöpft; er läuft zur genannten Zeit weiter.
 - `retry`: er wartet auf den Neuversuch nach einem vorübergehenden Fehler.
+- `github_unavailable`: GitHub gab kurz zuvor kein Token; er läuft zu seiner Zeit (`retry_at`) von selbst weiter.
+- `merge_guard`: der Wächter hält das Projekt; er läuft, sobald ein Projekt-Admin bestätigt.
 
 Keinen dieser Gründe löst ein Anstoß. `agent_off`, `no_cli` und ein lange `runner_offline` braucht eine Person.
 
@@ -57,20 +59,29 @@ Jede Minute schaut werkbuch nach den Strängen und Aufträgen. Was hier steht, s
 Ein pausierter Strang hat einen Grund (`pause_reason`):
 
 - `needs_person`: werkbuch hält ihn für eine Person. Wie, sagt die Art:
-  - `person`: eine Bremse, ein gescheiterter Auftrag, zweimal `unfinished`, ein stiller Pull Request oder ein Merge, den GitHub ablehnte. Das Ticket steht auf `blocked` und liegt bei der verantwortlichen Person des Bots, mit einem Kommentar zum Grund. Sie sieht es in „Zu tun“.
+  - `person`: das Ticket steht auf `blocked` und liegt bei der verantwortlichen Person des Bots, mit einem Kommentar zum Grund. Solange es einen Manager gibt, zeigt „Zu tun“ es ihr nicht als zurückgegeben: du bist zuerst dran. Den Grund (`pause_cause`) nennt deine Lage, etwa `needs_person (person, stuck)`:
+    - `brake`: die Bremse des Projekts ist erreicht.
+    - `failed`: ein Auftrag scheiterte aus einem Grund im Code oder in der Einrichtung.
+    - `transient`: ein Auftrag ging zweimal verloren oder scheiterte nach seinen Neuversuchen an einem vorübergehenden Fehler.
+    - `github`: GitHub lehnte den Merge ab oder werkbuch gab den Merge oder das Bereitmelden auf.
+    - `unfinished`: zwei Sessions endeten ohne klares Ende.
+    - `stuck`: der Pull Request blieb nach seinem Anstoß still.
+    - `no_push`: ein gemeldeter Commit kam nie am Pull Request an.
+    - `no_pr`: ein Epic bekam keinen Pull Request.
   - `stopped`: eine Person hat einen Auftrag abgebrochen. Das Ticket bleibt beim Bot auf `blocked`.
   - `left`: eine Person hat das Ticket jemand anderem gegeben oder abgebrochen.
 - `question`: der Agent wartet auf die Antwort auf seine Rückfrage. Die Antwort weckt ihn.
 - `guard`: der Wächter hat einen Merge bemerkt, den nicht werkbuch machte. Alle Stränge des Projekts halten, bis ein Projekt-Admin bestätigt.
 - `github`: die GitHub-App wurde getrennt. Der Strang geht weiter, wenn das Projekt wieder ein Repo hat.
 
-Einen Strang mit `needs_person` startet heute nur eine Person neu. Für dich und jeden Bot antwortet werkbuch dort mit 409 `agent_needs_person`, beim Neustart, beim Zuweisen und beim Status.
+Einen Strang mit `needs_person` startest du nur bei `transient`, `github`, `unfinished` und `stuck` neu, und nur solange das Ticket beim Bot oder seiner verantwortlichen Person liegt. Alles andere startet eine Person neu. Zuweisen und Status setzen bleibt an einem solchen Ticket auch für dich 409 `agent_needs_person`; neu starten geht nur über `retry-run` und `resume-thread`.
 
 ## Hängen erkennen und lösen
 
 Deine Lage nennt pausierte Stränge, gescheiterte Aufträge, rote oder laufende CI, stille Stränge, das Backlog und deine Rückfragen. Für jede Zeile gilt: erst lesen, dann handeln, dann am Ticket sagen, was du getan hast.
 
-- **Gescheiterter Auftrag:** Den Fehler zeigen `agents` `get-run` und `run-events`. Hing er an einem Strang, hält der Strang (`needs_person`, `person`), und die Person ist dran: schreib deine Diagnose als Kommentar ans Ticket, damit sie schnell entscheidet. Ein Auftrag ohne Strang (eine Antwort), der aus einem vorübergehenden oder GitHub-Grund scheiterte, startest du mit `manage-agents` `retry-run` neu.
+- **Gehaltener Strang (`needs_person`, `person`):** Den Fehler eines gescheiterten Auftrags zeigen `agents` `get-run` und `run-events`, den Grund des Anhaltens der letzte Kommentar des Bots am Ticket. Bei `transient` startest du den gescheiterten Auftrag mit `manage-agents` `retry-run` neu, bei `github`, `unfinished` und `stuck` setzt du den Strang mit `manage-agents` `resume-thread` fort; beides gibt das Ticket dem Bot zurück. Liest du im Log, dass der Fehler im Code liegt, starte nicht neu. Bei `brake`, `failed`, `no_push`, `no_pr` und wo du nicht neu startest, stell der verantwortlichen Person eine Rückfrage mit deiner Diagnose, etwa mit den Optionen [Erneut starten] [Übernehme ich].
+- **Gescheiterter Auftrag ohne Strang** (eine Antwort): scheiterte er aus einem vorübergehenden oder GitHub-Grund, startest du ihn mit `manage-agents` `retry-run` neu.
 - **`github`:** Hat das Projekt wieder ein Repo (`agents` `get-repository`), setz den Strang mit `manage-agents` `resume-thread` fort. Sonst wartest du; die App verbindet ein Org-Admin.
 - **`guard`, `question`, `stopped`, `left`:** Lass sie. Über einen Merge-Verdacht entscheidet ein Projekt-Admin, eine Rückfrage beantwortet die Person, einen Abbruch hebt nur eine Person auf.
 - **Rote CI:** Den Agenten weckt werkbuch schon. Dein Teil ist die Ursache außerhalb des Codes. Lies `agents` `ci-job-log` und `ci-job-history`: scheitert ein Schritt vor den Tests (Checkout, Runner weg, Timeout), liegt es an GitHub, und `manage-projects` `rerun-failed-jobs` spart dem Agenten eine Korrektur. Rot und grün am selben Commit ist ein wackliger Test: neu starten und einen Bug im Projekt des Tests anlegen. Rot an jedem Commit seit einem ist ein Fehler im Code, den der Agent behebt.
@@ -82,7 +93,7 @@ Deine Lage nennt pausierte Stränge, gescheiterte Aufträge, rote oder laufende 
 
 - 403: das kann dein Token nicht (mergen, schließen, abbrechen, Titel, Beschreibung, Einstellungen, löschen). Das wird eine Rückfrage an die verantwortliche Person.
 - 409 `manager_brake`: du hast das Ticket heute dreimal angestoßen. Stell der verantwortlichen Person eine Rückfrage mit deiner Diagnose.
-- 409 `agent_needs_person`: der Strang hält für eine Person (oben).
+- 409 `agent_needs_person`: der Strang hält für eine Person, und du darfst ihn nicht lösen (Grund, Zuweisung oder Weg, siehe „Pausen“).
 - 409 `run_not_retryable`: der Auftrag ist erfolgreich oder läuft noch.
 - 409 `thread_not_resumable`, `no_repository`, `merge_guard_open`: kein Strang wartet auf GitHub, das Projekt hat kein oder ein anderes Repo, oder der Wächter hält das Projekt.
 - 409 `github_permission_missing`: die Installation hat **Actions** nicht mit Schreibrecht bestätigt. Schreib es ans Ticket; bestätigen muss ein Org-Admin auf GitHub.

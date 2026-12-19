@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
@@ -11,7 +12,7 @@ use App\Support\AgentFlow;
 it('names every cause, pause, step and kind of run of the flow in the handbook of the manager', function (string $locale) {
     $handbook = (string) file_get_contents(repo_path("resources/agents/manager/{$locale}.md"));
     $names = [
-        ...AgentRun::CAUSES, ...AgentFlow::PAUSE_REASONS, ...array_column(Pause::cases(), 'value'), ...array_column(AgentStep::cases(), 'value'),
+        ...AgentRun::CAUSES, ...AgentFlow::PAUSE_REASONS, ...array_column(Pause::cases(), 'value'), ...array_column(Hold::cases(), 'value'), ...array_column(AgentStep::cases(), 'value'),
         ...AgentRun::WAITING_REASONS, ...RunStatus::VALUES, ...RunType::ALL,
     ];
 
