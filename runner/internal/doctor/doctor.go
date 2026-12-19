@@ -1,5 +1,5 @@
 // Package doctor checks what a runner needs (spec 8.5, 8.7, 8.8): config, token in the keychain, the instance and the
-// token, git, the CLIs (installed, version, signed in), the data folder, the daemon, and the equipment of the machine
+// token, git, the CLIs (installed, version, signed in), the data folder, the checkouts of the rounds, the daemon, and the equipment of the machine
 // with a warning for another way to werkbuch (an MCP server reaching the instance past the run token).
 package doctor
 
@@ -16,6 +16,7 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/clis"
 	"github.com/baeroe/werkbuch/runner/internal/config"
 	"github.com/baeroe/werkbuch/runner/internal/equipment"
+	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/keyring"
 	"github.com/baeroe/werkbuch/runner/internal/load"
 	"github.com/baeroe/werkbuch/runner/internal/socket"
@@ -119,6 +120,18 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("data", OK, detail)
 	}
 
+	// the rounds of the manager read the code of the projects in these checkouts (spec Klaus 8.2)
+	repos := &git.Manager{Data: env.DataDir}
+	if list := repos.ListCheckouts(ctx); len(list) == 0 {
+		add("checkouts", OK, "no round of the manager ran here yet (it reads the projects in "+repos.CheckoutsDir()+")")
+	} else {
+		var parts []string
+		for _, c := range list {
+			parts = append(parts, fmt.Sprintf("%s at %s (fetched %s)", c.Name, firstOf(c.Head, "?"), c.Fetched.Format(time.RFC3339)))
+		}
+		add("checkouts", OK, fmt.Sprintf("%d for the rounds of the manager in %s: %s", len(list), repos.CheckoutsDir(), strings.Join(parts, ", ")))
+	}
+
 	eq := (&equipment.Collector{Run: env.Run, Host: cfg.Host(), ClaudeDir: env.ClaudeDir}).Collect(ctx, true)
 	add("equipment", OK, fmt.Sprintf("MCP servers: %s; skills: %d; plugins: %s", list(eq.MCPServers), len(eq.Skills), list(eq.Plugins)))
 	for _, s := range eq.WerkbuchAccess {
@@ -136,6 +149,13 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("daemon", OK, fmt.Sprintf("runs since %s, %d runs now", st.Started.Format(time.RFC3339), st.Running))
 	}
 	return out
+}
+
+func firstOf(s, otherwise string) string {
+	if s == "" {
+		return otherwise
+	}
+	return s
 }
 
 func deref(s *string) string {
