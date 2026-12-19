@@ -28,6 +28,8 @@ final class OrganizationResource extends JsonResource
             'locale' => $organization->locale->value,
             'timezone' => $organization->timezone,
             'week_start' => $organization->week_start,
+            'manager_interval' => $organization->manager_interval,
+            'werkbuch_project_id' => $organization->werkbuch_project_id,
             /** @format uri */
             'logo_url' => ImageInput::url($organization, 'logo'),
         ];
