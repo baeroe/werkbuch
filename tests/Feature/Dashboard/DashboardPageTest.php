@@ -3,6 +3,8 @@
 use App\Access\ProjectRole;
 use App\Actions\Agents\AwaitAnswer;
 use App\Actions\Agents\PauseThread;
+use App\Actions\Manager\QueueManagerRound;
+use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\AgentStep;
@@ -11,12 +13,14 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Support\Actor;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\AgentWorld;
 
 /*
  * The dashboard at `/` (WEBU-249, spec Zu tun 7.2): the block „Agenten“ as the prop `agents`, per bot what runs, how many
- * runs wait and which strands wait for the CI or the merge, only from the projects the reader sees.
+ * runs wait and which strands wait for the CI or the merge, only from the projects the reader sees; for the manager
+ * its round or the next one and what rounds did today (WEBU-261).
  */
 
 $world = function (): array {
@@ -89,4 +93,51 @@ it('lists per bot the runs on a runner, the waiting runs and the strands that wa
         ->where('agents.1.running.0.run.causes.0.reason', 'ci')
         ->where('agents.1.waiting', 2)
         ->where('agents.1.strands', []));
+});
+
+it('shows org admins the round of the manager or the next one and what rounds did today, with links to the items', function () use ($world) {
+    [$mara, $web, $ops, $kira, $bob] = $world();
+    $klaus = AgentWorld::agent([$web, $ops], ['role' => AgentRole::Manager], 'Klaus');
+    $admin = User::factory()->admin()->create();
+    $round = QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
+    $as = fn () => $this->withToken(AgentWorld::token($round));
+    $failed = AgentWorld::run($kira, $failing = WorkItem::factory()->for($web)->create(), 'task', ['status' => RunStatus::Failed, 'finished_at' => now()]);
+
+    // a nudge (a run started again), a bug and two items handed out (the agents sleep here: no assignment wakes Kira)
+    $as()->postJson("/api/v1/runs/{$failed->id}/retry")->assertCreated();
+    $bug = WorkItem::query()->findOrFail($as()->postJson('/api/v1/work-items', ['project_id' => $web->id, 'title' => 'Login wirft 500'])->assertCreated()->json('data.id'));
+    $handed = WorkItem::factory()->for($web)->create();
+    $as()->patchJson("/api/v1/work-items/{$handed->id}", ['assignee_id' => $mara->id])->assertOk();
+    $other = WorkItem::factory()->for($ops)->create();
+    $as()->patchJson("/api/v1/work-items/{$other->id}", ['assignee_id' => $kira->id])->assertOk();
+    // yesterday counts no more
+    $this->travel(-1)->days();
+    $as()->postJson('/api/v1/work-items', ['project_id' => $web->id, 'title' => 'Gestern'])->assertCreated();
+    $this->travelBack();
+    // the page is read with a session, not with the token of the round
+    $this->withoutToken();
+    app('auth')->shouldUse('web');
+
+    $short = fn (WorkItem $item) => ['id' => $item->id, 'key' => $item->key, 'title' => $item->title];
+
+    // the round waits: no next one yet, and it is not counted as a waiting run of Klaus
+    $this->actingAs($admin)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('agents.0.bot.name', 'Kira')
+        ->where('agents.0.manager', null)
+        ->where('agents.1.bot.name', 'Klaus')
+        ->where('agents.1.waiting', 0)
+        ->where('agents.1.running', [])
+        ->where('agents.1.manager.round.id', $round->id)
+        ->where('agents.1.manager.next_at', null)
+        ->where('agents.1.manager.nudges', 1)
+        ->where('agents.1.manager.nudged', [$short($failing)])
+        ->where('agents.1.manager.created', [$short($bug)])
+        ->where('agents.1.manager.assigned', [$short($handed), $short($other)]));
+
+    // finished: the next round comes after the interval; Mara sees neither the rounds nor what they did
+    $round->forceFill(['status' => RunStatus::Succeeded, 'finished_at' => now()])->save();
+    $this->actingAs($admin)->get('/')->assertInertia(fn (Assert $page) => $page
+        ->where('agents.1.manager.round', null)
+        ->where('agents.1.manager.next_at', $round->created_at->addMinutes(15)->toJSON()));
+    $this->actingAs($mara)->get('/')->assertInertia(fn (Assert $page) => $page->has('agents', 1)->where('agents.0.bot.name', 'Kira')->where('agents.0.manager', null));
 });

@@ -2,6 +2,7 @@
 
 namespace App\Live;
 
+use App\Access\Permission;
 use App\Access\Visibility;
 use App\Enums\AccountType;
 use App\Enums\ProjectVisibility;
@@ -28,6 +29,7 @@ use Illuminate\Broadcasting\PrivateChannel;
  * | `user.role_changed` | `presence-user.{account}` (K14) |
  * | `project.created`, `project.updated` that made it public | also `presence-user.{everyone who sees it}` (A451) |
  * | `automation.updated` (no project, WEBU-73) | `presence-user.{every active person}` |
+ * | `agent_run.*` of a round of the manager (no project, WEBU-261) | `presence-user.{every active person with org.manage}` |
  *
  * Every other event (catalogs, views, tokens, favorites, accounts, the events of the migrations) has no live update
  * (A280). Whoever lost access through the event is disconnected afterwards (A281, Disconnect). Broadcasts never throw
@@ -108,6 +110,14 @@ final class LiveConsumer implements EventConsumer, RetriesConsumption
         // an automation holds for the whole organisation (WEBU-73): every active person hears it on their own channel
         if ($event->type->group() === 'automation') {
             return self::own(User::query()->where('type', AccountType::Person)->whereNull('disabled_at')->orderBy('id')->get()->all());
+        }
+
+        // a round of the manager has no project (WEBU-261): who sees the rounds (`org.manage`) hears it on their own channel
+        if ($event->type->group() === 'agent_run' && $event->project_id === null) {
+            Visibility::forget();
+
+            return self::own(User::query()->where('type', AccountType::Person)->whereNull('disabled_at')->orderBy('id')->get()
+                ->filter(fn (User $user) => Visibility::can($user, Permission::OrgManage))->all());
         }
 
         $shown = $event->type === EventType::ProjectCreated

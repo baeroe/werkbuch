@@ -343,6 +343,19 @@ export interface AgentActivity {
   running: { run: AgentRun; item: { id: string; key: string; title: string } | null }[];
   waiting: number;
   strands: { item: { id: string; key: string; title: string }; pr_number: number | null; waits: 'answer' | 'ci' | 'merge' }[];
+  /** Only for the manager, read by someone who sees its rounds (WEBU-261): its round or the next one and what rounds did today. */
+  manager: AgentManagerActivity | null;
+}
+
+/** The round of the manager waiting or running, else when the next one comes, and today's nudges, bugs and handed-out items. */
+export interface AgentManagerActivity {
+  round: AgentRun | null;
+  next_at: string | null;
+  /** As the brake counts them: an item nudged twice counts twice. */
+  nudges: number;
+  nudged: { id: string; key: string; title: string }[];
+  created: { id: string; key: string; title: string }[];
+  assigned: { id: string; key: string; title: string }[];
 }
 
 /**

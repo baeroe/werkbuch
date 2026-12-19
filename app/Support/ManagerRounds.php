@@ -99,8 +99,46 @@ final class ManagerRounds
      */
     public static function nudges(?string $itemId = null): int
     {
-        $since = CarbonImmutable::now(Organization::current()->timezone)->startOfDay()->utc();
-        $rounds = AgentRun::query()->select('id')->where('type', RunType::Manage->value);
+        return self::nudgeEvents($itemId)->count();
+    }
+
+    /**
+     * What rounds did today for the dashboard (WEBU-261): the nudges as the brake counts them with the items they
+     * touched, the items they created (the bugs) and the items they assigned to someone (the ones they handed out).
+     *
+     * @return array{nudges: int, nudged: list<string>, created: list<string>, assigned: list<string>}
+     */
+    public static function today(): array
+    {
+        $nudges = self::nudgeEvents()->orderBy('occurred_at')->orderBy('id')->get(['meta']);
+        $byRound = fn (EventType $type) => Event::query()->where('type', $type->value)->where('occurred_at', '>=', self::since())->whereIn('meta->run_id', self::rounds());
+        $ids = fn ($list) => array_values(array_unique(array_map('strval', $list)));
+
+        return [
+            'nudges' => $nudges->count(),
+            'nudged' => $ids($nudges->flatMap(fn (Event $event) => (array) ($event->meta['item_ids'] ?? $event->meta['item_id'] ?? []))->all()),
+            'created' => $ids($byRound(EventType::WorkItemCreated)->orderBy('occurred_at')->pluck('subject_id')->all()),
+            'assigned' => $ids($byRound(EventType::WorkItemAssigned)->whereNotNull('changes->assignee_id->new')->orderBy('occurred_at')->pluck('subject_id')->all()),
+        ];
+    }
+
+    /** The start of today in the time zone of the organization, in UTC. */
+    private static function since(): CarbonImmutable
+    {
+        return CarbonImmutable::now(Organization::current()->timezone)->startOfDay()->utc();
+    }
+
+    /** @return Builder<AgentRun> */
+    private static function rounds(): Builder
+    {
+        return AgentRun::query()->select('id')->where('type', RunType::Manage->value);
+    }
+
+    /** @return Builder<Event> */
+    private static function nudgeEvents(?string $itemId = null): Builder
+    {
+        $since = self::since();
+        $rounds = self::rounds();
         $byRound = Event::query()->select('id')->where('occurred_at', '>=', $since)->whereIn('meta->run_id', $rounds);
         $woken = AgentRun::query()->select('id')->whereIn('trigger_event_id', $byRound);
 
@@ -110,8 +148,7 @@ final class ManagerRounds
                     ->where(fn (Builder $how) => $how->whereIn('meta->run_id', $rounds)->orWhereIn('subject_id', $woken))
                     ->when($itemId === null, fn (Builder $any) => $any->whereNotNull('meta->item_id'), fn (Builder $one) => $one->where('meta->item_id', $itemId)))
                 ->orWhere(fn (Builder $ci) => $ci->where('type', EventType::GitHubCiRerun->value)->whereIn('meta->run_id', $rounds)
-                    ->when($itemId !== null, fn (Builder $one) => $one->whereJsonContains('meta->item_ids', $itemId))))
-            ->count();
+                    ->when($itemId !== null, fn (Builder $one) => $one->whereJsonContains('meta->item_ids', $itemId))));
     }
 
     /**
