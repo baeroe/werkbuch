@@ -41,6 +41,10 @@ export interface Organization {
   /** First day of the week for filters like "this week": 0 = Sunday, 1 = Monday. */
   week_start: 0 | 1;
   logo_url: string | null;
+  /** Minutes between two rounds of the manager (WEBU-253). */
+  manager_interval: number;
+  /** The project the manager files bugs of werkbuch itself in; null: none. */
+  werkbuch_project_id: string | null;
 }
 
 export type OrgRole = 'admin' | 'member';
@@ -1108,6 +1112,9 @@ export interface WebhookSaved {
 /** The CLIs an agent runs with (spec 7.7). */
 export type AgentCli = 'claude' | 'codex';
 
+/** The role of an agent (WEBU-253): developers work on tickets, the one manager keeps them going. */
+export type AgentRole = 'developer' | 'manager';
+
 /** The kinds of run (spec 6.4). */
 export type RunType = 'work' | 'review';
 
@@ -1171,6 +1178,8 @@ export interface RunnerPairing {
 export interface AgentConfig {
   bot_id: string;
   enabled: boolean;
+  /** At most one bot of the organization is the manager (WEBU-253); it always wakes agents. */
+  role: AgentRole;
   /** The runner pool; empty is every runner of the organization. */
   runner_ids: string[];
   cli: AgentCli;
@@ -1242,6 +1251,10 @@ export interface ProjectAgents {
   merge_dependabot: boolean;
   /** Whether red CI on the newest commit of the base branch becomes a bug ticket (WEBU-221). */
   ticket_base_ci: boolean;
+  /** Whether the manager keeps the backlog of the project (WEBU-253). */
+  manager_backlog: boolean;
+  /** At most this many assigned items not yet started per developer bot (WEBU-253). */
+  manager_max_waiting: number;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;

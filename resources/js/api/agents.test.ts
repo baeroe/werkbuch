@@ -7,7 +7,7 @@ let api: MockApi;
 
 afterEach(() => api.restore());
 
-const config: AgentConfig = { bot_id: 'u_kira', enabled: true, runner_ids: [], cli: 'claude', model: 'sonnet', models: {}, updated_at: null };
+const config: AgentConfig = { bot_id: 'u_kira', enabled: true, role: 'developer', runner_ids: [], cli: 'claude', model: 'sonnet', models: {}, updated_at: null };
 
 describe('agents', () => {
   it('reads and saves the agent configuration of a bot as a whole', async () => {
@@ -15,7 +15,7 @@ describe('agents', () => {
       'GET /api/v1/bots/u_kira/agent': () => ({ body: { data: config } }),
       'PUT /api/v1/bots/u_kira/agent': () => ({ body: { data: config } }),
     });
-    const input = { enabled: true, runner_ids: [], cli: 'claude' as const, model: 'sonnet', models: {} };
+    const input = { enabled: true, role: 'manager' as const, runner_ids: [], cli: 'claude' as const, model: 'sonnet', models: {} };
 
     expect(await getAgentConfig('u_kira')).toEqual(config);
     expect(await saveAgentConfig('u_kira', input)).toEqual(config);
@@ -50,6 +50,8 @@ describe('agent rules and project agents', () => {
       merge_up_to_date: true,
       merge_dependabot: false,
       ticket_base_ci: false,
+      manager_backlog: true,
+      manager_max_waiting: 5,
       setup_command: null,
       stop_command: null,
       teardown_command: null,

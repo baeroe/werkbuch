@@ -1269,6 +1269,17 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   },
   {
+    name: 'bot agent as the manager',
+    page: 'Settings/Organization',
+    path: () => '/settings/bots',
+    // the role Manager chosen, not saved: its hint and the link to the settings of the round (WEBU-253)
+    state: async (page) => {
+      await press(page, page.getByRole('link', { name: new RegExp(`${en('settings.bots.agent.for', { name: DEMO_AGENT })}$`) }));
+      await press(page, page.getByRole('group', { name: en('settings.bot_agent.role.label') }).getByRole('button', { name: en('settings.bot_agent.role.manager') }));
+      await expect(page.getByRole('link', { name: en('settings.bot_agent.role.settings_link') })).toBeVisible();
+    },
+  },
+  {
     name: 'bot projects dialog',
     page: 'Settings/Organization',
     path: () => '/settings/bots',
@@ -1327,7 +1338,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 /** The name of the default bot of the demo (the state "bot agent of a bot that cannot be an agent"). */
 const DEFAULT_BOT = 'Automation';
 
-/** The agent of the demo (the state "bot projects dialog"). */
+/** The agent of the demo (the states "bot projects dialog" and "bot agent as the manager"). */
 const DEMO_AGENT = 'Kira';
 
 /** What `connectGitHub` made, for `disconnectGitHub`. */

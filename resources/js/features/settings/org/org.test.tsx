@@ -319,6 +319,39 @@ describe('General', () => {
     expect(screen.getByRole('group', { name: 'Logo' }).querySelector('img')).toBeNull();
   });
 
+  it('sets the interval of the manager and its project for bugs, and takes the project away again (WEBU-253)', async () => {
+    const user = userEvent.setup();
+    let saved = organization;
+    let errors: Record<string, string[]> | null = null;
+    renderSettings('general', {
+      'GET /api/v1/organization': () => ({ body: { data: saved } }),
+      'PATCH /api/v1/organization': (body) => {
+        if (errors) return problem(422, 'validation_failed', { errors });
+        saved = { ...saved, ...(body as object) };
+        return { body: { data: saved } };
+      },
+    });
+    const interval = await screen.findByRole('textbox', { name: 'Minuten zwischen zwei Runden' });
+
+    await user.clear(interval);
+    await user.type(interval, '30');
+    await user.click(screen.getByRole('combobox', { name: /Projekt für Bugs an werkbuch/ }));
+    await user.click(await screen.findByRole('option', { name: 'WEB · Website-Relaunch' }));
+    await user.click(screen.getByRole('button', { name: /Speichern/ }));
+    await waitFor(() => expect(lastCall('PATCH', '/api/v1/organization')!.body).toEqual({ manager_interval: 30, werkbuch_project_id: 'p_web' }));
+
+    // a word goes to the server as it is, which explains it at the field; no project is null
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Projekt für Bugs an werkbuch/ }).textContent).toContain('WEB · Website-Relaunch'));
+    errors = { manager_interval: ['Eine ganze Zahl von 5 bis 1440 Minuten.'] };
+    await user.clear(interval);
+    await user.type(interval, 'oft');
+    await user.click(screen.getByRole('combobox', { name: /Projekt für Bugs an werkbuch/ }));
+    await user.click(await screen.findByRole('option', { name: 'Keins' }));
+    await user.click(screen.getByRole('button', { name: /Speichern/ }));
+    expect(await screen.findByText('Eine ganze Zahl von 5 bis 1440 Minuten.')).toBeTruthy();
+    expect(lastCall('PATCH', '/api/v1/organization')!.body).toEqual({ manager_interval: 'oft', werkbuch_project_id: null });
+  });
+
   it('changes language and time zone', async () => {
     const user = userEvent.setup();
     renderSettings('general', { 'PATCH /api/v1/organization': (body) => ({ body: { data: { ...organization, ...(body as object) } } }) });
@@ -353,7 +386,7 @@ describe('General', () => {
         .split(' ')
         .map((id) => document.getElementById(id)?.textContent ?? '')
         .join(' ');
-    for (const name of ['Standardsprache: Deutsch', /^Zeitzone: Europe\/Berlin/, 'Wochenbeginn: Montag']) {
+    for (const name of ['Standardsprache: Deutsch', /^Zeitzone: Europe\/Berlin/, 'Wochenbeginn: Montag', 'Minuten zwischen zwei Runden: 15', 'Projekt für Bugs an werkbuch: Keins']) {
       const value = screen.getByRole('button', { name });
       expect(value.getAttribute('aria-disabled')).toBe('true');
       expect(value.tabIndex).toBe(0);
@@ -812,6 +845,26 @@ describe('Bots', () => {
     await user.click(within(dialog).getByRole('button', { name: /Speichern/ }));
 
     await waitFor(() => expect(lastCall('PATCH', '/api/v1/users/u_kira')!.body).toEqual({ name: 'Kira', handle: 'kira', description: 'Bot von Mara.', owner_id: 'u_mara', wakes_agents: true }));
+  });
+
+  it('marks the manager and keeps its switch to wake agents on (WEBU-253)', async () => {
+    const user = userEvent.setup();
+    renderSettings('bots', {
+      'GET /api/v1/bots/u_kira/agent': () => ({ body: { data: { bot_id: 'u_kira', enabled: true, role: 'manager', runner_ids: [], cli: 'claude', model: 'sonnet', models: {}, updated_at: null } } }),
+      'PATCH /api/v1/users/u_kira': (body) => ({ body: { data: { ...kira, ...(body as object) } } }),
+    });
+    const card = (await screen.findAllByRole('article'))[1]!;
+    expect(await within(card).findByText('Manager')).toBeTruthy();
+
+    await user.click(within(card).getByRole('button', { name: 'Bearbeiten Kira' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bot „Kira“ bearbeiten' });
+    const toggle = within(dialog).getByRole('switch', { name: 'Darf Agenten wecken' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.getAttribute('aria-disabled') ?? (toggle as HTMLButtonElement).disabled.toString()).toBe('true');
+    expect(within(dialog).getByText('Der Manager weckt immer Agenten. Zum Abschalten mach ihn zuerst zum Entwickler.')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: /Speichern/ }));
+
+    await waitFor(() => expect(lastCall('PATCH', '/api/v1/users/u_kira')!.body).toMatchObject({ wakes_agents: true }));
   });
 
   it('deactivates a bot with "Reaktivieren" in the toast, and says when either fails', async () => {

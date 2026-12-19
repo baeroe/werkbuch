@@ -1,6 +1,7 @@
 /*
  * General (spec 4.1): name and logo of the organisation, the default language, the time zone schedules and daily jobs
- * run in, and the first day of the week. Only org admins change them; members read them. The logo goes to the server
+ * run in, the first day of the week, and how often the manager makes its round and where it files bugs of werkbuch
+ * (WEBU-253). Only org admins change them; members read them. The logo goes to the server
  * as a 128 px PNG data URL (`ImageField`, P15); only the fields that changed are sent.
  */
 
@@ -14,8 +15,10 @@ import { projectTone } from '@/components/ui/ProjectBadge';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { toast } from '@/components/ui/toast';
+import type { UpdateOrganizationPatch } from '@/api/organization';
 import { useSettle } from '@/hooks/mutation';
 import { useOrganization, useUpdateOrganization } from '@/hooks/organization';
+import { useProjects } from '@/hooks/projects';
 import { fieldMessage, noticeOf, notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { zoneOptions } from '@/lib/zones';
@@ -27,9 +30,19 @@ import { LeaveGuard } from '../frame/LeaveGuard';
 import { FieldGroup, FormSkeleton, Loaded, Panel, readOnlyField, ReadOnlyValue, SectionHeader } from '../frame/parts';
 import type { SectionProps } from './sections';
 
-type GeneralFields = Pick<Organization, 'name' | 'logo_url' | 'locale' | 'timezone' | 'week_start'>;
+/** The interval as typed; the project for bugs, `NO_PROJECT` for none. */
+type GeneralFields = Pick<Organization, 'name' | 'logo_url' | 'locale' | 'timezone' | 'week_start'> & { manager_interval: string; werkbuch_project_id: string };
 
-const FIELDS: (keyof GeneralFields)[] = ['name', 'logo_url', 'locale', 'timezone', 'week_start'];
+const FIELDS: (keyof GeneralFields)[] = ['name', 'logo_url', 'locale', 'timezone', 'week_start', 'manager_interval', 'werkbuch_project_id'];
+
+const NO_PROJECT = '__none';
+
+/** The fields as `PATCH /organization` takes them: a number typed as a number (anything else the server explains). */
+const sent = (field: keyof GeneralFields, value: GeneralFields[keyof GeneralFields]) => {
+  if (field === 'manager_interval' && typeof value === 'string') return /^\s*\d+\s*$/.test(value) ? Number(value) : value;
+  if (field === 'werkbuch_project_id') return value === NO_PROJECT ? null : value;
+  return value;
+};
 
 const LOCALE_LABELS = { de: 'settings.org.general.locale_de', en: 'settings.org.general.locale_en' } as const satisfies Record<Locale, string>;
 
@@ -52,7 +65,15 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
   const settle = useSettle();
   const form = useRef<HTMLFormElement>(null);
   const source = useMemo<GeneralFields>(
-    () => ({ name: organization.name, logo_url: organization.logo_url, locale: organization.locale, timezone: organization.timezone, week_start: organization.week_start }),
+    () => ({
+      name: organization.name,
+      logo_url: organization.logo_url,
+      locale: organization.locale,
+      timezone: organization.timezone,
+      week_start: organization.week_start,
+      manager_interval: String(organization.manager_interval),
+      werkbuch_project_id: organization.werkbuch_project_id ?? NO_PROJECT,
+    }),
     [organization],
   );
   const draft = useDraft(source);
@@ -60,6 +81,11 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
   const [attempted, setAttempted] = useState(false);
   const update = useUpdateOrganization();
   const zones = useMemo(() => zoneOptions(timezone, organization.timezone), [timezone, organization.timezone]);
+  const projects = useProjects();
+  const projectOptions = [
+    { value: NO_PROJECT, label: t('settings.org.general.werkbuch_project_none') },
+    ...(projects.data?.items ?? []).filter((project) => project.archived_at === null).map((project) => ({ value: project.id, label: `${project.identifier} · ${project.name}` })),
+  ];
 
   const nameError = attempted && name.trim() === '' ? t('settings.org.general.name_required') : fieldMessage(update.error, 'name');
 
@@ -73,7 +99,7 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
       toast({ title: t('settings.org.general.nothing.title'), description: t('settings.org.general.nothing.description') });
       return;
     }
-    const patch = Object.fromEntries(draft.changed.map((field) => [field, draft.value[field]])) as Partial<GeneralFields>;
+    const patch = Object.fromEntries(draft.changed.map((field) => [field, sent(field, draft.value[field])])) as UpdateOrganizationPatch;
     settle(update.mutateAsync(patch), {
       onSuccess: () => {
         draft.reset();
@@ -188,6 +214,49 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
                   ]}
                 />
               </FieldGroup>
+            </>
+          )}
+        </div>
+      </Panel>
+
+      <Panel title={t('settings.org.general.panel_manager')}>
+        <div className="grid grid-cols-2 items-start gap-5 p-4">
+          {readOnlyReason !== null ? (
+            <>
+              <ReadOnlyValue
+                label={t('settings.org.general.manager_interval')}
+                hint={t('settings.org.general.manager_interval_hint')}
+                value={draft.value.manager_interval}
+                reason={readOnlyReason}
+              />
+              <ReadOnlyValue
+                label={t('settings.org.general.werkbuch_project')}
+                hint={t('settings.org.general.werkbuch_project_hint')}
+                value={projectOptions.find((option) => option.value === draft.value.werkbuch_project_id)?.label ?? t('settings.org.general.werkbuch_project_none')}
+                reason={readOnlyReason}
+              />
+            </>
+          ) : (
+            <>
+              <Input
+                label={t('settings.org.general.manager_interval')}
+                name="manager_interval"
+                inputMode="numeric"
+                autoComplete="off"
+                className="max-w-40"
+                hint={t('settings.org.general.manager_interval_hint')}
+                error={fieldMessage(update.error, 'manager_interval')}
+                value={draft.value.manager_interval}
+                onChange={(event) => draft.set({ manager_interval: event.target.value })}
+              />
+              <Select
+                label={t('settings.org.general.werkbuch_project')}
+                hint={t('settings.org.general.werkbuch_project_hint')}
+                error={fieldMessage(update.error, 'werkbuch_project_id')}
+                value={draft.value.werkbuch_project_id}
+                onValueChange={(next) => next && draft.set({ werkbuch_project_id: next })}
+                options={projectOptions}
+              />
             </>
           )}
         </div>

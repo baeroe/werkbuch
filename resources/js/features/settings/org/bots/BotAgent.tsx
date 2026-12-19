@@ -35,7 +35,7 @@ import { fieldErrors, notifyError } from '@/lib/errors';
 import { intlLocale, t, tn, type TranslationKey } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import type { AgentCli, AgentConfig, RunType, Runner, User } from '@/types';
+import type { AgentCli, AgentConfig, AgentRole, RunType, Runner, User } from '@/types';
 import { EffortField, ModelField } from '../../agents/ModelField';
 import { runName } from '../../agents/runTypes';
 import { SaveBar } from '../../agents/SaveBar';
@@ -47,6 +47,7 @@ import { FieldGroup, FormSkeleton, Loaded, SectionHeader, SettingsCard } from '.
 
 interface Form {
   enabled: boolean;
+  role: AgentRole;
   /** Sorted, so the same pool in another order is no change. */
   runner_ids: string[];
   cli: AgentCli;
@@ -62,6 +63,7 @@ interface Form {
 
 const formOf = (config: AgentConfig): Form => ({
   enabled: config.enabled,
+  role: config.role,
   runner_ids: [...config.runner_ids].sort(),
   cli: config.cli,
   model: config.model,
@@ -70,6 +72,8 @@ const formOf = (config: AgentConfig): Form => ({
   efforts: modelsWith(config.efforts ?? {}),
   instructions: config.instructions ?? '',
 });
+
+const ROLES: AgentRole[] = ['developer', 'manager'];
 
 const CLIS: { value: AgentCli; label: string }[] = [
   { value: 'claude', label: CLI_NAMES.claude },
@@ -83,7 +87,7 @@ const REASONS: Record<NotAgentReason, TranslationKey> = {
 };
 
 /** The fields a 422 is shown at; everything else is a toast. */
-const PLACED = ['enabled', 'runner_ids', 'cli', 'model', 'effort', 'instructions'] as const;
+const PLACED = ['enabled', 'role', 'runner_ids', 'cli', 'model', 'effort', 'instructions'] as const;
 
 /**
  * The models per kind in the order of the kinds, one of them changed; `''` ("Wie Standard") leaves the kind out. The
@@ -179,7 +183,7 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
     if (save.isPending) return;
     if (!draft.dirty) return draft.tellNothingToSave();
     try {
-      await save.mutateAsync({ botId: bot.id, input: { enabled: value.enabled, runner_ids: value.runner_ids, cli: value.cli, model: value.model, models: value.models, effort: value.effort, efforts: value.efforts, instructions: value.instructions.trim() === '' ? null : value.instructions } });
+      await save.mutateAsync({ botId: bot.id, input: { enabled: value.enabled, role: value.role, runner_ids: value.runner_ids, cli: value.cli, model: value.model, models: value.models, effort: value.effort, efforts: value.efforts, instructions: value.instructions.trim() === '' ? null : value.instructions } });
       draft.reset();
       problems.clearAll();
       setCliNote(null);
@@ -246,6 +250,26 @@ function AgentForm({ bot, config }: { bot: User; config: AgentConfig }) {
             checked={value.enabled}
             onCheckedChange={(enabled) => edit({ enabled }, 'enabled')}
           />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className={labelClass}>{t('settings.bot_agent.role.label')}</p>
+          <div>
+            <SegmentedControl
+              label={t('settings.bot_agent.role.label')}
+              value={value.role}
+              onValueChange={(role) => edit({ role }, 'role')}
+              options={ROLES.map((role) => ({ value: role, label: t(`settings.bot_agent.role.${role}`) }))}
+            />
+          </div>
+          {problems.errors.role && <p className="text-sm font-medium text-danger">{problems.errors.role}</p>}
+          <p className="max-w-[65ch] text-sm text-pretty text-muted">
+            {t(`settings.bot_agent.role.${value.role}_hint`, { name: bot.name })}{' '}
+            {value.role === 'manager' && (
+              <Link href={paths.settings('general')} className="font-medium text-accent-text underline-offset-2 hover:underline">
+                {t('settings.bot_agent.role.settings_link')}
+              </Link>
+            )}
+          </p>
         </div>
       </SettingsCard>
 

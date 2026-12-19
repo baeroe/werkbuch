@@ -158,6 +158,7 @@ const FLOWS = [
   'set the agents of a project', // 10.3, WEBU-32
   'set the variables of a project', // WEBU-178
   'choose the models of an agent per kind of run', // 7.7, 10.4, WEBU-32
+  'make an agent the manager', // Klaus 8.1, 8.2, 8.5, WEBU-253
   'follow the log of a run at an item', // 6.4, 10.6, WEBU-28
   'cancel a run at an item', // 6.4, 10.6, WEBU-28
   'start a run of an agent again', // 7.2, 10.6, WEBU-28
