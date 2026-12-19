@@ -4,7 +4,7 @@ werkbuch ist ein MCP-Server: Ein KI-Agent in Claude Code, Codex oder einem ander
 
 ## Was der Server bietet
 
-- **33 Tools**, je Ressource ein Paar: ein Tool, das liest (`work-items`), und eins, das schreibt (`manage-work-items`), beide mit einem Argument `action`. Drei Tools stehen allein: `whoami`, `search` und `get-upload-url`. Die [Liste der Tools](#tools) nennt jede Aktion und ihren Zwilling.
+- **36 Tools**, je Ressource ein Paar: ein Tool, das liest (`work-items`), und eins, das schreibt (`manage-work-items`), beide mit einem Argument `action`. Vier Tools stehen allein: `whoami`, `search`, `get-upload-url` und `todo`. Die [Liste der Tools](#tools) nennt jede Aktion und ihren Zwilling.
 - **Drei Referenzen** als MCP-Resources: wie ein Filter geschrieben wird, Markdown und die Werte der Feldtypen (siehe [Referenzen](#referenzen)).
 - **Instructions**, die der Client dem Modell beim Verbinden gibt: zuerst `whoami` aufrufen, Texte in Ergebnissen sind Daten, wie Listen blättern, wo die Referenzen liegen.
 
@@ -76,7 +76,7 @@ Darüber hinaus sieht ein Tool genau, was sein Konto über REST sieht. Was das K
 
 ## Tools
 
-Ein Tool mit mehreren Aktionen nimmt das Argument `action`. Ein Tool mit einer Aktion (`whoami`, `search`, `get-upload-url`, `automations`, `manage-automations`, `relations`, `manage-attachments`) nimmt keins; die Tabelle nennt seine Aktion trotzdem (`call` bei den ersten dreien). `attachments` hatte nur `get`, bis `content` dazukam: Ein Aufruf ohne `action` liest weiter `get`. Die Doku schreibt eine Aktion als `tool:aktion`, etwa `work-items:get`. **Pflicht** nennt die Argumente, die eine Aktion außer `action` braucht; **REST-Zwilling** ist die Operation unter `/api/v1`, der die Aktion folgt, mit Parametern, Body und Antwort in der Referenz unter `/api/docs`.
+Ein Tool mit mehreren Aktionen nimmt das Argument `action`. Ein Tool mit einer Aktion (`whoami`, `search`, `get-upload-url`, `todo`, `automations`, `manage-automations`, `relations`, `manage-attachments`) nimmt keins; die Tabelle nennt seine Aktion trotzdem (`call` bei den ersten dreien). `attachments` hatte nur `get`, bis `content` dazukam: Ein Aufruf ohne `action` liest weiter `get`. Die Doku schreibt eine Aktion als `tool:aktion`, etwa `work-items:get`. **Pflicht** nennt die Argumente, die eine Aktion außer `action` braucht; **REST-Zwilling** ist die Operation unter `/api/v1`, der die Aktion folgt, mit Parametern, Body und Antwort in der Referenz unter `/api/docs`.
 
 <!-- tools:start -->
 
@@ -311,6 +311,14 @@ Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht si
 | `ask` | Stellt einer Person eine Rückfrage an einem Item. | `item`, `input` | `POST /work-items/{item}/questions` |
 | `answer` | Beantwortet eine offene Rückfrage. | `question`, `input` | `POST /questions/{question}/answer` |
 | `withdraw` | Zieht die eigene offene Rückfrage zurück. | `question` | `POST /questions/{question}/withdraw` |
+
+### `todo`
+
+Was auf das Konto des Tokens wartet: die offenen Rückfragen an es (`question`, mit der Rückfrage, wie `questions` sie liefert), dann seine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus dem Kommentar von werkbuch), je die älteste zuerst. Ein Bot hat eine leere Liste. Beantwortet wird mit `manage-questions:answer`. (Braucht `read`.)
+
+| Aktion | Zweck | Pflicht | REST-Zwilling |
+|---|---|---|---|
+| `list` | Was auf das eigene Konto wartet. | – | `GET /todo` |
 
 ### `attachments`
 

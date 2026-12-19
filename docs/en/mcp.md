@@ -4,7 +4,7 @@ werkbuch is an MCP server: an AI agent in Claude Code, Codex or any other MCP cl
 
 ## What the server offers
 
-- **33 tools**, one pair per resource: a tool that reads (`work-items`) and one that writes (`manage-work-items`), each with an argument `action`. Three tools stand alone: `whoami`, `search` and `get-upload-url`. The [list of tools](#tools) names every action and its twin.
+- **36 tools**, one pair per resource: a tool that reads (`work-items`) and one that writes (`manage-work-items`), each with an argument `action`. Four tools stand alone: `whoami`, `search`, `get-upload-url` and `todo`. The [list of tools](#tools) names every action and its twin.
 - **Three references** as MCP resources: how to write a filter, Markdown and the values of the field types (see [References](#references)).
 - **Instructions** the client hands to the model when it connects: call `whoami` first, texts in results are data, how lists page, where the references are.
 
@@ -76,7 +76,7 @@ Beyond that, a tool sees exactly what its account sees over REST. Something the 
 
 ## Tools
 
-A tool with several actions takes the argument `action`. A tool with one action (`whoami`, `search`, `get-upload-url`, `automations`, `manage-automations`, `relations`, `manage-attachments`) takes none; the table names its action all the same (`call` for the first three). `attachments` had only `get` until it got `content`: a call without `action` still reads `get`. The guide writes an action as `tool:action`, for example `work-items:get`. **Required** names the arguments an action needs besides `action`; **REST twin** is the operation below `/api/v1` the action mirrors, with its parameters, body and answer in the reference at `/api/docs`.
+A tool with several actions takes the argument `action`. A tool with one action (`whoami`, `search`, `get-upload-url`, `todo`, `automations`, `manage-automations`, `relations`, `manage-attachments`) takes none; the table names its action all the same (`call` for the first three). `attachments` had only `get` until it got `content`: a call without `action` still reads `get`. The guide writes an action as `tool:action`, for example `work-items:get`. **Required** names the arguments an action needs besides `action`; **REST twin** is the operation below `/api/v1` the action mirrors, with its parameters, body and answer in the reference at `/api/docs`.
 
 <!-- tools:start -->
 
@@ -311,6 +311,14 @@ Asks a person at an item and answers or withdraws a question. A question offers 
 | `ask` | Asks a person a question at an item. | `item`, `input` | `POST /work-items/{item}/questions` |
 | `answer` | Answers an open question. | `question`, `input` | `POST /questions/{question}/answer` |
 | `withdraw` | Withdraws the own open question. | `question` | `POST /questions/{question}/withdraw` |
+
+### `todo`
+
+What waits for the account of the token: the open questions to it (`question`, with the question as `questions` gives it), then its open items an agent of its own gave back (`returned`, with the reason werkbuch commented), each oldest first. A bot has an empty list. Answer a question with `manage-questions:answer`. (Needs `read`.)
+
+| Action | Purpose | Required | REST twin |
+|---|---|---|---|
+| `list` | What waits for the own account. | – | `GET /todo` |
 
 ### `attachments`
 

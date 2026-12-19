@@ -42,6 +42,7 @@ use App\Mcp\Tools\RelationsTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SkillsTool;
 use App\Mcp\Tools\TemplatesTool;
+use App\Mcp\Tools\TodoTool;
 use App\Mcp\Tools\ViewsTool;
 use App\Mcp\Tools\WebhooksTool;
 use App\Mcp\Tools\WhoamiTool;
@@ -119,6 +120,7 @@ final class WerkbuchServer extends Server
         ManageCommentsTool::class,
         QuestionsTool::class,
         ManageQuestionsTool::class,
+        TodoTool::class,
         AttachmentsTool::class,
         ManageAttachmentsTool::class,
         PagesTool::class,
