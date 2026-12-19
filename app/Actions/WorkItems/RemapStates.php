@@ -2,6 +2,7 @@
 
 namespace App\Actions\WorkItems;
 
+use App\Actions\Questions\WithdrawQuestion;
 use App\Domain\WorkItems\MoveStamps;
 use App\Domain\WorkItems\ResolutionRule;
 use App\Events\EventRecorder;
@@ -87,6 +88,9 @@ final class RemapStates
                         $project = $projects[$item->project_id];
                         if ($project->deleting_at === null) {
                             EventRecorder::record(EventType::WorkItemStateChanged, $actor, $item, $project, $changes, ['states' => StateSnapshot::of($from, $to)]);
+                            if (! $from->category->isClosed() && $to->category->isClosed()) {
+                                WithdrawQuestion::openOf($actor, $item, WithdrawQuestion::ITEM_CLOSED);
+                            }
                         }
                         $moved++;
                     }

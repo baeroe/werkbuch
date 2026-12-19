@@ -977,3 +977,19 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: ein Projekt je Job mit 90 Minuten Limit; das hielte heute, aber jedes Ticket verlängert die Suite, und ein PR wartet länger auf seine e2e.
   Playwright teilt nach Dateien und Zahl der Tests; jeder Shard seedet seine eigene Datenbank, eine Datei darf sich also nicht auf Daten einer anderen verlassen.
   Falls falsch: Matrix `shard` streichen, `--shard` und die Namen mit Shard in `tests.yml` und `WorkflowsTest` zurücknehmen und das Limit anheben.
+
+- **WEBU-244 · Wer fragt, und wann keine Rückfrage geht** (2026-12-18):
+  Eine Rückfrage stellt, wer das Item ändern darf (`item.edit`: Mitglieder, Admins, Bots, das Run-Token), nicht jeder, der kommentieren darf.
+  Grund: eine Rückfrage landet im „Zu tun“ einer Person; Betrachter und Außenstehende eines öffentlichen Projekts sollen das nicht füllen können.
+  Ein geschlossenes oder archiviertes Item nimmt keine Rückfrage (409 `item_closed` bzw. `archived`), weil Schließen offene Rückfragen ohnehin zurückzieht.
+  Zurückziehen darf nur, wer gefragt hat; eine Rückfrage von werkbuch selbst (`asked_by` null) zieht nur werkbuch zurück.
+  Alternative: fragen mit `item.comment` und Zurückziehen auch für Org-Admins; beides ist eine Zeile in `QuestionPolicy`.
+  Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
+
+- **WEBU-245 · Wer ein Geheimnis beantwortet, und woran der Leser das sieht** (2026-12-19):
+  Das Recht für die Antwort auf ein `secret` ist `manageAgentSettings` am Projekt, dasselbe wie für `PUT /projects/{project}/variables`, geprüft in `QuestionPolicy::answer` nach der Adressaten-Regel.
+  Die Policy gibt ihren Grund als Code der `Response` mit (`question_addressee_only`, `question_secret_forbidden`), `Authorize::check` macht ihn zum `reason` des 403, und `GetQuestion::loaded` legt denselben Grund als `answer_refusal` an die Ressource.
+  Grund: eine Regel an einer Stelle; die Oberfläche (WEBU-247) und die API sagen dasselbe, ohne dass die Action die Policy nachbaut.
+  Die Absage an Nicht-Adressaten hieß vorher `forbidden`; der neue Grund kam vor jedem Release der Rückfragen.
+  Alternative: das Recht auf Variablen erst in `AnswerQuestion` prüfen und `answer_refusal` aus einer zweiten Kopie der Regel bilden.
+  Falls falsch: den Zweig `secret` aus `QuestionPolicy::answer` in `AnswerQuestion` ziehen, `answer_refusal` aus der Ressource nehmen und den Code-Zweig in `Authorize::check` zurücknehmen.

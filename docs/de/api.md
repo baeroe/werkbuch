@@ -130,6 +130,7 @@ Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle)
 | `GET /notifications` | `unread`, `event` (die Arten; `filter[event]=mentioned` für Erwähnungen) | – | `-created_at` (neueste zuerst) | – |
 | `GET /favorites` | – | – | deine Reihenfolge | – |
 | `GET /work-items/{item}/comments` | – | – | älteste zuerst | – |
+| `GET /work-items/{item}/questions` | – | – | älteste zuerst | – |
 | `GET /work-items/{item}/history` | – | – | älteste zuerst | – |
 | `GET /work-items/{item}/pages` | – | – | Titel | – |
 | `GET /pages/{page}/versions` | – | – | neueste zuerst | – |

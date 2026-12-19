@@ -42,6 +42,9 @@ When you create the webhook, werkbuch shows its **secret** once: `whsec_` and 43
 | `comment.created` | A comment was written |
 | `comment.updated` | A comment was edited |
 | `comment.deleted` | A comment was deleted |
+| `question.asked` | A person was asked a question at an item |
+| `question.answered` | A question was answered |
+| `question.withdrawn` | A question was withdrawn, by whoever asked or because its item was closed, archived or deleted |
 | `page.created` | A wiki page was created |
 | `page.updated` | A wiki page was saved or a version restored |
 | `page.moved` | A wiki page was moved or put into another order |
@@ -98,6 +101,7 @@ The body is built **once**, a few seconds after the event, and sent unchanged by
 | `work_item.deleted` | `{id, key, title}` |
 | `comment.created`, `comment.updated` | The comment (`body` as Markdown and `body_json`) with its item in the short form of lists as `work_item` |
 | `comment.deleted` | `{id, work_item_id, author_id}`, no text |
+| `question.*` | The question as `GET /api/v1/questions/{id}` shows it, with its item in the short form of lists as `work_item`; `null` once the item is deleted |
 | `page.created`, `page.updated`, `page.moved` | The page with its content as Markdown and JSON |
 | `page.deleted` | `{id, title, page_ids}`: the deleted page and every page of its subtree |
 | `bot.mentioned` | `{bot, item, source, comment}`: `source` is `description`, `values` or `comment`; `comment` only while it exists |

@@ -454,6 +454,25 @@ describe('phrases', () => {
     expect(timeline.textContent).not.toContain('Erste Fassung.');
   });
 
+  it('reads the events of a question, and why werkbuch withdrew one', async () => {
+    const question = { question_id: 'q_1', changes: null };
+    renderActivity(() =>
+      historyPage([
+        event('ev_1', 0, { ...question, type: 'question.asked', actor_id: 'u_lene' }),
+        event('ev_2', 10, { ...question, type: 'question.answered' }),
+        event('ev_3', 20, { ...question, type: 'question.withdrawn', actor_id: 'u_lene' }),
+        event('ev_4', 30, { question_id: 'q_2', changes: null, type: 'question.withdrawn', reason: 'item_closed' }),
+      ]),
+    );
+
+    expect(await oldestFirst()).toEqual([
+      'Lene Vogt hat eine Rückfrage gestellt. heute 01:00',
+      'Mara Lindqvist hat eine Rückfrage beantwortet. heute 01:10',
+      'Lene Vogt hat eine Rückfrage zurückgezogen. heute 01:20',
+      'Mara Lindqvist hat eine Rückfrage zurückgezogen. heute 01:30 | Zurückgezogen, weil das Item geschlossen wurde',
+    ]);
+  });
+
   it('reads an added and a removed file', async () => {
     renderActivity(() =>
       historyPage([

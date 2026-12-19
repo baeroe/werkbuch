@@ -12,6 +12,7 @@ use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\Page;
 use App\Models\Project;
+use App\Models\Question;
 use App\Models\Template;
 use App\Models\View;
 use App\Models\Workflow;
@@ -23,7 +24,7 @@ use App\Support\Actor;
 /**
  * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
  * create items (with a start state and an assignee), write the description and values of an item, move it within the
- * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, add and remove
+ * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, ask and withdraw questions, add and remove
  * relations, watch (bots watch nothing: the policy refuses), write wiki pages and read the skills of the project of its
  * run; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
  * automations, templates, views, deleting pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
@@ -39,7 +40,9 @@ final class RunTokenGuard
         'viewMembers' => [Project::class],
         'viewSkills' => [Project::class],
         'update' => [WorkItem::class, Page::class, Comment::class],
-        'create' => [Comment::class, Page::class, WorkItem::class],
+        'create' => [Comment::class, Page::class, WorkItem::class, Question::class],
+        // asking and withdrawing, never answering (WEBU-244)
+        'withdraw' => [Question::class],
         'watch' => [WorkItem::class],
         'react' => [Comment::class],
         'uploadInline' => [Attachment::class],

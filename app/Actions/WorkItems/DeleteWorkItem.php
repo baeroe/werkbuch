@@ -3,6 +3,7 @@
 namespace App\Actions\WorkItems;
 
 use App\Access\Authorize;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -81,6 +82,7 @@ final class DeleteWorkItem
                 ]);
             }
 
+            WithdrawQuestion::openOf($actor, $locked, WithdrawQuestion::ITEM_DELETED);
             self::removeAttachments($locked);
 
             $key = $locked->key;

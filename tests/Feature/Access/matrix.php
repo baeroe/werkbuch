@@ -150,6 +150,11 @@ use App\Actions\Properties\DeleteProperty;
 use App\Actions\Properties\GetProperty;
 use App\Actions\Properties\ListProperties;
 use App\Actions\Properties\SaveProperty;
+use App\Actions\Questions\AnswerQuestion;
+use App\Actions\Questions\AskQuestion;
+use App\Actions\Questions\GetQuestion;
+use App\Actions\Questions\ListQuestions;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Actions\RelationTypes\DeleteRelationType;
 use App\Actions\RelationTypes\GetRelationType;
 use App\Actions\RelationTypes\ListRelationTypes;
@@ -281,6 +286,7 @@ use App\Models\NotificationMail;
 use App\Models\PageVersion;
 use App\Models\ProjectSkill;
 use App\Models\Property;
+use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Skill;
@@ -723,6 +729,42 @@ return [
         'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
         'hidden' => ['outsider_private'],
         'event' => EventType::CommentReactionRemoved,
+    ],
+    // questions (WEBU-244): whoever sees the item reads them; asking wants `item.edit` (a run token too)
+    'ListQuestions' => [
+        'action' => ListQuestions::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListQuestions::run($a, $w->item($column), []),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'GetQuestion' => [
+        'action' => GetQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetQuestion::run($a, Question::factory()->create(['work_item_id' => $w->item($column)->id, 'addressee_id' => $w->target->id])),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'AskQuestion' => [
+        'action' => AskQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AskQuestion::run($a, $w->item($column), ['addressee_id' => $w->target->id, 'summary' => 'Matrix?', 'options' => [['id' => 'ok', 'label' => 'OK']]]),
+        'allowed' => $agentWriters,
+        'hidden' => ['outsider_private'],
+        'event' => EventType::QuestionAsked,
+    ],
+    // a question to the column's own account; an org admin answering another's is QuestionsApiTest's
+    'AnswerQuestion' => [
+        'action' => AnswerQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AnswerQuestion::run($a, Question::factory()->create(['work_item_id' => $w->item($column)->id, 'addressee_id' => $a->user->id]), ['option_id' => 'yes']),
+        'allowed' => $notThroughRuns(array_values(array_diff($everyone, ['outsider_private']))),
+        'hidden' => ['outsider_private'],
+        'event' => EventType::QuestionAnswered,
+    ],
+    // the column's own question
+    'WithdrawQuestion' => [
+        'action' => WithdrawQuestion::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => WithdrawQuestion::run($a, Question::factory()->create(['work_item_id' => $w->item($column)->id, 'asked_by' => $a->user->id, 'addressee_id' => $w->target->id])),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+        'event' => EventType::QuestionWithdrawn,
     ],
     'ListRelations' => [
         'action' => ListRelations::class,

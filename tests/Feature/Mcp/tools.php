@@ -11,6 +11,7 @@ use App\Models\Page;
 use App\Models\PageVersion;
 use App\Models\ProjectSkill;
 use App\Models\Property;
+use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\Resolution;
 use App\Models\Skill;
@@ -172,6 +173,17 @@ return [
     'manage-comments:delete' => ['arguments' => fn (MatrixWorld $w) => ['comment' => Comment::factory()->for($w->item('project_admin'), 'workItem')->create()->id]],
     'manage-comments:react' => ['arguments' => fn (MatrixWorld $w) => ['comment' => Comment::factory()->for($w->item('project_admin'), 'workItem')->create()->id, 'input' => ['emoji' => '👍']]],
     'manage-comments:unreact' => ['arguments' => fn (MatrixWorld $w) => ['comment' => Comment::factory()->for($w->item('project_admin'), 'workItem')->create()->id, 'input' => ['emoji' => '👍']]],
+    'questions:list' => ['arguments' => function (MatrixWorld $w) {
+        $item = $w->item('project_admin');
+        Question::factory()->create(['work_item_id' => $item->id, 'addressee_id' => $w->target->id]);
+
+        return ['item' => $item->key, 'per_page' => 5];
+    }],
+    'questions:get' => ['arguments' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id])->id]],
+    'manage-questions:ask' => ['arguments' => fn (MatrixWorld $w) => ['item' => $w->item('project_admin')->key, 'input' => ['addressee_id' => $w->target->id, 'summary' => 'Matrix?', 'input' => ['kind' => 'text', 'label' => 'Antwort']]]],
+    // the tokens are the org admin's: they answer any question, and withdraw their own
+    'manage-questions:answer' => ['arguments' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id, 'addressee_id' => $w->target->id])->id, 'input' => ['option_id' => 'no', 'note' => 'Matrix']]],
+    'manage-questions:withdraw' => ['arguments' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id, 'asked_by' => $w->account('org_admin')->id, 'addressee_id' => $w->target->id])->id]],
     'attachments:get' => ['arguments' => fn (MatrixWorld $w) => ['attachment' => Attachment::factory()->forItem($w->item('project_admin'))->create()->id]],
     'attachments:content' => ['arguments' => fn (MatrixWorld $w) => ['attachment' => Attachment::factory()->forItem($w->item('project_admin'))->stored('notes', 'text/plain', 'notes.txt')->create()->id]],
     'manage-attachments:delete' => ['arguments' => fn (MatrixWorld $w) => ['attachment' => Attachment::factory()->forItem($w->item('project_admin'), 'file')->create()->id]],

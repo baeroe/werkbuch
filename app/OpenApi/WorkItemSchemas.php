@@ -509,6 +509,7 @@ final class WorkItemSchemas
             ],
             'comment_id' => $text('A `comment.updated` or `comment.deleted`: the comment.'),
             'comment_author_id' => $text('A `comment.updated` or `comment.deleted`: the author of the comment.'),
+            'question_id' => $text('A `question.asked`, `question.answered` or `question.withdrawn`: the question (`GET /questions/{question}`).'),
             'template' => [
                 'anyOf' => [self::object('', ['id' => ['type' => 'string'], 'name' => ['type' => 'string']], ['id', 'name'], false), ['type' => 'null']],
                 'description' => 'A `work_item.created` from a template: the template, with its name as it was then.',
