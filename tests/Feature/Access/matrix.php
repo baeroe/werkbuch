@@ -36,6 +36,7 @@ use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\HandleAgentPullRequest;
 use App\Actions\Agents\HandleCheckResult;
 use App\Actions\Agents\HandleRunResult;
+use App\Actions\Agents\ListAgentActivity;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\Agents\ListProjectVariables;
 use App\Actions\Agents\MarkThreadReady;
@@ -1785,6 +1786,12 @@ return [
     ],
     // the runs of agents (spec 6.4, 10.6): who sees the project reads them, who may change items (and org admins) steers
     // them; the agent itself, through the token of its run, reads but never steers
+    // the block „Agenten“ of the dashboard (WEBU-249): whoever may sign in reads it, only from the projects they see
+    'ListAgentActivity' => [
+        'action' => ListAgentActivity::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListAgentActivity::run($a),
+        'allowed' => $everyone,
+    ],
     'ListRuns' => [
         'action' => ListRuns::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListRuns::run($a, ['filter' => ['work_item_id' => $w->run($column)->work_item_id]]),
