@@ -46,7 +46,7 @@ Ein zweiter Aufruf mit neuem Code ersetzt den Dienst auf der Maschine, ohne zwei
 | `~/.config/werkbuch-runner/config.yaml` | die Adresse der Instanz |
 | Schlüsselbund, Dienst `werkbuch-runner` | das Runner-Token (unter Linux ohne Secret Service: `credentials.json` neben der Config, nur für den Benutzer lesbar) |
 | `~/.local/state/werkbuch-runner` | Zustand, der Socket der TUI, das Log des Launch Agents (`runner.log`) |
-| `~/.local/share/werkbuch-runner` | die Klone der Repos und die Worktrees der Aufträge |
+| `~/.local/share/werkbuch-runner` | die Klone der Repos, die Worktrees der Aufträge und unter `checkouts/` der Code, den die Runden des Managers lesen |
 
 ## Der Dienst
 
@@ -94,6 +94,7 @@ werkbuch-runner daemon    # was der Dienst ausführt
 | git | `git` installiert ist |
 | agents | mindestens ein CLI installiert und angemeldet ist, mit seiner Version |
 | data | der Datenordner beschreibbar ist, mit dem freien Platz |
+| checkouts | die Checkouts der Runden des Managers, je mit Commit und letztem Holen (vor der ersten Runde keine) |
 | equipment | die MCP-Server, Skills und Plugins der CLIs |
 | werkbuch access | kein MCP-Server der Maschine diese Instanz erreicht (eine Warnung) |
 | daemon | der Daemon läuft und werkbuch erreicht |
@@ -189,6 +190,8 @@ Commits tragen den Namen des Bots und `<handle>@users.noreply.<host der Instanz>
 | werkbuch | Token des Bots mit `read`, `write`, `mcp` | Token des Bots mit `read`, `mcp` für ein Review, mit `read`, `write`, `mcp` für leichte Arbeit |
 
 Das Token für werkbuch ist ein Token des Bots für genau diesen Auftrag: Es läuft mit dem Zeitlimit ab und wird am Ende widerrufen. Es gelten die Rechte des Bots im Projekt wie für jedes Token. Ein Auftrag der Art Arbeit darf damit lesen, Items anlegen (auch mit Startstatus und Zuweisung), Beschreibung und Werte eines Items schreiben, seinen Status setzen, es zuweisen (Personen, Bots, niemand), das Eltern-Item setzen, Relationen hinzufügen und entfernen, kommentieren (auch im selben Aufruf wie eine Änderung, die es machen darf), reagieren, Anhänge hochladen und Wiki-Seiten schreiben. Er setzt nur Status, die sein Workflow Agenten erlaubt: die der Schritte der Agenten, den Startstatus und die unter **Agenten dürfen diesen Status setzen** angehakten (`409 agent_state_not_allowed`, der Satz nennt die erlaubten). Er schließt nie ein Item, an dem ein Pull Request eines Agenten offen ist, auch als Entwurf (`409 agent_open_pull_request`): Erledigt kommt vom Merge. Ein Epic setzt er nur ohne offene Kinder auf den Schritt Review oder einen erledigten Status (`409 agent_open_children`, der Satz nennt ihre Keys). Ein Ticket, das auf eine Person wartet, weil werkbuch oder eine Person es angehalten hat (Bremse, Scheitern, Abbruch), gibt er keinem Agenten und setzt es nicht auf Todo, in Arbeit oder Review (`409 agent_needs_person`); nur eine Person startet es neu. Alles andere lehnt werkbuch ab (`403 agent_forbidden`): Typ wechseln, archivieren, wiederherstellen, löschen, Mehrfachbearbeitung, Wiki-Seiten und Anhänge löschen, Aufträge steuern und alles an Projekten, Mitgliedern, Katalogen, Workflows, Views, Personen, Tokens, Webhooks, Automatisierungen, Vorlagen und den Einstellungen der Agenten. Die Meldung nennt bei einer Änderung am Item die Felder, die ein Agent nicht ändern darf. Ein Review-Auftrag liest nur. Der Agent mergt nie; das tut werkbuch, siehe [den Ablauf](/de/concepts/agents#der-ablauf).
+
+Eine Runde des [Managers](/de/bots#der-manager) hat kein Item und keinen Worktree. Sie arbeitet in `checkouts/` des Datenordners. Darin liegt je Projekt, das werkbuch beim Claim nennt, ein Checkout des Standard-Branchs in einem Ordner mit der Kennung des Projekts. Die Checkouts bleiben zwischen den Runden: Die erste Runde klont, jede weitere holt nur neue Commits und setzt den Stand auf den Standard-Branch zurück. Ein Projekt, das werkbuch nicht mehr nennt, fällt weg. Der Runner holt mit einem lesenden Token der Installation des jeweiligen Repos (`contents: read`), auch über mehrere GitHub-Apps, und hält es wie das Token eines Auftrags, der Code ändert. Die Runde sieht es nie. Bevor das CLI startet, ist in `checkouts/` nichts beschreibbar. Die Runde liest wie leichte Arbeit und hat dazu eine Shell für `git log`, Suchen und Lesen, mit Git und `gh` geschlossen wie bei leichter Arbeit (Claude Code bekommt `Bash` ohne `Write` und `Edit`, Codex läuft mit `--sandbox read-only`). Die Shell läuft als Benutzer des Runners: Halte auf dieser Maschine keine GitHub-Anmeldung, die der Manager nicht lesen soll.
 
 ## Ausstattung der Maschine
 
