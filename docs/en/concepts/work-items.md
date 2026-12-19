@@ -71,6 +71,12 @@ Anyone who may comment can react with any emoji, once per emoji and person; pres
 
 An archived item, or an item in an archived project, takes no new comments and reactions, and its comments can be neither edited nor deleted. A comment does not change the item's "updated" time; sorting by it means its fields.
 
+## Questions
+
+A question asks one person something at an item and waits for the answer. An open question stands at the top of the item, above the description: who asks whom, the situation in short, the **Background** folded, then the answer. Each button sends itself, together with the **Note** typed before it; an input sends with **Send** or `enter`. An input of the kind secret is hidden while you type: its answer becomes the [project variable](/en/concepts/agents#variables) the question names and is never stored in the question, which only says "Variable `X` set". Answered and withdrawn questions stand in the activity with what was asked and answered.
+
+Only the person asked and org admins answer, a secret only whoever may change the variables of the project; anyone else sees the question with the reason why they cannot answer it. Whoever asked can **Withdraw** it; closing, archiving or deleting the item withdraws its open questions. **⋯ → Ask a question …** or the palette (`mod+k`, "Ask") asks one: whom, the situation (at most 500 characters), a background, buttons (one per line, at most six) and an input (one line, several lines or a secret with the name of its variable). It takes the right to change the item. New and answered questions show without reloading. Agents ask over the API and MCP (`/api/v1/work-items/{item}/questions`, the tools `questions` and `manage-questions`).
+
 ## Files
 
 The **Files** section of an item lists the files attached to it: images with a small preview, other files with an icon, each with name and size. An image opens in a new tab, with its download beside it; any other file downloads. **Upload file** or dragging files onto the section adds them, each with its own progress; **Remove** takes one away, with undo. Both take the right to change the item, and both are part of the history. Files stay inside the project: only someone who sees the item can download them.

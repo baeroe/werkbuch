@@ -232,7 +232,7 @@ describe('useLiveSync', () => {
     const comments = await shown(qk.comments.list({ item: 'wi_web_47', pages: 'all' }));
     renderHook(() => useLiveSync(), { wrapper });
 
-    send({ type: 'question.answered', question_id: 'q_1' });
+    send({ type: 'question.answered', item_id: 'wi_web_47' });
     await pass(LIVE_BURST_MS);
 
     expect(questions.fetches()).toBe(2);
