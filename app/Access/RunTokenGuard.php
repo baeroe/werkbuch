@@ -3,6 +3,7 @@
 namespace App\Access;
 
 use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\Hold;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
@@ -16,6 +17,7 @@ use App\Models\Page;
 use App\Models\Project;
 use App\Models\Question;
 use App\Models\Template;
+use App\Models\User;
 use App\Models\View;
 use App\Models\Workflow;
 use App\Models\WorkflowState;
@@ -189,15 +191,23 @@ final class RunTokenGuard
     /**
      * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) is 409
      * `agent_needs_person`. The caller decides for whom: an actor that wakes agents neither gives it to an agent nor
-     * moves it to `ready`, `working` or `review`; only a person starts it again (RetryRun, WEBU-191).
+     * moves it to `ready`, `working` or `review`; only a person starts it again (RetryRun, WEBU-191). Only the round of
+     * the manager that starts it again (`$restarts`: RetryRun, ResumeThread) passes, where it held for a cause the
+     * manager may lift (Hold::restartable) and the item is still with the bot or its responsible person (spec Klaus 8.3).
      *
      * @throws Problem
      */
-    public static function checkHeld(WorkItem $item): void
+    public static function checkHeld(WorkItem $item, ?Actor $restarts = null): void
     {
         $thread = AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first();
-        if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON) {
-            throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
+        if ($thread === null || $thread->status !== AgentThread::PAUSED || $thread->pause_reason !== PauseThread::REASON) {
+            return;
         }
+        if ($restarts !== null && self::isRound($restarts) && Hold::tryFrom((string) $thread->pause_cause)?->restartable() === true
+            && in_array($item->assignee_id, [$thread->bot_id, User::query()->whereKey($thread->bot_id)->value('owner_id')], true)) {
+            return;
+        }
+
+        throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
     }
 }

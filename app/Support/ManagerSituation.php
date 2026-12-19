@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Actions\Agents\PauseThread;
 use App\Domain\Agents\RunPrompt;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
@@ -71,7 +72,7 @@ final class ManagerSituation
         [$keys, $names] = self::keysAndNames($threads->pluck('work_item_id')->values()->all(), $threads->pluck('bot_id')->values()->all());
 
         return array_values($threads->map(fn (AgentThread $thread) => implode(' · ', [$keys[$thread->work_item_id] ?? '?', $names[$thread->bot_id] ?? '?',
-            $thread->pause_reason.($thread->pause_kind === null ? '' : " ({$thread->pause_kind})"), $thread->paused_at?->toJSON() ?? '-']))->all());
+            $thread->pause_reason.($thread->pause_reason === PauseThread::REASON && $thread->pause_kind !== null ? ' ('.implode(', ', array_filter([$thread->pause_kind, $thread->pause_cause])).')' : ''), $thread->paused_at?->toJSON() ?? '-']))->all());
     }
 
     /** @return list<string> */

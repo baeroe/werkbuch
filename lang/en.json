@@ -34,6 +34,7 @@
     "agents.findings.guard": "The guard against an unauthorized merge stopped the last run; an admin confirmed. Look at the branch and go on.",
     "agents.findings.no_comments": "Nobody wrote anything since the last run: look at the item and the pull request again.",
     "agents.findings.resume": "GitHub is connected again and a person resumed the strand. Look at the branch and the pull request and go on.",
+    "agents.findings.resume_held": "werkbuch had held this strand for a person, and the manager started it again. Read the last comments at the ticket for why it stopped, look at the branch and the pull request and go on.",
     "agents.findings.steered": "People wrote these comments while the last run worked; they did not reach it:",
     "agents.log.retry": "Transient error: :reason. Retry :n of :max in :minutes min.",
     "agents.log.retry_unknown": "no reason given",

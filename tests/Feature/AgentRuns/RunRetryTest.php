@@ -71,7 +71,7 @@ it('fails a run as before once its retries are used up', function () use ($claim
     $claim();
 
     $finish($run, $transient)->assertOk()->assertJsonPath('run.status', 'failed');
-    expect([$run->fresh()->status, $run->fresh()->error, $run->fresh()->retries])->toBe([RunStatus::Failed, 'claude: API Error: 529 Overloaded', 3])
+    expect([$run->fresh()->status, $run->fresh()->error, $run->fresh()->retries, $run->fresh()->error_kind])->toBe([RunStatus::Failed, 'claude: API Error: 529 Overloaded', 3, 'transient'])
         ->and(eventsOf(EventType::AgentRunFinished, $run)->sole()->changes['status']['new'])->toBe('failed');
 });
 
@@ -80,7 +80,7 @@ it('fails a run with a permanent error, or one without a kind, at once', functio
     $claim();
 
     $finish($run, ['status' => 'failed', 'error' => 'claude: There is an issue with the selected model', ...$kind])->assertOk()->assertJsonPath('run.status', 'failed');
-    expect([$run->fresh()->retries, $run->fresh()->retry_at])->toBe([0, null]);
+    expect([$run->fresh()->retries, $run->fresh()->retry_at, $run->fresh()->error_kind])->toBe([0, null, $kind['error_kind'] ?? null]);
 })->with([[['error_kind' => 'permanent']], [[]]]);
 
 it('only retries a failure: a transient kind of another end changes nothing', function () use ($claim, $finish) {
