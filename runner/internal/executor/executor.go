@@ -728,8 +728,7 @@ func (x *Executor) checkouts(ctx context.Context, run protocol.Run, s *sender) (
 			defer secret.Remove()
 			c.Auth = git.NewTokenFile(secret.Dir, repo.RepoURL)
 			if err := c.Auth.Write(repo.Token); err != nil {
-				s.add(protocol.Event{Kind: protocol.KindError, Text: "checkout " + repo.FullName + ": git token: " + err.Error(), At: time.Now().UTC()})
-				continue
+				c.Hold = fmt.Errorf("git token: %w", err)
 			}
 		}
 		list = append(list, c)

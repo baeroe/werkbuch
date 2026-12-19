@@ -20,6 +20,8 @@ type Checkout struct {
 	Repo   string     // URL or local path, the remote of the clone (never with a token)
 	Branch string     // the default branch
 	Auth   *TokenFile // the reading token of its installation, nil without one
+	// Hold is why it cannot be fetched now (its token): it stays as it is and is one of the problems
+	Hold error
 }
 
 // CheckoutsDir is the folder of the checkouts.
@@ -58,6 +60,10 @@ func (m *Manager) Checkouts(ctx context.Context, list []Checkout) (ws *Workspace
 			continue
 		}
 		named[name] = true
+		if c.Hold != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", name, c.Hold))
+			continue
+		}
 		if err := m.checkout(ctx, filepath.Join(root, name), c); err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", name, err))
 		}

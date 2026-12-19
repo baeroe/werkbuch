@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,5 +110,22 @@ func TestCheckoutsGoWhenNoLongerNamedAndAFailureStaysOne(t *testing.T) {
 	}
 	if names := m.ListCheckouts(ctx); len(names) != 1 || names[0].Name != "WEB" || names[0].Head == "" {
 		t.Fatalf("SHOP goes, WEB stays as it was: %+v", names)
+	}
+}
+
+func TestACheckoutWhoseTokenFailsStaysAsItWas(t *testing.T) {
+	ctx := context.Background()
+	web := Origin(t)
+	m := checkouts(t)
+	if _, _, err := m.Checkouts(ctx, []Checkout{{Name: "WEB", Repo: web, Branch: "main"}}); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.Stat(filepath.Join(m.CheckoutsDir(), "WEB", ".git"))
+	_, problems, err := m.Checkouts(ctx, []Checkout{{Name: "WEB", Repo: web, Branch: "main", Hold: errors.New("git token: a git token with a character no token has")}})
+	if err != nil || len(problems) != 1 || !strings.Contains(problems[0].Error(), "WEB: git token") {
+		t.Fatal(err, problems)
+	}
+	if after, err := os.Stat(filepath.Join(m.CheckoutsDir(), "WEB", ".git")); err != nil || !os.SameFile(before, after) {
+		t.Fatal("the checkout went although werkbuch still names it")
 	}
 }
