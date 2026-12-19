@@ -81,7 +81,7 @@ final class ContentSchemas
                 'background_json' => [...self::ref('RichTextDocument'), 'description' => 'The background as Tiptap JSON.'],
                 'options' => [
                     'type' => ['array', 'null'], 'maxItems' => AskQuestion::OPTIONS_MAX, 'description' => 'The buttons of the answer, in their order.',
-                    'items' => self::questionOption(AskQuestion::LABEL_MAX),
+                    'items' => self::questionOption(false),
                 ],
                 'input' => [
                     'type' => ['object', 'null'], 'description' => 'A field to type the answer into.',
@@ -125,17 +125,23 @@ final class ContentSchemas
     }
 
     /**
-     * One option of a question (with an argument: opcache inlines a method without one that returns a constant array).
+     * One option of a question as asked or, with `$read`, as answered with whether its reader may pick it.
      *
      * @return array<string, mixed>
      */
-    private static function questionOption(int $labelMax): array
+    private static function questionOption(bool $read): array
     {
         return [
             'type' => 'object',
             'properties' => [
                 'id' => ['type' => 'string', 'pattern' => substr(AskQuestion::OPTION_ID, 1, -1), 'description' => 'What the answer names; unique in the question.'],
-                'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => $labelMax],
+                'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
+                'action' => [
+                    'type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? AskQuestion::ACTIONS : [...AskQuestion::ACTIONS, null],
+                    'description' => 'What werkbuch does when this option is picked, in the name and with the rights of whoever answers, before the answer goes to the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its held strand of an agent again (the failed or canceled run, or past a brake the assignment back to the bot). '
+                        .'Whoever may not change the item cannot pick it (403 `question_action_forbidden`); an action that fails leaves the question open with its problem (409 `question_retry_nothing` without a strand to start again). Left out: none, the answer goes to the asker.',
+                ],
+                ...($read ? ['refusal' => ['type' => ['string', 'null'], 'enum' => ['question_action_forbidden', null], 'description' => 'Only with `action`: why the reader may not pick it; `null` when they may.']] : []),
             ],
             'required' => ['id', 'label'],
         ];
@@ -255,7 +261,7 @@ final class ContentSchemas
                 'run_id' => ['type' => ['string', 'null'], 'description' => 'The run of an agent whose token asked (`GET /runs/{run}`); else `null`, and once the run is gone.'],
                 'background' => ['type' => ['string', 'null'], 'description' => 'The background as Markdown for the reader; `null` without one.'],
                 'background_json' => ['anyOf' => [self::ref('RichTextDocument'), ['type' => 'null']], 'description' => 'The background as stored.'],
-                'options' => ['type' => 'array', 'items' => self::questionOption(AskQuestion::LABEL_MAX)],
+                'options' => ['type' => 'array', 'items' => self::questionOption(true)],
                 'input' => ['type' => ['object', 'null'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS], 'label' => ['type' => 'string'], 'variable' => self::questionVariable('Only for `secret`: the project variable its answer sets.')], 'required' => ['kind', 'label']],
                 'state' => ['type' => 'string', 'enum' => Question::STATES],
                 'option_id' => ['type' => ['string', 'null'], 'description' => 'The option chosen in the answer.'],

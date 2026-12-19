@@ -3,13 +3,22 @@
 namespace App\Actions\Questions;
 
 use App\Access\Authorize;
+use App\Actions\AgentRuns\RetryRun;
 use App\Actions\Agents\AwaitAnswer;
+use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\SetProjectVariables;
+use App\Actions\WorkItems\TransitionWorkItem;
+use App\Actions\WorkItems\UpdateWorkItem;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
+use App\Models\AgentRun;
+use App\Models\AgentThread;
 use App\Models\Question;
+use App\Models\Workflow;
+use App\Models\WorkItem;
 use App\Support\Actor;
+use App\Support\AgentFlow;
 use App\Support\CatalogLock;
 use App\Support\ItemLock;
 use App\Support\ProjectLock;
@@ -27,6 +36,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * never the value. The value of a secret is never stored here (WEBU-245, spec Zu tun 6.3): it becomes the project
  * variable `input.variable` through SetProjectVariables, which wants the right to set variables (QuestionPolicy). The
  * strand of the agent that asked stops waiting (AwaitAnswer); the answer wakes it after the commit (FollowEvent, cause `answer`).
+ * An option with an action (WEBU-258, spec Zu tun 6.1) is done in the same transaction with the actor who answers, never
+ * the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its
+ * held strand again as „Erneut starten“ (RetryRun) or, after a brake, gives the item back to the bot (the brakes start
+ * from zero). Who may not change the item gets 403 `question_action_forbidden`; an action that fails rolls the answer
+ * back with its problem (409 `question_retry_nothing` without a strand to go on), the question stays open.
  */
 final class AnswerQuestion
 {
@@ -72,8 +86,12 @@ final class AnswerQuestion
         $note = isset($valid['note']) && trim($valid['note']) !== '' ? trim($valid['note']) : null;
 
         $variable = $kind === AskQuestion::SECRET ? ($question->input['variable'] ?? null) : null;
+        $action = collect($question->options ?? [])->firstWhere('id', $optionId)['action'] ?? null;
+        if ($action !== null) {
+            Authorize::check($actor, 'act', $question);
+        }
 
-        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable): Question {
+        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable, $action): Question {
             if ($variable !== null) {
                 // the variable as in the project settings: the project before the item (the order of the locks)
                 CatalogLock::share();
@@ -92,9 +110,39 @@ final class AnswerQuestion
             ])->save();
             AwaitAnswer::release($fresh);
             EventRecorder::record(EventType::QuestionAnswered, $actor, $locked, $locked->project, null, ['question_id' => $fresh->id, 'option_id' => $optionId]);
+            // after the answer: closing withdraws the open questions of the item, this one is no longer open
+            if ($action !== null) {
+                self::act($actor, $locked, $action);
+            }
 
             return GetQuestion::loaded($fresh, $actor->user);
         }, 3);
+    }
+
+    /**
+     * Does the action of the chosen option at the locked item, with the rights of the actor.
+     *
+     * @throws Problem
+     * @throws ValidationException
+     */
+    private static function act(Actor $actor, WorkItem $item, string $action): void
+    {
+        if ($action === 'close') {
+            TransitionWorkItem::run($actor, $item, ['to_state_id' => Workflow::query()->findOrFail($item->project->workflow_id)->doneState()]);
+
+            return;
+        }
+
+        $thread = AgentFlow::threadAt($item->id);
+        $last = $thread === null ? null : AgentRun::query()->where('thread_id', $thread->id)->orderByDesc('id')->first();
+        if ($last !== null && $last->status->retryable()) {
+            RetryRun::run($actor, $last);
+        } elseif ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON && $item->assignee_id !== $thread->bot_id) {
+            // past a brake „Erneut starten“ is the assignment back to the bot (WakeAgent: a person sets the brakes to zero)
+            UpdateWorkItem::run($actor, $item, ['assignee_id' => $thread->bot_id]);
+        } else {
+            throw Problem::conflict('question_retry_nothing', [], __('problem.detail.question_retry_nothing', ['key' => $item->key]));
+        }
     }
 
     /**

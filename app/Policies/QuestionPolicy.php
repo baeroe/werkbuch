@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Who may do what with questions (WEBU-244, spec Zu tun 6.1). A question of an item the account does not see is a 404;
  * whoever sees the item reads its questions. Asking wants `item.edit` (members, admins, bots); answering is for the
- * addressee and org admins, withdrawing for the asker. A run token never answers (RunTokenGuard). A refusal to answer
+ * addressee and org admins, picking an option with an action for who may change the item, withdrawing for the asker. A run token never answers (RunTokenGuard). A refusal to answer
  * carries its reason as the code of the response (Authorize, `answer_refusal` of QuestionResource).
  */
 final class QuestionPolicy
@@ -50,6 +50,12 @@ final class QuestionPolicy
         }
 
         return Response::allow();
+    }
+
+    /** An option with an action (WEBU-258) closes the item or starts its strand again: whoever may change the item picks it. */
+    public function act(User $user, Question $question): Response
+    {
+        return Gate::forUser($user)->allows('update', $question->workItem) ? Response::allow() : Response::deny(__('problem.detail.question_action_forbidden'), 'question_action_forbidden');
     }
 
     public function withdraw(User $user, Question $question): Response
