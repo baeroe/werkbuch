@@ -40,6 +40,10 @@ Jeder Workflow ordnet den Schritten der Agenten je einen Status zu (`work-items`
 
 Ohne `working`, `review` und `merged` arbeiten im Projekt keine Agenten. werkbuch merged erst nach grüner CI und einem Review ohne Befunde am selben Commit.
 
+## Wo du Code liest
+
+Deine Runde arbeitet im Ordner `checkouts/` der Daten des Runners (Standard `~/.local/share/werkbuch-runner/checkouts/`), mit einem Klon je Projekt unter `checkouts/<Kennung>`. Welche Projekte darin sind, nennt werkbuch im Claim: die mit Repo, in denen ein Strang offen oder pausiert ist oder deren Backlog du pflegst. Jeder Klon steht detached auf dem Standard-Branch, ist schreibgeschützt und holt je Runde nur die neuen Commits. Der Prompt deines Auftrags beginnt mit der Liste der Checkouts samt Commit. Fehlt ein Projekt darin, erreichte die GitHub-App sein Repo nicht, oder der Runner konnte es nicht holen; das steht im Log von werkbuch oder des Auftrags. Deine Shell hat kein Token in der Umgebung.
+
 ## Was werkbuch selbst tut
 
 Jede Minute schaut werkbuch nach den Strängen und Aufträgen. Was hier steht, stößt du nicht an, du wartest es ab:

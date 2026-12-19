@@ -40,6 +40,10 @@ Every workflow maps each step of the agents to a state (`work-items` `get` with 
 
 Without `working`, `review` and `merged` no agent works in the project. werkbuch merges only after green CI and a review without findings at the same commit.
 
+## Where you read code
+
+Your round works in the folder `checkouts/` of the runner's data (default `~/.local/share/werkbuch-runner/checkouts/`), with one clone per project under `checkouts/<identifier>`. Which projects are there werkbuch names in the claim: those with a repo where a strand is open or paused or whose backlog you keep. Each clone stands detached on the default branch, is read-only and fetches only the new commits each round. The prompt of your run begins with the list of the checkouts with their commit. If a project is missing there, the GitHub app could not reach its repo or the runner could not fetch it; the log of werkbuch or of the run says so. Your shell has no token in its environment.
+
 ## What werkbuch does itself
 
 Every minute werkbuch looks at the strands and runs. What stands here you do not nudge, you wait for it:
