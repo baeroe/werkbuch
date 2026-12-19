@@ -274,6 +274,8 @@ curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yr
   -d '{"option_id": "yes"}'
 ```
 
+An option with an `action` (`close` closes the item, `retry` starts its held strand of an agent again) is done in your name and with your rights before the answer goes to whoever asked. Its `refusal` says when you may not pick it (`question_action_forbidden`: you may not change the item); when the action fails, the answer is refused with its problem and the question stays open.
+
 ### Create an item
 
 ```bash

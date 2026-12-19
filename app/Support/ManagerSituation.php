@@ -161,10 +161,18 @@ final class ManagerSituation
 
         return array_values($questions->map(fn (Question $question) => implode(' · ', [
             $keys[$question->work_item_id] ?? '?', self::line($question->summary),
-            collect($question->options ?? [])->firstWhere('id', $question->option_id)['label'] ?? '-',
+            self::chosen($question),
             self::line($question->note ?? '-'),
         ]))
             ->all());
+    }
+
+    /** The label of the chosen option, with the action werkbuch did for it (WEBU-258). */
+    private static function chosen(Question $question): string
+    {
+        $option = $question->chosenOption();
+
+        return $option === null ? '-' : $option['label'].(isset($option['action']) ? " (`{$option['action']}`)" : '');
     }
 
     /**

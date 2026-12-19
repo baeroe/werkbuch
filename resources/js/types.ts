@@ -311,7 +311,8 @@ export interface Question {
   summary: string;
   background: string | null;
   background_json: RichText | null;
-  options: { id: string; label: string }[];
+  /** An option with an `action` does it with the reader's rights when picked (WEBU-258); `refusal`: why the reader may not pick it. */
+  options: { id: string; label: string; action?: 'close' | 'retry'; refusal?: string | null }[];
   input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string } | null;
   state: 'open' | 'answered' | 'withdrawn';
   option_id: string | null;

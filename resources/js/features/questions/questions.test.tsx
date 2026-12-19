@@ -132,6 +132,26 @@ describe('QuestionCard', () => {
     await waitFor(() => expect(currentToasts().at(-1)?.title).toBe('Rückfrage zurückgezogen'));
   });
 
+  it('says at an option with an action why the reader may not pick it, and sends the others', async () => {
+    const user = userEvent.setup();
+    const question = makeQuestion({
+      options: [
+        { id: 'close', label: 'Schließen', action: 'close', refusal: 'question_action_forbidden' },
+        { id: 'mine', label: 'Übernehme ich' },
+      ],
+    });
+    renderWith(<QuestionCard question={question} />, { 'POST /api/v1/questions/q_1/answer': answered(question, { option_id: 'mine' }) });
+
+    const blocked = await screen.findByRole('button', { name: 'Schließen' });
+    expect(blocked.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(blocked.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Diese Option ändert das Item: wählen darf sie nur, wer das Item ändern darf.',
+    );
+    await user.click(blocked);
+    await user.click(screen.getByRole('button', { name: 'Übernehme ich' }));
+    await waitFor(() => expect(sent('POST', '/api/v1/questions/q_1/answer')).toEqual([{ option_id: 'mine', note: null }]));
+  });
+
   it('reads an unknown refusal and an unknown person as they are', async () => {
     renderWith(<QuestionCard question={makeQuestion({ asked_by: 'u_gone', addressee_id: 'u_gone', answer_refusal: 'something_new' })} />);
     expect(await screen.findByText('something_new')).toBeTruthy();
