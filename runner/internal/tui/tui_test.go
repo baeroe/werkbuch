@@ -707,6 +707,9 @@ func TestHelpers(t *testing.T) {
 	if fit("abc", 0) != "" || padLeft("abcdef", 3) != "ab…" || padLeft("a", 3) != "  a" || padLeft("a", 0) != "" {
 		t.Fatal("fit")
 	}
+	if runLabel(executor.Summary{Type: "manage"}) != "round" || runLabel(executor.Summary{Type: "work", Project: "WEB"}) != "WEB" || runLabel(executor.Summary{Item: "WEB-1"}) != "WEB-1" {
+		t.Fatal("a round is named round")
+	}
 	if slots(3, 20) != "3 of 20" || num(64) != "64" || num(38.25) != "38.2" || share(1, 0) != 0 {
 		t.Fatal(slots(3, 20))
 	}

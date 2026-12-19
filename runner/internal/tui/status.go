@@ -24,10 +24,13 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // running says whether a run has not ended.
 func running(r executor.Summary) bool { return r.Result == "" && r.Status != "finished" }
 
-// runLabel names a run by its item, else its project.
+// runLabel names a run by its item, else its project; a round of the manager has neither.
 func runLabel(r executor.Summary) string {
-	if r.Item != "" {
+	switch {
+	case r.Item != "":
 		return oneLine(r.Item)
+	case r.Type == protocol.Manage:
+		return "round"
 	}
 	return oneLine(r.Project)
 }
