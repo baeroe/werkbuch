@@ -59,16 +59,16 @@ const WIKI_ROOTS: readonly unknown[] = [qk.pages.all[0], qk.pageVersions.all[0],
 /**
  * What a channel carries that Reverb holds now (`live.subscribed`): what loaded before may have missed a message sent
  * before (the inbox loaded while the mention was written), so it loads once more. The channel of an item carries its
- * comments only: their queries and the history of that item, no list.
+ * comments and questions only: their queries and the history of that item, no list.
  */
 function heldKeys(event: LiveEvent): readonly QueryKey[] {
-  if (event.item_id !== null) return [qk.comments.list({ item: event.item_id }), qk.activity.list({ item: event.item_id })];
+  if (event.item_id !== null) return [qk.comments.list({ item: event.item_id }), qk.questions.list({ item: event.item_id }), qk.activity.list({ item: event.item_id })];
   return event.project_id !== null ? PROJECT_CHANNEL : OWN_CHANNEL;
 }
 
 /**
  * The caches a message makes stale. Items and their history on `work_item.*` (also watching, on the person's own
- * channel), comments and the history on `comment.*`, projects and members on `project.*` (on `project.updated` the
+ * channel), comments and the history on `comment.*`, the questions and the history on `question.*`, projects and members on `project.*` (on `project.updated` the
  * items too: their keys carry the identifier; on `project.ranks_redistributed` only the items, A448), the templates
  * and their runs on `template.*` (a failed run is `template.run_failed`; on `template.deleted` the items too: their
  * `template_id` goes, T14-M3), the automations on `automation.*` (on the person's own channel, WEBU-73), the templates and their runs on a `work_item.created` a run made (it names its template, T14-I1:
@@ -101,6 +101,8 @@ function keysOf(event: LiveEvent): readonly QueryKey[] {
   if (group === 'template') return [qk.templates.all, qk.templateRuns.all];
   if (group === 'automation') return [qk.automations.all];
   if (group === 'comment') return [qk.comments.all, qk.activity.all];
+  // a question asked, answered or withdrawn (WEBU-247): the questions and the history of its item
+  if (group === 'question') return [qk.questions.all, qk.activity.all];
   // a new identifier changes the keys of the items: the lists of the project load again (T14-M6)
   if (event.type === 'project.updated') return [qk.projects.all, qk.members.all, qk.workItems.all];
   // new short ranks for the items of a project (A448): the lists load them again, the project itself is unchanged

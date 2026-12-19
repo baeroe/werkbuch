@@ -35,6 +35,7 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { useLabels, useResolutions } from '@/hooks/catalog';
 import { useAllUsers, useCurrentUser } from '@/hooks/users';
 import { useProperties } from '@/hooks/properties';
+import { useItemQuestions } from '@/hooks/questions';
 import { useActivity } from '@/hooks/workItems';
 import { useWorkItemTypes } from '@/hooks/workItemTypes';
 import { t, tn } from '@/lib/i18n';
@@ -96,6 +97,7 @@ export function Activity({ detail, runs = [] }: { detail: WorkItemDetail; runs?:
   const { item } = detail;
   const activity = useActivity(item.id);
   const users = useUserMap();
+  const questions = useItemQuestions(detail.item.id);
   const catalogs = [useAllUsers(), useLabels(), useResolutions(), useWorkItemTypes(), useProperties()] as const;
   const [, labelsQuery, resolutionsQuery, typesQuery, propertiesQuery] = catalogs;
   const labels = labelsQuery.data?.items;
@@ -130,6 +132,7 @@ export function Activity({ detail, runs = [] }: { detail: WorkItemDetail; runs?:
     resolutionName: (id) => resolutions?.find((resolution) => resolution.id === id)?.label ?? t('items.activity.unknown.resolution'),
     typeName: (id) => types?.find((type) => type.id === id)?.name ?? t('items.activity.unknown.type'),
     propertyOf: (key) => properties?.find((property) => property.key === key),
+    questions: new Map((questions.data?.items ?? []).map((question) => [question.id, question])),
   };
 
   const hidden = useHiddenComments();

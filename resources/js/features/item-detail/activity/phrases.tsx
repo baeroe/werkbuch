@@ -19,7 +19,7 @@ import { ItemKey } from '@/components/items/ItemKey';
 import { PRIORITIES, priorityName } from '@/components/ui/PriorityIcon';
 import { useWorkItem } from '@/hooks/workItems';
 import { hasTranslation, intlLocale, t, tn, tx, type TranslationKey } from '@/lib/i18n';
-import type { ItemEvent, Priority, Property, PropertyValue, RelationChange, RichText, User, WorkItemDetail } from '@/types';
+import type { ItemEvent, Priority, Property, PropertyValue, Question, RelationChange, RichText, User, WorkItemDetail } from '@/types';
 import { isGone } from '../shared';
 
 /** What the phrases read their names from. */
@@ -32,6 +32,8 @@ export interface PhraseContext {
   propertyOf: (key: string) => Property | undefined;
   /** The states of the move being read, as the event recorded them (`ItemEvent.states`). */
   states?: ItemEvent['states'];
+  /** The questions of the item by id (WEBU-247): a line of a question shows what it said and its answer. */
+  questions?: Map<string, Question>;
 }
 
 /* ------------------------------------------------------------------------ text */

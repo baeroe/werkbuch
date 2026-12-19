@@ -8,7 +8,7 @@
  *   (`previewKeysAct`), so the screen beside it keeps the key otherwise. `r` always acts, as in the clickdummy: no
  *   screen beside a preview binds it.
  * - `ItemBody`: the title, the archived, deferred (WEBU-141) and blocked notes, what an agent does at the item (the chip "Kira arbeitet" and
- *   the notices that need a person, WEBU-28), the fields, the description, the properties placed below it (WEBU-6),
+ *   the notices that need a person, WEBU-28), the open questions (WEBU-247), the fields, the description, the properties placed below it (WEBU-6),
  *   the children, the relations, the pull requests (WEBU-28), the wiki pages that name the item (only when there are
  *   some), the files, the activity (comments, history and the runs of agents, with the comment composer on top, newest first). In the preview one column, as in the
  *   moodboard panel; on the page the fields stand in a column on the right from lg on (they stay in view while the
@@ -36,6 +36,7 @@ import { FieldsPanel, Properties } from './FieldsPanel';
 import { ArchivedNote } from './header/ArchivedNote';
 import { DeferredNote } from './header/DeferredNote';
 import { ItemTitle } from './header/ItemTitle';
+import { Questions } from './Questions';
 import { Relations } from './Relations';
 import { WikiPages } from './WikiPages';
 import { DetailContext, type DetailActions, type DetailContextValue, type DetailSurface } from './shared';
@@ -86,6 +87,7 @@ export function ItemBody({ detail, surface }: { detail: WorkItemDetail; surface:
       <DeferredNote item={item} />
       <BlockedHint item={item} variant="banner" onOpen={(id) => useUiStore.getState().openPeek(id)} className="mt-3" />
       <AgentNotice item={item} runs={runs} agent={detail.agent} links={detail.links ?? []} />
+      <Questions item={item} />
     </>
   );
   const main: ReactNode = (

@@ -4,7 +4,8 @@
  * (in the organisation's time zone, the full moment as tooltip) and, under it, why: the reason of a change made for
  * the person ("Workflow gewechselt", "Automatisierung: Eltern schließen"), and the template an item was made from ("Aus
  * Vorlage „Monatsbericht“", its name as it was then; by a run or by hand in the create dialog). A comment's edit offers its earlier
- * version under the line, folded ("Frühere Fassung anzeigen"); a comment deleted since has none to show (K15).
+ * version under the line, folded ("Frühere Fassung anzeigen"); a comment deleted since has none to show (K15). A line of a
+ * question shows its situation and, once answered, the answer (WEBU-247).
  */
 
 import { ChevronRight, Zap } from 'lucide-react';
@@ -14,6 +15,7 @@ import { useToday } from '@/components/fields/itemData';
 import { Avatar } from '@/components/ui/Avatar';
 import { cx } from '@/components/ui/cx';
 import { RichTextView } from '@/editor/RichTextView';
+import { QuestionAnswer } from '@/features/questions/QuestionAnswer';
 import { useOrganization } from '@/hooks/organization';
 import { t, tx } from '@/lib/i18n';
 import type { RichText, User } from '@/types';
@@ -92,6 +94,11 @@ export function EventLine({ line, ctx, hidden = new Set() }: { line: EventsLine;
             {why}
           </p>
         )}
+        {[...new Set(line.events.map((event) => event.question_id))].map((id) => {
+          const question = id === null ? undefined : ctx.questions?.get(id);
+          // a line may hold asking and answering of the same question: it shows once, with the answer
+          return question && <QuestionAnswer key={id} question={question} answered={line.events.some((event) => event.question_id === id && event.type === 'question.answered')} />;
+        })}
         {earlierVersions(line.events)
           .filter((version) => !hidden.has(version.commentId))
           .map((version) => (
