@@ -25,6 +25,7 @@ final class Problem extends RuntimeException implements HttpExceptionInterface
         'agent_forbidden', 'agent_needs_person', 'agent_off', 'agent_state_not_allowed', 'agent_open_pull_request', 'agent_open_children', 'run_finished', 'run_not_retryable', 'run_replaced',
         'skill_proposal_closed', 'item_closed', 'question_not_open', 'question_addressee_only', 'question_secret_forbidden',
         'github_connected', 'github_not_connected', 'github_unavailable', 'repository_unavailable', 'merge_guard_open',
+        'github_permission_missing', 'ci_run_not_finished', 'ci_rerun_refused',
         'nothing_to_confirm', 'no_repository', 'run_canceling', 'thread_not_resumable', 'disabled', 'no_owner', 'no_steps', 'not_member',
     ];
 

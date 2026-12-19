@@ -29,7 +29,7 @@ The page then shows every app with its installations and its shared repos, each 
 | Contents | write | clone, push the branches of the agents, merge, delete merged branches |
 | Pull requests | write | open pull requests, write reviews and comments, mark a draft ready |
 | Checks | read | the check runs of a commit |
-| Actions | read | workflow runs and the log of failed checks |
+| Actions | write | workflow runs and the log of failed checks; starting failed CI jobs again (only once the installation has it, see [CI through werkbuch](#ci-through-werkbuch)) |
 | Commit statuses | read | statuses that CI sets without check runs |
 | Metadata | read | always required by GitHub |
 | Workflows | write | let agents change files under `.github/workflows/` and merge such pull requests (only once the installation has it) |
@@ -48,6 +48,16 @@ werkbuch never hands out the private key. Each run gets an installation token fo
 Reviews and light work (a question at an item without a strand, planning at an epic) get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
 
 werkbuch asks for **Workflows** only when the installation has it: werkbuch reads the permissions of each installation from GitHub whenever GitHub tells of a change (and on **Read again**). An app without it works as before; only a push or merge that changes `.github/workflows/` is refused by GitHub.
+
+## CI through werkbuch
+
+The CI of the repo of a project can be read and started again through werkbuch, over REST and MCP, without a GitHub token of your own: werkbuch asks GitHub with the app. A job is named by its ID at GitHub, the same as of its check run.
+
+- **Log of a job** (`GET /api/v1/projects/{project}/ci/jobs/{job}/log`, MCP `agents` `ci-job-log`): the job with its failed steps and the end of its log, at most 16 000 bytes from the start of a line, never the whole log. A failed step of the setup (checkout, a runner that went away, a timeout before the tests) points at GitHub, a failed test at the code.
+- **History of a job** (`…/ci/jobs/{job}/history`, MCP `agents` `ci-job-history`): the job of the same name in the newest 10 runs of its workflow at its branch, every attempt a row with commit and conclusion, newest first. Red and green at the same commit is a flaky test; red at every commit since one is a failure that commit brought.
+- **Start failed jobs again** (`POST /api/v1/projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs`, MCP `manage-projects` `rerun-failed-jobs`): a new attempt of a finished workflow run at GitHub, for who may change the items of the project and org admins; the token of an agent's run may not. It needs **Actions** *Read and write* at the installation; without it the answer is `409 github_permission_missing`, and **Settings → GitHub** names at each installation the permissions it has not accepted yet.
+
+Reading needs only that you see the project.
 
 ## A repo for a project
 

@@ -2,6 +2,7 @@
 
 namespace App\GitHub;
 
+use App\Domain\GitHub\CiJob;
 use App\Models\GitHubApp;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
@@ -10,6 +11,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Psr\Http\Message\RequestInterface;
+use RuntimeException;
 
 /**
  * The calls werkbuch makes to the REST API of GitHub (spec 11.3), over Laravel's HTTP client: no state, no database.
@@ -194,6 +196,94 @@ final class GitHubApi
     {
         return self::pages(fn (int $page) => self::send(fn (PendingRequest $http) => $http->withToken($token)
             ->get('/repos/'.self::repoPath($fullName).'/actions/runs', ['head_sha' => $sha, 'per_page' => 100, 'page' => $page]), 'actions/runs'), 'workflow_runs');
+    }
+
+    /**
+     * A job of GitHub Actions (WEBU-256); its ID is the one of its check run.
+     *
+     * @return array<array-key, mixed>
+     */
+    public static function job(string $token, string $fullName, int $jobId): array
+    {
+        return self::json(self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get('/repos/'.self::repoPath($fullName).'/actions/jobs/'.$jobId), 'actions/jobs'));
+    }
+
+    /**
+     * The end of the log of a job (WEBU-256) and the size of the whole log. GitHub answers with an address of the plain
+     * text, signed for a minute: werkbuch fetches it without the token (another host) and streams it, keeping only the
+     * last `$max` bytes, so a log of any size never sits in memory whole.
+     *
+     * @return array{text: string, truncated: bool, bytes: int}
+     */
+    public static function jobLog(string $token, string $fullName, int $jobId, int $max): array
+    {
+        $answer = self::send(fn (PendingRequest $http) => $http->withToken($token)->withoutRedirecting()
+            ->get('/repos/'.self::repoPath($fullName).'/actions/jobs/'.$jobId.'/logs'), 'actions/jobs/logs');
+        $location = $answer->header('Location');
+        if (! $answer->redirect() || ! str_starts_with($location, 'https://')) {
+            throw new GitHubUnavailable(GitHubUnavailable::GITHUB, 'GitHub answered actions/jobs/logs without an address.', GitHubUnavailable::MALFORMED);
+        }
+
+        $download = self::send(fn () => Http::timeout((int) config('werkbuch.github.timeout'))->connectTimeout(5)->withOptions(['stream' => true])->get($location), 'the log of a job');
+        $body = $download->toPsrResponse()->getBody();
+        $kept = '';
+        $bytes = 0;
+        try {
+            while (! $body->eof()) {
+                $chunk = $body->read(65_536);
+                $bytes += strlen($chunk);
+                // one byte more than the end: CiJob::tail sees that the log was cut and whether the cut starts a line
+                $kept = substr($kept.$chunk, -($max + 1));
+            }
+        } catch (RuntimeException) {
+            throw new GitHubUnavailable(GitHubUnavailable::GITHUB, 'GitHub broke off the log of a job.');
+        }
+
+        return [...CiJob::tail($kept, $max), 'bytes' => $bytes];
+    }
+
+    /**
+     * A workflow run of GitHub Actions: its workflow, branch, commit, attempt, status and conclusion.
+     *
+     * @return array<array-key, mixed>
+     */
+    public static function workflowRun(string $token, string $fullName, int $runId): array
+    {
+        return self::json(self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get('/repos/'.self::repoPath($fullName).'/actions/runs/'.$runId), 'actions/runs'));
+    }
+
+    /**
+     * The newest runs of a workflow at a branch, newest first: one page of `$count` (WEBU-256, the history of a job).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function workflowRunsAt(string $token, string $fullName, int $workflowId, string $branch, int $count): array
+    {
+        $runs = self::json(self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get('/repos/'.self::repoPath($fullName).'/actions/workflows/'.$workflowId.'/runs', ['branch' => $branch, 'per_page' => $count]), 'actions/workflows/runs'))['workflow_runs'] ?? [];
+
+        /** @var list<array<string, mixed>> */
+        return is_array($runs) ? array_values(array_filter($runs, 'is_array')) : [];
+    }
+
+    /**
+     * The jobs of a workflow run, of every attempt (`filter=all`).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function runJobs(string $token, string $fullName, int $runId): array
+    {
+        return self::pages(fn (int $page) => self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get('/repos/'.self::repoPath($fullName).'/actions/runs/'.$runId.'/jobs', ['filter' => 'all', 'per_page' => 100, 'page' => $page]), 'actions/runs/jobs'), 'jobs');
+    }
+
+    /** Starts the failed jobs of a workflow run again, as a new attempt of the run (needs `actions: write`). */
+    public static function rerunFailedJobs(string $token, string $fullName, int $runId): void
+    {
+        self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->post('/repos/'.self::repoPath($fullName).'/actions/runs/'.$runId.'/rerun-failed-jobs'), 'actions/runs/rerun-failed-jobs');
     }
 
     /**
@@ -419,7 +509,8 @@ final class GitHubApi
             throw new GitHubUnavailable(GitHubUnavailable::GITHUB, "GitHub did not answer {$what}.");
         }
 
-        if (! $response->successful()) {
+        // a redirect only comes back to a call that asked not to follow it (the log of a job)
+        if (! $response->successful() && ! $response->redirect()) {
             throw new GitHubUnavailable(GitHubUnavailable::GITHUB, "GitHub refused {$what} with {$response->status()}.", $response->status());
         }
 

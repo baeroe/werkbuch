@@ -193,7 +193,7 @@ Die Projekte, die das Konto sieht, ein Projekt, seine Mitglieder und die eigenen
 
 ### `manage-projects`
 
-Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine Admins. (Braucht `write`.)
+Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine Admins; wer seine Items ändern darf, startet gescheiterte CI-Jobs seines Repos neu. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -204,6 +204,7 @@ Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine A
 | `delete` | Löscht ein Projekt sofort für alle; seine Daten gehen im Hintergrund. | `project` | `DELETE /projects/{project}` |
 | `set-workflow` | Wechselt den Workflow; jeder benutzte Status braucht ein Ziel in `mapping`, sonst 422 mit `states`. | `project`, `input` | `PUT /projects/{project}/workflow` |
 | `redistribute-ranks` | Gibt den Items neue kurze Ränge in ihrer Ordnung; antwortet `{redistributed}`. | `project` | `POST /projects/{project}/redistribute-ranks` |
+| `rerun-failed-jobs` | Startet die gescheiterten Jobs eines fertigen CI-Laufs im Repo neu (wer Items ändern darf). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
 | `join` | Tritt einem Projekt als Mitglied bei. | `project` | `POST /projects/{project}/join` |
 | `add-member` | Fügt ein Konto mit einer Rolle hinzu. | `project`, `input` | `POST /projects/{project}/members` |
 | `update-member` | Ändert die Rolle eines Mitglieds. | `project`, `user`, `input` | `PATCH /projects/{project}/members/{user}` |
@@ -452,7 +453,7 @@ Schreibt Webhooks; nur Org-Admins. `create` und `rotate-secret` nennen das Gehei
 
 ### `agents`
 
-Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die MCP-Server, die Namen der Variablen und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
+Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die CI-Jobs seines Repos mit dem Ende ihres Logs und ihrer Historie am Branch, die MCP-Server, die Namen der Variablen und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -467,6 +468,8 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `list-project-variables` | Die Namen der Variablen eines Projekts, nie ein Wert. | `project` | `GET /projects/{project}/variables` |
 | `get-github` | Die GitHub-Apps (eine je Konto), ihre Installationen und Repos mit ihrem Projekt; nie ein Schlüssel. | – | `GET /github` |
 | `get-repository` | Das Repo eines Projekts mit Basis-Branch, Ruleset-Hinweis und dem Wächter gegen einen eigenmächtigen Merge; `data` null ohne Repo. | `project` | `GET /projects/{project}/repository` |
+| `ci-job-log` | Ein CI-Job des Repos eines Projekts (`job`: seine ID bei GitHub, die seines Check-Runs) mit seinen gescheiterten Schritten und dem Ende seines Logs. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/log` |
+| `ci-job-history` | Ein CI-Job in den neuesten Läufen seines Workflows an seinem Branch, jeder Versuch eine Zeile: rot und grün am selben Commit ist ein wackliger Test. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/history` |
 | `list-rules` | Die Arbeitsregeln der Organisation je Auftragstyp, jeweils mit dem Vertrag des Typs. | – | `GET /agent-rules` |
 | `get-project-agents` | Die Agenten-Einstellungen eines Projekts: Review-Agent, Text für Agenten, Modelle, Bremsen, Schalter. | `project` | `GET /projects/{project}/agents` |
 

@@ -75,7 +75,7 @@ const feldwerk: GitHubApp = {
   events: ['push'],
   created_at: '2026-11-20T09:00:00.000Z',
   installations: [
-    { id: 'i_feldwerk', installation_id: 55000001, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'selected', suspended_at: null, removed_at: null },
+    { id: 'i_feldwerk', installation_id: 55000001, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'selected', suspended_at: null, removed_at: null, missing_permissions: null },
   ],
 };
 
@@ -90,7 +90,7 @@ const maraApp: GitHubApp = {
   owner_type: 'User',
   html_url: 'https://github.com/apps/mara-lindqvist-werkbuch',
   install_url: 'https://github.com/apps/mara-lindqvist-werkbuch/installations/new',
-  installations: [{ id: 'i_mara', installation_id: 55000002, account_login: 'mara-lindqvist', account_type: 'User', repository_selection: 'all', suspended_at: null, removed_at: null }],
+  installations: [{ id: 'i_mara', installation_id: 55000002, account_login: 'mara-lindqvist', account_type: 'User', repository_selection: 'all', suspended_at: null, removed_at: null, missing_permissions: null }],
 };
 
 const connected = (changes: Partial<GitHubStatus> = {}): GitHubStatus => ({
@@ -178,7 +178,7 @@ describe('GitHub, not connected', () => {
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Einstellungen' });
     expect(within(nav).getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('/settings/github');
     const panel = await screen.findByRole('region', { name: 'Mit GitHub verbinden' });
-    expect(within(panel).getByText('Inhalte schreiben, Pull Requests schreiben, Checks lesen, Actions lesen, Commit-Status lesen, Metadaten lesen, Workflows schreiben')).toBeTruthy();
+    expect(within(panel).getByText('Inhalte schreiben, Pull Requests schreiben, Checks lesen, Actions schreiben, Commit-Status lesen, Metadaten lesen, Workflows schreiben')).toBeTruthy();
     expect(within(panel).getByText(`${window.location.origin}/github/webhook`).getAttribute('translate')).toBe('no');
     // an organization by default; the name follows the login
     expect((within(panel).getByRole('radio', { name: 'Eine GitHub-Organisation' }) as HTMLInputElement).checked).toBe(true);
@@ -302,8 +302,8 @@ describe('GitHub, connected', () => {
             ...feldwerk,
             installations: [
               ...feldwerk.installations,
-              { id: 'i_hauss', installation_id: 2, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'all', suspended_at: '2026-11-21T09:00:00.000Z', removed_at: null },
-              { id: 'i_old', installation_id: 3, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'all', suspended_at: null, removed_at: '2026-11-21T09:00:00.000Z' },
+              { id: 'i_hauss', installation_id: 2, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'all', suspended_at: '2026-11-21T09:00:00.000Z', removed_at: null, missing_permissions: { actions: 'write' } },
+              { id: 'i_old', installation_id: 3, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'all', suspended_at: null, removed_at: '2026-11-21T09:00:00.000Z', missing_permissions: { actions: 'write' } },
             ],
           },
         ],
@@ -318,7 +318,8 @@ describe('GitHub, connected', () => {
     expect(within(app).getByRole('link', { name: 'Bei GitHub (öffnet GitHub, feldwerk werkbuch)' }).getAttribute('href')).toBe('https://github.com/apps/feldwerk-werkbuch');
 
     const installations = within(within(panel).getByRole('list', { name: 'Installationen der App für feldwerk' })).getAllByRole('listitem');
-    expect(installations.map((row) => row.textContent)).toEqual(['feldwerkausgewählte Repos', 'feldwerkalle ReposAusgesetzt', 'feldwerkalle ReposEntfernt']);
+    // a missing permission shows at an installation that is still there (WEBU-256), never at a removed one
+    expect(installations.map((row) => row.textContent)).toEqual(['feldwerkausgewählte Repos', 'feldwerkalle ReposAusgesetztBei GitHub noch nicht bestätigt: Actions schreiben. Füg sie der App unter Permissions & events hinzu, bestätige sie für diese Installation und lies dann neu ein.', 'feldwerkalle ReposEntfernt']);
 
     const repos = within(within(panel).getByRole('list', { name: 'Freigegebene Repos der App für feldwerk' })).getAllByRole('listitem');
     const row = (name: string) => repos.find((entry) => entry.textContent!.startsWith(name))!;

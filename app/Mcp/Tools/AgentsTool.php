@@ -9,8 +9,10 @@ use App\Actions\Agents\GetAgentConfig;
 use App\Actions\Agents\GetProjectAgents;
 use App\Actions\Agents\ListAgentRules;
 use App\Actions\Agents\ListProjectVariables;
+use App\Actions\GitHub\GetCiJobLog;
 use App\Actions\GitHub\GetGitHub;
 use App\Actions\GitHub\GetProjectRepository;
+use App\Actions\GitHub\ListCiJobHistory;
 use App\Actions\McpServers\ListMcpServers;
 use App\Actions\McpServers\ListProjectMcpServers;
 use App\Actions\Runners\GetRunner;
@@ -55,7 +57,7 @@ final class AgentsTool extends ReadTool
 
     protected string $title = 'Agents';
 
-    protected string $description = 'Reads runners, agent configurations, MCP servers (org admins), runs with their logs (who sees the project), GitHub, repo, MCP servers, variables and agent settings of a project, working rules.';
+    protected string $description = 'Reads runners, agent configurations, MCP servers (org admins), runs with their logs (who sees the project), GitHub, repo, CI logs, MCP servers, variables and agent settings of a project, working rules.';
 
     protected function actions(): array
     {
@@ -150,6 +152,22 @@ final class AgentsTool extends ReadTool
                 parameters: ['project' => ToolSchema::reference('project')],
                 required: ['project'],
                 twin: 'GET projects/{project}/repository',
+            ),
+            new McpAction(
+                name: 'ci-job-log',
+                summary: 'A CI job of the repo of a project (`job`: its ID at GitHub, the one of its check run) with its failed steps and the end of its log.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => GetCiJobLog::run($actor, References::project($args->reference('project')), $args->reference('job'))]),
+                parameters: ['project' => ToolSchema::reference('project'), 'job' => ToolSchema::reference('job')],
+                required: ['project', 'job'],
+                twin: 'GET projects/{project}/ci/jobs/{job}/log',
+            ),
+            new McpAction(
+                name: 'ci-job-history',
+                summary: 'A CI job in the newest runs of its workflow at its branch, every attempt a row: red and green at one commit is a flaky test.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => ListCiJobHistory::run($actor, References::project($args->reference('project')), $args->reference('job'))]),
+                parameters: ['project' => ToolSchema::reference('project'), 'job' => ToolSchema::reference('job')],
+                required: ['project', 'job'],
+                twin: 'GET projects/{project}/ci/jobs/{job}/history',
             ),
             new McpAction(
                 name: 'list-rules',
