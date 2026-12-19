@@ -466,7 +466,7 @@ describe('ItemPage', () => {
     await user.click(remove);
 
     // the page leaves at once, in place of itself; undo comes back and deletes nothing
-    expect(inertia.visit).toHaveBeenLastCalledWith('/my-items', { replace: true });
+    expect(inertia.visit).toHaveBeenLastCalledWith('/', { replace: true });
     await waitFor(() => expect(lastToast()?.title).toBe('WEB-47 gelöscht'));
     act(() => runToastAction(lastToast()!.id));
     expect(inertia.visit).toHaveBeenLastCalledWith('/items/WEB-47', { replace: true });
@@ -1015,12 +1015,12 @@ describe('PeekHost', () => {
 
     arrive('navigate', '/items/WEB-47?tab=activity');
     expect(useUiStore.getState().peekItemId).toBe('wi_web_47');
-    arrive('navigate', '/my-items');
+    arrive('navigate', '/');
     expect(useUiStore.getState().peekItemId).toBeNull();
 
     // a visit that replaces the page announces only `success` (deleting the item of the page, a rename's replace)
     act(() => useUiStore.getState().openPeek('wi_web_47'));
-    arrive('success', '/my-items');
+    arrive('success', '/');
     expect(useUiStore.getState().peekItemId).toBe('wi_web_47');
     arrive('success', '/items/WEB-30');
     expect(useUiStore.getState().peekItemId).toBeNull();

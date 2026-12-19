@@ -20,7 +20,7 @@ import { ItemsScreen } from '@/features/items/ItemsScreen';
 import { CommandPalette } from '@/features/palette/CommandPalette';
 import type { Condition, GroupBy, Project, ProjectRole, StateCategory, View, WorkItem } from '@/types';
 import { mockApi, type MockApi, type MockRoute } from './api';
-import { agency, ida, labels, lene, list, makeWorkItem, mara, organization, project, properties, resolutions, standard, types } from './fixtures';
+import { agency, ida, labels, lene, list, makeView, makeWorkItem, mara, organization, project, properties, resolutions, standard, types } from './fixtures';
 
 /* ------------------------------------------------------------------- layout in jsdom */
 
@@ -130,10 +130,21 @@ export const board = {
   holdLists: null as Promise<void> | null,
   /** The first pages of these groups, and every next page (`more`), answer 503. */
   failing: new Set<string>(),
-  /** The view `GET /views/<id>` answers (`renderBoard('/views/<id>')`). */
+  /** The view `GET /views/<id>` answers (`renderBoard('/views/<id>')`); by default `assignedView`. */
   view: null as View | null,
   api: undefined as MockApi | undefined,
 };
+
+/** The view „Mir zugewiesen“ every person got when „Meine Items“ went (WEBU-250): the lists across both projects. */
+export const assignedView = (): View =>
+  makeView({
+    id: 'v_mine',
+    name: 'Mir zugewiesen',
+    icon: 'user-round-check',
+    filter: { version: 1, conditions: [{ field: 'assignee', op: 'is', value: 'me' }] },
+    display: { group_by: 'category', sort: { field: 'priority', direction: 'asc' }, fields: ['key', 'state', 'priority', 'labels', 'due_date'], show_sub_items: true },
+    created_by: 'u_lene',
+  });
 
 const projects = (): Project[] => [
   project('WEB', board.roles.WEB!, { name: 'Website-Relaunch', default_type_id: board.webDefaultType }),
@@ -340,7 +351,7 @@ export function startBoardServer(): void {
   board.failRanks = false;
   board.holdLists = null;
   board.failing = new Set();
-  board.view = null;
+  board.view = assignedView();
   board.api = mockApi(new Proxy({}, { get: (_target, key) => (typeof key === 'string' ? route(key) : undefined) }) as Record<string, MockRoute>);
   const answering = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -360,7 +371,7 @@ export function stopBoardServer(): void {
 }
 
 /**
- * Renders the items screen at a path (`/projects/<identifier>?…`, `/views/<id>?…` with `board.view`, or `/my-items?…`): `go` is the fake Inertia's, so
+ * Renders the items screen at a path (`/projects/<identifier>?…` or `/views/<id>?…` with `board.view`): `go` is the fake Inertia's, so
  * `usePage().url` says the path. Returns what `render` returns and the query client (`client.isMutating()`).
  */
 export function renderBoard(path: string, go: (url: string) => void, { palette = false } = {}) {
@@ -368,10 +379,8 @@ export function renderBoard(path: string, go: (url: string) => void, { palette =
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const screenOf = path.startsWith('/projects/') ? (
     <ItemsScreen preset="project" projectIdentifier={path.slice('/projects/'.length).split('?')[0]} />
-  ) : path.startsWith('/views/') ? (
-    <ItemsScreen preset="view" viewId={path.slice('/views/'.length).split('?')[0]} />
   ) : (
-    <ItemsScreen preset="my" />
+    <ItemsScreen preset="view" viewId={path.slice('/views/'.length).split('?')[0]} />
   );
   const view = render(
     <QueryClientProvider client={client}>

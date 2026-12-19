@@ -6,6 +6,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ariaKeyshortcuts } from '@/components/ui/Kbd';
 import { currentToasts, resetToasts } from '@/components/ui/toast';
+import { qk } from '@/hooks/keys';
 import { listCommands } from '@/lib/commands';
 import { drafts } from '@/lib/drafts';
 import { useUiStore } from '@/store/ui';
@@ -21,7 +22,7 @@ import { FLASH_LINK_MS, Shell } from './Shell';
 
 type Flash = { status: string | null; error: string | null; error_link?: { label: string; url: string } | null };
 let flash: Flash = { status: null, error: null };
-let url = '/my-items';
+let url = '/';
 
 vi.mock('@inertiajs/react', () => ({
   usePage: () => ({
@@ -71,7 +72,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   act(() => resetToasts());
   flash = { status: null, error: null };
-  url = '/my-items';
+  url = '/';
   api?.restore();
   api = undefined;
 });
@@ -161,57 +162,44 @@ it('shows nothing when the visit flashed nothing', () => {
   });
 });
 
-describe('Inbox badge', () => {
-  /** The inbox answers `total` unread notifications to the badge (a page of one row). */
-  const unread = (total: number) => {
-    routes['GET /api/v1/notifications'] = () => ({ body: list([], total) });
+describe('Sidebar counts', () => {
+  /** „Zu tun“ answers `count` entries (only their number counts here). */
+  const todo = (count: number) => {
+    routes['GET /api/v1/todo'] = () => ({ body: { data: Array.from({ length: count }, (_, index) => ({ kind: 'question', id: `q_${index}` })) } });
   };
-  const inboxLinks = () => screen.getAllByRole('link', { name: /^Inbox/ });
 
-  it('shows the unread count on the inbox in the sidebar and the rail', async () => {
-    unread(3);
+  it('gives the history no count, also with unread notifications (WEBU-250)', async () => {
+    routes['GET /api/v1/notifications'] = () => ({ body: list([], 3) });
+    todo(0);
     render(<Shell>Inhalt</Shell>);
-
-    // the sidebar: the name says it, the badge shows it
-    const full = await within(sidebar()).findByRole('link', { name: 'Inbox, 3 ungelesen' });
-    // the word and the count stay two words for anyone reading the text (WCAG 2.5.3)
-    expect(full.textContent).toBe('Inbox 3');
-    expectLabelInName(full);
-    expect(full.getAttribute('href')).toBe('/inbox');
-    // the badge is a picture of the name: read once, through the link
-    expect(full.querySelector('[data-inbox-badge]')?.getAttribute('aria-hidden')).toBe('true');
-
-    // the rail
+    const full = await within(sidebar()).findByRole('link', { name: 'Verlauf' });
+    expect(full.textContent).toBe('Verlauf');
+    expect(full.getAttribute('href')).toBe('/history');
     act(() => useUiStore.getState().toggleSidebar());
-    const rail = await within(sidebar()).findByRole('link', { name: 'Inbox, 3 ungelesen' });
-    expect(rail.textContent).toBe('3');
-    expectLabelInName(rail);
-
-    // the count follows the inbox: `notifications.changed` makes it stale, the badge asks again (Task 14)
-    unread(4);
-    await act(() => client.invalidateQueries({ queryKey: ['notifications'] }));
-    expect(await within(sidebar()).findByRole('link', { name: 'Inbox, 4 ungelesen' })).toBe(within(sidebar()).getByRole('link', { name: /^Inbox/ }));
-    expect(api!.calls.filter((call) => call.url.startsWith('/api/v1/notifications')).map((call) => call.url)).toContain('/api/v1/notifications?per_page=1&filter%5Bunread%5D=1');
+    expect((await within(sidebar()).findByRole('link', { name: 'Verlauf' })).textContent).toBe('');
+    expect(api!.calls.some((call) => call.url.startsWith('/api/v1/notifications'))).toBe(false);
   });
 
-  it('hides the badge at zero and says 99+ above 99', async () => {
+  it('says the count of „Zu tun“ on the dashboard, 99+ above 99, in the sidebar and the rail', async () => {
+    todo(3);
     render(<Shell>Inhalt</Shell>);
-    await waitFor(() => expect(api!.calls.some((call) => call.url.startsWith('/api/v1/notifications'))).toBe(true));
-    // nothing unread: no badge, the plain name
-    await waitFor(() => expect(inboxLinks().map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Inbox']));
-    expect(document.querySelector('[data-inbox-badge]')).toBeNull();
-
-    unread(120);
-    await act(() => client.invalidateQueries({ queryKey: ['notifications'] }));
-    // the name says what the badge shows, and keeps the whole number
-    const many = 'Inbox, 99+ ungelesen (insgesamt 120)';
-    const full = await within(sidebar()).findByRole('link', { name: many });
-    expect(full.querySelector('[data-inbox-badge]')?.textContent).toBe('99+');
+    const full = await within(sidebar()).findByRole('link', { name: 'Dashboard, 3 zu tun' });
+    expect(full.textContent).toBe('Dashboard 3');
     expectLabelInName(full);
+    // the badge is a picture of the name: read once, through the link
+    expect(full.querySelector('[data-dashboard-badge]')?.getAttribute('aria-hidden')).toBe('true');
+
+    todo(120);
+    await act(() => client.invalidateQueries({ queryKey: qk.todo.all }));
+    const many = await within(sidebar()).findByRole('link', { name: 'Dashboard, 120 zu tun' });
+    expect(many.querySelector('[data-dashboard-badge]')?.textContent).toBe('99+');
     act(() => useUiStore.getState().toggleSidebar());
-    const rail = await within(sidebar()).findByRole('link', { name: many });
-    expect(rail.textContent).toBe('99+');
-    expectLabelInName(rail);
+    expect((await within(sidebar()).findByRole('link', { name: 'Dashboard, 120 zu tun' })).textContent).toBe('99+');
+
+    todo(0);
+    await act(() => client.invalidateQueries({ queryKey: qk.todo.all }));
+    expect(await within(sidebar()).findByRole('link', { name: 'Dashboard' })).toBeTruthy();
+    expect(document.querySelector('[data-dashboard-badge]')).toBeNull();
   });
 });
 

@@ -1014,3 +1014,15 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Grund: die wartenden Stränge gibt es in keiner Liste der API, eine neue Liste braucht OpenAPI, MCP-Zwilling und Doku für eine Ansicht, die nur das Dashboard braucht.
   Alternative: `GET /api/v1/agent-activity` mit Tool in MCP; dann käme der Block über TanStack Query wie „Zu tun“.
   Falls falsch: die Action hinter einen Controller unter `/api/v1` hängen und `DashboardScreen` auf eine Abfrage umstellen.
+
+- **WEBU-250 · Wer die View „Mir zugewiesen“ bekommt** (2026-12-19):
+  Jede aktive Person bekommt sie einmal mit der Migration `2026_12_19_000200_create_assigned_views` als eigene View mit Stern; Bots, deaktivierte und später kommende Personen bekommen keine.
+  Grund: Views sind teamweit, je Person eine gleiche View füllt die Übersicht, und wer neu kommt, hatte nie „Meine Items“ und startet auf dem Dashboard; eine deaktivierte Person darf keine View anlegen.
+  Alternative: eine View für alle mit Stern für jede Person (Ersteller ein Org-Admin); dann könnte niemand außer ihm sie löschen, und löscht er sie, fehlt sie allen.
+  Falls falsch: `CreateAssignedViews::run()` beim Anlegen einer Person aufrufen (Einladung, `app:ensure-admin`) bzw. eine Migration mit einer gemeinsamen View schreiben.
+
+- **WEBU-250.2 · Adresse und Kürzel des Verlaufs** (2026-12-19):
+  Der Verlauf liegt unter `/history` (Name `history`), `/inbox` leitet um; das Kürzel bleibt `g i`, Code, Schlüssel und REST heißen weiter `inbox`.
+  Grund: die Spec verlangt nur eine neue Adresse; `g i` kennt jede Person schon, und ein Umbenennen von Code und API brächte nichts außer Unruhe (`/api/v1` bleibt laut Spec unverändert).
+  Alternative: `g h` und `features/history`.
+  Falls falsch: das Kürzel im Katalog umstellen, `shortcuts:doc` laufen lassen und den Eintrag in `e2e/keyboard-flows.ts` anpassen.

@@ -492,12 +492,6 @@ describe('the item list screen', () => {
     await waitFor(() => expect(groupBodies().at(-1)).toMatchObject({ group_by: 'priority' }));
     first.unmount();
 
-    // another list keeps its own display
-    inertia.go('/created');
-    const other = renderScreen({ preset: 'created' });
-    await waitFor(() => expect(groupBodies().at(-1)).toMatchObject({ group_by: 'category' }));
-    other.unmount();
-
     // back to the project: the display as chosen
     inertia.go('/projects/WEB');
     renderScreen();
@@ -1100,57 +1094,7 @@ describe('blocked items (WEBU-196)', () => {
   });
 });
 
-describe('Meine Items', () => {
-  it('lists what is assigned to me, with the tabs of the three lists', async () => {
-    // Startseite is mine and open, Footer mine and done
-    items = WEB_ITEMS.map((entry) => (entry.number === 3 ? { ...entry, assignee_id: lene.id } : entry));
-    inertia.go('/my-items');
-    renderScreen({ preset: 'my' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Meine Items' })).toBeTruthy();
-    expect(await screen.findByText('Startseite überarbeiten')).toBeTruthy();
-    expect(screen.queryByText('Footer prüfen')).toBeNull();
-    expect(screen.queryByText('Logo austauschen')).toBeNull();
-    const tabs = screen.getByRole('navigation', { name: 'Meine Items' });
-    expect(within(tabs).getByRole('link', { name: 'Zugewiesen' }).getAttribute('aria-current')).toBe('page');
-    expect(within(tabs).getByRole('link', { name: 'Erstellt' }).getAttribute('href')).toBe('/created');
-    expect(within(tabs).getByRole('link', { name: 'Beobachtet' }).getAttribute('href')).toBe('/subscribed');
-    // open items, grouped by category, by priority; assignee and open categories are the scope and the base
-    expect(groupBodies()[0]).toMatchObject({
-      group_by: 'category',
-      sort: { field: 'priority', direction: 'asc' },
-      filter: {
-        conditions: [
-          { field: 'assignee', op: 'is', value: 'me' },
-          { field: 'state_category', op: 'in', value: ['backlog', 'unstarted', 'started'] },
-        ],
-      },
-    });
-    // a new item from here is mine
-    fireEvent.click(await screen.findByRole('button', { name: /^Neues Item/ }));
-    expect(useUiStore.getState().createDefaults).toEqual({ assignee_id: lene.id });
-  });
-
-  it('says that nothing is assigned, with the ways on', async () => {
-    items = [];
-    inertia.go('/my-items');
-    renderScreen({ preset: 'my' });
-    expect(await screen.findByText('Dir ist nichts Offenes zugewiesen')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Projekte ansehen' })).toBeTruthy();
-    expect(document.title).toContain('Meine Items');
-  });
-
-  it.each([
-    ['created' as const, '/created', 'Du hast noch keine Items angelegt', 'Von mir erstellt'],
-    ['subscribed' as const, '/subscribed', 'Du beobachtest noch keine Items', 'Beobachtet'],
-  ])('says what an empty list of %s means', async (preset, url, empty, tab) => {
-    items = [];
-    inertia.go(url);
-    renderScreen({ preset });
-    expect(await screen.findByText(empty)).toBeTruthy();
-    expect(document.title).toContain(tab);
-    expect(within(screen.getByRole('navigation', { name: 'Meine Items' })).getAllByRole('link').find((link) => link.getAttribute('aria-current') === 'page')?.getAttribute('href')).toBe(url);
-  });
-
+describe('an empty project', () => {
   it('starts an empty project with its first item', async () => {
     items = [];
     renderScreen();

@@ -15,7 +15,7 @@ const row = (page: Page, key: string) => page.getByRole('group', { name: new Reg
 const status = (page: Page) => page.getByRole('status', { name: tr('en', 'items.timeline.announcements') });
 
 test('moves an epic by a week with shift+right at month zoom', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('move'), { types: ['Task', 'Epic'] });
   try {
     const epic = await createItem(page, { project_id: project.id, type_id: await typeId(page, 'Epic'), title: 'Relaunch', start_date: '2026-10-01', due_date: '2026-11-15' });
@@ -46,7 +46,7 @@ test('moves an epic by a week with shift+right at month zoom', async ({ page }) 
 });
 
 test('keeps the focus on an epic that moves past another of its project', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('overtake'), { types: ['Task', 'Epic'] });
   try {
     const epicType = await typeId(page, 'Epic');
@@ -76,7 +76,7 @@ test('keeps the focus on an epic that moves past another of its project', async 
 });
 
 test('moves the due date of an epic with alt+right and alt+left', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('length'), { types: ['Task', 'Epic'] });
   try {
     const epic = await createItem(page, { project_id: project.id, type_id: await typeId(page, 'Epic'), title: 'Migration', start_date: '2026-10-01', due_date: '2026-10-20' });
@@ -102,7 +102,7 @@ test('moves the due date of an epic with alt+right and alt+left', async ({ page 
 });
 
 test('plans an epic without dates from the side list', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('plan'), { types: ['Task', 'Epic'] });
   try {
     const epic = await createItem(page, { project_id: project.id, type_id: await typeId(page, 'Epic'), title: 'Journal' });
@@ -131,7 +131,7 @@ test('plans an epic without dates from the side list', async ({ page }) => {
 });
 
 test('shows the progress of an epic with a done child', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('progress'), { types: ['Task', 'Epic'] });
   try {
     const epic = await createItem(page, { project_id: project.id, type_id: await typeId(page, 'Epic'), title: 'Relaunch', start_date: '2026-10-01', due_date: '2026-11-15' });
@@ -150,7 +150,7 @@ test('shows the progress of an epic with a done child', async ({ page }) => {
 });
 
 test('scrolls only the timeline and the side list, not the page (WEBU-154)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('page'), { types: ['Task', 'Epic'] });
   try {
     const epicType = await typeId(page, 'Epic');

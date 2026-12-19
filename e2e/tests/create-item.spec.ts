@@ -4,7 +4,7 @@ import { allEntries, api, arrowTo, channelHeld, createE2eProject, createE2eTempl
 
 // The create dialog with the keyboard only, signed in as the e2e person (org admin) in English. Each test works in a
 // project of its own (`E2E …`, removed in `finally`); the dialog opens with `c` on a page of that project, which it
-// then starts in, from "Child item" of an epic, or from "New item" of "My items". Flow 3 of the spec: a required
+// then starts in, from "Child item" of an epic, or from "New item" of a list. Flow 3 of the spec: a required
 // property of the type is asked for at its field before the item is created. The description takes mentions and
 // pasted pictures, which the new item owns once it is created.
 
@@ -344,9 +344,9 @@ test('creates a child item of an epic from its children section', async ({ page 
   }
 });
 
-test('opens the dialog from "New item" of my items', async ({ page }) => {
-  await page.goto('/my-items');
-  // the one in the toolbar: the empty list has one as well, but only while nothing is assigned to the e2e person
+test('opens the dialog from "New item" of a list', async ({ page }) => {
+  await page.goto('/projects/WEB');
+  // the one in the toolbar: an empty list has one as well
   const button = page.locator('[data-items-toolbar]').getByRole('button', { name: new RegExp(`^${tr('en', 'commands.create.label')}`) });
   await expect(button).toBeVisible();
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
@@ -361,7 +361,7 @@ test('opens the dialog from "New item" of my items', async ({ page }) => {
 });
 
 test('gives the focus back to what had it before the palette that opened the dialog', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/projects/WEB');
   const button = page.locator('[data-items-toolbar]').getByRole('button', { name: new RegExp(`^${tr('en', 'commands.create.label')}`) });
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
   await tabTo(page, button, { max: 80 });

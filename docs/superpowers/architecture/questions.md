@@ -38,9 +38,9 @@
   Der Grund ist der letzte Kommentar des Bots am Item als Markdown, `null` ohne einen; die Rückfrage kommt als `QuestionResource`.
   `GET /todo` (`TodoController`, `TodoEntryResource`), MCP `todo` (eine Aktion `list`); beantwortet wird über `POST /questions/{question}/answer`.
   Tests: `tests/Feature/Todo/TodoApiTest.php`, Zeilen in `matrix.php`, `routes.php`, `tools.php`, `McpLeakTest`.
-- **Dashboard** (WEBU-249, Spec Zu tun 7.2, 7.3, Ruling WEBU-249): `GET /` ist `DashboardPageController`, Seite `Dashboard/Index`, Bildschirm `features/dashboard/DashboardScreen`; `config/fortify.php` `home` bleibt `/my-items`, bis WEBU-250 „Meine Items“ entfernt.
+- **Dashboard** (WEBU-249, Spec Zu tun 7.2, 7.3, Ruling WEBU-249): `GET /` ist `DashboardPageController`, Seite `Dashboard/Index`, Bildschirm `features/dashboard/DashboardScreen`; `config/fortify.php` `home`, `redirectUsersTo` und die Einladung führen seit WEBU-250 auf `/`.
   Block „Zu tun“: `useTodo()` (`hooks/questions.ts`, `qk.todo`) liest `GET /todo`; eine Rückfrage steht als `QuestionCard`, nach ihrem `onSettled` geht der Fokus an die Überschrift des Blocks; ein `returned` zeigt den Grund aus `reason_json` (der Kommentar, wie gespeichert) über `RichTextView`.
-  Die Zahl der Seitenleiste ist die Länge derselben Abfrage (`shell/DashboardBadge`, `CountBadge` teilt sie mit der Inbox), es gibt keine zweite Regel und keinen Zähler auf dem Server.
+  Die Zahl der Seitenleiste ist die Länge derselben Abfrage (`shell/DashboardBadge`, seit WEBU-250 die einzige Zahl der Leiste), es gibt keine zweite Regel und keinen Zähler auf dem Server.
   Block „Agenten“: das Prop `agents` aus `App\Actions\Agents\ListAgentActivity` (über `AgentActivityResource`, keine API): je Bot die Aufträge auf einem Runner mit Item und die Zahl der wartenden.
   Dazu die offenen Stränge mit PR ohne offenen Auftrag, deren Item beim Bot auf dem Schritt `review` steht (`AgentFlow::onReview`); `waits` ist `merge`, wenn der Head ein Review ohne Befunde hat, sonst `ci`.
   Ein Strang, der auf eine Antwort wartet (`paused`, `AwaitAnswer::REASON`), steht mit `waits` `answer` und „wartet auf eine Antwort“ darin; ein an eine Person zurückgegebener nicht, er steht in „Zu tun“.

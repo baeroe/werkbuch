@@ -19,7 +19,7 @@ final class InvitationsForGuests
     public function handle(Request $request, Closure $next): Response
     {
         if (Auth::guard((string) config('fortify.guard'))->check()) {
-            return redirect('/my-items')->with('status', __('invitation.sign_out_first'));
+            return redirect('/')->with('status', __('invitation.sign_out_first'));
         }
 
         return $next($request);

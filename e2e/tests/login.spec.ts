@@ -10,13 +10,13 @@ test('signs in and out with the keyboard only, in English', async ({ page }) => 
   await page.goto('/login');
   await login(page, PEOPLE.e2e.email, PEOPLE.e2e.password);
 
-  await expect(page).toHaveURL(/\/my-items$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
 
   await signOut(page, 'en', PEOPLE.e2e.name);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'login.title'));
 
-  await page.goto('/my-items');
+  await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
 });
 
@@ -32,7 +32,7 @@ test('switches to the language of the account after signing in, and keeps it aft
   // first someone else in the same browser: the next person starts with an empty query cache and no errors
   await page.goto('/login');
   await login(page, PEOPLE.e2e.email, PEOPLE.e2e.password);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
   await signOut(page, 'en', PEOPLE.e2e.name);
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'login.title'));
@@ -40,8 +40,8 @@ test('switches to the language of the account after signing in, and keeps it aft
   await page.evaluate(() => Object.assign(window, { __beforeSignIn: true }));
   await login(page, PEOPLE.mara.email, PEOPLE.mara.password);
 
-  await expect(page).toHaveURL(/\/my-items$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('de', 'items.my.title'));
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('de', 'dashboard.title'));
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   // the whole page speaks German: the visit that changed the language reloaded it instead of mixing languages
   expect(await page.evaluate(() => '__beforeSignIn' in window)).toBe(false);

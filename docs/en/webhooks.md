@@ -168,7 +168,7 @@ What a receiver should know:
 
 ## Switched off and on again
 
-When a webhook has failed for 24 hours (a scheduled attempt fails, and the first failure since the last success is 24 hours old), werkbuch switches it off: the list shows it as "Shut down", waiting deliveries are cancelled, and every active org admin gets the notification "Webhook switched off" in the inbox (by mail only if they switched that on, see [notifications](/en/concepts/notifications)). A failed test ping or **Send again** never counts towards that; a success of either clears the failures.
+When a webhook has failed for 24 hours (a scheduled attempt fails, and the first failure since the last success is 24 hours old), werkbuch switches it off: the list shows it as "Shut down", waiting deliveries are cancelled, and every active org admin gets the notification "Webhook switched off" in the history (by mail only if they switched that on, see [notifications](/en/concepts/notifications)). A failed test ping or **Send again** never counts towards that; a success of either clears the failures.
 
 **Switch on again** (in the list, in the log or with `"active": true` in `PUT /api/v1/webhooks/{id}`) starts afresh: nothing from the time it was off is sent later. Send single deliveries again from the log if the receiver needs them.
 

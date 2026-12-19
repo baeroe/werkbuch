@@ -22,7 +22,7 @@ import type { Project, User } from '@/types';
 const signedIn = vi.hoisted(() => ({ user: undefined as unknown }));
 
 vi.mock('@inertiajs/react', () => ({
-  usePage: () => ({ props: { auth: { user: signedIn.user, permissions: [] } }, url: '/my-items' }),
+  usePage: () => ({ props: { auth: { user: signedIn.user, permissions: [] } }, url: '/' }),
   router: { visit: vi.fn() },
 }));
 
@@ -133,7 +133,7 @@ describe('CommandPalette', () => {
     expect(outline()).toEqual([
       ['Projekte', 'Neues Projekt'],
       ['Aktionen', 'Neues Item', 'Vorlage anwenden …', 'Theme wechseln …', 'Seitenleiste einklappen', 'Alle Tastaturkürzel'],
-      ['Navigation', 'Dashboard öffnen', 'Inbox öffnen', 'Meine Items öffnen', 'Alle Views öffnen', 'Alle Projekte öffnen', 'Wiki öffnen …', 'Vorlagen öffnen …', 'Projekteinstellungen öffnen …'],
+      ['Navigation', 'Dashboard öffnen', 'Verlauf öffnen', 'Alle Views öffnen', 'Alle Projekte öffnen', 'Wiki öffnen …', 'Vorlagen öffnen …', 'Projekteinstellungen öffnen …'],
     ]);
     // with their shortcuts, and a chevron where a list opens
     const row = (name: RegExp) => within(dialog).getByRole('option', { name });
@@ -204,7 +204,7 @@ describe('CommandPalette', () => {
     await user.keyboard('{ArrowUp}');
     expect(active()).toBe('Projekteinstellungen öffnen …');
     await user.keyboard('{ArrowDown}{ArrowDown}');
-    expect(active()).toBe('Inbox öffnen');
+    expect(active()).toBe('Verlauf öffnen');
     expect(input().getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[1]!.id);
 
     // an input method that composes keeps its Enter

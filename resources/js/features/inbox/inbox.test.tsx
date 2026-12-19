@@ -32,7 +32,7 @@ import { focusLater, InboxScreen } from './InboxScreen';
 
 /** The address of the page; `router.replace` moves it, and the screen reads it through `usePage`. */
 const address = vi.hoisted(() => {
-  let url = '/inbox';
+  let url = '/history';
   const listeners = new Set<() => void>();
   return {
     get: () => url,
@@ -153,7 +153,7 @@ beforeEach(() => {
   notifications = maraInbox.map((entry) => ({ ...entry }));
   failing = false;
   overrides = {};
-  address.set('/inbox');
+  address.set('/history');
   address.replace.mockClear();
   address.visit.mockClear();
   useUiStore.setState(useUiStore.getInitialState());
@@ -174,7 +174,7 @@ function LiveSync() {
   return null;
 }
 
-function renderInbox(url = '/inbox', { palette = false } = {}) {
+function renderInbox(url = '/history', { palette = false } = {}) {
   address.set(url);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
@@ -444,7 +444,7 @@ describe('the inbox', () => {
 
   it('filters unread and mentions from the address', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    renderInbox('/inbox?unread=1&mentions=1');
+    renderInbox('/history?unread=1&mentions=1');
     await loaded();
 
     expect(rows()).toHaveLength(1);
@@ -454,28 +454,28 @@ describe('the inbox', () => {
 
     // the filter goes into the address, without a visit to the server
     await user.click(screen.getByRole('button', { name: 'Ungelesen' }));
-    expect(address.replace).toHaveBeenLastCalledWith({ url: '/inbox?mentions=1', preserveState: true, preserveScroll: true });
+    expect(address.replace).toHaveBeenLastCalledWith({ url: '/history?mentions=1', preserveState: true, preserveScroll: true });
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(rowLinks().every((link) => /erwähnt/.test(link.textContent ?? ''))).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Erwähnungen' }));
-    expect(address.get()).toBe('/inbox');
+    expect(address.get()).toBe('/history');
     await waitFor(() => expect(rows()).toHaveLength(14));
     await user.click(screen.getByRole('button', { name: 'Ungelesen' }));
-    expect(address.get()).toBe('/inbox?unread=1');
+    expect(address.get()).toBe('/history?unread=1');
     await waitFor(() => expect(rows()).toHaveLength(3));
   });
 
   it('marks all read, only the mentions in the mentions filter', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    renderInbox('/inbox?mentions=1');
+    renderInbox('/history?mentions=1');
     await loaded();
 
     await user.click(screen.getByRole('button', { name: 'Alle als gelesen markieren' }));
     await waitFor(() => expect(status().textContent).toBe('2 ungelesen'));
     expect(api.calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ all: true, mentions_only: true }]);
 
-    address.set('/inbox');
+    address.set('/history');
     await user.click(screen.getByRole('button', { name: 'Alle als gelesen markieren' }));
     await waitFor(() => expect(status().textContent).toBe('Alles gelesen'));
     expect(api.calls.filter((call) => call.method === 'POST').at(-1)!.body).toEqual({ all: true });
@@ -538,34 +538,34 @@ describe('the inbox', () => {
       return original(input, init);
     };
     renderInbox();
-    expect(screen.getByText('Inbox wird geladen …')).toBeTruthy();
+    expect(screen.getByText('Verlauf wird geladen …')).toBeTruthy();
     release();
 
     // no notifications at all: what lands here, and the way to the settings
-    expect(await screen.findByText('Inbox ist leer')).toBeTruthy();
+    expect(await screen.findByText('Der Verlauf ist leer')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Benachrichtigungen einstellen' }).getAttribute('href')).toBe('/me/notifications');
     globalThis.fetch = original;
 
     // nothing unread: the way back to all
-    act(() => address.set('/inbox?unread=1'));
+    act(() => address.set('/history?unread=1'));
     const showAll = await screen.findByRole('button', { name: 'Alle anzeigen' });
     expect(screen.getByText('Alles gelesen', { selector: 'p:not([role])' })).toBeTruthy();
     await user.click(showAll);
-    expect(address.get()).toBe('/inbox');
+    expect(address.get()).toBe('/history');
 
-    act(() => address.set('/inbox?mentions=1'));
+    act(() => address.set('/history?mentions=1'));
     expect(await screen.findByText('Keine Erwähnungen')).toBeTruthy();
-    act(() => address.set('/inbox?unread=1&mentions=1'));
+    act(() => address.set('/history?unread=1&mentions=1'));
     expect(await screen.findByText('Keine ungelesenen Erwähnungen')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
-    expect(address.get()).toBe('/inbox');
+    expect(address.get()).toBe('/history');
 
     // the server fails before the first answer: the cause and "Erneut versuchen", then the list
     failing = true;
     notifications = maraInbox.map((entry) => ({ ...entry }));
     act(() => client.clear());
-    act(() => address.set('/inbox?mentions=1'));
-    expect(await screen.findByText('Die Inbox konnte nicht geladen werden')).toBeTruthy();
+    act(() => address.set('/history?mentions=1'));
+    expect(await screen.findByText('Der Verlauf konnte nicht geladen werden')).toBeTruthy();
     expect(screen.getByText('Der Server ist gerade nicht erreichbar.')).toBeTruthy();
     failing = false;
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
@@ -580,7 +580,7 @@ describe('the inbox', () => {
     failing = true;
     await act(() => client.refetchQueries().catch(() => undefined));
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Die Inbox ist nicht auf dem neuesten Stand')).toBeTruthy();
+    expect(screen.getByText('Der Verlauf ist nicht auf dem neuesten Stand')).toBeTruthy();
     expect(rows()).toHaveLength(14);
 
     failing = false;
@@ -694,7 +694,7 @@ describe('the keys and the read marks', () => {
 
   it('marks all read with shift+e, only mentions in the mentions filter', async () => {
     const user = setup();
-    renderInbox('/inbox?mentions=1');
+    renderInbox('/history?mentions=1');
     await loaded();
     await waitFor(() => expect(status().textContent).toBe('3 ungelesen'));
     const button = () => screen.getByRole('button', { name: /Alle als gelesen markieren/ });
@@ -714,7 +714,7 @@ describe('the keys and the read marks', () => {
     expect(posts('read')).toHaveLength(1);
 
     // without the filter: everything
-    act(() => address.set('/inbox'));
+    act(() => address.set('/history'));
     await waitFor(() => expect(button().getAttribute('aria-disabled')).toBeNull());
     await user.keyboard('{Shift>}E{/Shift}');
     // at once, before the answer
@@ -837,7 +837,7 @@ describe('the keys and the read marks', () => {
 
   it('moves on when a read row leaves the unread filter', async () => {
     const user = setup();
-    renderInbox('/inbox?unread=1');
+    renderInbox('/history?unread=1');
     await loaded();
     expect(rows()).toHaveLength(3);
 
@@ -936,7 +936,7 @@ describe('the keys and the read marks', () => {
 
   it('puts the focus on the next row after a delete from the palette', async () => {
     const user = setup();
-    renderInbox('/inbox', { palette: true });
+    renderInbox('/history', { palette: true });
     await loaded();
 
     await user.keyboard('j');
@@ -1010,7 +1010,7 @@ describe('the keys and the read marks', () => {
     await waitFor(() => expect(posts('read').at(-1)).toEqual({ all: true }));
 
     // in the mentions filter "all read" names the mentions
-    act(() => address.set('/inbox?mentions=1'));
+    act(() => address.set('/history?mentions=1'));
     await waitFor(() => expect(offered().map(([label]) => label)).toContain('Alle Erwähnungen als gelesen markieren'));
   });
 });
@@ -1024,8 +1024,8 @@ describe('the page', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Inbox' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Verlauf' })).toBeTruthy();
     expect(InboxPage.layout).toBe(shellLayout);
-    expect(document.title).toContain('Inbox');
+    expect(document.title).toContain('Verlauf');
   });
 });

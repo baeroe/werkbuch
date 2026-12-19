@@ -39,6 +39,6 @@ final class InvitationController extends Controller
         Auth::guard((string) config('fortify.guard'))->login($user);
         $request->session()->regenerate();
 
-        return redirect('/my-items')->with('status', __('invitation.welcome', ['name' => $user->name, 'organization' => Organization::current()->name]));
+        return redirect('/')->with('status', __('invitation.welcome', ['name' => $user->name, 'organization' => Organization::current()->name]));
     }
 }

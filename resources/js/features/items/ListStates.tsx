@@ -20,7 +20,6 @@ import { paths } from '@/lib/links';
 import { SHORTCUTS } from '@/lib/shortcuts/catalog';
 import type { Display, Project, View } from '@/types';
 import { LayoutChunkError } from './layouts';
-import { MyItemsEmpty } from './MyItemsEmpty';
 
 const WIDTHS = ['w-2/5', 'w-1/3', 'w-1/2', 'w-1/4', 'w-2/5', 'w-1/3', 'w-1/2', 'w-1/4'];
 
@@ -174,8 +173,6 @@ export function ListEmpty({ preset, project, view, filtered, filterChanged, onRe
     );
   }
 
-  if (preset === 'my') return <MyItemsEmpty />;
-
   const newItem = (
     <Button variant="primary" icon={SquarePen} shortcut={SHORTCUTS['item.create'].keys} disabledReason={createReason} onClick={onCreate}>
       {t('commands.create.label')}
@@ -188,12 +185,6 @@ export function ListEmpty({ preset, project, view, filtered, filterChanged, onRe
   );
   const empty = {
     project: { title: t('items.empty.project.title', { name: project?.name ?? '' }), description: t('items.empty.project.description'), actions: newItem },
-    created: { title: t('items.empty.created.title'), description: t('items.empty.created.description'), actions: newItem },
-    subscribed: {
-      title: t('items.empty.subscribed.title'),
-      description: t('items.empty.subscribed.description'),
-      actions: link(paths.projects(), t('items.empty.projects_link')),
-    },
     view: {
       title: t('items.empty.view.title', { name: view?.name ?? '' }),
       description: t('items.empty.view.description'),

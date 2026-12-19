@@ -31,7 +31,7 @@
 @endforeach
 <tr>
 <td style="padding:20px 24px;">
-<a href="{{ $myItemsUrl }}" style="display:inline-block;padding:8px 16px;background-color:#2F51B6;border-radius:6px;color:#FFFFFF;font-weight:600;text-decoration:none;">{{ __('mail.notifications.reminders.open') }}</a>
+<a href="{{ $historyUrl }}" style="display:inline-block;padding:8px 16px;background-color:#2F51B6;border-radius:6px;color:#FFFFFF;font-weight:600;text-decoration:none;">{{ __('mail.notifications.reminders.open') }}</a>
 </td>
 </tr>
 </table>

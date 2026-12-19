@@ -55,7 +55,7 @@ async function choose(page: Page, fields: Locator, what: 'state' | 'assignee', v
 
 /** Removes webhook, project and receiver of a test, from a page outside the project (the item page would load it again). */
 async function cleanUp(page: Page, webhook: string | null, identifier: string, close: () => Promise<void>) {
-  await page.goto('/my-items');
+  await page.goto('/');
   if (webhook) await removeE2eWebhook(page, webhook);
   await removeE2eProject(page, identifier);
   await close();

@@ -150,16 +150,16 @@ export function archiveTargets(deps: RemovalDeps, targets: readonly ListedItem[]
 }
 
 /**
- * Deleting the item whose page is on screen leaves the page for My items (its project's page comes with Phase 5), in
+ * Deleting the item whose page is on screen leaves the page for the dashboard, in
  * place of the page, so Back does not lead to an item that is gone. Answers the way back (undo, a failed delete), taken
  * only while the person is still where the delete sent them.
  */
 function leavePage(item: ListedItem): () => void {
   if (window.location.pathname !== paths.item(item.key)) return () => {};
-  router.visit(paths.myItems(), { replace: true });
+  router.visit(paths.dashboard(), { replace: true });
   return () => {
-    // in place of My items as well: the history reads as before the delete, Back leads where the person came from
-    if (window.location.pathname === paths.myItems()) router.visit(paths.item(item.key), { replace: true });
+    // in place of the dashboard as well: the history reads as before the delete, Back leads where the person came from
+    if (window.location.pathname === paths.dashboard()) router.visit(paths.item(item.key), { replace: true });
   };
 }
 

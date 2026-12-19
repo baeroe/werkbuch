@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { allEntries, api, arrowTo, channelHeld, createE2eProject, createItem, INBOX_NAMED, inboxName, openProfileMenu, PEOPLE, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
+import { allEntries, api, arrowTo, channelHeld, createE2eProject, createItem, expectHistoryCount, openProfileMenu, PEOPLE, removeE2eProject, runId, signedInContext, tabTo, tr, variant } from '../helpers';
 
 // signed in as the e2e person (playwright.config.ts), in English. Never sign out for real here: that ends the shared
 // session of every later test.
@@ -8,8 +8,8 @@ import { allEntries, api, arrowTo, channelHeld, createE2eProject, createItem, IN
 const notFound = (path: string) => new RegExp(`status of 404 .*\\(https?://[^/]+${path}\\)$`);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/my-items');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
 });
 
 test('starts with "Skip to content" and lists the shortcuts with ?', async ({ page }) => {
@@ -42,25 +42,23 @@ test('shows the 404 page inside the shell', async ({ page, allowedErrors }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'errors.page.not_found.title'));
   await expect(page.getByRole('navigation', { name: tr('en', 'shell.sidebar.label') })).toBeVisible();
 
-  await tabTo(page, page.getByRole('link', { name: tr('en', 'errors.page.not_found.open_my_items') }));
+  await tabTo(page, page.getByRole('link', { name: tr('en', 'errors.page.not_found.open_dashboard') }));
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/my-items$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
 });
 
 test('reaches the other main places with their g sequences', async ({ page }) => {
   for (const [key, path, title] of [
-    ['d', '/', 'dashboard.title'],
-    ['i', '/inbox', 'inbox.title'],
+    ['i', '/history', 'inbox.title'],
     ['v', '/views', 'views.title'],
-    ['m', '/my-items', 'items.my.title'],
+    ['d', '://[^/]+/', 'dashboard.title'],
   ] as const) {
     await page.keyboard.press('g');
     await page.keyboard.press(key);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', title));
   }
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
 });
 
 test('opens the palette with / and from the search button', async ({ page }) => {
@@ -93,7 +91,7 @@ test('collapses the sidebar to the rail and back', async ({ page }) => {
 
   // the rail: icons with their names, the profile behind the avatar
   const rail = page.getByRole('navigation', { name: tr('en', 'shell.sidebar.label') });
-  await expect(rail.getByRole('link', { name: tr('en', 'shell.nav.my_items') })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('link', { name: tr('en', 'shell.nav.dashboard') })).toHaveAttribute('aria-current', 'page');
   await tabTo(page, rail.getByRole('button', { name: tr('en', 'shell.profile.label_named', { name: PEOPLE.e2e.name }) }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toBeVisible();
@@ -131,7 +129,7 @@ test('says so in a toast when signing out fails, and stays', async ({ page, allo
   await page.keyboard.press('Enter');
 
   await expect(page.getByText(tr('en', 'shell.profile.logout_failed'))).toBeVisible();
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
 });
 
 test('loads everything from its own origin', async ({ page, baseURL }) => {
@@ -142,7 +140,7 @@ test('loads everything from its own origin', async ({ page, baseURL }) => {
   });
 
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
   const fonts = await page.evaluate(async () => {
     const figtree = await document.fonts.load('16px "Figtree Variable"');
     const bricolage = await document.fonts.load('700 16px "Bricolage Grotesque Variable"');
@@ -157,7 +155,7 @@ test('loads everything from its own origin', async ({ page, baseURL }) => {
   expect(foreign).toEqual([]);
 });
 
-test('counts a new notification up live', async ({ page, browser }) => {
+test('counts a new notification up live in the history, while its link in the sidebar stays quiet (WEBU-250)', async ({ page, browser }) => {
   // a second context and the way through the queues and Reverb: more than the default 30 s may pass
   test.setTimeout(60_000);
   // the inbox account of the variant (A289) is a member of a project of the test's own; the e2e person writes
@@ -181,23 +179,19 @@ test('counts a new notification up live', async ({ page, browser }) => {
     await expect.poll(() => has(item.id, 'assigned'), { timeout: 20_000 }).toBe(true);
 
     const held = channelHeld(other.page, `presence-user.${person.id}`);
-    await other.page.goto('/my-items');
+    await other.page.goto('/history');
     await held;
     await other.page.evaluate(() => ((window as Window & { __badge?: boolean }).__badge = true));
-    // the inbox link in the sidebar
-    const link = other.page.getByRole('link', { name: INBOX_NAMED }).filter({ visible: true });
     const before = (await unread()).meta.total;
-    await expect(link).toHaveAccessibleName(inboxName(before));
-    await expect(link.locator('[data-inbox-badge]')).toHaveText(before > 99 ? '99+' : String(before));
+    await expectHistoryCount(other.page, before);
 
-    // a comment on the watched item: the badge counts up without a reload
+    // a comment on the watched item: the count goes up without a reload
     const commented = await api(page, 'POST', `/api/v1/work-items/${item.id}/comments`, { body: 'E2E Badge: die Rechnung ist raus.' });
     expect(commented.status(), await commented.text()).toBe(201);
     await expect.poll(() => has(item.id, 'comment'), { timeout: 20_000 }).toBe(true);
     const after = (await unread()).meta.total;
     expect(after).toBeGreaterThan(before);
-    await expect(link).toHaveAccessibleName(inboxName(after), { timeout: 20_000 });
-    await expect(link.locator('[data-inbox-badge]')).toHaveText(after > 99 ? '99+' : String(after));
+    await expectHistoryCount(other.page, after, { timeout: 20_000 });
     expect(await other.page.evaluate(() => (window as Window & { __badge?: boolean }).__badge)).toBe(true);
   } finally {
     await other.context.close();

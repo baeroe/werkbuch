@@ -8,7 +8,7 @@ Alle Arbeit im Hintergrund läuft über Queues in der Datenbank. Drei Worker-Die
 
 | Dienst | Queues, in dieser Reihenfolge | Tut |
 |---|---|---|
-| `queue` | `mail`, `default`, `live`, `notifications`, `bulk` | gibt jedes Event an seine Konsumenten, schickt die Live-Updates an Reverb, schreibt die Inbox und sendet Mails (zuerst die Anmelde-Mails: Einladungen und Passwort zurücksetzen auf der Queue `mail`, dann Benachrichtigungen), löscht Projekte, führt Vorlagen und die nächtlichen Automatisierungen aus, arbeitet die Zustellungen von GitHub ab und bringt die [Agenten](/de/concepts/agents) weiter (Aufträge, Reviews, Merges) |
+| `queue` | `mail`, `default`, `live`, `notifications`, `bulk` | gibt jedes Event an seine Konsumenten, schickt die Live-Updates an Reverb, schreibt den Verlauf und sendet Mails (zuerst die Anmelde-Mails: Einladungen und Passwort zurücksetzen auf der Queue `mail`, dann Benachrichtigungen), löscht Projekte, führt Vorlagen und die nächtlichen Automatisierungen aus, arbeitet die Zustellungen von GitHub ab und bringt die [Agenten](/de/concepts/agents) weiter (Aufträge, Reviews, Merges) |
 | `queue-index` | `search`, `media` | hält den Suchindex mit jeder Änderung Schritt, erzeugt die Vorschauen hochgeladener Bilder |
 | `queue-webhooks` | `webhooks` | stellt Webhooks zu |
 
@@ -140,7 +140,7 @@ Während des Imports antwortet die Suche weiter aus dem alten Index, den der neu
 
 ## Mail
 
-`MAIL_MAILER=log` (der Standard) sendet nichts: Einladungen werden als Links weitergegeben, **Passwort vergessen** ist ausgeblendet, und Benachrichtigungen bleiben in der Inbox. Mit `MAIL_MAILER=smtp` und `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` in der `.env` sendet werkbuch sie; `MAIL_SCHEME=smtps` (oder Port 465) spricht TLS ab dem ersten Byte, sonst wechselt werkbuch zu TLS, wenn der Server es anbietet. Nach `docker compose up -d` eine Testmail von der System-Seite schicken.
+`MAIL_MAILER=log` (der Standard) sendet nichts: Einladungen werden als Links weitergegeben, **Passwort vergessen** ist ausgeblendet, und Benachrichtigungen bleiben im Verlauf. Mit `MAIL_MAILER=smtp` und `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` in der `.env` sendet werkbuch sie; `MAIL_SCHEME=smtps` (oder Port 465) spricht TLS ab dem ersten Byte, sonst wechselt werkbuch zu TLS, wenn der Server es anbietet. Nach `docker compose up -d` eine Testmail von der System-Seite schicken.
 
 ## PDF
 

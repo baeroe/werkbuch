@@ -135,7 +135,7 @@ describe('HelpOverlay', () => {
     expect(within(general).getByRole('img', { name: 'Fragezeichen' })).toBeTruthy();
 
     const navigation = within(dialog()).getByRole('region', { name: 'Navigation' });
-    expect(within(navigation).getByText('Inbox')).toBeTruthy();
+    expect(within(navigation).getByText('Verlauf')).toBeTruthy();
     expect(within(navigation).getByRole('img', { name: /^G dann I$/ })).toBeTruthy();
   });
 

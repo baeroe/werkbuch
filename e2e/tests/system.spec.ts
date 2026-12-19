@@ -9,7 +9,7 @@ test('opens the system page with the keyboard and sends a test mail that arrives
   const email = PEOPLE.e2e.email;
   const before = await mailpit.idsTo(email);
 
-  await page.goto('/my-items');
+  await page.goto('/');
   const navigation = openNavigation(page, 'en');
   const settings = navigation.getByRole('link', { name: tr('en', 'shell.nav.organization_settings') });
   await tabTo(page, settings, { max: 150 });
@@ -59,7 +59,7 @@ test('retries the failed jobs with the keyboard', async ({ page }) => {
   );
   // whether the system page of the API still lists it among the failed jobs
   const stillFailed = async () => ((await (await api(page, 'GET', '/api/v1/system')).json()) as { data: { failed_jobs: { id: string }[] } }).data.failed_jobs.some((job) => job.id === uuid);
-  await page.goto('/my-items');
+  await page.goto('/');
   expect(await stillFailed()).toBe(true);
 
   await page.goto('/settings/system');

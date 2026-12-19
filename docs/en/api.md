@@ -107,7 +107,7 @@ Plain lists take three parameters:
 
 An unknown name is a `422` at `filter`, `sort` or `include` that lists the names the list knows; a value a filter does not take is a `422` at `filter.<name>`. A filter only narrows what you see anyway: an ID you may not see matches nothing and answers like an unknown one, never with a `404`. Flags that apply to the whole list keep their own parameter: `include_archived=1` in the projects, `lean=1` in the templates.
 
-Without `sort`, every list keeps its own order (the default in the table). Fixed lists take no filter and no sort; the inbox and the webhook log take filters, but always come newest first.
+Without `sort`, every list keeps its own order (the default in the table). Fixed lists take no filter and no sort; the notifications and the webhook log take filters, but always come newest first.
 
 <!-- lists:start -->
 | List | Filters | Sorts | Default order | Include |

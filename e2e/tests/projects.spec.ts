@@ -13,7 +13,7 @@ const identifierFor = (letter: string) => `${letter}${runId()}${CODE[variant()]}
 
 /** Creates a project as the signed-in person over the API; answers its name and identifier. */
 async function createProject(page: Page, letter: string, visibility: 'public' | 'private' = 'public'): Promise<{ name: string; identifier: string }> {
-  await page.goto('/my-items');
+  await page.goto('/');
   const identifier = identifierFor(letter);
   const name = `E2E ${letter} ${variant()} ${runId()}`;
   const response = await api(page, 'POST', '/api/v1/projects', { name, identifier, visibility });
@@ -30,7 +30,7 @@ async function replaceText(page: Page, text: string): Promise<void> {
 const card = (page: Page, name: string) => page.getByRole('list', { name: tr('en', 'projects.list_label') }).getByRole('listitem').filter({ hasText: name });
 
 test('creates a project with the keyboard from the sidebar', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const name = `E2E ${variant()} ${runId()}`;
 
   const identifier = await createProjectFromSidebar(page, name);
@@ -97,7 +97,7 @@ test('reaches the settings of a project without a star, with the keyboard', asyn
   await expect(page).toHaveURL(new RegExp(`/projects/${identifier}/settings$`));
 
   // and the palette from anywhere
-  await page.goto('/my-items');
+  await page.goto('/');
   await pressMod(page, 'k');
   const palette = page.getByRole('dialog', { name: tr('en', 'palette.title') });
   await expect(palette.getByRole('combobox', { name: tr('en', 'palette.input') })).toBeFocused();
@@ -136,7 +136,7 @@ test('opens the items of a starred project from its name in the sidebar and fold
   const { name, identifier } = await createProject(page, 'L');
   const project = (await (await api(page, 'GET', `/api/v1/projects/${identifier}`)).json()) as { data: { id: string } };
   expect((await api(page, 'POST', '/api/v1/favorites/toggle', { kind: 'project', id: project.data.id })).status()).toBe(200);
-  await page.goto('/my-items');
+  await page.goto('/');
 
   // the name is a link to the items of the project (WEBU-10), not only a fold
   const navigation = openNavigation(page, 'en');
@@ -273,7 +273,7 @@ test('hides a private project from a non-member', async ({ browser, allowedError
 test('says when the sidebar could not load the projects and loads them again', async ({ page, allowedErrors }) => {
   allowedErrors.push(/status of 503 .*\/api\/v1\/favorites\)$/);
   await page.route('**/api/v1/favorites', (route) => route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{"status":503,"reason":"service_unavailable"}' }));
-  await page.goto('/my-items');
+  await page.goto('/');
 
   const navigation = openNavigation(page, 'en');
   await expect(navigation.getByText(tr('en', 'shell.nav.projects_failed'))).toBeVisible();

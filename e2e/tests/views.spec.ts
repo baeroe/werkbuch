@@ -91,7 +91,7 @@ test('shows a view and a project again in the layout last chosen there, without 
     await expect(page).toHaveURL(new RegExp(`/views/${view.id}$`));
 
     // elsewhere and back through the overview: the board again
-    await page.goto('/my-items');
+    await page.goto('/');
     const list = await openOverview(page);
     await tabTo(page, list.getByRole('link', { name, exact: true }), { max: 250 });
     await page.keyboard.press('Enter');
@@ -104,7 +104,7 @@ test('shows a view and a project again in the layout last chosen there, without 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.keyboard.press('3');
     await expect(layout('table')).toHaveAttribute('aria-pressed', 'true');
-    await page.goto('/my-items');
+    await page.goto('/');
     await page.goto('/projects/WEB');
     await expect(layout('table')).toHaveAttribute('aria-pressed', 'true');
   } finally {

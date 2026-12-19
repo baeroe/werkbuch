@@ -368,7 +368,7 @@ it('records the api answers of a feature test, not test routes and not the web a
     $this->actingAs(User::factory()->create());
 
     // the web app first: after a request over auth:sanctum, the web guard would need Auth::shouldUse('web')
-    $this->get('/my-items')->assertOk();
+    $this->get('/')->assertOk();
     // an unknown path under api/v1 ends in the fallback of the web app
     $this->getJson('/api/v1/no-such-route')->assertNotFound();
     $this->getJson('/api/v1/labels')->assertOk();

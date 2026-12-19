@@ -13,10 +13,7 @@ beforeEach(() => {
 describe('paths', () => {
   it('are the routes of the app', () => {
     expect(paths.home()).toBe('/');
-    expect(paths.myItems()).toBe('/my-items');
-    expect(paths.created()).toBe('/created');
-    expect(paths.subscribed()).toBe('/subscribed');
-    expect(paths.inbox()).toBe('/inbox');
+    expect(paths.inbox()).toBe('/history');
     expect(paths.views()).toBe('/views');
     expect(paths.view('v_roadmap')).toBe('/views/v_roadmap');
     expect(paths.projects()).toBe('/projects');
@@ -77,13 +74,13 @@ describe('addresses', () => {
 });
 
 describe('useActivePath', () => {
-  const active = (to: string, end?: boolean, also?: string[]) => renderHook(() => useActivePath(to, end, also)).result.current;
+  const active = (to: string, end?: boolean) => renderHook(() => useActivePath(to, end)).result.current;
 
   it('is true on exactly the path', () => {
-    currentUrl = '/inbox';
+    currentUrl = '/history';
 
-    expect(active('/inbox', true)).toBe(true);
-    expect(active('/inbox')).toBe(true);
+    expect(active('/history', true)).toBe(true);
+    expect(active('/history')).toBe(true);
   });
 
   it('counts the paths below as active, unless it is told to end there', () => {
@@ -92,13 +89,6 @@ describe('useActivePath', () => {
     expect(active('/projects')).toBe(true);
     expect(active('/projects', true)).toBe(false);
     expect(active('/proj')).toBe(false);
-  });
-
-  it('is true on one of the further paths', () => {
-    currentUrl = '/created';
-
-    expect(active('/my-items', true)).toBe(false);
-    expect(active('/my-items', true, ['/created', '/subscribed'])).toBe(true);
   });
 
   it('ignores the query, the hash and a trailing slash', () => {

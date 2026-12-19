@@ -222,7 +222,7 @@ const SHOTS: Shot[] = [
     // the palette with the search "WEB"
     name: 'palette',
     open: async (page, locale) => {
-      await page.goto('/my-items?layout=list');
+      await page.goto('/projects/WEB?layout=list');
       await expect(page.locator('[data-nav-target]').first()).toBeVisible();
       // the rail instead of the sidebar: its grain would carry the image over 400 KB, and the palette is the subject
       await page.getByRole('button', { name: tr(locale, 'shell.sidebar.collapse') }).click();
@@ -264,12 +264,11 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    // my items as a list, grouped by status (by category: Mara's items run through two workflows)
-    name: 'my-items',
+    // the list of a project, grouped by status
+    name: 'list',
     open: async (page) => {
-      // as a list: my items start as a board (WEBU-47)
-      await page.goto('/my-items?layout=list');
-      await expect(page.locator('[data-nav-target]').filter({ hasText: 'APP-18' })).toBeVisible();
+      await page.goto('/projects/WEB?layout=list');
+      await expect(page.locator('[data-nav-target]').filter({ hasText: 'WEB-42' })).toBeVisible();
     },
   },
   {
@@ -297,7 +296,7 @@ const SHOTS: Shot[] = [
     // the inbox of Mara, three unread
     name: 'inbox',
     open: async (page, locale) => {
-      await page.goto('/inbox');
+      await page.goto('/history');
       await expect(page.getByRole('article', { name: /WEB-42/ })).toBeVisible();
       await expect(page.getByRole('heading', { level: 1, name: tr(locale, 'inbox.title') })).toBeVisible();
     },

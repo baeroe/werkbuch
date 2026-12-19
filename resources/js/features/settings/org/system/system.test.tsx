@@ -136,7 +136,7 @@ describe('System', () => {
 
     const live = fact(instance, 'Live-Updates (Reverb)');
     expect(within(live).getByText('Aus')).toBeTruthy();
-    expect(within(live).getByText('Live-Updates sind nicht eingerichtet: Listen und Inbox aktualisieren sich beim nächsten Laden.')).toBeTruthy();
+    expect(within(live).getByText('Live-Updates sind nicht eingerichtet: Listen und Verlauf aktualisieren sich beim nächsten Laden.')).toBeTruthy();
     // without Reverb there is no proxy to blame
     expect(within(live).queryByText(/Websockets Support/)).toBeNull();
   });
@@ -146,7 +146,7 @@ describe('System', () => {
 
     const live = fact(await screen.findByRole('group', { name: 'Zustand der Instanz' }), 'Live-Updates (Reverb)');
     expect(within(live).getByText('Nicht erreichbar')).toBeTruthy();
-    expect(within(live).getByText('Reverb antwortet nicht: Listen und Inbox aktualisieren sich erst beim nächsten Laden.')).toBeTruthy();
+    expect(within(live).getByText('Reverb antwortet nicht: Listen und Verlauf aktualisieren sich erst beim nächsten Laden.')).toBeTruthy();
     expect(within(live).getByText(/„Websockets Support“/)).toBeTruthy();
   });
 

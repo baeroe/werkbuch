@@ -36,7 +36,7 @@ it('still lets the fifth attempt through', function () {
         $this->post('/login', ['email' => 'mara@example.com', 'password' => 'nope']);
     }
 
-    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -44,12 +44,12 @@ it('keeps other emails from this IP and this email from other IPs free', functio
     User::factory()->create(['email' => 'ida@example.com', 'password' => 'secret-pass']);
     failFiveTimesAsMara();
 
-    $this->post('/login', ['email' => 'ida@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'ida@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
     $this->post('/logout');
 
     $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
-        ->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+        ->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -60,7 +60,7 @@ it('unlocks after 60 seconds', function () {
         ->assertSessionHasErrors(['email' => __('auth.throttle', ['seconds' => 1])]);
 
     $this->travel(2)->seconds();
-    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
     $this->assertAuthenticated();
 });
 
@@ -93,7 +93,7 @@ it('lets the IP sign in again after a minute', function () {
     }
     $this->travel(61)->seconds();
 
-    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
 });
 
 it('signs in through the lock, the lower-cased address, the second factor and only then the session', function () {

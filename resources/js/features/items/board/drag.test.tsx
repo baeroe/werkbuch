@@ -356,9 +356,9 @@ describe('dragging a card', () => {
   });
 
   it('drops a card between two cards of equal rank from different projects', async () => {
-    // on Meine Items the items of both projects meet in the columns of the categories; APP-16 and WEB-44 share a rank
+    // on a view across projects the items of both projects meet in the columns of the categories; APP-16 and WEB-44 share a rank
     board.items = board.items.map((entry) => (entry.id === 'wi_app_16' ? { ...entry, rank: 'a2' } : entry));
-    renderBoard('/my-items?layout=board&sort=rank');
+    renderBoard('/views/v_mine?layout=board&sort=rank');
     await waitFor(() => expect(keysIn('Unstarted').slice(0, 4)).toEqual(['WEB-43', 'APP-16', 'WEB-44', 'WEB-48']));
 
     await drag('Unstarted', 'WEB-48', onCard('Unstarted', 'WEB-44'));
@@ -720,10 +720,10 @@ describe('the quick add of a column', () => {
     await waitFor(() => expect(lastToast()).toMatchObject({ title: 'WEB-72 angelegt', description: 'Es passt nicht zum Filter dieser Liste und steht darum nicht hier.' }));
   });
 
-  it('chooses the project on a board of several, the one with the most cards first, and assigns the item to me on Meine Items', async () => {
+  it('chooses the project on a board of several, the one with the most cards first', async () => {
     const user = userEvent.setup();
     board.items = [...board.items, web(60, 'Sitemap', 'std_todo')];
-    renderBoard('/my-items?layout=board');
+    renderBoard('/views/v_mine?layout=board');
     fireEvent.click(await screen.findByRole('button', { name: 'Item in Backlog anlegen' }));
     const form = screen.getByRole('textbox', { name: 'Neues Item in Backlog' }).closest('form')!;
     const select = within(form).getByRole('combobox', { name: 'Projekt' });
@@ -733,11 +733,11 @@ describe('the quick add of a column', () => {
     await user.click(await screen.findByRole('option', { name: 'Kunden-App (APP)' }));
     fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Onboarding' } });
     fireEvent.submit(form);
-    await waitFor(() => expect(sent('POST', '/api/v1/work-items')).toEqual([{ project_id: 'p_app', assignee_id: 'u_lene', type_id: 't_task', title: 'Onboarding' }]));
+    await waitFor(() => expect(sent('POST', '/api/v1/work-items')).toEqual([{ project_id: 'p_app', type_id: 't_task', title: 'Onboarding' }]));
   });
 
-  it('lets the column say who takes the item on Meine Items grouped by assignee, also nobody', async () => {
-    renderBoard('/my-items?layout=board&group=assignee');
+  it('lets the column say who takes the item on a board grouped by assignee, also nobody', async () => {
+    renderBoard('/views/v_mine?layout=board&group=assignee');
     const add = await screen.findByRole('button', { name: 'Item in Nicht zugewiesen anlegen' });
     // the board offers it once projects, workflows and types are there
     await waitFor(() => expect(add.getAttribute('aria-disabled')).toBeNull());
@@ -746,7 +746,6 @@ describe('the quick add of a column', () => {
     fireEvent.change(input, { target: { value: 'Sitemap' } });
     fireEvent.submit(input.closest('form')!);
 
-    // no assignee: the list's own "assigned to me" does not overrule the column
     await waitFor(() => expect(sent('POST', '/api/v1/work-items')).toEqual([{ project_id: 'p_web', type_id: 't_task', title: 'Sitemap' }]));
     await waitFor(() => expect(announced()).toBe('WEB-51 in Nicht zugewiesen angelegt.'));
     await waitFor(() => expect(useUiStore.getState().flashIds).toContain('wi_web_51'));
@@ -762,13 +761,13 @@ describe('the quick add of a column', () => {
   });
 
   it('makes an item in the project of its column on a board grouped by project', async () => {
-    renderBoard('/my-items?layout=board&group=project');
+    renderBoard('/views/v_mine?layout=board&group=project');
     fireEvent.click(await screen.findByRole('button', { name: 'Item in Kunden-App anlegen' }));
     const form = screen.getByRole('textbox', { name: 'Neues Item in Kunden-App' }).closest('form')!;
     expect(within(form).queryByRole('combobox')).toBeNull();
     fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Onboarding' } });
     fireEvent.submit(form);
-    await waitFor(() => expect(sent('POST', '/api/v1/work-items')).toEqual([{ project_id: 'p_app', assignee_id: 'u_lene', type_id: 't_task', title: 'Onboarding' }]));
+    await waitFor(() => expect(sent('POST', '/api/v1/work-items')).toEqual([{ project_id: 'p_app', type_id: 't_task', title: 'Onboarding' }]));
   });
 });
 

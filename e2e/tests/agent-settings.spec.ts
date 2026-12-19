@@ -128,7 +128,7 @@ test('gives a type guidance for agents and a label a model for agents, keyboard 
 });
 
 test('sets the agents of a project: merge method, brakes, a model per kind of run and the text, saved with mod+enter', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, `${prefix()} Agents`);
   try {
     await page.goto(`/projects/${project.identifier}/settings/agents`);
@@ -172,7 +172,7 @@ test('sets the agents of a project: merge method, brakes, a model per kind of ru
 test('sets the variables of a project, keyboard only: replaces a value, removes one, adds one, a refused name at its row, a value left empty kept', async ({ page, allowedErrors }) => {
   // the name of the runner is refused on purpose
   allowedErrors.push(/status of 422 .*\/variables/);
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, `${prefix()} Variables`);
   const names = async () => ((await (await api(page, 'GET', `/api/v1/projects/${project.id}/variables`)).json()) as { data: { name: string }[] }).data.map((entry) => entry.name);
   try {
@@ -236,7 +236,7 @@ test('sets the variables of a project, keyboard only: replaces a value, removes 
 });
 
 test('chooses the model of an agent per kind of run, keyboard only', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const bot = await agentBot(page);
   try {
     const reset = await api(page, 'PUT', `/api/v1/bots/${bot.id}/agent`, { enabled: false, runner_ids: [], cli: 'claude', model: 'sonnet', models: {} });

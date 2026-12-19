@@ -62,7 +62,6 @@ import { ListHeader } from './ListHeader';
 import { FilterBar } from './filter/FilterBar';
 import { isComplete } from './filter/fieldOps';
 import { LayoutBoundary, ListEmpty, ListError, ListSkeleton, ScreenSkeleton } from './ListStates';
-import { MY_TABS } from './MyTabs';
 import { SaveAsDialog } from './save/SaveAsDialog';
 import { UnsavedBar } from './save/UnsavedBar';
 import { useListSave } from './save/useListSave';
@@ -157,7 +156,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
   const scope = useMemo(() => scopeConditions(preset, project?.id), [preset, project?.id]);
   const data = useListData(state, scope);
 
-  const title = view?.name ?? project?.name ?? t(MY_TABS.find((tab) => tab.preset === preset)!.title);
+  const title = view?.name ?? project?.name ?? '';
   useDocumentTitle(title);
 
   /* ------------------------------------------------------------ cursor and selection */
@@ -212,7 +211,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
   const archive = (targets: ListedItem[]) => archiveTargets(removal, targets);
 
   const setLayout = (layout: Display['layout']) => setState({ ...state, display: { ...state.display, layout } });
-  const createDefaults: CreateDefaults | undefined = project ? { project_id: project.id } : preset === 'my' && me ? { assignee_id: me.id } : undefined;
+  const createDefaults: CreateDefaults | undefined = project ? { project_id: project.id } : undefined;
   const createReason = reason('item.create', project?.id);
   const create = () => useUiStore.getState().openCreate(createDefaults);
 
@@ -252,15 +251,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
       },
       onError: (error) => notifyError(t('items.save.save_failed'), error, save),
     });
-  const scopeText = project
-    ? t('items.save.scope.project', { name: project.name })
-    : preset === 'my'
-      ? t('items.save.scope.my')
-      : preset === 'created'
-        ? t('items.save.scope.created')
-        : preset === 'subscribed'
-          ? t('items.save.scope.subscribed')
-          : null;
+  const scopeText = project ? t('items.save.scope.project', { name: project.name }) : null;
 
   /* --------------------------------------------------------------------- the content */
 
@@ -336,7 +327,7 @@ function ItemsList({ preset, project, view }: { preset: ItemsPreset; project?: P
         filtered={filtered}
         unsaved={unsaved}
       />
-      <ListHeader preset={preset} project={project} view={view} layout={state.display.layout} onLayout={setLayout} />
+      <ListHeader project={project} view={view} layout={state.display.layout} onLayout={setLayout} />
 
       <StickyToolbar>
         <FilterBar
@@ -473,6 +464,5 @@ function ViewItems({ id }: { id: string }) {
 
 export function ItemsScreen({ preset, projectIdentifier, viewId }: ItemsScreenProps) {
   if (preset === 'project') return <ProjectItems identifier={projectIdentifier ?? ''} />;
-  if (preset === 'view') return <ViewItems id={viewId ?? ''} />;
-  return <ItemsList preset={preset} />;
+  return <ViewItems id={viewId ?? ''} />;
 }

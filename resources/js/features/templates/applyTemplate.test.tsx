@@ -21,7 +21,7 @@ import type { Project, Template } from '@/types';
 import { useApplyTemplateCommand } from './applyTemplate';
 
 vi.mock('@inertiajs/react', () => ({
-  usePage: () => ({ props: { auth: { user: lene, permissions: [] } }, url: '/my-items' }),
+  usePage: () => ({ props: { auth: { user: lene, permissions: [] } }, url: '/' }),
   router: { visit: vi.fn() },
 }));
 

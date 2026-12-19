@@ -42,10 +42,10 @@ test('invites a person who joins, gets a project and finds it', async ({ page, b
     await expect(invited.getByLabel(tr('en', 'invitation.password'), { exact: true })).toBeFocused();
     await invited.keyboard.type('e2e-onboarding-password');
     await invited.keyboard.press('Enter');
-    await expect(invited).toHaveURL(/\/my-items$/);
+    await expect(invited).toHaveURL(/:\/\/[^/]+\/$/);
 
     // 3. Erik creates a project, stars it and opens its members from the sidebar
-    await page.goto('/my-items');
+    await page.goto('/');
     const identifier = await createProjectFromSidebar(page, projectName);
     const card = page.getByRole('list', { name: tr('en', 'projects.list_label') }).getByRole('listitem').filter({ hasText: projectName });
     const star = card.getByRole('button', { name: tr('en', 'ui.favorite_star.add', { name: projectName }) });

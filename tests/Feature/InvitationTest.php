@@ -53,7 +53,7 @@ it('accepts once, signs the person in and joins the invited projects', function 
     $invitation = InviteUser::run(actor($admin), ['email' => 'lea@example.com', 'org_role' => 'member', 'projects' => [['project_id' => $web->id, 'role' => 'viewer']]]);
 
     $this->post(InvitationLinks::for($invitation), ['name' => 'Lea Sommer', 'password' => 'secret-pass'])
-        ->assertRedirect('/my-items')
+        ->assertRedirect('/')
         ->assertSessionHas('status', __('invitation.welcome', ['name' => 'Lea Sommer', 'organization' => Organization::current()->name]));
     $lea = User::query()->where('email', 'lea@example.com')->sole();
     $this->assertAuthenticatedAs($lea);
@@ -73,7 +73,7 @@ it('gives the person the role of the invitation and a free handle, and trims the
     User::factory()->create(['handle' => 'lea-sommer']);
     $invitation = invite(role: 'admin');
 
-    $this->post(InvitationLinks::for($invitation), ['name' => '  Lea Sommer ', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post(InvitationLinks::for($invitation), ['name' => '  Lea Sommer ', 'password' => 'secret-pass'])->assertRedirect('/');
 
     $lea = User::query()->where('email', 'lea@example.com')->sole();
     expect($lea->name)->toBe('Lea Sommer')->and($lea->handle)->toBe('lea-sommer-2')->and(Visibility::orgRole($lea))->toBe(OrgRole::Admin);
@@ -219,7 +219,7 @@ it('skips projects that are gone or being deleted by the time the invitation is 
     $ops->update(['deleting_at' => now()]);
     $gone->delete();
 
-    $this->post(InvitationLinks::for($invitation), ['name' => 'Lea Sommer', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post(InvitationLinks::for($invitation), ['name' => 'Lea Sommer', 'password' => 'secret-pass'])->assertRedirect('/');
 
     $lea = User::query()->where('email', 'lea@example.com')->sole();
     expect(Visibility::roleIn($lea, $web))->toBe(ProjectRole::Member)
@@ -303,15 +303,15 @@ it('limits accepting to ten attempts per IP and shows the limit at the invitatio
     $this->assertGuest();
 
     // another IP has its own budget
-    $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])->post($link, ['name' => 'Lea Sommer', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])->post($link, ['name' => 'Lea Sommer', 'password' => 'secret-pass'])->assertRedirect('/');
 });
 
 it('sends signed-in people to their items with a note instead of the invitation', function () {
     $invitation = invite();
     $link = InvitationLinks::for($invitation);
 
-    $this->actingAs(User::factory()->create())->get($link)->assertRedirect('/my-items')->assertSessionHas('status', __('invitation.sign_out_first'));
-    $this->post($link, ['name' => 'Lea', 'password' => 'secret-pass'])->assertRedirect('/my-items')->assertSessionHas('status', __('invitation.sign_out_first'));
+    $this->actingAs(User::factory()->create())->get($link)->assertRedirect('/')->assertSessionHas('status', __('invitation.sign_out_first'));
+    $this->post($link, ['name' => 'Lea', 'password' => 'secret-pass'])->assertRedirect('/')->assertSessionHas('status', __('invitation.sign_out_first'));
 
     expect(User::query()->where('email', 'lea@example.com')->exists())->toBeFalse();
 });

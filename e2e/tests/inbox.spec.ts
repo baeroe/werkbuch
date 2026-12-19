@@ -52,7 +52,7 @@ test('groups notifications by item and filters unread', async ({ page, browser }
     const read = await api(other.page, 'POST', '/api/v1/notifications/read', { ids: [assignment.id] });
     expect(read.status(), await read.text()).toBe(200);
 
-    await other.page.goto('/inbox');
+    await other.page.goto('/history');
     await expect(other.page.getByRole('heading', { level: 1, name: tr('en', 'inbox.title') })).toBeVisible();
 
     // one card per item, its notifications inside, newest first
@@ -68,13 +68,13 @@ test('groups notifications by item and filters unread', async ({ page, browser }
 
     // unread only: the read assignment leaves, the address keeps the filter
     await other.page.getByRole('button', { name: tr('en', 'inbox.filter.unread'), exact: true }).click();
-    await expect(other.page).toHaveURL(/\/inbox\?unread=1$/);
+    await expect(other.page).toHaveURL(/\/history\?unread=1$/);
     await expect(rows).toHaveCount(1);
     await expect(rows.nth(0)).toContainText(tr('en', 'inbox.kind.comment', { actor: PEOPLE.e2e.name }));
 
     // and mentions only: the card of the first item goes
     await other.page.getByRole('button', { name: tr('en', 'inbox.filter.mentions'), exact: true }).click();
-    await expect(other.page).toHaveURL(/\/inbox\?unread=1&mentions=1$/);
+    await expect(other.page).toHaveURL(/\/history\?unread=1&mentions=1$/);
     await expect(card(assigned.key)).toHaveCount(0);
     await expect(card(mentionedIn.key).getByRole('listitem')).toHaveCount(1);
 
@@ -85,7 +85,7 @@ test('groups notifications by item and filters unread', async ({ page, browser }
     await expect(card(assigned.key)).toHaveCount(0);
   } finally {
     // away from the inbox first: live would load it again while the project goes
-    await other.page.goto('/my-items');
+    await other.page.goto('/');
     await other.context.close();
     await removeE2eProject(page, project.identifier);
   }
@@ -114,7 +114,7 @@ test('works the inbox with the keyboard only', async ({ page, browser }) => {
     const readAt = async (id: string) => (await notificationsOf(other.page)).find((entry) => entry.id === id)?.read_at;
 
     const inboxPage = other.page;
-    await inboxPage.goto('/inbox');
+    await inboxPage.goto('/history');
     const card = (key: string) => inboxPage.getByRole('article', { name: new RegExp(`^${key}:`) });
     const firstRows = card(first.key).getByRole('listitem');
     await expect(firstRows).toHaveCount(2);
@@ -171,7 +171,7 @@ test('works the inbox with the keyboard only', async ({ page, browser }) => {
     await expect(card(second.key)).toHaveCount(0);
     await expect(inboxPage.locator('[data-nav-target]:focus')).toHaveCount(1);
   } finally {
-    await other.page.goto('/my-items');
+    await other.page.goto('/');
     await other.context.close();
     await removeE2eProject(page, project.identifier);
   }
@@ -200,7 +200,7 @@ test('leads the row of a failed template to the template', async ({ page, browse
     expect(((await run.json()) as { data: { run: { status: string } } }).data.run.status).toBe('failed');
     await waitForNotification(other.page, (entry) => entry.event === 'template_run_failed' && entry.data.template_id === template.id);
 
-    await other.page.goto('/inbox');
+    await other.page.goto('/history');
     const row = other.page.getByRole('region', { name: name('template') }).getByRole('link', { name: new RegExp(tr('en', 'inbox.kind.template_run_failed')) });
     await expect(row).toHaveAttribute('href', `/projects/${project.identifier}/templates/${template.id}`);
     await row.click();
@@ -208,7 +208,7 @@ test('leads the row of a failed template to the template', async ({ page, browse
     await expect(other.page).toHaveURL(new RegExp(`/projects/${project.identifier}/templates/${template.id}$`));
     await expect(other.page.getByRole('textbox', { name: tr('en', 'templates.editor.name'), exact: true })).toHaveValue(templateName);
   } finally {
-    await other.page.goto('/my-items');
+    await other.page.goto('/');
     await other.context.close();
     await removeE2eProject(page, project.identifier);
   }

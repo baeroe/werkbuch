@@ -504,8 +504,8 @@ export function InboxScreen() {
                 <SlidersHorizontal className="size-4 text-muted" aria-hidden="true" />
                 {t('inbox.empty.settings')}
               </Link>
-              <Link href={paths.myItems()} className={buttonClass({ variant: 'ghost' }, 'text-accent-text!')}>
-                {t('inbox.empty.my_items')}
+              <Link href={paths.dashboard()} className={buttonClass({ variant: 'ghost' }, 'text-accent-text!')}>
+                {t('inbox.empty.dashboard')}
               </Link>
             </>
           }

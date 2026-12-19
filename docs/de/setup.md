@@ -68,7 +68,7 @@ Die `.env` vor dem ersten Start ausfüllen. Die Passwörter sind in der Vorlage 
 | `APP_KEY` | nein | Schlüssel der App. Leer: entsteht beim ersten Start und bleibt im Daten-Volume. Nie nachträglich ändern, siehe [Was wo liegt](#was-wo-liegt). |
 | `REVERB_APP_KEY`, `REVERB_APP_SECRET` | nein | Schlüssel und Geheimnis der Live-Updates (Reverb). Leer: entstehen beim ersten Start und bleiben im Daten-Volume. |
 | `TRUSTED_PROXIES` | nein | IP-Adressen oder CIDR-Netze (keine Hostnamen), deren `X-Forwarded-*`-Header werkbuch glaubt, durch Kommas getrennt. Leer: localhost und die privaten Netze. Auf den eigenen Proxy eingrenzen, siehe [Reverse Proxy](/de/reverse-proxy#was-werkbuch-glaubt). |
-| `MAIL_MAILER` | nein | `log` (Standard) schreibt Mails ins Log und verschickt nichts: Einladungen werden als Link weitergegeben, „Passwort vergessen“ fehlt, und Benachrichtigungen bleiben in der Inbox. `smtp` verschickt sie. |
+| `MAIL_MAILER` | nein | `log` (Standard) schreibt Mails ins Log und verschickt nichts: Einladungen werden als Link weitergegeben, „Passwort vergessen“ fehlt, und Benachrichtigungen bleiben im Verlauf. `smtp` verschickt sie. |
 | `MAIL_SCHEME` | nein | `smtps` für TLS ab dem ersten Byte. Leer: `smtps` auf Port 465, sonst `smtp`, das auf TLS wechselt, wenn der Server es anbietet. |
 | `MAIL_HOST`, `MAIL_PORT` | mit `smtp` | Mailserver und Port (Standard `587`). |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | mit `smtp` | Anmeldung am Mailserver, falls er eine verlangt. |

@@ -349,7 +349,7 @@ describe('unsaved changes', () => {
 });
 
 describe('save as a new view', () => {
-  it('saves a built-in list as a new view with its scope, also Beobachtet', async () => {
+  it('saves the list of a project as a new view with its scope', async () => {
     const logo: Condition = { field: 'title', op: 'contains', value: 'Logo' };
     inertia.go(`/projects/WEB?filter=${filterOf([logo])}`);
     const { unmount } = renderScreen();
@@ -360,23 +360,6 @@ describe('save as a new view', () => {
     expect(posted()[0]!.name).toBe('Website-Relaunch');
     expect(posted()[0]!.filter.conditions).toEqual([{ field: 'project', op: 'is', value: 'p_web' }, logo]);
     unmount();
-
-    for (const [preset, path, title, scope, condition] of [
-      ['my', '/my-items', 'Meine Items', 'Assignee ist ich', { field: 'assignee', op: 'is', value: 'me' }],
-      ['created', '/my-items/created', 'Von mir erstellt', 'Ersteller ist ich', { field: 'created_by', op: 'is', value: 'me' }],
-      ['subscribed', '/my-items/subscribed', 'Beobachtet', 'Beobachtet ist ja', { field: 'subscribed', op: 'is', value: true }],
-    ] as const) {
-      inertia.go(`${path}?filter=${filterOf([logo])}`);
-      const rendered = renderScreen({ preset });
-      await openSaveAs();
-      expect(within(dialog()).getByText(`Die View übernimmt dazu die Bedingung „${scope}“, damit sie dieselben Items zeigt.`)).toBeTruthy();
-      expect((within(dialog()).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe(title);
-      fireEvent.click(within(dialog()).getByRole('button', { name: /View anlegen/ }));
-      await waitFor(() => expect(inertia.visit).toHaveBeenLastCalledWith('/views/v_new'));
-      expect(posted().at(-1)!.filter.conditions).toContainEqual(condition);
-      expect(posted().at(-1)!.filter.conditions.at(-1)).toEqual(logo);
-      rendered.unmount();
-    }
   });
 
   it('saves a display-only change of a built-in list as a new view', async () => {

@@ -99,7 +99,7 @@ let shared: Awaited<ReturnType<typeof customerProject>> & { name: string };
 
 test.beforeAll(async ({ browser }, workerInfo) => {
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   const projectName = name('shared', workerInfo.workerIndex);
   shared = { ...(await customerProject(page, projectName)), name: projectName };
   await page.close();
@@ -109,7 +109,7 @@ test.afterAll(async ({ browser }) => {
   // nothing to remove when beforeAll failed before the project existed: that failure is the one to read
   if (!shared) return;
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, shared.identifier);
   await page.close();
 });
@@ -192,7 +192,7 @@ test('filters with f, saves as a view, stars it and opens it from the sidebar', 
     await expect(page.getByRole('button', { name: tr('en', 'ui.favorite_star.remove', { name: viewName('saved') }), exact: true })).toBeFocused();
 
     // from elsewhere, the sidebar leads back to it
-    await page.goto('/my-items');
+    await page.goto('/');
     const navigation = openNavigation(page, 'en');
     const link = navigation.getByRole('link', { name: viewName('saved'), exact: true });
     await expect(link).toHaveAttribute('href', `/views/${id}`);
@@ -208,7 +208,7 @@ test('filters with f, saves as a view, stars it and opens it from the sidebar', 
 });
 
 test('moves a card on the board and an epic on the timeline only with the keyboard', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { nordlicht } = await customer(page);
   const projectName = name('move', test.info().workerIndex);
   const project = await customerProject(page, projectName);

@@ -7,7 +7,7 @@
 
 import { router } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
-import { FolderKanban, Inbox, Keyboard, LayoutDashboard, Layers, Monitor, Moon, PanelLeft, SquarePen, Sun, SunMoon, UserRoundCheck } from 'lucide-react';
+import { FolderKanban, History, Keyboard, LayoutDashboard, Layers, Monitor, Moon, PanelLeft, SquarePen, Sun, SunMoon } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from '@/components/ui/toast';
 import { useProjectPartCommands } from '@/features/projects/projectCommands';
@@ -33,8 +33,7 @@ const THEMES: { value: ThemeChoice; label: TranslationKey; icon: LucideIcon; key
 /** The main places: a `g` sequence and a palette command each. */
 const PLACES: { shortcut: ShortcutId; command: TranslationKey; to: () => string; icon: LucideIcon }[] = [
   { shortcut: 'shell.go.dashboard', command: 'commands.go.dashboard', to: paths.dashboard, icon: LayoutDashboard },
-  { shortcut: 'shell.go.inbox', command: 'commands.go.inbox', to: paths.inbox, icon: Inbox },
-  { shortcut: 'shell.go.my_items', command: 'commands.go.my_items', to: paths.myItems, icon: UserRoundCheck },
+  { shortcut: 'shell.go.inbox', command: 'commands.go.inbox', to: paths.inbox, icon: History },
   { shortcut: 'shell.go.views', command: 'commands.go.views', to: paths.views, icon: Layers },
   { shortcut: 'shell.go.projects', command: 'commands.go.projects', to: paths.projects, icon: FolderKanban },
 ];
@@ -59,10 +58,9 @@ export function useShellBindings(): void {
   useShortcut('shell.help', () => ui().setHelpOpen(true));
   useShortcut('shell.undo', () => undoLatest(), { when: canUndo });
   useShortcut('item.create', createItem);
-  // g d, g i, g m, g v, g p
+  // g d, g i, g v, g p
   useShortcut('shell.go.dashboard', () => router.visit(paths.dashboard()));
   useShortcut('shell.go.inbox', () => router.visit(paths.inbox()));
-  useShortcut('shell.go.my_items', () => router.visit(paths.myItems()));
   useShortcut('shell.go.views', () => router.visit(paths.views()));
   useShortcut('shell.go.projects', () => router.visit(paths.projects()));
 

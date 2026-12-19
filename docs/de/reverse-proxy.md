@@ -24,7 +24,7 @@ Die Live-Updates nutzen einen WebSocket je Tab. Der Browser öffnet ihn unter de
 - eine ruhige Verbindung Minuten lang offen halten, nicht nur Sekunden (nginx im Image lässt 300 Sekunden zu),
 - `Origin` unverändert weiterreichen: Reverb nimmt nur den Host aus `APP_URL`.
 
-Caddy und Traefik tun das alles von selbst. nginx braucht die Zeilen aus seinem Beispiel unten, Nginx Proxy Manager den Schalter „Websockets Support“. Klappt es nicht, zeigt der Browser das Banner „Live-Updates pausiert“, und Listen und Inbox aktualisieren sich erst beim nächsten Laden.
+Caddy und Traefik tun das alles von selbst. nginx braucht die Zeilen aus seinem Beispiel unten, Nginx Proxy Manager den Schalter „Websockets Support“. Klappt es nicht, zeigt der Browser das Banner „Live-Updates pausiert“, und Listen und Verlauf aktualisieren sich erst beim nächsten Laden.
 
 ## HSTS
 

@@ -21,7 +21,7 @@ import { PLANNED_DAYS, SAVE_DELAY } from './TimelineLayout';
 /* --------------------------------------------------------------------- fake Inertia */
 
 const inertia = vi.hoisted(() => {
-  let url = '/my-items?layout=timeline';
+  let url = '/views/v_mine?layout=timeline';
   const listeners = new Set<() => void>();
   return {
     get url() {
@@ -163,7 +163,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const renderTimeline = (path = '/my-items?layout=timeline') => renderWithServer(path, inertia.go);
+const renderTimeline = (path = '/views/v_mine?layout=timeline') => renderWithServer(path, inertia.go);
 
 /* ------------------------------------------------------------------------- reading */
 
@@ -329,7 +329,7 @@ describe('the timeline', () => {
     await findRow('APP-5');
     fireEvent.click(screen.getByRole('button', { name: 'Woche' }));
     // the zoom is part of the address, the rest of it stays
-    expect(inertia.url).toBe('/my-items?layout=timeline&zoom=week');
+    expect(inertia.url).toBe('/views/v_mine?layout=timeline&zoom=week');
     await focusRow('APP-5');
 
     press('ArrowLeft', { shiftKey: true });
@@ -337,11 +337,11 @@ describe('the timeline', () => {
 
     // the month needs no parameter; the layout of the address stays
     fireEvent.click(screen.getByRole('button', { name: 'Monat' }));
-    expect(inertia.url).toBe('/my-items?layout=timeline');
+    expect(inertia.url).toBe('/views/v_mine?layout=timeline');
   });
 
   it('opens at the zoom the address names', async () => {
-    renderTimeline('/my-items?layout=timeline&zoom=quarter');
+    renderTimeline('/views/v_mine?layout=timeline&zoom=quarter');
     await findRow('WEB-30');
     expect(screen.getByRole('button', { name: 'Quartal' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Q4 2026')).toBeTruthy();
@@ -478,7 +478,7 @@ describe('the timeline', () => {
   it('begins the weeks on the first weekday of the organisation', async () => {
     // not the Monday of the fixture: the axis begins on a Sunday
     inZone({ week_start: 0 });
-    renderTimeline('/my-items?layout=timeline&zoom=week');
+    renderTimeline('/views/v_mine?layout=timeline&zoom=week');
     await findRow('WEB-30');
     // a week before the earliest epic (Thursday 2026-09-24), from the Sunday of its week; from Monday it would be the 21st
     const days = [...document.querySelectorAll('[data-timeline-axis] span.tabular-nums')].map((day) => day.textContent);
@@ -562,8 +562,7 @@ describe('"Ohne Datum" with many epics', () => {
 
 describe('the keys and the palette', () => {
   it('takes the focus from the row of the list to the epic of the cursor with 4', async () => {
-    // the list, not the board of my items (WEBU-47)
-    renderTimeline('/my-items?layout=list');
+    renderTimeline('/views/v_mine?layout=list');
     const listRow = await waitFor(() => {
       const element = document.querySelector<HTMLElement>('[data-row-id="wi_web_30"]');
       expect(element).toBeTruthy();
@@ -580,7 +579,7 @@ describe('the keys and the palette', () => {
     };
 
     press('4');
-    expect(inertia.url).toBe('/my-items');
+    expect(inertia.url).toBe('/views/v_mine');
     // the timeline comes as a chunk of its own; the rows of the list before do not stand on it meanwhile
     await waitFor(() => expect(document.querySelector('[data-skeleton="timeline"]')).toBeTruthy());
     // longer than the five frames the rescue waits without an outline: it waits for the timeline's (T18-M3)

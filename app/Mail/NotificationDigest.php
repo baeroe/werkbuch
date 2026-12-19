@@ -102,7 +102,7 @@ final class NotificationDigest extends Mailable
 
         return new Content(view: 'mail.notifications.reminders', text: 'mail.notifications.reminders-text', with: [
             'subject' => __('mail.notifications.reminders.subject'),
-            'myItemsUrl' => "{$base}/my-items",
+            'historyUrl' => "{$base}/history",
             'settingsUrl' => "{$base}/me/notifications",
             'entries' => array_map(function (Notification $line) use ($base): array {
                 /** @var WorkItem $item SendNotificationMail leaves out a line without its item */
