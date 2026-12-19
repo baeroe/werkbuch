@@ -317,7 +317,7 @@ Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht si
 
 ### `todo`
 
-Was auf das Konto des Tokens wartet: die offenen Rückfragen an es (`question`, mit der Rückfrage, wie `questions` sie liefert), dann seine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus dem Kommentar von werkbuch), je die älteste zuerst. Ein Bot hat eine leere Liste. Beantwortet wird mit `manage-questions:answer`. (Braucht `read`.)
+Was auf das Konto des Tokens wartet: die offenen Rückfragen an es (`question`, mit der Rückfrage, wie `questions` sie liefert), dann seine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus dem Kommentar von werkbuch; keine, solange es einen Manager gibt), je die älteste zuerst. Ein Bot hat eine leere Liste. Beantwortet wird mit `manage-questions:answer`. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -483,7 +483,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `revoke-runner` | Widerruft einen Runner; was darauf läuft, endet abgebrochen. Antwortet `{canceled}`. | `runner` | `DELETE /runners/{runner}` |
 | `cancel-run` | Bricht einen Auftrag ab; einer auf einem Runner endet, sobald der Runner ihn gestoppt hat. | `run` | `POST /runs/{run}/cancel` |
 | `retry-run` | Startet einen ohne Erfolg beendeten Auftrag erneut; antwortet den neuen Auftrag. | `run` | `POST /runs/{run}/retry` |
-| `resume-thread` | Setzt einen Strang fort, der seit dem Trennen von GitHub wartet; die Bremsen zählen weiter. Antwortet `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
+| `resume-thread` | Setzt einen Strang fort, der seit dem Trennen von GitHub wartet, in einer Runde des Managers auch einen, den werkbuch aus einem Grund angehalten hat, den er aufheben darf; die Bremsen zählen weiter. Antwortet `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
 | `save-config` | Setzt die Agenten-Konfiguration eines Bots ganz. | `bot`, `input` | `PUT /bots/{user}/agent` |
 | `sync-github` | Liest die Installationen der GitHub-Apps und ihre Repos neu von GitHub (Org-Admins). | – | `POST /github/sync` |
 | `set-repository` | Gibt einem Projekt sein Repo (eines, das die App erreicht, höchstens ein Projekt je Repo) und den Basis-Branch, oder keins; Admins des Projekts. | `project`, `input` | `PUT /projects/{project}/repository` |

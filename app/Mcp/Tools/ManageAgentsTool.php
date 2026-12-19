@@ -96,7 +96,7 @@ final class ManageAgentsTool extends WriteTool
             ),
             new McpAction(
                 name: 'resume-thread',
-                summary: 'Resumes a strand paused by a GitHub disconnect. Answers {run, braked}.',
+                summary: 'Resumes a strand paused by GitHub; a round also a held one. Answers {run, braked}.',
                 run: fn (Actor $actor, McpArguments $args): McpResult => AgentsTool::resumed(ResumeThread::run($actor, References::item($args->reference('item')))),
                 parameters: ['item' => ToolSchema::reference('item')],
                 required: ['item'],

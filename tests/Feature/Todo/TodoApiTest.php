@@ -4,6 +4,7 @@ use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Comments\AddComment;
+use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\Pause;
 use App\Mcp\Support\Output;
 use App\Models\AgentThread;
@@ -12,6 +13,7 @@ use App\Models\Question;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\Actor;
+use Tests\Support\AgentWorld;
 use Tests\Support\Mcp\McpClient;
 
 /*
@@ -120,6 +122,18 @@ it('leaves out what the reader need not act on', function () use ($world, $retur
     $done->update(['closed_at' => now()]);
 
     $this->actingAs($mara)->getJson('/api/v1/todo')->assertOk()->assertJsonPath('data', []);
+});
+
+it('leaves returned items to the manager while there is one: they show again without it (WEBU-257)', function () use ($world, $returned) {
+    [$web, $mara, $lene, $kira] = $world();
+    $item = $returned($web, $kira, 'Die CI ist rot.');
+    $question = Question::factory()->create(['work_item_id' => $item->id, 'asked_by' => $lene->id, 'addressee_id' => $mara->id]);
+    $klaus = AgentWorld::agent([$web], ['role' => AgentRole::Manager], 'Klaus');
+
+    $this->actingAs($mara)->getJson('/api/v1/todo')->assertOk()->assertJsonPath('data.*.kind', ['question'])->assertJsonPath('data.0.question.id', $question->id);
+
+    $klaus->forceFill(['disabled_at' => now()])->save();
+    $this->actingAs($mara)->getJson('/api/v1/todo')->assertOk()->assertJsonPath('data.*.kind', ['question', 'returned'])->assertJsonPath('data.1.item.key', $item->key);
 });
 
 it('leaves out projects the reader no longer sees and archived ones', function () use ($world, $returned) {
