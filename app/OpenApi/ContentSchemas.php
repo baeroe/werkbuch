@@ -138,7 +138,7 @@ final class ContentSchemas
                 'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
                 'action' => [
                     'type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? AskQuestion::ACTIONS : [...AskQuestion::ACTIONS, null],
-                    'description' => 'What werkbuch does when this option is picked, in the name and with the rights of whoever answers, before the answer goes to the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its held strand of an agent again (the failed or canceled run, or past a brake the assignment back to the bot). '
+                    'description' => 'What werkbuch does when this option is picked, in the name and with the rights of whoever answers, before the answer goes to the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its held strand of an agent again (one that waits for GitHub goes on as `POST /work-items/{item}/agent/resume`, else the failed or canceled run starts again, or past a brake the item goes back to the bot). '
                         .'Whoever may not change the item cannot pick it (403 `question_action_forbidden`); an action that fails leaves the question open with its problem (409 `question_retry_nothing` without a strand to start again). Left out: none, the answer goes to the asker.',
                 ],
                 ...($read ? ['refusal' => ['type' => ['string', 'null'], 'enum' => ['question_action_forbidden', null], 'description' => 'Only with `action`: why the reader may not pick it; `null` when they may.']] : []),

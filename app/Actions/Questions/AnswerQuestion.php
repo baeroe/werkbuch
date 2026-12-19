@@ -6,7 +6,9 @@ use App\Access\Authorize;
 use App\Actions\AgentRuns\RetryRun;
 use App\Actions\Agents\AwaitAnswer;
 use App\Actions\Agents\PauseThread;
+use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SetProjectVariables;
+use App\Actions\GitHub\DisconnectGitHub;
 use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Events\EventRecorder;
@@ -38,8 +40,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * strand of the agent that asked stops waiting (AwaitAnswer); the answer wakes it after the commit (FollowEvent, cause `answer`).
  * An option with an action (WEBU-258, spec Zu tun 6.1) is done in the same transaction with the actor who answers, never
  * the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its
- * held strand again as „Erneut starten“ (RetryRun) or, after a brake, gives the item back to the bot (the brakes start
- * from zero). Who may not change the item gets 403 `question_action_forbidden`; an action that fails rolls the answer
+ * held strand again: one that waits for GitHub as „Weitermachen“ (ResumeThread), one whose last run failed or was
+ * canceled as „Erneut starten“ (RetryRun), one past a brake by giving the item back to the bot (the brakes start from zero). Who may not change the item gets 403 `question_action_forbidden`; an action that fails rolls the answer
  * back with its problem (409 `question_retry_nothing` without a strand to go on), the question stays open.
  */
 final class AnswerQuestion
@@ -135,7 +137,9 @@ final class AnswerQuestion
 
         $thread = AgentFlow::threadAt($item->id);
         $last = $thread === null ? null : AgentRun::query()->where('thread_id', $thread->id)->orderByDesc('id')->first();
-        if ($last !== null && $last->status->retryable()) {
+        if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === DisconnectGitHub::REASON) {
+            ResumeThread::run($actor, $item);
+        } elseif ($last !== null && $last->status->retryable()) {
             RetryRun::run($actor, $last);
         } elseif ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON && $item->assignee_id !== $thread->bot_id) {
             // past a brake „Erneut starten“ is the assignment back to the bot (WakeAgent: a person sets the brakes to zero)

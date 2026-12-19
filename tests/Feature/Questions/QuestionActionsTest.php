@@ -3,6 +3,7 @@
 use App\Access\ProjectRole;
 use App\Actions\Agents\HandleRunResult;
 use App\Actions\Agents\PauseThread;
+use App\Actions\GitHub\DisconnectGitHub;
 use App\Actions\Questions\AskQuestion;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
@@ -107,6 +108,24 @@ it('gives the item back to the agent after a brake when the person picks retry, 
     expect($run->workItem->fresh()->assignee_id)->toBe($this->kira->id)
         ->and($thread->fresh()->only(['status', 'corrections']))->toBe(['status' => AgentThread::OPEN, 'corrections' => 0])
         ->and(AgentRun::query()->whereKeyNot($run->id)->sole()->thread_id)->toBe($thread->id);
+});
+
+it('resumes a strand that waits for GitHub when the person picks retry', function () use ($ask) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id]);
+    $thread = AgentThread::factory()->create([
+        'bot_id' => $this->kira->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => DisconnectGitHub::REASON,
+        'repository_github_id' => 700_000_001, 'branch' => 'agent/WEBU-1-form', 'pr_number' => 24,
+    ]);
+    // its last run was canceled: the strand waits for GitHub all the same, a retry of that run would not go on
+    $canceled = AgentWorld::run($this->kira, $item, 'task', ['thread_id' => $thread->id, 'status' => RunStatus::Canceled, 'finished_at' => now()->subHour()]);
+    $question = $ask($this->mara, $item, 'retry');
+
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$question->id}/answer", ['option_id' => 'go'])->assertOk()->assertJsonPath('data.state', 'answered');
+
+    $run = AgentRun::query()->whereKeyNot($canceled->id)->sole();
+    expect($thread->fresh()->only(['status', 'pause_reason']))->toBe(['status' => AgentThread::OPEN, 'pause_reason' => null])
+        ->and($run->thread_id)->toBe($thread->id)
+        ->and($run->context['source'])->toBe('comments');
 });
 
 it('does not let a person without the right pick an option with an action, the others yes', function () use ($ask) {
