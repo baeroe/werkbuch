@@ -74,7 +74,7 @@ type Shot = {
 
 /**
  * What the dashboard shows (WEBU-249), which the demo has not: two questions to Mara (one of Theo with buttons, one of
- * werkbuch with an input), an item Kira gave back to her with its reason, two runs of Kira on a runner since a while
+ * Kira with an input, whose strand waits for the answer), an item Kira gave back to her with its reason, two runs of Kira on a runner since a while
  * before NOW (in UTC: the columns keep no offset), two waiting runs and a strand whose pull request waits for the CI (WEB gets the steps of the agents for
  * it). Once per language: the second theme finds the first question and adds nothing.
  */
@@ -89,7 +89,7 @@ function demoDashboard(locale: DocsLocale): void {
       "$item = fn ($key) => App\\Models\\WorkItem::query()->whereHas('project', fn ($q) => $q->where('identifier', explode('-', $key)[0]))->where('number', (int) explode('-', $key)[1])->sole();",
       "$mara = $u('mara'); $kira = $u('kira');",
       "App\\Models\\Question::factory()->create(['work_item_id' => $item('WEB-47')->id, 'asked_by' => $u('theo')->id, 'addressee_id' => $mara->id, 'summary' => $p['ask'], 'options' => [['id' => 'yes', 'label' => $p['yes']], ['id' => 'later', 'label' => $p['later']]], 'created_at' => $at->subHours(2)]);",
-      "App\\Models\\Question::factory()->create(['work_item_id' => $item('WEB-45')->id, 'asked_by' => null, 'addressee_id' => $mara->id, 'summary' => $p['domain'], 'options' => null, 'input' => ['kind' => 'text', 'label' => 'Domain'], 'created_at' => $at->subHour()]);",
+      "App\\Models\\Question::factory()->create(['work_item_id' => $item('WEB-45')->id, 'asked_by' => $kira->id, 'addressee_id' => $mara->id, 'summary' => $p['domain'], 'options' => null, 'input' => ['kind' => 'text', 'label' => 'Domain'], 'created_at' => $at->subHour()]);",
       "$back = $item('WEB-56'); $back->forceFill(['assignee_id' => $mara->id])->save();",
       "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $back->id, 'status' => 'paused', 'pause_reason' => App\\Actions\\Agents\\PauseThread::REASON, 'pause_kind' => 'person', 'paused_at' => $at->subMinutes(40)]);",
       "App\\Support\\AgentFlow::comment($kira, $back, $p['reason']);",
@@ -102,6 +102,7 @@ function demoDashboard(locale: DocsLocale): void {
       "$wf->forceFill(['agent_states' => ['working' => $started->first()->id, 'review' => $started->last()->id, 'merged' => $wf->states->firstWhere('category', App\\Domain\\Workflow\\StateCategory::Completed)->id]])->save();",
       "$ci = $item('WEB-52'); $ci->forceFill(['assignee_id' => $kira->id, 'state_id' => $started->last()->id])->save();",
       "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $ci->id, 'pr_number' => 54, 'head_sha' => str_repeat('a', 40)]);",
+      "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $item('WEB-45')->id, 'status' => 'paused', 'pause_reason' => App\\Actions\\Agents\\AwaitAnswer::REASON]);",
       '}',
       "echo 'ok', PHP_EOL;",
     ].join('\n'),

@@ -147,6 +147,7 @@
     "dashboard.agents.queued.other": ":count runs in the queue",
     "dashboard.agents.running": ":step · :duration · :runner",
     "dashboard.agents.title": "Agents",
+    "dashboard.agents.waits_answer": "waits for an answer",
     "dashboard.agents.waits_ci": "waits for the CI of #:number",
     "dashboard.agents.waits_merge": "waits for the merge of #:number",
     "dashboard.title": "Dashboard",

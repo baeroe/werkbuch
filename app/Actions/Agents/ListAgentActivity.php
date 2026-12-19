@@ -14,11 +14,13 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * What the agents do right now, per bot (WEBU-249, spec Zu tun 7.2), for the block „Agenten“ of the dashboard: the runs
- * on a runner (with their item), how many wait for one, and the strands whose PR waits without a run: on the step
- * `review` with the bot (AgentFlow::onReview), for the merge once the head has a review without findings, else for the
- * CI. Only what the reader sees (the projects of Visibility); bots in name order, a bot without any of it is left out.
+ * on a runner (with their item), how many wait for one, and the strands that wait without a run: for an answer to a
+ * question of the agent (AwaitAnswer, its PR if it has one), or with their PR on the step `review` with the bot
+ * (AgentFlow::onReview), for the merge once the head has a review without findings, else for the CI. A strand werkbuch
+ * gave back to a person is not here: it stands in „Zu tun“. Only what the reader sees (the projects of Visibility); bots
+ * in name order, a bot without any of it is left out.
  *
- * @phpstan-type Strand array{item: WorkItem, pr_number: int, waits: 'ci'|'merge'}
+ * @phpstan-type Strand array{item: WorkItem, pr_number: ?int, waits: 'answer'|'ci'|'merge'}
  * @phpstan-type BotActivity array{bot: User, running: list<AgentRun>, waiting: int, strands: list<Strand>}
  */
 final class ListAgentActivity
@@ -35,7 +37,9 @@ final class ListAgentActivity
         $runs = AgentRun::query()->visibleTo($actor->user)->whereIn('status', self::ACTIVE)->with(['runner', 'workItem'])
             ->orderBy('started_at')->orderBy('id')->get();
 
-        $threads = AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('pr_number')
+        $threads = AgentThread::query()
+            ->where(fn ($query) => $query->where(fn ($open) => $open->where('status', AgentThread::OPEN)->whereNotNull('pr_number'))
+                ->orWhere(fn ($asks) => $asks->where('status', AgentThread::PAUSED)->where('pause_reason', AwaitAnswer::REASON)))
             ->whereIn('project_id', Visibility::projectIds($actor->user))
             ->whereNotIn('id', AgentRun::query()->select('thread_id')->whereNotNull('thread_id')->whereIn('status', self::ACTIVE))
             ->orderBy('id')->get();
@@ -44,7 +48,9 @@ final class ListAgentActivity
         $strands = [];
         foreach ($threads as $thread) {
             $item = $items->get((string) $thread->work_item_id);
-            if ($item !== null && AgentFlow::onReview($thread, $item)) {
+            if ($item !== null && $thread->status === AgentThread::PAUSED) {
+                $strands[$thread->bot_id][] = ['item' => $item, 'pr_number' => $thread->pr_number, 'waits' => 'answer'];
+            } elseif ($item !== null && AgentFlow::onReview($thread, $item)) {
                 $merge = $thread->review_sha === $thread->head_sha && $thread->review_verdict === 'approve';
                 $strands[$thread->bot_id][] = ['item' => $item, 'pr_number' => (int) $thread->pr_number, 'waits' => $merge ? 'merge' : 'ci'];
             }

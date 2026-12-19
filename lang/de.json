@@ -147,6 +147,7 @@
     "dashboard.agents.queued.other": ":count Aufträge in der Warteschlange",
     "dashboard.agents.running": ":step · :duration · :runner",
     "dashboard.agents.title": "Agenten",
+    "dashboard.agents.waits_answer": "wartet auf eine Antwort",
     "dashboard.agents.waits_ci": "wartet auf die CI von #:number",
     "dashboard.agents.waits_merge": "wartet auf den Merge von #:number",
     "dashboard.title": "Dashboard",

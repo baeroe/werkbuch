@@ -1,6 +1,9 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Actions\Agents\AwaitAnswer;
+use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\AgentStep;
 use App\Models\AgentThread;
@@ -43,7 +46,7 @@ it('shows the dashboard at / to signed-in people and leads guests to the sign-in
         ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Index')->where('agents', []));
 });
 
-it('lists per bot the runs on a runner, the waiting runs and the strands that wait for the CI or the merge', function () use ($world, $strand) {
+it('lists per bot the runs on a runner, the waiting runs and the strands that wait for the CI, the merge or an answer', function () use ($world, $strand) {
     [$mara, $web, $ops, $kira, $bob] = $world();
     [$runner] = AgentWorld::runner(['name' => 'mac-mini']);
     $running = AgentWorld::run($kira, WorkItem::factory()->for($web)->create(['title' => 'Login reparieren']), 'correction');
@@ -56,11 +59,16 @@ it('lists per bot the runs on a runner, the waiting runs and the strands that wa
     $strand($ops, $kira);
     $ci = $strand($web, $bob);
     $merge = $strand($web, $bob, ['review_sha' => str_repeat('a', 40), 'review_verdict' => 'approve']);
+    // a question of the agent waits for its answer, with or without a PR and wherever its item stands (WEBU-246)
+    $asks = $strand($web, $bob, ['status' => AgentThread::PAUSED, 'pause_reason' => AwaitAnswer::REASON, 'pr_number' => null]);
+    $asks->forceFill(['state_id' => Workflow::default()->agentState(AgentStep::Working)])->save();
     // not waiting: a strand with a run of its own, one without a PR, one held, one whose item a person took
     $busy = $strand($web, $bob);
     AgentWorld::run($bob, $busy, attributes: ['thread_id' => AgentThread::query()->where('work_item_id', $busy->id)->value('id')]);
     $strand($web, $bob, ['pr_number' => null]);
     $strand($web, $bob, ['status' => AgentThread::PAUSED]);
+    // given back to a person: it stands in „Zu tun“, not here
+    $strand($web, $bob, ['status' => AgentThread::PAUSED, 'pause_reason' => PauseThread::REASON, 'pause_kind' => Pause::Person->value]);
     $strand($web, $bob)->forceFill(['assignee_id' => $mara->id])->save();
 
     $this->actingAs($mara)->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dashboard/Index')
@@ -71,6 +79,7 @@ it('lists per bot the runs on a runner, the waiting runs and the strands that wa
         ->where('agents.0.strands', [
             ['item' => ['id' => $ci->id, 'key' => $ci->key, 'title' => $ci->title], 'pr_number' => 12, 'waits' => 'ci'],
             ['item' => ['id' => $merge->id, 'key' => $merge->key, 'title' => $merge->title], 'pr_number' => 12, 'waits' => 'merge'],
+            ['item' => ['id' => $asks->id, 'key' => $asks->key, 'title' => $asks->title], 'pr_number' => null, 'waits' => 'answer'],
         ])
         ->where('agents.1.bot.name', 'Kira')
         ->has('agents.1.running', 1)

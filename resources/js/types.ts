@@ -326,6 +326,8 @@ export interface TodoEntry {
   question: Question | null;
   /** The last comment of the agent at the item, as Markdown; `null` for a question. */
   reason: string | null;
+  /** The same comment as stored, for the dashboard to render. */
+  reason_json: RichText | null;
   since: string | null;
 }
 
@@ -334,7 +336,7 @@ export interface AgentActivity {
   bot: { id: string; name: string };
   running: { run: AgentRun; item: { id: string; key: string; title: string } | null }[];
   waiting: number;
-  strands: { item: { id: string; key: string; title: string }; pr_number: number; waits: 'ci' | 'merge' }[];
+  strands: { item: { id: string; key: string; title: string }; pr_number: number | null; waits: 'answer' | 'ci' | 'merge' }[];
 }
 
 /**

@@ -228,7 +228,7 @@ curl -g -H "Authorization: Bearer $TOKEN" \
 
 ### Was auf dich wartet
 
-`GET /todo` nennt, wo du gerade der Engpass bist: die offenen Rückfragen an dich (`question`), dann deine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus seinem Kommentar), je die älteste zuerst. Ein Token nur zum Lesen darf das lesen; ein Bot bekommt eine leere Liste.
+`GET /todo` nennt, wo du gerade der Engpass bist: die offenen Rückfragen an dich (`question`), dann deine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus seinem Kommentar als Markdown in `reason` und wie gespeichert in `reason_json`), je die älteste zuerst. Ein Token nur zum Lesen darf das lesen; ein Bot bekommt eine leere Liste.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo

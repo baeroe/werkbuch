@@ -45,16 +45,21 @@ afterEach(() => {
 });
 
 const question = makeQuestion();
-const asked: TodoEntry = { kind: 'question', item: { id: 'wi_web_48', key: 'WEB-48', title: 'Newsletter' }, project: { id: 'p_web', identifier: 'WEB', name: 'Website' }, question, reason: null, since: question.created_at };
+const asked: TodoEntry = { kind: 'question', item: { id: 'wi_web_48', key: 'WEB-48', title: 'Newsletter' }, project: { id: 'p_web', identifier: 'WEB', name: 'Website' }, question, reason: null, reason_json: null, since: question.created_at };
 const returned: TodoEntry = {
   kind: 'returned',
   item: { id: 'wi_web_12', key: 'WEB-12', title: 'Checkout' },
   project: { id: 'p_web', identifier: 'WEB', name: 'Website' },
   question: null,
-  reason: 'Die CI ist zweimal rot geblieben.',
+  reason: 'Die CI ist zweimal rot geblieben. Bitte schau dir `checkout` an.',
+  // the comment as stored: the dashboard renders it, Markdown never shows as text
+  reason_json: {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Die CI ist zweimal rot geblieben. Bitte schau dir ' }, { type: 'text', text: 'checkout', marks: [{ type: 'code' }] }, { type: 'text', text: ' an.' }] }],
+  },
   since: '2026-10-28T08:00:00Z',
 };
-const silent: TodoEntry = { ...returned, item: { id: 'wi_web_13', key: 'WEB-13', title: 'Ohne Grund' }, reason: null };
+const silent: TodoEntry = { ...returned, item: { id: 'wi_web_13', key: 'WEB-13', title: 'Ohne Grund' }, reason: null, reason_json: null };
 
 const run = { id: 'run_1', type: 'work', causes: [{ kind: 'assigned' }], status: 'running', runner_name: 'mac-studio', started_at: '2026-10-28T08:48:00Z', finished_at: null } as AgentRun;
 const kira: AgentActivity = {
@@ -67,6 +72,7 @@ const kira: AgentActivity = {
   strands: [
     { item: { id: 'wi_web_52', key: 'WEB-52', title: 'Wartung' }, pr_number: 54, waits: 'ci' },
     { item: { id: 'wi_web_53', key: 'WEB-53', title: 'Impressum' }, pr_number: 55, waits: 'merge' },
+    { item: { id: 'wi_web_54', key: 'WEB-54', title: 'Sitemap' }, pr_number: null, waits: 'answer' },
   ],
 };
 const quiet: AgentActivity = { bot: { id: 'u_otto', name: 'Otto' }, running: [], waiting: 0, strands: [{ item: { id: 'wi_ops_1', key: 'OPS-1', title: 'Backup' }, pr_number: 9, waits: 'ci' }] };
@@ -97,7 +103,10 @@ describe('DashboardScreen', () => {
     expect(await within(block).findByRole('heading', { name: 'Zu tun · 3' })).toBeTruthy();
     expect(document.title).toContain('Dashboard');
     expect(within(block).getByRole('link', { name: 'WEB-48 Newsletter' }).getAttribute('href')).toBe('/items/WEB-48');
-    expect(within(block).getByText('Die CI ist zweimal rot geblieben.')).toBeTruthy();
+    // the reason renders as rich text: `checkout` is code, no backtick shows
+    const code = await within(block).findByText('checkout');
+    expect(code.tagName).toBe('CODE');
+    expect(block.textContent).not.toContain('`');
     expect(within(block).getAllByText('an dich zurückgegeben')).toHaveLength(2);
 
     await user.click(within(block).getByRole('button', { name: 'Ja' }));
@@ -138,12 +147,13 @@ describe('DashboardScreen', () => {
     expect(within(block).getByText('Arbeit · zugewiesen · 12 Min. · —')).toBeTruthy();
     expect(within(block).getByText('wartet auf die CI von #54')).toBeTruthy();
     expect(within(block).getByText('wartet auf den Merge von #55')).toBeTruthy();
+    expect(within(block).getByText('wartet auf eine Antwort')).toBeTruthy();
     expect(within(block).getByText('2 Aufträge in der Warteschlange')).toBeTruthy();
     expect(within(block).getByText('Otto')).toBeTruthy();
     expect(within(block).getAllByText(/Warteschlange/)).toHaveLength(1);
   });
 
-  it('reloads the agents once per burst of runs and items, never for a log line or a comment', async () => {
+  it('reloads the agents once per burst of runs, items and answers, never for a log line or a comment', async () => {
     renderWith([], { 'GET /api/v1/todo': () => ({ body: { data: [] } }) });
     vi.useFakeTimers();
 
@@ -162,5 +172,10 @@ describe('DashboardScreen', () => {
     act(() => vi.advanceTimersByTime(1000));
     expect(inertia.reload).toHaveBeenCalledTimes(1);
     expect(inertia.reload).toHaveBeenCalledWith({ only: ['agents'] });
+
+    // an answer opens the strand that waited for it, before any run starts
+    act(() => emit('question.answered'));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(inertia.reload).toHaveBeenCalledTimes(2);
   });
 });

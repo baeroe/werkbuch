@@ -39,7 +39,7 @@ Bots haben keine Inbox und keine Einstellungen; sie bekommen nie Benachrichtigun
 Das Dashboard ist die Startseite (`/`, <kbd>G</kbd> <kbd>D</kbd>). Es zeigt zwei Blöcke nebeneinander.
 
 - **Zu tun** listet, wo du gerade etwas aufhältst: die offenen Rückfragen an dich, dann deine offenen Items, die ein Agent von dir an dich zurückgegeben hat, jeweils die ältesten zuerst. Eine Rückfrage beantwortest du direkt dort, mit denselben Buttons und Eingaben wie an ihrem Item; danach verschwindet der Eintrag. Ein zurückgegebenes Item zeigt den Grund, den sein Agent im letzten Kommentar geschrieben hat. Das Badge neben **Dashboard** in der Seitenleiste zählt diese Einträge. Änderungen an Feldern, Kommentare ohne Rückfrage und Erwähnungen stehen nicht darin, sondern in der Inbox. Dieselbe Liste liefern `GET /api/v1/todo` und das MCP-Tool `todo`.
-- **Agenten** zeigt je Bot die Aufträge auf einem Runner (Item, Schritt, Dauer, Runner), wie viele Aufträge in der Warteschlange stehen und die Pull Requests seiner Stränge, die auf die CI oder den Merge warten. Es zeigt nur, was in den Projekten passiert, die du siehst.
+- **Agenten** zeigt je Bot die Aufträge auf einem Runner (Item, Schritt, Dauer, Runner), wie viele Aufträge in der Warteschlange stehen die Pull Requests seiner Stränge, die auf die CI oder den Merge warten, und die Stränge, die auf die Antwort auf eine Rückfrage warten. Es zeigt nur, was in den Projekten passiert, die du siehst.
 
 Beide Blöcke folgen den Änderungen live: eine neue Rückfrage, eine Antwort, ein Auftrag, der startet oder endet.
 

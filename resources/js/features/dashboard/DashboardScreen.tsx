@@ -3,10 +3,10 @@
  * agents do. „Zu tun“ loads `GET /todo` (`useTodo`, the query of the sidebar's count too); a question is answered right
  * here with the card of the item (`QuestionCard`; after the answer the focus goes to the heading of the block), a returned item says the agent's reason and links the item. The
  * block „Agenten“ is the page's prop `agents` (ListAgentActivity): per bot its runs on a runner (item, step, duration,
- * runner), how many wait, and the strands whose PR waits for the CI or the merge.
+ * runner), how many wait, and the strands that wait for an answer, or whose PR waits for the CI or the merge.
  *
  * Live: `useLiveSync` makes „Zu tun“ stale on `question.*`, `work_item.*` and the end of a run; the agents reload as a
- * partial visit on `agent_run.*` and `work_item.*` (a burst once, after it paused for `LIVE_BURST_MS`).
+ * partial visit on `agent_run.*`, `work_item.*` and `question.*` (a burst once, after it paused for `LIVE_BURST_MS`).
  */
 
 import { Link, router } from '@inertiajs/react';
@@ -16,6 +16,7 @@ import { subscribeLive } from '@/api/live';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
+import { RichTextView } from '@/editor/RichTextView';
 import { formatDuration, runDuration, runLabel } from '@/features/item-detail/agents/runParts';
 import { QuestionCard } from '@/features/questions/QuestionCard';
 import { useNow } from '@/features/settings/org/runners/runnerParts';
@@ -57,7 +58,7 @@ function TodoRow({ entry, onSettled }: { entry: TodoEntry; onSettled: () => void
         <ItemLink item={entry.item} />
         <span className="shrink-0 text-sm text-muted">{t('dashboard.todo.returned')}</span>
       </span>
-      {entry.reason && <p className="line-clamp-3 pl-6 text-sm text-pretty whitespace-pre-line text-muted">{entry.reason}</p>}
+      {entry.reason_json && <RichTextView value={entry.reason_json} preset="comment" className="line-clamp-3 pl-6 text-sm text-muted" />}
     </li>
   );
 }
@@ -98,6 +99,9 @@ function TodoBlock() {
   );
 }
 
+/** What a strand without a run waits for: the wording of the item's head for an answer (`AgentNotice`). */
+const WAITS = { answer: 'dashboard.agents.waits_answer', ci: 'dashboard.agents.waits_ci', merge: 'dashboard.agents.waits_merge' } as const;
+
 function BotRows({ activity, now }: { activity: AgentActivity; now: number }) {
   return (
     <li className="flex flex-col gap-1.5">
@@ -119,7 +123,7 @@ function BotRows({ activity, now }: { activity: AgentActivity; now: number }) {
           <li key={strand.item.id} className="flex min-w-0 flex-wrap items-center gap-x-2">
             <PauseCircle className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
             <ItemLink item={strand.item} />
-            <span className="text-sm text-muted">{t(strand.waits === 'merge' ? 'dashboard.agents.waits_merge' : 'dashboard.agents.waits_ci', { number: strand.pr_number })}</span>
+            <span className="text-sm text-muted">{t(WAITS[strand.waits], { number: strand.pr_number ?? '' })}</span>
           </li>
         ))}
         {activity.waiting > 0 && (
@@ -160,7 +164,8 @@ function useLiveAgents(): void {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const stop = subscribeLive((event) => {
       const group = event.type.split('.')[0];
-      if (event.type === 'agent_run.log' || !(group === 'agent_run' || group === 'work_item' || event.type === 'live.reconnected')) return;
+      // an answer opens the strand that waited for it before a run starts
+      if (event.type === 'agent_run.log' || !(group === 'agent_run' || group === 'work_item' || group === 'question' || event.type === 'live.reconnected')) return;
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(() => router.reload({ only: ['agents'] }), LIVE_BURST_MS);
     });
