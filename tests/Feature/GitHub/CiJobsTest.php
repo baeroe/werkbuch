@@ -61,6 +61,10 @@ it('answers only the end of a long log, from the start of a line', function () {
 it('keeps the end of a log whose cut falls on a line break, and makes bytes that are no UTF-8 readable', function () {
     expect(CiJob::tail("ab\ncd\n", 4))->toBe(['text' => "cd\n", 'truncated' => true])
         ->and(CiJob::tail('nolinebreak', 4))->toBe(['text' => 'reak', 'truncated' => true])
+        // the cut falls on the start of a line: that line stays whole
+        ->and(CiJob::tail("ab\ncd\n", 3))->toBe(['text' => "cd\n", 'truncated' => true])
+        // the last line alone is longer than the end: its end, never nothing
+        ->and(CiJob::tail("ab\n".str_repeat('x', 10)."\n", 5))->toBe(['text' => "xxxx\n", 'truncated' => true])
         ->and(CiJob::tail("ok \xff\n"))->toBe(['text' => "ok ?\n", 'truncated' => false])
         ->and(CiJob::of([]))->toMatchArray(['id' => 0, 'name' => '', 'run_attempt' => 1, 'status' => 'queued', 'failed_steps' => []]);
 });

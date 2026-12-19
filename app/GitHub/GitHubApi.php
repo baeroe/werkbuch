@@ -233,7 +233,7 @@ final class GitHubApi
             while (! $body->eof()) {
                 $chunk = $body->read(65_536);
                 $bytes += strlen($chunk);
-                // one byte more than the end: CiJob::tail then knows the log was cut
+                // one byte more than the end: CiJob::tail sees that the log was cut and whether the cut starts a line
                 $kept = substr($kept.$chunk, -($max + 1));
             }
         } catch (RuntimeException) {

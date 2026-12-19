@@ -44,8 +44,9 @@ final class CiJob
     }
 
     /**
-     * The end of a log of at most `$max` bytes: a cut log starts after its first line break (no half line), and bytes
-     * that are no UTF-8 become `?`.
+     * The end of a log of at most `$max` bytes. A cut log starts at a whole line: the cut stays when the byte before it
+     * is a line break, else the half line before the first break goes, unless nothing would be left (a last line
+     * longer than `$max` keeps its end). Bytes that are no UTF-8 become `?`.
      *
      * @return array{text: string, truncated: bool}
      */
@@ -57,8 +58,9 @@ final class CiJob
 
         $end = substr($log, -$max);
         $break = strpos($end, "\n");
+        $whole = $log[strlen($log) - $max - 1] === "\n" || $break === false || $break === $max - 1;
 
-        return ['text' => mb_scrub($break === false ? $end : substr($end, $break + 1), 'UTF-8'), 'truncated' => true];
+        return ['text' => mb_scrub($whole ? $end : substr($end, $break + 1), 'UTF-8'), 'truncated' => true];
     }
 
     private static function int(mixed $value): int
