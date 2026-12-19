@@ -8,13 +8,16 @@ import (
 	"time"
 )
 
-// Version is the protocol the runner speaks (`X-Werkbuch-Protocol`, App\Domain\Agents\Protocol::VERSION).
-const Version = 3
+// Version is the protocol the runner speaks (`X-Werkbuch-Protocol`): 4 takes the rounds of the manager
+// (App\Domain\Agents\Protocol::MANAGE_VERSION), werkbuch hands the other runs from 3 on (Protocol::VERSION).
+const Version = 4
 
-// Kinds of run (spec Agenten 6.1): work (with a place to write or light) and review.
+// Kinds of run (spec Agenten 6.1): work (with a place to write or light), review, and the round of the manager (spec
+// Klaus 8.2: no project, item or strand; it reads the repos of `repositories`).
 const (
 	Work   = "work"
 	Review = "review"
+	Manage = "manage"
 )
 
 // Statuses a runner may end a run with (RunStatus::REPORTED).
@@ -206,6 +209,19 @@ type Run struct {
 	// Variables of the project reach the setup and stop commands of a run with a place to write, nothing else (spec
 	// Projekt-Variablen 5); a runner before them ignored the field.
 	Variables []NameValue `json:"variables"`
+	// Repositories are what a round of the manager reads (only a round has them), each with a reading token of its own
+	// installation: the runner fetches with it, the round never sees it.
+	Repositories []Repository `json:"repositories"`
+}
+
+// Repository is one repo of a round (ManagerRounds::repositories).
+type Repository struct {
+	Project       ProjectRef `json:"project"`
+	FullName      string     `json:"full_name"`
+	RepoURL       string     `json:"repo_url"`
+	DefaultBranch string     `json:"default_branch"`
+	Token         string     `json:"token"`
+	ExpiresAt     *time.Time `json:"expires_at"`
 }
 
 // MCPServer is one server of the claim: `url` and `headers` (kind `http`) or `command`, `args` and `env` (kind
@@ -226,11 +242,14 @@ type NameValue struct {
 	Value string `json:"value"`
 }
 
-// Secrets are what a run holds besides its tokens: every header and variable value of its MCP servers, also without
+// Secrets are what a run holds besides its run and git token: the tokens of the repos of a round, every header and variable value of its MCP servers, also without
 // `Bearer ` or `Basic ` before it, an address with a query and its values (some servers take the key there), and the
 // values of the variables of the project.
 func (r Run) Secrets() []string {
 	var out []string
+	for _, repo := range r.Repositories {
+		out = append(out, repo.Token)
+	}
 	for _, v := range r.Variables {
 		out = append(out, v.Value)
 	}
