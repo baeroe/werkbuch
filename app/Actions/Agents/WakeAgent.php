@@ -26,7 +26,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * The one door every cause goes through (spec Agenten 4.2): `assigned`, `pull_request`, `unblocked`, `comment`, `epic`,
- * `unfinished` wake the agent `$bot` at `$item` with at most one run of work per ticket and bot.
+ * `unfinished`, `answer` wake the agent `$bot` at `$item` with at most one run of work per ticket and bot.
  * - It checks whether the bot works here (AgentFlow::refusal): an agent switched off still gets its run, it waits with
  *   `agent_off` (as with the merge guard); any other refusal makes no run.
  * - The strand: the open or held strand of the bot while the item is his; a new one when the item is his and the cause
@@ -54,6 +54,9 @@ final class WakeAgent
     /** Where the findings of a `pull_request` that counts against `max_corrections` come from: CI, the review, people, a merge GitHub refused, the guard (a `conflict` counts apart). */
     public const SOURCES = ['ci', 'review', 'comments', 'merge', 'guard'];
 
+    /** The causes that run light without a strand: a question to the agent, and the answer to one of its own (WEBU-246). */
+    public const LIGHT = ['comment', 'answer'];
+
     /** Why a strand pauses that only the admins open again: the guard against an unauthorized merge, GitHub gone. */
     public const HELD = ['guard', 'github'];
 
@@ -76,7 +79,7 @@ final class WakeAgent
                 return null;
             }
             // a bot switched off still gets the run: it waits with `agent_off` (spec Agenten 4.2)
-            if (AgentFlow::refusal($bot, $locked->project, steps: $kind !== 'comment', off: false) !== null) {
+            if (AgentFlow::refusal($bot, $locked->project, steps: ! in_array($kind, self::LIGHT, true), off: false) !== null) {
                 return null;
             }
 
@@ -190,7 +193,7 @@ final class WakeAgent
             return self::open($item, $bot, AgentFlow::repositoryOf($item->project_id), $by, previous: $previous);
         }
 
-        return $kind === 'comment' ? null : false; // only a question runs without a strand
+        return in_array($kind, self::LIGHT, true) ? null : false; // only a question and its answer run without a strand
     }
 
     /**

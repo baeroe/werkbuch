@@ -24,6 +24,7 @@ use App\Actions\AgentRuns\RenewGitToken;
 use App\Actions\AgentRuns\RetryRun;
 use App\Actions\Agents\AdvanceEpic;
 use App\Actions\Agents\ApproveAndMerge;
+use App\Actions\Agents\AwaitAnswer;
 use App\Actions\Agents\CheckThreadMergeability;
 use App\Actions\Agents\CompleteThread;
 use App\Actions\Agents\EndClosedThread;
@@ -2035,6 +2036,11 @@ return [
     'PauseThread' => [
         'action' => PauseThread::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => PauseThread::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::PAUSED]), Pause::Left),
+        'system' => true,
+    ],
+    'AwaitAnswer' => [
+        'action' => AwaitAnswer::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AwaitAnswer::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::OPEN])),
         'system' => true,
     ],
     'HandleRunResult' => [

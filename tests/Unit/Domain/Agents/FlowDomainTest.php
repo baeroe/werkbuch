@@ -107,7 +107,8 @@ it('keeps every contract under 4000 characters, names the bot, says texts are da
 it('lets work set states, create tickets and wait for a person, and forbids what werkbuch does', function () {
     expect(Contract::for(RunType::Work))
         ->toContain('set the ticket to `working`')->toContain('set it to `review` and end the session')->toContain('werkbuch wakes you')
-        ->toContain('needs no code you set to `merged`')->toContain('link it as a blocker (`blocks`)')->toContain('set your ticket to `blocked`')
+        ->toContain('needs no code you set to `merged`')->toContain('link it as a blocker (`blocks`)')->toContain('set yours to `blocked`')
+        ->toContain('Ask the person a question at your ticket (`manage-questions` `ask`')->toContain('leave the state as it is and end the session: their answer wakes you')
         ->toContain('Create a ticket instead of growing the pull request')
         ->toContain('**Never:** merge, release, set tags, force-push, push to the base branch, close tickets of people')
         ->toContain('Through the MCP server `werkbuch-run`');
@@ -127,7 +128,7 @@ it('fits the sentences to a project without a repo, a workflow without the step 
 
     expect($noRepo)->toContain('no pull request, no CI, no review')->toContain('set the ticket to `merged` yourself')->not->toContain('its body with `Fixes')->not->toContain('**Code.**')
         ->toContain('Comment from <name>')->toContain('**Final answer.**')
-        ->and($noBlocked)->toContain('assign your ticket to that person')->toContain('they give it back by assigning it to you')->not->toContain('set your ticket to `blocked`')
+        ->and($noBlocked)->toContain('Ask the person a question at your ticket')->toContain('assign your ticket to that person')->toContain('they give it back by assigning it to you')->not->toContain('to `blocked`')
         ->and($light)->toContain('without a place to write code')->toContain('**No code.**')->toContain('werkbuch posts your final answer as your comment')
         ->not->toContain('Every commit message')->not->toContain('Comment from <name>')->not->toContain('**Final answer.**')
         ->and(Contract::for(RunType::Work, 'de', light: true))->toContain('**Kein Code.**')->not->toContain('Jede Commit-Nachricht');
@@ -150,10 +151,10 @@ it('names the MCP server and asks to load its schemas in every contract, review 
         ->and(Contract::for($type, 'de', ...$flags))->toContain('Über den MCP-Server `werkbuch-run`')->toContain('lade die von `werkbuch-run` zuerst');
 })->with($variants);
 
-it('lets a light run set blocked only on its own ticket', function () {
-    expect(Contract::for(RunType::Work, light: true))->toContain('Only if the ticket is yours, link theirs as a blocker (`blocks`), set yours to `blocked`')
-        ->not->toContain('Then set your ticket to `blocked`')
-        ->and(Contract::for(RunType::Work, 'de', light: true))->toContain('Nur wenn das Ticket dir gehört')
+it('lets a light run ask a question only at its own ticket and never set blocked (WEBU-246)', function () {
+    expect(Contract::for(RunType::Work, light: true))->toContain('If the ticket is yours, ask the person a question at it (`manage-questions` `ask`)')
+        ->toContain('Otherwise a comment is enough for a short question')->not->toContain('`blocked`')
+        ->and(Contract::for(RunType::Work, 'de', light: true))->toContain('Gehört dir das Ticket, stell der Person eine Rückfrage daran')
         ->and(Contract::for(RunType::Work, light: true, blocked: false))->toContain('assign your ticket to that person');
 });
 

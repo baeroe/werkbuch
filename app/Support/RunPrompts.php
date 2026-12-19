@@ -16,6 +16,7 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
+use App\Models\Question;
 use App\Models\Skill;
 use App\Models\User;
 use App\Models\Workflow;
@@ -26,7 +27,7 @@ use App\Models\WorkItem;
  * contract in the variant that fits the run, the description of its bot, the rules of the organization for the kind,
  * the guidance of the type of the item, the text of the project) and the job as cause and situation (spec Agenten 9.4):
  * a line why the run woke, a few hard facts, the call that reads the ticket word for word (A770, the only call the
- * prompt spells out), then what werkbuch knows and the agent could not read in time (findings, the question). Read
+ * prompt spells out), then what werkbuch knows and the agent could not read in time (findings, the question, answers). Read
  * fresh at the claim: a change of the rules reaches runs that wait. Texts of people (findings, comments, titles) go in
  * as quoted data; the text of the item stays out.
  */
@@ -124,6 +125,7 @@ final class RunPrompts
         if (is_string($context['question'] ?? null)) {
             $job .= $t("{$say('author', 'Someone')} wrote:", "{$say('author', 'Jemand')} schrieb:")."\n\n".RunPrompt::quote($context['question'])."\n\n";
         }
+        $job .= self::answers($run, $locale);
         if ($item !== null) {
             $job .= $t("The title of {$item->key}:", "Der Titel von {$item->key}:")."\n\n".RunPrompt::quote(self::line($item))."\n\n";
         }
@@ -147,6 +149,7 @@ final class RunPrompts
             ['assigned', null] => $t('The ticket is yours and ready to start.', 'Das Ticket gehört dir und ist bereit zum Start.'),
             ['comment', null] => $t('A person wrote you a comment.', 'Eine Person hat dir einen Kommentar geschrieben.'),
             ['retry', null] => $t('A person started the last run again.', 'Eine Person hat den letzten Auftrag neu gestartet.'),
+            ['answer', null] => $t('A person answered your question at the ticket: go on with the answer.', 'Eine Person hat deine Rückfrage am Ticket beantwortet: mach mit der Antwort weiter.'),
             ['unblocked', null] => $t('What your ticket waited for is done ('.implode(', ', (array) ($cause['keys'] ?? [])).'): go on.', 'Worauf dein Ticket wartete, ist erledigt ('.implode(', ', (array) ($cause['keys'] ?? [])).'): mach weiter.'),
             // what is missing after a session that ended unclear (spec Agenten 7.2, 9.4)
             ['unfinished', 'no_pr'] => $t('Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.',
@@ -168,6 +171,37 @@ final class RunPrompts
                 ? $t("The pull request {$pr} needs you (`{$cause['reason']}`).", "Der Pull Request {$pr} braucht dich (`{$cause['reason']}`).")
                 : $t("werkbuch woke you (`{$cause['kind']}`).", "werkbuch hat dich geweckt (`{$cause['kind']}`)."),
         };
+    }
+
+    /**
+     * The answers to the questions the run woke for (WEBU-246, spec Zu tun 6.2): question, option, input and note as data;
+     * of a secret only the name of the variable it set (6.3), never a value.
+     */
+    private static function answers(AgentRun $run, string $locale): string
+    {
+        $ids = array_column(array_filter($run->causes, fn (array $cause) => $cause['kind'] === 'answer'), 'question_id');
+
+        return $ids === [] ? '' : Question::query()->whereIn('id', $ids)->where('state', Question::ANSWERED)->orderBy('id')->get()
+            ->map(function (Question $question) use ($locale): string {
+                $lines = [self::t($locale, 'Question: ', 'Frage: ').$question->summary];
+                $option = collect($question->options ?? [])->firstWhere('id', $question->option_id);
+                if ($option !== null) {
+                    $lines[] = 'Option: '.$option['label'];
+                }
+                // a secret keeps no value, only the variable it set (WEBU-245)
+                $variable = $question->input['variable'] ?? null;
+                if ($variable !== null) {
+                    $lines[] = self::t($locale, "Variable `{$variable}` set", "Variable `{$variable}` gesetzt");
+                } elseif ($question->value !== null) {
+                    $lines[] = ($question->input['label'] ?? self::t($locale, 'Input', 'Eingabe')).': '.$question->value;
+                }
+                if ($question->note !== null) {
+                    $lines[] = self::t($locale, 'Note: ', 'Notiz: ').$question->note;
+                }
+                $name = User::query()->whereKey($question->answered_by)->value('name') ?? self::t($locale, 'Someone', 'Jemand');
+
+                return self::t($locale, "{$name} answered your question:", "{$name} hat deine Rückfrage beantwortet:")."\n\n".RunPrompt::quote(implode("\n", $lines))."\n\n";
+            })->implode('');
     }
 
     /** The hard facts of the ticket: key, state, the pull request of the strand and its CI, comments of people since its last session. */
