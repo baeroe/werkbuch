@@ -75,10 +75,10 @@ it('shows the last comment of the agent as the reason, and none without one', fu
     [$web, $mara, , $kira] = $world();
     $item = WorkItem::factory()->for($web)->create(['assignee_id' => $kira->id]);
     AddComment::run(Actor::agent($kira), $item, ['body' => 'Ich fange an.']);
-    AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => PauseThread::REASON]);
+    AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => PauseThread::REASON, 'pause_kind' => 'person']);
     $item->update(['assignee_id' => $mara->id]);
     $quiet = WorkItem::factory()->for($web)->create(['assignee_id' => $mara->id]);
-    AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $quiet->id, 'status' => AgentThread::PAUSED, 'pause_reason' => PauseThread::REASON]);
+    AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $quiet->id, 'status' => AgentThread::PAUSED, 'pause_reason' => PauseThread::REASON, 'pause_kind' => 'person']);
 
     $this->actingAs($mara)->getJson('/api/v1/todo')->assertOk()
         ->assertJsonPath('data.*.item.id', [$item->id, $quiet->id])
@@ -93,15 +93,19 @@ it('leaves out what the reader need not act on', function () use ($world, $retur
     }
     Question::factory()->create(['work_item_id' => $item->id, 'addressee_id' => $lene->id]);
 
-    // a strand waiting for the answer to its question (WEBU-246), one still open, one of another person's agent
+    // a strand waiting for the answer to its question (WEBU-246), one still open
     $waits = WorkItem::factory()->for($web)->create(['assignee_id' => $mara->id]);
     AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $waits->id, 'status' => AgentThread::PAUSED, 'pause_reason' => 'question']);
     $open = WorkItem::factory()->for($web)->create(['assignee_id' => $mara->id]);
     AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $open->id]);
-    $theirs = User::factory()->bot($lene)->create();
-    app(RoleAssignments::class)->setProjectRole($theirs, $web, ProjectRole::Member);
-    $given = WorkItem::factory()->for($web)->create(['assignee_id' => $mara->id]);
-    AgentThread::factory()->create(['bot_id' => $theirs->id, 'work_item_id' => $given->id, 'status' => AgentThread::PAUSED, 'pause_reason' => PauseThread::REASON]);
+
+    // Mara takes over the item of her agent (FollowEvent pauses it as left), or gets one a person stopped
+    foreach ([Pause::Left, Pause::Stopped] as $how) {
+        $held = WorkItem::factory()->for($web)->create(['assignee_id' => $kira->id]);
+        AddComment::run(Actor::agent($kira), $held, ['body' => 'Ich fange an.']);
+        PauseThread::run(Actor::agent($kira), AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $held->id]), $how);
+        $held->update(['assignee_id' => $mara->id]);
+    }
 
     // returned, then given to Lene, or closed
     $passed = $returned($web, $kira, 'Bitte übernehmen.');

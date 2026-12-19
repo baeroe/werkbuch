@@ -5,6 +5,7 @@ namespace App\Actions\Todo;
 use App\Access\Visibility;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Questions\GetQuestion;
+use App\Domain\Agents\Pause;
 use App\Models\AgentThread;
 use App\Models\Comment;
 use App\Models\Project;
@@ -20,9 +21,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * „Zu tun“ of the reader (WEBU-248, spec Zu tun 7.1, 7.4): where a person holds things up right now, derived, never
  * stored. Two kinds: `question`, an open question to them; `returned`, an open item assigned to them whose strand an
- * agent of theirs (the bot's `owner_id`) holds with `needs_person` (PauseThread with `person`), the reason the last
- * comment of that bot at the item. A strand waiting for an answer (`question`, WEBU-246) is not returned: its question
- * stands here itself. Only items in projects the reader sees and that are not archived. Questions first, then the
+ * agent gave back (PauseThread with `person`, not one a person stopped or took over), the reason the last comment of
+ * that bot at the item. A strand waiting for an answer (`question`, WEBU-246) is not returned: its question stands
+ * here itself. Only items in projects the reader sees and that are not archived. Questions first, then the
  * returned items, each oldest first. A bot has none.
  *
  * @phpstan-type TodoEntry array{kind: 'question'|'returned', item: WorkItem, question: ?Question, reason: ?Comment, since: ?Carbon}
@@ -71,7 +72,7 @@ final class ListTodo
     private static function returned(User $user, Builder $projects): array
     {
         $threads = AgentThread::query()->where('status', AgentThread::PAUSED)->where('pause_reason', PauseThread::REASON)
-            ->whereIn('bot_id', User::query()->select('id')->where('owner_id', $user->id))
+            ->where('pause_kind', Pause::Person->value)
             ->whereIn('work_item_id', WorkItem::query()->select('id')->where('assignee_id', $user->id)
                 ->whereNull('closed_at')->whereNull('archived_at')->whereIn('project_id', $projects))
             ->orderBy('updated_at')->orderBy('id')->get()

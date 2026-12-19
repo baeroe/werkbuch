@@ -980,8 +980,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
 
 - **WEBU-248 · Woran „Zu tun“ ein zurückgegebenes Ticket erkennt** (2026-12-19):
-  Zurückgegeben ist ein offenes Item, das dem Leser zugewiesen ist und dessen Strang mit `needs_person` hält, und zwar der Strang eines Bots, dessen `owner_id` der Leser ist.
-  Grund: `PauseThread` speichert nur den Grund `needs_person`, nicht die Art (`person`, `stopped`, `left`); `person` gibt das Item dem Verantwortlichen des Bots, `stopped` lässt es beim Bot, `left` lässt es, wie eine Person es setzte.
-  Die Bedingung über den Verantwortlichen schließt `stopped` und das Weitergeben an jemand anderen aus; gibt eine Person das Item ausgerechnet dem Verantwortlichen, erscheint es auch hier, mit dem letzten Kommentar des Bots als Grund.
-  Alternative: die Art der Pause als Spalte an `agent_threads` speichern; das ist eine Migration für einen Randfall, in dem der Verantwortliche ohnehin handeln muss.
-  Falls falsch: eine Spalte `pause_kind` in `PauseThread` setzen und in `ListTodo::returned` auf `person` filtern statt auf `owner_id`.
+  Zurückgegeben ist ein offenes Item, das dem Leser zugewiesen ist und dessen Strang `PauseThread` mit `person` hält; die Art steht dazu in `agent_threads.pause_kind`.
+  Grund: `pause_reason` `needs_person` gilt auch für `stopped` und `left`; übernimmt der Verantwortliche das Item seines Agenten selbst, hielt die Ableitung über `owner_id` das für eine Rückgabe (Review von PR #282).
+  Die Migration gibt Strängen, die vor dem Update mit `needs_person` hielten und deren Item beim Verantwortlichen des Bots liegt, die Art `person`, damit keine Rückgabe aus „Zu tun“ fällt.
+  Alternative: ohne Spalte aus den Events ableiten, wer das Item zuletzt zugewiesen hat; das liest JSON in `events` je Abfrage und hängt an einer Regel von `UpdateWorkItem`.
+  Falls falsch: `pause_kind` entfernen und in `ListTodo::returned` wieder über die Zuweisung filtern.

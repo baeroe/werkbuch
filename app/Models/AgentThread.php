@@ -42,6 +42,7 @@ use Illuminate\Support\Str;
  * @property string|null $nudged_sha
  * @property string $status
  * @property string|null $pause_reason
+ * @property string|null $pause_kind how PauseThread held it for a person (Pause), with `needs_person` only
  * @property int $corrections
  * @property int $conflicts
  * @property bool $per_child
@@ -52,7 +53,7 @@ use Illuminate\Support\Str;
  *
  * @phpstan-import-type PendingCause from RunFlow
  */
-#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
+#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
 final class AgentThread extends Model
 {
     /** @use HasFactory<AgentThreadFactory> */
