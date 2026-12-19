@@ -140,7 +140,7 @@ function ManagerRows({ manager, now }: { manager: AgentManagerActivity; now: num
               {part.items.map((item, at) => (
                 <Fragment key={item.id}>
                   {at > 0 && ', '}
-                  <Link href={paths.item(item.key)} title={item.title} className="text-accent-text tabular-nums underline-offset-2 hover:underline" translate="no">
+                  <Link href={paths.item(item.key)} title={item.title} className="text-accent-text tabular-nums underline underline-offset-2" translate="no">
                     {item.key}
                   </Link>
                 </Fragment>

@@ -10,7 +10,7 @@
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';
-import { api, artisanEval, createE2eProject, createE2eRunnerRow, createItem, login, PEOPLE, pngBytes, pressMod, redeemRunnerCode, removeE2eProject, removeE2eRunner, removeE2eWebhook, runId, tr, uploadViaApi, variant } from './helpers';
+import { api, artisanEval, createE2eManager, createE2eProject, createE2eRunnerRow, createItem, login, PEOPLE, pngBytes, pressMod, redeemRunnerCode, removeE2eProject, removeE2eRunner, removeE2eWebhook, runId, tr, uploadViaApi, variant } from './helpers';
 
 /** What a path needs from the data of the run (A11Y ids, resolved over the API by the spec). */
 export type A11yIds = {
@@ -152,6 +152,9 @@ async function removeA11yQuestion(page: Page): Promise<void> {
 /** The runner and the question of the dashboard state (WEBU-249), revoked and withdrawn in its clean-up. */
 let dashboardRunner: string | null = null;
 let dashboardQuestion: string | null = null;
+/** The manager of the dashboard state (WEBU-261) and the bug its round filed in WEB, taken away in its clean-up. */
+let dashboardManager: Awaited<ReturnType<typeof createE2eManager>> | null = null;
+let dashboardBug: string | null = null;
 
 /** The question Lene asked Mara at an open item of WEB (Lene can make no project of her own); withdrawn in the clean-up. */
 let lenesQuestion: string | null = null;
@@ -485,6 +488,35 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       if (dashboardQuestion !== null) expect([200, 409]).toContain((await api(page, 'POST', `/api/v1/questions/${dashboardQuestion}/withdraw`)).status());
       dashboardRunner = null;
       dashboardQuestion = null;
+    },
+  },
+  // the dashboard with the manager (WEBU-261): its round waits for a runner and filed a bug in WEB, a link of its day
+  {
+    name: 'dashboard with the manager',
+    page: 'Dashboard/Index',
+    path: () => '/',
+    state: async (page) => {
+      dashboardManager = await createE2eManager(page);
+      const member = await api(page, 'POST', '/api/v1/projects/WEB/members', { user_id: dashboardManager.id, role: 'member' });
+      expect(member.status(), await member.text()).toBe(201);
+      const round = await dashboardManager.queueRound();
+      const filed = await round.post('/api/v1/work-items', { data: { project_id: 'WEB', title: `E2E ${variant()} ${runId()} Checkout fails` } });
+      expect(filed.status(), await filed.text()).toBe(201);
+      dashboardBug = ((await filed.json()) as { data: { key: string } }).data.key;
+      await round.dispose();
+      await page.goto('/');
+      const agents = page.getByRole('region', { name: en('dashboard.agents.title') });
+      await expect(agents.getByText(en('dashboard.agents.manager.round_waiting'))).toBeVisible();
+      await expect(agents.getByRole('link', { name: dashboardBug, exact: true })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      if (dashboardBug !== null) expect([200, 204, 404]).toContain((await api(page, 'DELETE', `/api/v1/work-items/${dashboardBug}`)).status());
+      if (dashboardManager !== null) {
+        await api(page, 'DELETE', `/api/v1/projects/WEB/members/${dashboardManager.id}`);
+        await dashboardManager.cleanup();
+      }
+      dashboardBug = null;
+      dashboardManager = null;
     },
   },
   {
