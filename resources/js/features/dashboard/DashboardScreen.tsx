@@ -1,7 +1,7 @@
 /*
  * The dashboard, the start page (WEBU-249, spec `2026-12-18-zu-tun-und-klaus-design.md` 7.2): „Zu tun“ beside what the
  * agents do. „Zu tun“ loads `GET /todo` (`useTodo`, the query of the sidebar's count too); a question is answered right
- * here with the card of the item (`QuestionCard`), a returned item says the agent's reason and links the item. The
+ * here with the card of the item (`QuestionCard`; after the answer the focus goes to the heading of the block), a returned item says the agent's reason and links the item. The
  * block „Agenten“ is the page's prop `agents` (ListAgentActivity): per bot its runs on a runner (item, step, duration,
  * runner), how many wait, and the strands whose PR waits for the CI or the merge.
  *
@@ -11,7 +11,7 @@
 
 import { Link, router } from '@inertiajs/react';
 import { Bot, CircleDot, Hourglass, ListTodo, MessageCircleQuestion, PauseCircle, Undo2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { subscribeLive } from '@/api/live';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -23,6 +23,7 @@ import { LIVE_BURST_MS } from '@/hooks/live';
 import { useTodo } from '@/hooks/questions';
 import { t, tn } from '@/lib/i18n';
 import { paths } from '@/lib/links';
+import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import type { AgentActivity, TodoEntry } from '@/types';
 
 /** The key and title of an item as a link to its page. */
@@ -37,7 +38,7 @@ function ItemLink({ item }: { item: { key: string; title: string } }) {
   );
 }
 
-function TodoRow({ entry }: { entry: TodoEntry }) {
+function TodoRow({ entry, onSettled }: { entry: TodoEntry; onSettled: () => void }) {
   if (entry.question) {
     return (
       <li className="flex flex-col gap-2">
@@ -45,7 +46,7 @@ function TodoRow({ entry }: { entry: TodoEntry }) {
           <MessageCircleQuestion className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
           <ItemLink item={entry.item} />
         </span>
-        <QuestionCard question={entry.question} />
+        <QuestionCard question={entry.question} onSettled={onSettled} />
       </li>
     );
   }
@@ -63,6 +64,8 @@ function TodoRow({ entry }: { entry: TodoEntry }) {
 
 function TodoBlock() {
   const todo = useTodo();
+  // an answered question leaves the list: the focus goes to the heading, which says how many are left
+  const heading = useRef<HTMLHeadingElement>(null);
   const titleId = 'dashboard-todo';
   let content;
   if (todo.isPending) {
@@ -80,14 +83,14 @@ function TodoBlock() {
     content = (
       <ul className="flex flex-col gap-5">
         {todo.data.map((entry) => (
-          <TodoRow key={entry.question?.id ?? entry.item.id} entry={entry} />
+          <TodoRow key={entry.question?.id ?? entry.item.id} entry={entry} onSettled={() => heading.current?.focus()} />
         ))}
       </ul>
     );
   }
   return (
     <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-elev-1">
-      <h2 id={titleId} className="font-display text-base font-bold tracking-title text-ink">
+      <h2 ref={heading} id={titleId} tabIndex={-1} className="font-display text-base font-bold tracking-title text-ink outline-none">
         {todo.data ? t('dashboard.todo.title_count', { count: todo.data.length }) : t('dashboard.todo.title')}
       </h2>
       {content}
@@ -169,6 +172,7 @@ function useLiveAgents(): void {
 }
 
 export function DashboardScreen({ agents }: { agents: AgentActivity[] }) {
+  useDocumentTitle(t('dashboard.title'));
   useLiveAgents();
   return (
     <div className="flex max-w-6xl flex-col gap-5">
