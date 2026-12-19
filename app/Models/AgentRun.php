@@ -59,6 +59,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $session_id
  * @property array<string, mixed>|null $usage
  * @property string|null $error
+ * @property string|null $error_kind how the last attempt failed as the runner said (`transient`, `permanent`), WEBU-257
  * @property string|null $canceled_by
  * @property int $events_dropped
  * @property int $paused_seconds
@@ -73,7 +74,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'type', 'causes', 'light', 'status', 'waiting_reason', 'bot_id', 'cli', 'model', 'model_source', 'model_label_id', 'effort', 'effort_source', 'runner_id', 'project_id',
     'work_item_id', 'thread_id', 'head_sha', 'repository_github_id', 'pr_number', 'trigger_event_id', 'context', 'flow', 'attempt', 'retries', 'lease_expires_at', 'retry_at', 'started_at',
-    'finished_at', 'result', 'session_id', 'usage', 'error', 'canceled_by', 'events_dropped',
+    'finished_at', 'result', 'session_id', 'usage', 'error', 'error_kind', 'canceled_by', 'events_dropped',
 ])]
 final class AgentRun extends Model
 {

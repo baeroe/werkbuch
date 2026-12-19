@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\GitHub\CiState;
@@ -151,7 +152,7 @@ final class SweepAgentThreads
                 return [$at, $head, true];
             }
 
-            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.stuck', ['sha' => substr($head, 0, 7)], AgentFlow::locale()));
+            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.stuck', ['sha' => substr($head, 0, 7)], AgentFlow::locale()), cause: Hold::Stuck);
 
             return [$at, $head, false];
         }, 3);
@@ -188,7 +189,7 @@ final class SweepAgentThreads
 
             $sha = $locked->pushed_sha;
             $locked->forceFill(['pushed_sha' => null, 'pushed_at' => null])->save();
-            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.no_push', ['sha' => substr($sha, 0, 7)], AgentFlow::locale()));
+            PauseThread::run($actor, $locked, Pause::Person, __('agents.comment.no_push', ['sha' => substr($sha, 0, 7)], AgentFlow::locale()), cause: Hold::NoPush);
 
             return 1;
         }, 3);
