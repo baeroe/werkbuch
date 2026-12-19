@@ -23,6 +23,7 @@ use App\Support\ItemInput;
 use App\Support\ItemLock;
 use App\Support\ItemReferences;
 use App\Support\ItemValues;
+use App\Support\ManagerRounds;
 use App\Support\Mentions;
 use App\Support\RichTextRules;
 use Illuminate\Support\Facades\DB;
@@ -242,6 +243,7 @@ final class UpdateWorkItem
         $previous = $locked->assignee_id;
         if ($assignee && $fields['assignee_id'] !== null && RunTokenGuard::wakesAgents($actor) && app(BotIds::class)->isBot($fields['assignee_id'])) {
             RunTokenGuard::checkHeld($locked);
+            ManagerRounds::brake($actor, [$locked->id]); // assigning wakes the bot: a nudge of a round (spec Klaus 8.3)
         }
         if ($assignee) {
             $locked->assignee_id = $fields['assignee_id'];

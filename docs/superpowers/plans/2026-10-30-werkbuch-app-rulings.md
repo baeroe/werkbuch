@@ -1051,6 +1051,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: `Protocol::VERSION` auf 4 heben; dann bekäme jeder Runner bis zum Update gar keinen Auftrag mehr, und `RunnerProtocolPinTest` verlangte den Go-Runner im selben PR.
   Falls falsch: `MANAGE_VERSION` entfällt, sobald `VERSION` 4 ist; die Bedingung in `ClaimRun::take` geht mit.
 - **WEBU-254.2 · Die Bremse zählt Events der Runden** (2026-12-19):
-  Ein Anstoß ist ein Event mit `meta.run_id` einer Runde an einem Ticket: `agent_run.queued` (Neustart, Fortsetzen) mit `meta.item_id` und `github.ci_rerun` mit `meta.item_ids`, gezählt ab Mitternacht der Zeitzone der Organisation (`ManagerRounds::nudges`).
+  Ein Anstoß ist ein `agent_run.queued` am Ticket (`meta.item_id`), das das Token einer Runde einreihte (Neustart, Fortsetzen) oder das eine Änderung der Runde weckte (Zuweisung, Statuswechsel; `agent_runs.trigger_event_id` zeigt auf ein Event mit `meta.run_id` der Runde), dazu `github.ci_rerun` einer Runde mit `meta.item_ids`.
+  Gezählt wird ab Mitternacht der Zeitzone der Organisation (`ManagerRounds::nudges`); ein Kommentar einer Runde weckt keinen Agenten (`FollowEvent::manager` verlangt ein Token ohne Auftrag) und ist darum keiner.
   Alternative: ein Zähler je Ticket und Tag in einer eigenen Tabelle; der müsste neben den Events gepflegt werden, das Dashboard (WEBU-261) läse dann zwei Quellen.
   Falls falsch: eine Tabelle `manager_nudges`, die `RetryRun`, `ResumeThread` und `RerunFailedJobs` in ihrer Transaktion schreiben.

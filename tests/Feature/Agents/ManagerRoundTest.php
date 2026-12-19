@@ -3,18 +3,22 @@
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\AgentRuns\EnqueueRun;
+use App\Actions\GitHub\DisconnectGitHub;
 use App\Actions\Manager\QueueManagerRound;
+use App\Agents\AgentConsumer;
 use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Events\EventRecorder;
 use App\Events\EventType;
+use App\GitHub\Manifest;
 use App\Jobs\QueueManagerRoundJob;
 use App\Models\AgentConfig;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\GitHubInstallation;
 use App\Models\GitHubRepository;
 use App\Models\PersonalAccessToken;
 use App\Models\Project;
@@ -207,6 +211,59 @@ it('refuses the fourth nudge of one ticket on one day with manager_brake', funct
     $retry(AgentWorld::run($this->bob, $next, 'task', ['status' => RunStatus::Failed, 'finished_at' => now()]))->assertCreated();
     $this->travel(1)->days();
     $retry($failed())->assertCreated();
+});
+
+it('lets a round run failed CI jobs again and resume a strand that waits for GitHub, and brakes both without asking GitHub', function () use ($queue, $as) {
+    $github = FakeGitHub::connected();
+    FakeGitHub::link($this->project);
+    GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
+    $sha = str_repeat('a', 40);
+    $github->runs[9_001] = FakeGitHub::runJson(9_001, $sha);
+    $item = WorkItem::factory()->create(['project_id' => $this->project->id, 'state_id' => $this->states['Pending'], 'assignee_id' => $this->bob->id]);
+    WorkItemLink::factory()->create(['work_item_id' => $item->id, 'head_sha' => $sha]);
+    $round = $queue();
+    $rerun = fn () => $as($round)->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs');
+    $resume = fn () => $as($round)->postJson("/api/v1/work-items/{$item->id}/agent/resume");
+
+    $rerun()->assertStatus(202)->assertJsonPath('data.item_ids', [$item->id]);
+    $rerun()->assertStatus(202);
+    $thread = AgentThread::factory()->create([
+        'bot_id' => $this->bob->id, 'work_item_id' => $item->id, 'status' => AgentThread::PAUSED, 'pause_reason' => DisconnectGitHub::REASON,
+        'repository_github_id' => 700_000_001, 'branch' => 'agent/WEB-1-form', 'pr_number' => 24,
+    ]);
+    $resume()->assertOk()->assertJsonPath('data.braked', false);
+    expect($thread->fresh()->status)->toBe(AgentThread::OPEN)->and(ManagerRounds::nudges($item->id))->toBe(3);
+
+    // the fourth: refused before GitHub is asked, the strand stays paused
+    $rerun()->assertConflict()->assertJsonPath('reason', 'manager_brake');
+    $thread->refresh()->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => DisconnectGitHub::REASON])->save();
+    $resume()->assertConflict()->assertJsonPath('reason', 'manager_brake');
+    expect($github->reruns)->toBe([9_001, 9_001])->and($thread->fresh()->status)->toBe(AgentThread::PAUSED);
+});
+
+it('counts an assignment or a move of a round that wakes the agent as a nudge, never its comment', function () use ($queue, $as) {
+    consumers(AgentConsumer::class);
+    $round = $queue();
+    $item = WorkItem::factory()->create(['project_id' => $this->project->id, 'state_id' => $this->states['Backlog']]);
+    $patch = fn (array $body) => $as($round)->patchJson("/api/v1/work-items/{$item->id}", $body);
+    $runs = fn () => AgentRun::query()->where('work_item_id', $item->id)->count();
+
+    // a comment of a round, a mention too, wakes no agent
+    $as($round)->postJson("/api/v1/work-items/{$item->id}/comments", ['body' => "@{$this->bob->handle} bitte weitermachen"])->assertCreated();
+    expect($runs())->toBe(0)->and(ManagerRounds::nudges($item->id))->toBe(0);
+
+    $patch(['assignee_id' => $this->bob->id, 'state_id' => $this->states['Todo']])->assertOk();
+    expect($runs())->toBe(1)->and(ManagerRounds::nudges($item->id))->toBe(1);
+
+    foreach ([1, 2] as $ignored) {
+        $as($round)->postJson('/api/v1/runs/'.AgentWorld::run($this->bob, $item, 'task', ['status' => RunStatus::Failed, 'finished_at' => now()])->id.'/retry')->assertCreated();
+    }
+    expect(ManagerRounds::nudges($item->id))->toBe(3);
+
+    $patch(['state_id' => $this->states['Backlog']])->assertConflict()->assertJsonPath('reason', 'manager_brake');
+    $patch(['assignee_id' => $this->klaus->id])->assertConflict()->assertJsonPath('reason', 'manager_brake');
+    // a person still may
+    $this->actingAs(User::factory()->admin()->create())->patchJson("/api/v1/work-items/{$item->id}", ['state_id' => $this->states['Backlog']])->assertOk();
 });
 
 it('shows the rounds under runs to org admins only, with their usage', function () use ($queue) {

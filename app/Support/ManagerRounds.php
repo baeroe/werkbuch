@@ -93,19 +93,23 @@ final class ManagerRounds
 
     /**
      * How often rounds nudged the item today (the day of the organization), or all items together; the count of the
-     * brake and of the dashboard.
+     * brake and of the dashboard. A nudge is a run queued by the token of a round (starting a run again, resuming) or
+     * queued for a change the round made (an assignment or a move that wakes the agent, its `trigger_event_id`), and
+     * failed CI jobs a round ran again. A comment of a round wakes no agent (FollowEvent) and is none.
      */
     public static function nudges(?string $itemId = null): int
     {
         $since = CarbonImmutable::now(Organization::current()->timezone)->startOfDay()->utc();
         $rounds = AgentRun::query()->select('id')->where('type', RunType::Manage->value);
+        $byRound = Event::query()->select('id')->where('occurred_at', '>=', $since)->whereIn('meta->run_id', $rounds);
+        $woken = AgentRun::query()->select('id')->whereIn('trigger_event_id', $byRound);
 
         return Event::query()->where('occurred_at', '>=', $since)
-            ->whereIn('meta->run_id', $rounds)
             ->where(fn (Builder $nudge) => $nudge
                 ->where(fn (Builder $queued) => $queued->where('type', EventType::AgentRunQueued->value)
+                    ->where(fn (Builder $how) => $how->whereIn('meta->run_id', $rounds)->orWhereIn('subject_id', $woken))
                     ->when($itemId === null, fn (Builder $any) => $any->whereNotNull('meta->item_id'), fn (Builder $one) => $one->where('meta->item_id', $itemId)))
-                ->orWhere(fn (Builder $ci) => $ci->where('type', EventType::GitHubCiRerun->value)
+                ->orWhere(fn (Builder $ci) => $ci->where('type', EventType::GitHubCiRerun->value)->whereIn('meta->run_id', $rounds)
                     ->when($itemId !== null, fn (Builder $one) => $one->whereJsonContains('meta->item_ids', $itemId))))
             ->count();
     }

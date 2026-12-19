@@ -22,6 +22,7 @@ use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
+use App\Support\ManagerRounds;
 
 /**
  * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
@@ -151,9 +152,12 @@ final class RunTokenGuard
             return;
         }
 
-        // the manager closes and cancels nothing: that is a question to a person (spec Klaus 8.3)
-        if ($to->category->isClosed() && self::isRound($actor)) {
-            self::refuse($actor);
+        // the manager closes and cancels nothing: that is a question to a person (spec Klaus 8.3); a move may wake the agent, a nudge
+        if (self::isRound($actor)) {
+            if ($to->category->isClosed()) {
+                self::refuse($actor);
+            }
+            ManagerRounds::brake($actor, [$item->id]);
         }
 
         $allowed = AgentStates::allowed($steps, $workflow->initial_state_id, $workflow->agentExtraStates());
