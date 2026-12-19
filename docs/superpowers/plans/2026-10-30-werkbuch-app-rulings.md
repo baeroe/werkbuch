@@ -1060,7 +1060,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   So bleibt `WakeAgent` unverändert, und kein Weg setzt für den Manager die Bremsen des Strangs auf null wie das Zuweisen durch eine Person.
   Alternative: das Zuweisen an den Bot und das Verschieben auf `ready` freigeben; dann müsste die Tür (`WakeAgent::strand`, `WokeBy`) den Manager von anderen Agenten unterscheiden.
   Falls falsch: ein `WokeBy::Manager`, den `FollowEvent::manager` setzt, und in `WakeAgent::strand` ein gehaltener Strang, der für ihn mit `Hold::restartable` aufgeht, ohne die Bremsen zurückzusetzen.
-- **WEBU-257.2 · „Vorübergehend“ heißt verloren oder nach allen Wiederholungen gescheitert** (2026-12-19):
-  `HandleRunResult::failed` hält mit `transient`, wenn der Auftrag `lost` ist oder `retries` `Protocol::MAX_RETRIES` erreicht hat, sonst mit `failed`; `error_kind` des letzten Versuchs speichert werkbuch nicht.
-  Alternative: `error_kind` am Auftrag speichern und nur ein letztes `transient` zählen; das hätte `result` im OpenAPI-Dokument erweitert für einen Fall, den drei Wiederholungen schon fast immer erklären.
-  Falls falsch: `FinishRun::handle` legt `error_kind` in `result`, und `HandleRunResult::failed` liest ihn statt `retries`.
+- **WEBU-257.2 · „Vorübergehend“ heißt verloren oder zuletzt vorübergehend gescheitert** (2026-12-19):
+  `FinishRun` speichert das `error_kind` des letzten Versuchs in `agent_runs.error_kind` (intern, nicht in der API); `HandleRunResult::failed` hält mit `transient`, wenn der Auftrag `lost` ist oder `failed` mit `error_kind` `transient`, sonst mit `failed`.
+  Alternative: `retries` ≥ `Protocol::MAX_RETRIES` als Zeichen nehmen; das hielt einen vierten Versuch, der aus einem echten Grund scheiterte, für vorübergehend (Befund im Review von PR #292).
+  Falls falsch: `error_kind` wandert in `result` und ins OpenAPI-Dokument, wenn Personen ihn am Auftrag sehen sollen.

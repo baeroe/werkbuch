@@ -5,7 +5,6 @@ namespace App\Actions\Agents;
 use App\Domain\Agents\Contract;
 use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
-use App\Domain\Agents\Protocol;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Agents\WokeBy;
@@ -77,8 +76,8 @@ final class HandleRunResult
         $reason = $run->error ?? $run->status->value;
         AgentFlow::comment($run->bot, $item, __('agents.comment.failed', ['type' => $run->type->value, 'reason' => $reason], AgentFlow::locale()), $run->id);
         if ($run->thread !== null) {
-            // lost twice or failed after its retries of a transient error: the manager may start it again (WEBU-257)
-            $transient = $run->status === RunStatus::Lost || $run->retries >= Protocol::MAX_RETRIES;
+            // lost twice, or its last attempt failed transiently after its retries: the manager may start it again (WEBU-257)
+            $transient = $run->status === RunStatus::Lost || ($run->status === RunStatus::Failed && $run->error_kind === 'transient');
             PauseThread::run($actor, $run->thread, Pause::Person, cause: $transient ? Hold::Transient : Hold::Failed);
         } elseif ($run->type === RunType::Work) {
             self::wakeWaiting($actor, $run, $item); // what waited for a light run is not lost with it (spec Agenten 4.2)

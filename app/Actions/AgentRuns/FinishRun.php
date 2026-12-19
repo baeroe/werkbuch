@@ -118,6 +118,7 @@ final class FinishRun
                 'session_id' => $valid['session_id'] ?? null,
                 'usage' => $usage,
                 'error' => $error,
+                'error_kind' => $valid['error_kind'] ?? null,
             ]);
 
             return $run;

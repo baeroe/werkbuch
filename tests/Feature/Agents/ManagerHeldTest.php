@@ -51,7 +51,7 @@ beforeEach(function () {
     ]])->save();
 });
 
-it('notes why a failed run held its strand: lost or past its retries is transient, anything else failed', function (array $run, string $cause) use ($held) {
+it('notes why a failed run held its strand: lost, or a transient last failure, is transient, anything else failed', function (array $run, string $cause) use ($held) {
     [$item, $thread] = $held(null, Pause::Stopped);
     $thread->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
     $failed = AgentWorld::run($this->bob, $item, 'task', ['finished_at' => now(), 'thread_id' => $thread->id, ...$run]);
@@ -62,9 +62,12 @@ it('notes why a failed run held its strand: lost or past its retries is transien
         ->toBe(['status' => 'paused', 'pause_reason' => 'needs_person', 'pause_kind' => 'person', 'pause_cause' => $cause]);
 })->with([
     'lost twice' => [['status' => RunStatus::Lost], 'transient'],
-    'failed after its retries' => [['status' => RunStatus::Failed, 'retries' => Protocol::MAX_RETRIES], 'transient'],
+    'failed transiently after its retries' => [['status' => RunStatus::Failed, 'retries' => Protocol::MAX_RETRIES, 'error_kind' => 'transient'], 'transient'],
+    'failed for another reason after its retries' => [['status' => RunStatus::Failed, 'retries' => Protocol::MAX_RETRIES, 'error_kind' => 'permanent'], 'failed'],
+    'failed without a kind after its retries' => [['status' => RunStatus::Failed, 'retries' => Protocol::MAX_RETRIES], 'failed'],
     'failed otherwise' => [['status' => RunStatus::Failed, 'retries' => 1], 'failed'],
     'timed out' => [['status' => RunStatus::TimedOut], 'failed'],
+    'timed out after its retries' => [['status' => RunStatus::TimedOut, 'retries' => Protocol::MAX_RETRIES, 'error_kind' => 'transient'], 'failed'],
 ]);
 
 it('lets the round start a held run again only for a cause it may lift', function (?Hold $cause, Pause $how, bool $lifts) use ($queue, $as, $held) {

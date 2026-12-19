@@ -110,6 +110,8 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
     WorkItem::factory()->create(['project_id' => $this->project->id, 'title' => 'Später', 'state_id' => $this->states['Backlog'], 'deferred_until' => now()->addWeek()->toDateString()]);
     $strand = fn (array $attributes) => AgentThread::factory()->create(['bot_id' => $this->bob->id, 'work_item_id' => WorkItem::factory()->create(['project_id' => $this->project->id])->id, ...$attributes]);
     $paused = $strand(['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person', 'pause_kind' => 'person', 'pause_cause' => 'stuck', 'paused_at' => now()]);
+    // held for a person once, resumed, now waiting for GitHub: what it held for before is not its reason now
+    $disconnected = $strand(['status' => AgentThread::PAUSED, 'pause_reason' => DisconnectGitHub::REASON, 'pause_kind' => 'person', 'pause_cause' => 'transient', 'paused_at' => now()]);
     $red = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 41]);
     $link = WorkItemLink::factory()->create(['work_item_id' => $red->work_item_id, 'number' => 41]);
     WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => 1, 'name' => 'tests', 'status' => 'completed', 'conclusion' => 'failure', 'head_sha' => $link->head_sha]);
@@ -141,6 +143,7 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
         ->toContain("{$failed->id} · {$failed->workItem->key} · work · failed · github")
         ->toContain("{$backlog->key} · high · Export als CSV")->not->toContain('Später')
         ->toContain(WorkItem::query()->findOrFail($paused->work_item_id)->key.' · Bob · needs_person (person, stuck)')
+        ->toContain(WorkItem::query()->findOrFail($disconnected->work_item_id)->key.' · Bob · '.DisconnectGitHub::REASON.' · ')
         ->toContain(WorkItem::query()->findOrFail($red->work_item_id)->key.' · Bob · #41 · red')
         ->toContain(WorkItem::query()->findOrFail($silent->work_item_id)->key.' · Bob · ')
         ->toContain("{$backlog->key} · ".User::query()->findOrFail(Question::query()->where('summary', 'Ist das noch nötig?')->value('addressee_id'))->name.' · Ist das noch nötig?')
