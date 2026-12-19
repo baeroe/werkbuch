@@ -226,6 +226,20 @@ describe('useLiveSync', () => {
     expect(items.fetches()).toBe(1);
   });
 
+  it('makes the questions and the activity stale on question events (WEBU-247)', async () => {
+    const questions = await shown(qk.questions.list({ item: 'wi_web_47', pages: 'all' }));
+    const activity = await shown(qk.activity.list({ item: 'wi_web_47' }));
+    const comments = await shown(qk.comments.list({ item: 'wi_web_47', pages: 'all' }));
+    renderHook(() => useLiveSync(), { wrapper });
+
+    send({ type: 'question.answered', question_id: 'q_1' });
+    await pass(LIVE_BURST_MS);
+
+    expect(questions.fetches()).toBe(2);
+    expect(activity.fetches()).toBe(2);
+    expect(comments.fetches()).toBe(1);
+  });
+
   it('loads the projects again on project events and a new org role, so the channels follow (K14)', async () => {
     const projects = await shown(qk.projects.list({ include_archived: true }));
     const members = await shown(qk.members.list({ project: 'p_web' }));

@@ -20,7 +20,7 @@ import { listCommands } from '@/lib/commands';
 import { useUiStore } from '@/store/ui';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
 import { FakeXhr, installFakeXhr, restoreFakeXhr } from '@/test/xhr';
-import { ida, labels, lene, list, makeWorkItem, mara, organization, project, properties, queryItems, relationTypes, resolutions, standard, types, web30, web47, web47Relations, web48 } from '@/test/fixtures';
+import { ida, labels, lene, list, makeQuestion, makeWorkItem, mara, organization, project, properties, queryItems, relationTypes, resolutions, standard, types, web30, web47, web47Relations, web48 } from '@/test/fixtures';
 import type { Organization, Project, ProjectMember, Property, RichText, User, WorkItem, WorkItemType } from '@/types';
 import { closePeekOnNavigation, PeekHost } from '@/shell/PeekHost';
 import { SAVE_PAUSE_MS } from './FieldsPanel';
@@ -1155,5 +1155,56 @@ describe('deferring an item (WEBU-141)', () => {
     await waitFor(() => expect(lastToast()).toMatchObject({ title: 'WEB-47: Zurückstellung aufgehoben', tone: 'success' }));
     expect(sent('PATCH', '/api/v1/work-items/wi_web_47')).toEqual([{ deferred_until: null }]);
     await waitFor(() => expect(command('item.undefer')?.when?.()).toBe(false));
+  });
+});
+
+/* ------------------------------------------------------------------------ questions */
+
+describe('questions at the item (WEBU-247)', () => {
+  it('shows an open question above the description, answers it and gives the focus to the title', async () => {
+    const user = userEvent.setup();
+    let open = [makeQuestion({ work_item_id: 'wi_web_47' }), makeQuestion({ id: 'q_old', state: 'answered', summary: 'Längst beantwortet' })];
+    renderWith(<ItemPage itemKey="WEB-47" />, {
+      routes: {
+        'GET /api/v1/work-items/wi_web_47/questions': () => ({ body: list(open) }),
+        'POST /api/v1/questions/q_1/answer': () => {
+          open = [];
+          return { body: { data: makeQuestion({ state: 'answered', option_id: 'yes' }) } };
+        },
+      },
+    });
+    await heading();
+
+    const card = await screen.findByRole('region', { name: 'Rückfrage von Ida Brenner an Lene Vogt' });
+    // only the open one, and above the description
+    expect(document.querySelectorAll('[data-question-card]')).toHaveLength(1);
+    const description = await screen.findByRole('region', { name: 'Beschreibung' });
+    expect(card.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(within(card).getByRole('button', { name: 'Ja' }));
+
+    await waitFor(() => expect(document.querySelector('[data-question-card]')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-item-title]')));
+  });
+
+  it('asks a question from the menu and the palette', async () => {
+    const user = userEvent.setup();
+    renderWith(
+      <>
+        <ItemPage itemKey="WEB-47" />
+        <ItemDialogsHost />
+      </>,
+    );
+    await heading();
+
+    await user.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rückfrage stellen …' }));
+    expect(await screen.findByRole('dialog', { name: 'Rückfrage an WEB-47 stellen' })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const command = listCommands().find((entry) => entry.id === 'item.ask')!;
+    await waitFor(() => expect(command.when?.()).toBe(true));
+    act(() => command.run!());
+    expect(await screen.findByRole('dialog', { name: 'Rückfrage an WEB-47 stellen' })).toBeTruthy();
   });
 });

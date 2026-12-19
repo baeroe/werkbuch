@@ -24,7 +24,8 @@ const KINDS: { value: Kind; label: () => string }[] = [
   { value: 'textarea', label: () => t('questions.ask.kind_textarea') },
   { value: 'secret', label: () => t('questions.ask.kind_secret') },
 ];
-const PLACED = ['addressee_id', 'summary', 'background', 'options', 'input.kind', 'input.label', 'input.variable'];
+const OPTIONS = ['options', ...Array.from({ length: 6 }, (_, index) => `options.${index}.label`)];
+const PLACED = ['addressee_id', 'summary', 'background', ...OPTIONS, 'input', 'input.kind', 'input.label', 'input.variable'];
 
 type Props = {
   item: Pick<ListedItem, 'id' | 'key' | 'project_id'>;
@@ -45,7 +46,7 @@ export function AskQuestionDialog({ item, open, onOpenChange, finalFocus }: Prop
   const [variable, setVariable] = useState('');
   const secret = kind === 'secret';
   const error = ask.error;
-  const optionsError = fieldMessage(error, 'options', ...Array.from({ length: 6 }, (_, index) => `options.${index}.label`));
+  const optionsError = fieldMessage(error, ...OPTIONS);
 
   const submit = () => {
     const labels = secret ? [] : options.split('\n').map((line) => line.trim()).filter((line) => line !== '');
