@@ -4,7 +4,9 @@ namespace App\Actions\Agents;
 
 use App\Access\Authorize;
 use App\Access\RunTokenGuard;
+use App\Actions\AgentRuns\RetryRun;
 use App\Actions\GitHub\DisconnectGitHub;
+use App\Domain\Agents\RunType;
 use App\Exceptions\Problem;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
@@ -20,7 +22,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * „Weitermachen“ at an item (spec 10.6, WEBU-28, A642): a strand that waits since GitHub was disconnected
  * (`DisconnectGitHub::REASON`) goes on once the project has its repo again. Who may change the item resumes it, never
- * an agent through the token of its run but the manager in its round (spec Klaus 8.3, with its brake `manager_brake`). The strand opens and starts a correction with what people wrote since its
+ * an agent through the token of its run but the manager in its round (spec Klaus 8.3, with its brake `manager_brake`). The round
+ * also resumes a strand werkbuch held for a person (`needs_person`) for a cause it may lift (RunTokenGuard::checkHeld,
+ * else 409 `agent_needs_person`, WEBU-257): its item goes back to the bot and to „In Arbeit“ as with „Erneut starten“. The strand opens and starts a correction with what people wrote since its
  * last run; its brakes keep counting (a strand at its brake pauses again, `braked`). Refused with 409:
  * `project_archived`, `archived` (the project or the item is archived), `thread_not_resumable` (no strand waits for
  * GitHub, or the item is assigned to someone else than its bot), the code of `AgentFlow::refusal` with its sentence
@@ -55,10 +59,13 @@ final class ResumeThread
             }
             [, $strand] = AgentFlow::lockStrand($thread);
 
-            if ($strand->status !== AgentThread::PAUSED || $strand->pause_reason !== DisconnectGitHub::REASON) {
+            $held = $strand->status === AgentThread::PAUSED && $strand->pause_reason === PauseThread::REASON && RunTokenGuard::isRound($actor);
+            if ($held) {
+                RunTokenGuard::checkHeld($locked, $actor);
+            } elseif ($strand->status !== AgentThread::PAUSED || $strand->pause_reason !== DisconnectGitHub::REASON) {
                 throw self::notResumable();
             }
-            if ($locked->assignee_id !== $strand->bot_id) {
+            if (! $held && $locked->assignee_id !== $strand->bot_id) {
                 throw Problem::conflict('thread_not_resumable', [], __('problem.detail.resume_reassigned'));
             }
 
@@ -77,8 +84,11 @@ final class ResumeThread
                 throw Problem::conflict('merge_guard_open');
             }
 
+            if ($held) {
+                RetryRun::restore($strand, $locked, RunType::Work);
+            }
             $strand->forceFill(['status' => AgentThread::OPEN, 'pause_reason' => null])->save();
-            $findings = __('agents.findings.resume', [], AgentFlow::locale())."\n\n".AgentFlow::commentsSince($strand, $locked);
+            $findings = __($held ? 'agents.findings.resume_held' : 'agents.findings.resume', [], AgentFlow::locale())."\n\n".AgentFlow::commentsSince($strand, $locked);
             $run = WakeAgent::pullRequest($actor, $strand, 'comments', $findings);
 
             // the brakes kept counting: a strand at its brake paused again (WakeAgent, PauseThread). Nothing else

@@ -230,7 +230,7 @@ curl -g -H "Authorization: Bearer $TOKEN" \
 
 ### What waits for you
 
-`GET /todo` lists where you hold things up: the open questions to you (`question`), then your open items an agent of yours gave back (`returned`, with the reason it commented as Markdown in `reason` and as stored in `reason_json`), each oldest first. A read-only token may read it; a bot gets an empty list.
+`GET /todo` lists where you hold things up: the open questions to you (`question`), then your open items an agent of yours gave back (`returned`, with the reason it commented as Markdown in `reason` and as stored in `reason_json`; none while the organization has a [manager](/en/bots#the-manager), it takes them first), each oldest first. A read-only token may read it; a bot gets an empty list.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
