@@ -1,7 +1,7 @@
 /*
  * The follow-up questions of the item commands (palette and shortcuts), which have no picker of their own on screen:
- * the resolution of a move to Completed or Canceled, the type change dialog and "Zurückstellen" (WEBU-141). A command
- * asks (`askResolution`, `askTypeChange`, `askDefer`); `ItemDialogsHost`, mounted once in the shell, shows the question. The dialogs load with the first
+ * the resolution of a move to Completed or Canceled, the type change dialog, "Zurückstellen" (WEBU-141) and "Rückfrage
+ * stellen" (WEBU-247). A command asks (`askResolution`, `askTypeChange`, `askDefer`, `askQuestionAt`); `ItemDialogsHost`, mounted once in the shell, shows the question. The dialogs load with the first
  * question, so the shell's own bundle stays small.
  *
  * When the question closes, the focus goes back where it was when the command ran: the element that had it, or, when
@@ -17,6 +17,7 @@ import type { ListedItem, State, StateCategory, WorkItemType } from '@/types';
 const ResolutionPrompt = lazy(() => import('./ResolutionPrompt').then((module) => ({ default: module.ResolutionPrompt })));
 const TypeChangeDialog = lazy(() => import('./TypePicker').then((module) => ({ default: module.TypeChangeDialog })));
 const DeferDialog = lazy(() => import('./DeferDialog').then((module) => ({ default: module.DeferDialog })));
+const AskQuestionDialog = lazy(() => import('./AskQuestionDialog').then((module) => ({ default: module.AskQuestionDialog })));
 
 type ResolutionRequest = {
   kind: 'resolution';
@@ -30,9 +31,10 @@ type ResolutionRequest = {
 };
 type TypeRequest = { kind: 'type'; item: ListedItem; target: WorkItemType; hasChildren?: boolean };
 type DeferRequest = { kind: 'defer'; item: Pick<ListedItem, 'id' | 'key' | 'deferred_until'> };
+type AskRequest = { kind: 'ask'; item: Pick<ListedItem, 'id' | 'key' | 'project_id'> };
 
 /** The question asked last, and whether it is shown (it stays while it fades out). */
-let state: { request: ResolutionRequest | TypeRequest | DeferRequest | null; open: boolean } = { request: null, open: false };
+let state: { request: ResolutionRequest | TypeRequest | DeferRequest | AskRequest | null; open: boolean } = { request: null, open: false };
 
 /** Where the focus goes back to when the question closes (see the top of the file, `lib/focusOrigin.ts`). */
 let origin: Element | null = null;
@@ -92,6 +94,12 @@ export function askDefer(item: DeferRequest['item']): void {
   set({ request: { kind: 'defer', item }, open: true });
 }
 
+/** Asks a person of the project a question at the item (WEBU-247). */
+export function askQuestionAt(item: AskRequest['item']): void {
+  remember();
+  set({ request: { kind: 'ask', item }, open: true });
+}
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => {
@@ -112,6 +120,8 @@ export function ItemDialogsHost() {
     <Suspense fallback={null}>
       {request.kind === 'resolution' ? (
         <ResolutionPrompt open={open} onOpenChange={close} subject={request.subject} target={request.target} from={request.from} onConfirm={request.onConfirm} finalFocus={returnFocus} />
+      ) : request.kind === 'ask' ? (
+        <AskQuestionDialog key={request.item.id} item={request.item} open={open} onOpenChange={close} finalFocus={returnFocus} />
       ) : request.kind === 'defer' ? (
         <DeferDialog key={request.item.id} item={request.item} open={open} onOpenChange={close} finalFocus={returnFocus} />
       ) : (
