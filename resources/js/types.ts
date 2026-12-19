@@ -291,6 +291,34 @@ export interface Relation {
 }
 
 /**
+ * A question at a work item (WEBU-244): to one person, answered by a button (`options`), an input or both. An answered
+ * `secret` holds no `value`: it set the project variable `input.variable`. `answer_refusal` says why its reader may not
+ * answer (`question_addressee_only`, `question_secret_forbidden`), null when they may.
+ */
+export interface Question {
+  id: string;
+  work_item_id: string;
+  /** Null: werkbuch itself asked. */
+  asked_by: string | null;
+  addressee_id: string;
+  run_id: string | null;
+  summary: string;
+  background: string | null;
+  background_json: RichText | null;
+  options: { id: string; label: string }[];
+  input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string } | null;
+  state: 'open' | 'answered' | 'withdrawn';
+  option_id: string | null;
+  value: string | null;
+  note: string | null;
+  answered_by: string | null;
+  answer_refusal: string | null;
+  answered_at: string | null;
+  withdrawn_at: string | null;
+  created_at: string;
+}
+
+/**
  * A comment as the API sends it (A243): the text as stored Tiptap JSON (`body_json`, what the editor shows) and as
  * Markdown for its reader (`body`, with current handles and keys). Reactions in the order of each emoji's first
  * reaction, the people in the order they reacted.

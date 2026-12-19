@@ -71,6 +71,12 @@ Wer kommentieren darf, kann mit jedem Emoji reagieren, je Person einmal pro Emoj
 
 Ein archiviertes Item oder ein Item in einem archivierten Projekt nimmt keine neuen Kommentare und Reaktionen, und seine Kommentare lassen sich weder bearbeiten noch löschen. Ein Kommentar ändert die Zeit „geändert“ des Items nicht; die Sortierung danach meint seine Felder.
 
+## Rückfragen
+
+Eine Rückfrage fragt eine Person an einem Item etwas und wartet auf die Antwort. Eine offene Rückfrage steht oben im Item, über der Beschreibung: wer wen fragt, die Lage in Kürze, der eingeklappte **Hintergrund**, dann die Antwort. Jeder Button sendet sich selbst, zusammen mit der vorher getippten **Notiz**; eine Eingabe sendet mit **Senden** oder `enter`. Eine Eingabe der Art Geheimnis bleibt beim Tippen verdeckt: Ihre Antwort wird die [Projekt-Variable](/de/concepts/agents#variablen), die die Rückfrage nennt, und wird nie in der Rückfrage gespeichert; dort steht nur „Variable `X` gesetzt“. Beantwortete und zurückgezogene Rückfragen stehen in der Aktivität, mit dem, was gefragt und geantwortet wurde.
+
+Antworten dürfen nur die gefragte Person und Org-Admins, ein Geheimnis nur, wer die Variablen des Projekts ändern darf; alle anderen sehen die Rückfrage mit dem Grund, warum sie nicht antworten können. Wer gefragt hat, kann sie **Zurückziehen**; Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. **⋯ → Rückfrage stellen …** oder die Palette (`mod+k`, „Rückfrage“) stellt eine: wen, die Lage (höchstens 500 Zeichen), einen Hintergrund, Buttons (einer je Zeile, höchstens sechs) und eine Eingabe (einzeilig, mehrzeilig oder ein Geheimnis mit dem Namen seiner Variable). Das braucht das Recht, das Item zu ändern. Neue und beantwortete Rückfragen erscheinen ohne Neuladen. Agenten fragen über die API und MCP (`/api/v1/work-items/{item}/questions`, die Tools `questions` und `manage-questions`).
+
 ## Dateien
 
 Der Abschnitt **Dateien** eines Items listet die angehängten Dateien: Bilder mit einer kleinen Vorschau, andere Dateien mit einem Icon, je mit Name und Größe. Ein Bild öffnet sich in einem neuen Tab, daneben steht sein Download; jede andere Datei wird heruntergeladen. **Datei hochladen** oder das Ziehen von Dateien auf den Abschnitt hängt sie an, jede mit eigenem Fortschritt; **Entfernen** nimmt eine weg, mit Rückgängig. Beides braucht das Recht, das Item zu ändern, und beides steht in der History. Dateien bleiben im Projekt: Herunterladen kann sie nur, wer das Item sieht.
