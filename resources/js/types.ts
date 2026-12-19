@@ -1115,8 +1115,11 @@ export type AgentCli = 'claude' | 'codex';
 /** The role of an agent (WEBU-253): developers work on tickets, the one manager keeps them going. */
 export type AgentRole = 'developer' | 'manager';
 
-/** The kinds of run (spec 6.4). */
-export type RunType = 'work' | 'review' | 'manage';
+/** The kinds of run with their own working rules, models and effort (spec 6.4). */
+export type RunType = 'work' | 'review';
+
+/** Every kind of run: also the round of the manager (spec Klaus 8.2), which has no project and no item. */
+export type AgentRunType = RunType | 'manage';
 
 export type RunStatus = 'queued' | 'waiting' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled' | 'timed_out' | 'lost';
 
@@ -1285,7 +1288,7 @@ export interface RunCause {
 
 export interface AgentRun {
   id: string;
-  type: RunType;
+  type: AgentRunType;
   /** Why it was woken, in the order the causes came; empty for a review. */
   causes?: RunCause[];
   /** Runs without a place to write (spec Agenten 6.3). */

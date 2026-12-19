@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { intlLocale, t, type TranslationKey } from '@/lib/i18n';
-import type { Runner, RunStatus, RunType } from '@/types';
+import type { AgentRunType, Runner, RunStatus } from '@/types';
 
 /** Names of products and chips, in every language the same. */
 const SYSTEMS: Record<Runner['os'], string> = { darwin: 'macOS', linux: 'Linux' };
@@ -16,7 +16,7 @@ const ARCHS: Record<Runner['arch'], string> = { arm64: 'Apple Silicon (arm64)', 
 export const systemOf = (runner: Pick<Runner, 'os' | 'arch'>): string =>
   `${SYSTEMS[runner.os]}, ${runner.os === 'linux' && runner.arch === 'amd64' ? 'x86-64 (amd64)' : ARCHS[runner.arch]}`;
 
-const TYPE_KEYS: Record<RunType, TranslationKey> = {
+const TYPE_KEYS: Record<AgentRunType, TranslationKey> = {
   work: 'settings.runners.run.type.work',
   review: 'settings.runners.run.type.review',
   manage: 'settings.runners.run.type.manage',
@@ -35,7 +35,7 @@ const STATUS_KEYS: Record<RunStatus, TranslationKey> = {
 };
 
 /** "Umsetzen", "Review": what a run does. */
-export const runName = (type: RunType): string => t(TYPE_KEYS[type]);
+export const runName = (type: AgentRunType): string => t(TYPE_KEYS[type]);
 
 /** "Läuft", "Wird abgebrochen". */
 export const statusLabel = (status: RunStatus): string => t(STATUS_KEYS[status]);
