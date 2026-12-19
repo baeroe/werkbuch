@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\Organization;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
@@ -41,6 +42,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // the migrations of the first test of a process read the organization (events, locale) before later ones add
+        // its columns: the scoped instance would keep that row without them for the whole test
+        $this->app->forgetInstance(Organization::class);
         $this->withoutVite();
 
         // every answer under /api/v1 is checked against the OpenAPI document after the test (A385, K3)

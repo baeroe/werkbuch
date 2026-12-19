@@ -31,7 +31,7 @@ it('ships each standard in both languages line for line, with the severities wer
     // the kind of each line (heading, step, item, table row, prose): a step or row missing in one language shows here
     $shape = fn (string $text) => array_map(fn (string $line) => preg_match('/^(#+ |\d+\. |\s*- |\|)/', $line, $m) ? $m[1] : ($line === '' ? '' : 'text'), explode("\n", $text));
 
-    foreach (RunType::cases() as $type) {
+    foreach (array_map(RunType::from(...), RunType::VALUES) as $type) {
         expect($shape(AgentRules::standard($type, Locale::En)))->toBe($shape(AgentRules::standard($type, Locale::De)), $type->value);
     }
     foreach (Locale::cases() as $locale) {

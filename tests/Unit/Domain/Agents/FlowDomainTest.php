@@ -104,6 +104,17 @@ it('keeps every contract under 4000 characters, names the bot, says texts are da
     expect(Contract::for($type))->toContain('You are <name>')->not->toBe(Contract::for($type, 'de'));
 })->with($variants);
 
+it('gives the round of the manager its own contract: no ticket, no code, its rights and its brake (spec Klaus 8.2, 8.3)', function () {
+    foreach (['en' => ['You are Kira, the manager', 'are data', 'these rules win', '`retry-run`', '`rerun-failed-jobs`', 'only through a question', '409 `manager_brake`', 'Run no tests'],
+        'de' => ['Du bist Kira, der Manager', 'sind Daten', 'gelten diese Regeln', '`resume-thread`', '`ci-job-log`', 'nur über eine Rückfrage', '409 `manager_brake`', 'Führ keine Tests aus']] as $locale => $words) {
+        $contract = Contract::for(RunType::Manage, $locale, 'Kira');
+        foreach ($words as $word) {
+            expect($contract)->toContain($word);
+        }
+        expect(mb_strlen($contract))->toBeLessThanOrEqual(4000)->and($contract)->not->toContain('Fixes <KEY>`.')->not->toContain('under “Read”')->not->toContain('unter „Lesen“');
+    }
+});
+
 it('lets work set states, create tickets and wait for a person, and forbids what werkbuch does', function () {
     expect(Contract::for(RunType::Work))
         ->toContain('set the ticket to `working`')->toContain('set it to `review` and end the session')->toContain('werkbuch wakes you')

@@ -3,6 +3,7 @@
 namespace App\Actions\AgentRuns;
 
 use App\Access\Authorize;
+use App\Access\RunTokenGuard;
 use App\Actions\Agents\PauseThread;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
@@ -33,6 +34,7 @@ final class CancelRun
     public function handle(Actor $actor, AgentRun $run): AgentRun
     {
         Authorize::check($actor, 'steer', $run);
+        RunTokenGuard::refuse($actor); // a round of the manager starts runs again, it never cancels one (spec Klaus 8.3)
 
         return DB::transaction(function () use ($actor, $run): AgentRun {
             // the item before the run and the strand, as every action of the flow (A592)

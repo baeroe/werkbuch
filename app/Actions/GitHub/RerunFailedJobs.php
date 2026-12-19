@@ -12,6 +12,7 @@ use App\GitHub\InstallationTokens;
 use App\Models\Project;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
+use App\Support\ManagerRounds;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -44,13 +45,17 @@ final class RerunFailedJobs
             throw Problem::conflict('github_permission_missing', detail: __('problem.detail.github_actions_write_missing', ['account' => $installation->account_login]));
         }
 
-        $run = GetCiJobLog::github(function () use ($link, $id): array {
+        $items = fn (string $sha): array => array_values(array_unique(WorkItemLink::query()->where('repository_github_id', $link->repository->github_id)->where('head_sha', $sha)
+            ->orderBy('work_item_id')->pluck('work_item_id')->map(fn (mixed $id) => is_string($id) ? $id : '')->all()));
+
+        $run = GetCiJobLog::github(function () use ($actor, $link, $id, $items): array {
             $token = InstallationTokens::forLink($link, self::PERMISSIONS)['token'];
             $name = $link->repository->full_name;
             $run = GitHubApi::workflowRun($token, $name, $id);
             if (($run['status'] ?? null) !== 'completed') {
                 throw Problem::conflict('ci_run_not_finished');
             }
+            ManagerRounds::brake($actor, $items(is_string($run['head_sha'] ?? null) ? $run['head_sha'] : ''));
             GitHubApi::rerunFailedJobs($token, $name, $id);
 
             return $run;
@@ -64,8 +69,7 @@ final class RerunFailedJobs
             'head_sha' => $sha,
             // the attempt the restart makes
             'run_attempt' => (is_int($run['run_attempt'] ?? null) ? $run['run_attempt'] : 1) + 1,
-            'item_ids' => array_values(array_unique(WorkItemLink::query()->where('repository_github_id', $link->repository->github_id)->where('head_sha', $sha)
-                ->orderBy('work_item_id')->pluck('work_item_id')->map(fn (mixed $id) => is_string($id) ? $id : '')->all())),
+            'item_ids' => $items($sha),
         ];
 
         DB::transaction(fn () => EventRecorder::record(EventType::GitHubCiRerun, $actor, $link->project, $link->project, [], [

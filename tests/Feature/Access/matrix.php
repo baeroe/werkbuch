@@ -105,6 +105,7 @@ use App\Actions\Links\PostLinkback;
 use App\Actions\Links\SyncChecks;
 use App\Actions\Links\SyncPullRequest;
 use App\Actions\Links\TrackDependabotPullRequest;
+use App\Actions\Manager\QueueManagerRound;
 use App\Actions\McpServers\DeleteMcpServer;
 use App\Actions\McpServers\GetMcpServer;
 use App\Actions\McpServers\ListMcpServers;
@@ -2166,6 +2167,11 @@ return [
     'SweepAgentThreads' => [
         'action' => SweepAgentThreads::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => SweepAgentThreads::run($a),
+        'system' => true,
+    ],
+    'QueueManagerRound' => [
+        'action' => QueueManagerRound::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => QueueManagerRound::run($a),
         'system' => true,
     ],
     'ResumeAfterGuard' => [

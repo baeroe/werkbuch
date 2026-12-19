@@ -13,13 +13,14 @@ use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\ItemLock;
+use App\Support\ManagerRounds;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
  * „Weitermachen“ at an item (spec 10.6, WEBU-28, A642): a strand that waits since GitHub was disconnected
  * (`DisconnectGitHub::REASON`) goes on once the project has its repo again. Who may change the item resumes it, never
- * an agent through the token of its run. The strand opens and starts a correction with what people wrote since its
+ * an agent through the token of its run but the manager in its round (spec Klaus 8.3, with its brake `manager_brake`). The strand opens and starts a correction with what people wrote since its
  * last run; its brakes keep counting (a strand at its brake pauses again, `braked`). Refused with 409:
  * `project_archived`, `archived` (the project or the item is archived), `thread_not_resumable` (no strand waits for
  * GitHub, or the item is assigned to someone else than its bot), the code of `AgentFlow::refusal` with its sentence
@@ -39,12 +40,15 @@ final class ResumeThread
     public function handle(Actor $actor, WorkItem $item): array
     {
         Authorize::check($actor, 'update', $item);
-        RunTokenGuard::refuse($actor);
+        if (! RunTokenGuard::isRound($actor)) {
+            RunTokenGuard::refuse($actor);
+        }
 
         return DB::transaction(function () use ($actor, $item): array {
             // item → runs → strand, as every action of the flow (A592)
             $locked = ItemLock::take($item);
             ItemLock::refuseArchived($locked);
+            ManagerRounds::brake($actor, [$locked->id]);
             $thread = AgentFlow::threadAt($locked->id);
             if ($thread === null) {
                 throw self::notResumable();
