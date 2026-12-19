@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\StateUsageController;
 use App\Http\Controllers\Api\SubscribersController;
 use App\Http\Controllers\Api\SystemController;
 use App\Http\Controllers\Api\TemplatesController;
+use App\Http\Controllers\Api\TodoController;
 use App\Http\Controllers\Api\TokensController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Controllers\Api\UsersController;
@@ -210,6 +211,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('questions/{question}', [QuestionsController::class, 'show']);
     Route::post('questions/{question}/answer', [QuestionsController::class, 'answer']);
     Route::post('questions/{question}/withdraw', [QuestionsController::class, 'withdraw']);
+    // what waits for the own account (WEBU-248): open questions and items an agent gave back
+    Route::get('todo', [TodoController::class, 'index']);
 
     Route::get('views', [ViewsController::class, 'index']);
     Route::post('views', [ViewsController::class, 'store']);

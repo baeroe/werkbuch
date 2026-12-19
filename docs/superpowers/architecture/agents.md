@@ -237,6 +237,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Geht die Zustellung der letzten Suite verloren, entsteht kein Ticket (Doku `github.md`).
   Tests: `tests/Feature/GitHub/BaseCiTicketTest.php`.
 - **Scheitern, Abbruch, „Erneut starten“** (WEBU-125, A830, Spec Agenten 7.3, 7.4): `PauseThread::run($actor, $thread, $how, $said, $runId)`: `person` (`blocked`, verantwortliche Person, Kommentar), `stopped` (`blocked`, bleibt beim Bot) oder `left` (Item unverändert), immer `pause_reason` `needs_person` (Migration `…_000600_fold_pause_reasons_into_needs_person`).
+  Die Art steht in `pause_kind`, der Zeitpunkt in `paused_at` (WEBU-248): „Zu tun“ zeigt nur `person` als zurückgegeben, nach `paused_at`, weil `HandleAgentPullRequest` auch einen gehaltenen Strang schreibt und `updated_at` mitzieht.
   Aufrufer: Bremse in `WakeAgent::pullRequest`, `HandleRunResult::failed` (`agents.comment.failed`; ohne Strang nur der Kommentar) und `::unfinished`, `GiveUpOnThread` (Merge- und Ready-Job scheitern, A601), `MergeThread::refused`, `SweepAgentThreads::noPush`, `ReadyEpic` (`no_pr`), `CancelRun::handle` (`stopped`), `WakeAgent` (`left`).
   `CompleteThread(closed)` (PR ohne Merge geschlossen): `blocked` mit Kommentar.
   `RetryRun` sperrt Item → Auftrag, reiht mit Anlass `retry` und den Anlässen des alten ein und löst `needs_person` (`restore`: offen, `AgentFlow::assign` an den Bot, `move` auf `review` bzw. `working`, als `Actor::agent`).

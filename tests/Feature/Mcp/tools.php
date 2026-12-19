@@ -182,6 +182,12 @@ return [
     // the tokens are the org admin's: they answer any question, and withdraw their own
     'manage-questions:answer' => ['arguments' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id, 'addressee_id' => $w->target->id])->id, 'input' => ['option_id' => 'no', 'note' => 'Matrix']]],
     'manage-questions:withdraw' => ['arguments' => fn (MatrixWorld $w) => ['question' => Question::factory()->create(['work_item_id' => $w->item('project_admin')->id, 'asked_by' => $w->account('org_admin')->id, 'addressee_id' => $w->target->id])->id]],
+    // the tokens are the org admin's: a question to them is their „Zu tun“ (WEBU-248)
+    'todo:list' => ['arguments' => function (MatrixWorld $w) {
+        Question::factory()->create(['work_item_id' => $w->item('project_admin')->id, 'addressee_id' => $w->account('org_admin')->id]);
+
+        return [];
+    }],
     'attachments:get' => ['arguments' => fn (MatrixWorld $w) => ['attachment' => Attachment::factory()->forItem($w->item('project_admin'))->create()->id]],
     'attachments:content' => ['arguments' => fn (MatrixWorld $w) => ['attachment' => Attachment::factory()->forItem($w->item('project_admin'))->stored('notes', 'text/plain', 'notes.txt')->create()->id]],
     'manage-attachments:delete' => ['arguments' => fn (MatrixWorld $w) => ['attachment' => Attachment::factory()->forItem($w->item('project_admin'), 'file')->create()->id]],

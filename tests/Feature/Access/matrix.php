@@ -204,6 +204,7 @@ use App\Actions\Templates\RunDueTemplates;
 use App\Actions\Templates\RunScheduledTemplate;
 use App\Actions\Templates\RunTemplate;
 use App\Actions\Templates\SaveTemplate;
+use App\Actions\Todo\ListTodo;
 use App\Actions\Tokens\CreateToken;
 use App\Actions\Tokens\ListTokens;
 use App\Actions\Tokens\RevokeToken;
@@ -764,6 +765,12 @@ return [
         'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
         'hidden' => ['outsider_private'],
         'event' => EventType::QuestionWithdrawn,
+    ],
+    // „Zu tun“ (WEBU-248): the own, for every account (a bot's is empty)
+    'ListTodo' => [
+        'action' => ListTodo::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListTodo::run($a),
+        'allowed' => $everyone,
     ],
     'ListRelations' => [
         'action' => ListRelations::class,

@@ -354,6 +354,10 @@ it('shows an outsider nothing of a private project in lists and the search', fun
         ->and($templates($mara, ['project_id' => $w['ops']->id]))->toBe(['Geheime Vorlage']);
     expect(array_column($ok($ida->call('notifications', ['action' => 'list']))['data'], 'id'))->toBe([$w['webNote']->id])
         ->and(Notification::query()->where('user_id', $w['ida']->id)->pluck('id')->all())->toContain($w['opsNote']->id);
+    // „Zu tun“ (WEBU-248): a question to Ida from her time in OPS stays there
+    $webQuestion = Question::factory()->create(['work_item_id' => $w['webItem']->id, 'asked_by' => $w['mara']->id, 'addressee_id' => $w['ida']->id]);
+    Question::factory()->create(['work_item_id' => $w['opsItem']->id, 'asked_by' => $w['mara']->id, 'addressee_id' => $w['ida']->id]);
+    expect(array_column(array_column($ok($ida->call('todo', ['action' => 'list']))['data'], 'question'), 'id'))->toBe([$webQuestion->id]);
     $read = fn (string $id) => $ok($ida->call('manage-notifications', ['action' => 'read', 'input' => ['ids' => [$id]]]));
     expect($read($w['opsNote']->id))->toBe(['updated' => 0])
         ->and($read(LEAK_UNKNOWN_ULID))->toBe(['updated' => 0])
@@ -556,7 +560,7 @@ it('probes every tool of the server', function () use ($world) {
         'work-items', 'relations', 'comments', 'questions', 'attachments', 'pages', 'templates', 'projects', 'automations', 'organization', 'people',
         'get-upload-url', 'manage-work-items', 'manage-relations', 'manage-comments', 'manage-questions', 'manage-attachments', 'manage-pages', 'manage-templates',
         'manage-automations', 'manage-projects', 'manage-notifications',
-        'search', 'manage-views', 'views', 'notifications', 'webhooks', 'manage-webhooks', 'manage-organization', 'whoami', 'manage-people',
+        'search', 'manage-views', 'views', 'notifications', 'webhooks', 'manage-webhooks', 'manage-organization', 'whoami', 'manage-people', 'todo',
         'agents', 'manage-agents', 'skills', 'manage-skills',
     ];
     $w = $world();
