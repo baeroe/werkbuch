@@ -9,7 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A question at a work item (WEBU-244): the background as Markdown for its reader (Question::$rich_names) and as stored
- * Tiptap JSON, the form of the answer and the answer itself. It asks the database nothing: only after
+ * Tiptap JSON, the form of the answer, the answer itself and whether its reader may answer (`answer_refusal`). It asks the database nothing: only after
  * GetQuestion::loaded() (K5).
  *
  * @mixin Question
@@ -40,6 +40,7 @@ final class QuestionResource extends JsonResource
             'value' => $question->value,
             'note' => $question->note,
             'answered_by' => $question->answered_by,
+            'answer_refusal' => $question->answer_refusal,
             'answered_at' => $question->answered_at?->toJSON(),
             'withdrawn_at' => $question->withdrawn_at?->toJSON(),
             'created_at' => $question->created_at?->toJSON(),

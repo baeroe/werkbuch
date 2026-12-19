@@ -979,6 +979,14 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: fragen mit `item.comment` und Zurückziehen auch für Org-Admins; beides ist eine Zeile in `QuestionPolicy`.
   Falls falsch: `QuestionPolicy::create` auf `Permission::ItemComment` stellen bzw. in `withdraw` Org-Admins zulassen, die Zeilen der Rechte-Matrix nachziehen.
 
+- **WEBU-245 · Wer ein Geheimnis beantwortet, und woran der Leser das sieht** (2026-12-19):
+  Das Recht für die Antwort auf ein `secret` ist `manageAgentSettings` am Projekt, dasselbe wie für `PUT /projects/{project}/variables`, geprüft in `QuestionPolicy::answer` nach der Adressaten-Regel.
+  Die Policy gibt ihren Grund als Code der `Response` mit (`question_addressee_only`, `question_secret_forbidden`), `Authorize::check` macht ihn zum `reason` des 403, und `GetQuestion::loaded` legt denselben Grund als `answer_refusal` an die Ressource.
+  Grund: eine Regel an einer Stelle; die Oberfläche (WEBU-247) und die API sagen dasselbe, ohne dass die Action die Policy nachbaut.
+  Die Absage an Nicht-Adressaten hieß vorher `forbidden`; der neue Grund kam vor jedem Release der Rückfragen.
+  Alternative: das Recht auf Variablen erst in `AnswerQuestion` prüfen und `answer_refusal` aus einer zweiten Kopie der Regel bilden.
+  Falls falsch: den Zweig `secret` aus `QuestionPolicy::answer` in `AnswerQuestion` ziehen, `answer_refusal` aus der Ressource nehmen und den Code-Zweig in `Authorize::check` zurücknehmen.
+
 - **WEBU-246 · Wann der Strang auf eine Antwort wartet, und welche Antwort weckt** (2026-12-19):
   Der Strang wartet erst am Ende der Session (`HandleRunResult::own`, `AwaitAnswer`), wenn eine Rückfrage eines seiner Aufträge am Item noch offen ist, nicht schon beim Fragen.
   Grund: die Session läuft nach der Frage weiter; eine Antwort, die noch während des Laufs kommt, wartet am Strang (`pending_causes`) und weckt am Ende wie jeder andere Anlass.

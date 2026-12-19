@@ -188,9 +188,9 @@ final class RunPrompts
                 if ($option !== null) {
                     $lines[] = 'Option: '.$option['label'];
                 }
-                // WEBU-245: a secret keeps no value, only the variable it set
-                $variable = data_get($question->input, 'variable');
-                if (is_string($variable)) {
+                // a secret keeps no value, only the variable it set (WEBU-245)
+                $variable = $question->input['variable'] ?? null;
+                if ($variable !== null) {
                     $lines[] = self::t($locale, "Variable `{$variable}` set", "Variable `{$variable}` gesetzt");
                 } elseif ($question->value !== null) {
                     $lines[] = ($question->input['label'] ?? self::t($locale, 'Input', 'Eingabe')).': '.$question->value;

@@ -4,12 +4,15 @@ namespace App\Actions\Questions;
 
 use App\Access\Authorize;
 use App\Actions\Agents\AwaitAnswer;
+use App\Actions\Agents\SetProjectVariables;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Models\Question;
 use App\Support\Actor;
+use App\Support\CatalogLock;
 use App\Support\ItemLock;
+use App\Support\ProjectLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -21,8 +24,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * org admin, never through the token of a run (RunTokenGuard). The answer is one of the options (`option_id`) and/or
  * the input (`value`), as the question offers them, at least one, and an optional `note`. A question that is no longer
  * open is 409 `question_not_open`, one in an archived project 409 `project_archived`. `question.answered` hangs on the item with `meta.question_id` and `meta.option_id`,
- * never the value. The strand of the agent that asked stops waiting (AwaitAnswer); the answer wakes it after the commit
- * (FollowEvent, cause `answer`).
+ * never the value. The value of a secret is never stored here (WEBU-245, spec Zu tun 6.3): it becomes the project
+ * variable `input.variable` through SetProjectVariables, which wants the right to set variables (QuestionPolicy). The
+ * strand of the agent that asked stops waiting (AwaitAnswer); the answer wakes it after the commit (FollowEvent, cause `answer`).
  */
 final class AnswerQuestion
 {
@@ -32,7 +36,7 @@ final class AnswerQuestion
     public const FIELDS = ['option_id', 'value', 'note'];
 
     /** The longest value by the kind of the input. */
-    public const VALUE_MAX = ['text' => 500, 'textarea' => 10000];
+    public const VALUE_MAX = ['text' => 500, 'textarea' => 10000, AskQuestion::SECRET => SetProjectVariables::VALUE_MAX];
 
     public const NOTE_MAX = 1000;
 
@@ -51,12 +55,13 @@ final class AnswerQuestion
         /** @var array{option_id?: string|null, value?: string|null, note?: string|null} $valid */
         $valid = Validator::make($input, [
             'option_id' => $options === [] ? ['prohibited'] : ['nullable', 'string', Rule::in($options)],
-            'value' => $kind === null ? ['prohibited'] : ['nullable', 'string', 'max:'.self::VALUE_MAX[$kind]],
+            'value' => $kind === null ? ['prohibited'] : ['nullable', 'string', 'max:'.self::VALUE_MAX[$kind], ...($kind === AskQuestion::SECRET ? ['not_regex:/\x00/'] : [])],
             'note' => ['nullable', 'string', 'max:'.self::NOTE_MAX],
         ], [
             'option_id.prohibited' => __('field.question.no_options'),
             'option_id.in' => __('field.question.option_unknown', ['allowed' => implode(', ', $options)]),
             'value.prohibited' => __('field.question.no_input'),
+            'value.not_regex' => __('field.variable.value_invalid', ['max' => SetProjectVariables::VALUE_MAX]),
         ])->validate();
 
         $optionId = $valid['option_id'] ?? null;
@@ -66,13 +71,23 @@ final class AnswerQuestion
         }
         $note = isset($valid['note']) && trim($valid['note']) !== '' ? trim($valid['note']) : null;
 
-        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note): Question {
-            $locked = ItemLock::take($question->workItem);
+        $variable = $kind === AskQuestion::SECRET ? ($question->input['variable'] ?? null) : null;
+
+        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable): Question {
+            if ($variable !== null) {
+                // the variable as in the project settings: the project before the item (the order of the locks)
+                CatalogLock::share();
+                ProjectLock::lock($question->workItem->project);
+            }
+            $locked = ItemLock::take($question->workItem, $variable === null);
             ItemLock::refuseArchived($locked);
             $fresh = self::open($question);
+            if ($variable !== null && $value !== null) {
+                SetProjectVariables::put($actor, $locked->project, $variable, $value);
+            }
 
             $fresh->forceFill([
-                'state' => Question::ANSWERED, 'option_id' => $optionId, 'value' => $value, 'note' => $note,
+                'state' => Question::ANSWERED, 'option_id' => $optionId, 'value' => $variable === null ? $value : null, 'note' => $note,
                 'answered_by' => $actor->user->id, 'answered_at' => $fresh->freshTimestamp(),
             ])->save();
             AwaitAnswer::release($fresh);

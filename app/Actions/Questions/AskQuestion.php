@@ -4,6 +4,7 @@ namespace App\Actions\Questions;
 
 use App\Access\Authorize;
 use App\Access\Visibility;
+use App\Actions\Agents\SetProjectVariables;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -23,7 +24,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Asks a person a question at a work item (`POST /api/v1/work-items/{item}/questions`, WEBU-244, spec Zu tun 6.1):
  * whoever may change the item (`item.edit`, a run token too). The addressee is an active person who sees the project;
- * the answer takes 0 to 6 options and/or one input, at least one of them. An archived project or item and a closed item
+ * the answer takes 0 to 6 options and/or one input, at least one of them. An input of the kind `secret` names the project
+ * variable its answer is set to (`input.variable`, a name SetProjectVariables takes) and stands without options, so an
+ * answered secret is always a variable set. An archived project or item and a closed item
  * take no question (409). `question.asked` hangs on the item with `meta.question_id` and `meta.addressee_id`; a question
  * through the token of a run names it (`run_id`, never from the input).
  */
@@ -42,8 +45,11 @@ final class AskQuestion
 
     public const LABEL_MAX = 120;
 
-    /** The kinds of the input; WEBU-245 adds `secret`. */
-    public const INPUT_KINDS = ['text', 'textarea'];
+    /** The input whose answer becomes the project variable `input.variable` and is never stored (WEBU-245). */
+    public const SECRET = 'secret';
+
+    /** The kinds of the input. */
+    public const INPUT_KINDS = ['text', 'textarea', self::SECRET];
 
     /**
      * @param  array<array-key, mixed>  $input
@@ -55,24 +61,33 @@ final class AskQuestion
     {
         Authorize::check($actor, 'create', Question::class, $item);
 
-        /** @var array{addressee_id: string, summary: string, options?: list<array{id: string, label: string}>|null, input?: array{kind: string, label: string}|null} $valid */
+        /** @var array{addressee_id: string, summary: string, options?: list<array{id: string, label: string}>|null, input?: array{kind: string, label: string, variable?: string}|null} $valid */
         $valid = Validator::make($input, [
             'addressee_id' => ['required', 'string'],
             'summary' => ['required', 'string', 'max:'.self::SUMMARY_MAX],
-            'options' => ['nullable', 'list', 'max:'.self::OPTIONS_MAX],
+            'options' => ['nullable', 'list', 'max:'.self::OPTIONS_MAX, 'prohibited_if:input.kind,'.self::SECRET],
             'options.*' => ['array:id,label'],
             'options.*.id' => ['required', 'string', 'regex:'.self::OPTION_ID, 'distinct'],
             'options.*.label' => ['required', 'string', 'max:'.self::LABEL_MAX],
-            'input' => ['nullable', 'array:kind,label', 'required_array_keys:kind,label'],
+            'input' => ['nullable', 'array:kind,label,variable', 'required_array_keys:kind,label'],
             'input.kind' => ['required_with:input', 'string', Rule::in(self::INPUT_KINDS)],
             'input.label' => ['required_with:input', 'string', 'max:'.self::LABEL_MAX],
+            'input.variable' => ['required_if:input.kind,'.self::SECRET, 'prohibited_unless:input.kind,'.self::SECRET, 'string', 'regex:'.SetProjectVariables::NAME, 'not_regex:'.SetProjectVariables::RESERVED],
         ], [
             'options.*.id.regex' => __('field.question.option_id'),
             'input.kind.in' => __('field.question.input_kind', ['allowed' => implode(', ', self::INPUT_KINDS)]),
+            'options.prohibited_if' => __('field.question.secret_alone'),
+            'input.variable.required_if' => __('field.question.variable_required'),
+            'input.variable.prohibited_unless' => __('field.question.variable_secret_only'),
+            'input.variable.regex' => __('field.variable.name_invalid', ['max' => SetProjectVariables::NAME_MAX]),
+            'input.variable.not_regex' => __('field.variable.name_reserved'),
         ])->validate();
 
         $options = array_map(fn (array $option) => ['id' => $option['id'], 'label' => trim($option['label'])], $valid['options'] ?? []);
         $form = isset($valid['input']) ? ['kind' => $valid['input']['kind'], 'label' => trim($valid['input']['label'])] : null;
+        if (isset($valid['input']['variable'])) {
+            $form['variable'] = $valid['input']['variable'];
+        }
         if ($options === [] && $form === null) {
             throw ValidationException::withMessages(['options' => __('field.question.form_required')]);
         }

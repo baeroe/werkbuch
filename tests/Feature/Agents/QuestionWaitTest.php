@@ -157,14 +157,13 @@ it('closes a waiting strand without a pull request with its ticket', function ()
 
 it('names only the variable of a secret in the prompt, never a value', function () use ($start, $ask, $finish) {
     $run = $start($this);
-    $question = $ask($this, $run);
+    $question = $ask($this, $run, ['options' => null, 'input' => ['kind' => 'secret', 'label' => 'Signing secret', 'variable' => 'STRIPE_WEBHOOK_SECRET']]);
     $finish($this, $run);
-    AnswerQuestion::run(actor($this->mara), Question::query()->findOrFail($question), ['option_id' => 'stripe', 'value' => 'whsec_demo']);
-    // the answer of a secret as WEBU-245 stores it: the variable, no value
-    Question::query()->whereKey($question)->update(['value' => null, 'input' => json_encode(['kind' => 'secret', 'label' => 'Signing secret', 'variable' => 'STRIPE_WEBHOOK_SECRET'])]);
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$question}/answer", ['value' => 'whsec_demo', 'note' => 'Test mode.'])->assertOk();
 
     $next = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
-    expect($next['prompt'])->toContain("Option: Stripe\nVariable `STRIPE_WEBHOOK_SECRET` set\n```")->not->toContain('Signing secret:')->not->toContain('whsec_demo');
+    expect($next['prompt'])->toContain("Question: Which payment provider takes the refunds?\nVariable `STRIPE_WEBHOOK_SECRET` set\nNote: Test mode.\n```")
+        ->not->toContain('Signing secret:')->not->toContain('whsec_demo');
 });
 
 it('wakes nobody for an answer to a question of a person', function () use ($start, $finish) {
