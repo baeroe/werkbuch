@@ -20,7 +20,7 @@ final class CreateAssignedViews
 {
     use AsAction;
 
-    /** The open items assigned to the reader, as „Meine Items“ had them (`presetState('my')` of viewState.ts). */
+    /** The open items assigned to the reader, as „Meine Items“ showed them. */
     public const FILTER = ['version' => 1, 'conditions' => [
         ['field' => 'assignee', 'op' => 'is', 'value' => 'me'],
         ['field' => 'state_category', 'op' => 'in', 'value' => ['backlog', 'unstarted', 'started']],
