@@ -66,5 +66,5 @@ export function useSearchParam(name: string): string | null {
 export function useActivePath(to: string, end = false): boolean {
   const { url } = usePage();
   const path = url.split(/[?#]/)[0].replace(/(?<=.)\/$/, '');
-  return (end ? path === to : path === to || path.startsWith(`${to}/`));
+  return end ? path === to : path === to || path.startsWith(`${to}/`);
 }
