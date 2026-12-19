@@ -43,6 +43,7 @@ use Illuminate\Support\Str;
  * @property string $status
  * @property string|null $pause_reason
  * @property string|null $pause_kind how PauseThread held it for a person (Pause), with `needs_person` only
+ * @property Carbon|null $paused_at when PauseThread held it, with `needs_person` only
  * @property int $corrections
  * @property int $conflicts
  * @property bool $per_child
@@ -53,7 +54,7 @@ use Illuminate\Support\Str;
  *
  * @phpstan-import-type PendingCause from RunFlow
  */
-#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
+#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'paused_at', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
 final class AgentThread extends Model
 {
     /** @use HasFactory<AgentThreadFactory> */
@@ -71,7 +72,7 @@ final class AgentThread extends Model
 
     protected function casts(): array
     {
-        return ['repository_github_id' => 'integer', 'pr_number' => 'integer', 'pr_draft' => 'boolean', 'awaiting_pr_since' => 'datetime', 'ready_requested_at' => 'datetime', 'pending_causes' => 'array', 'pushed_at' => 'datetime', 'corrections' => 'integer', 'conflicts' => 'integer', 'per_child' => 'boolean'];
+        return ['repository_github_id' => 'integer', 'pr_number' => 'integer', 'pr_draft' => 'boolean', 'awaiting_pr_since' => 'datetime', 'ready_requested_at' => 'datetime', 'pending_causes' => 'array', 'pushed_at' => 'datetime', 'paused_at' => 'datetime', 'corrections' => 'integer', 'conflicts' => 'integer', 'per_child' => 'boolean'];
     }
 
     /** The branch of a strand of an item: `agent/<KEY>-<slug of the title>` (spec 7.6). */

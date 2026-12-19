@@ -47,6 +47,9 @@ it('lists the open questions and then the returned items of the reader, each old
     $late = Question::factory()->create(['work_item_id' => WorkItem::factory()->for($web)->create(['title' => 'Release 0.4'])->id, 'asked_by' => $lene->id, 'addressee_id' => $mara->id, 'summary' => 'Freigeben?']);
     $this->travelTo('2026-12-18 11:00');
     $new = $returned($web, $kira, 'Zweimal unfertig.');
+    // a person pushes a fix to the PR of the strand held first (HandleAgentPullRequest writes the paused strand)
+    $this->travelTo('2026-12-18 12:00');
+    AgentThread::query()->where('work_item_id', $old->id)->sole()->forceFill(['head_sha' => str_repeat('c', 40)])->save();
     $this->travelBack();
     $early = Question::factory()->create(['work_item_id' => $old->id, 'asked_by' => $lene->id, 'addressee_id' => $mara->id, 'input' => ['kind' => 'text', 'label' => 'Domain'], 'options' => null, 'created_at' => '2026-12-18 08:00']);
 
@@ -65,7 +68,8 @@ it('lists the open questions and then the returned items of the reader, each old
         ->assertJsonPath('data.2.question', null)
         ->assertJsonPath('data.2.reason', 'Die CI ist **rot**.')
         ->assertJsonPath('data.2.since', '2026-12-18T09:00:00.000000Z')
-        ->assertJsonPath('data.3.item.key', $new->key);
+        ->assertJsonPath('data.3.item.key', $new->key)
+        ->assertJsonPath('data.3.since', '2026-12-18T11:00:00.000000Z');
 
     // the other people of the project have nothing to do
     $this->actingAs($lene)->getJson('/api/v1/todo')->assertOk()->assertJsonPath('data', []);

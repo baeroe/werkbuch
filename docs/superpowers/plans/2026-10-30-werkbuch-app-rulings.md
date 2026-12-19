@@ -991,5 +991,6 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Zurückgegeben ist ein offenes Item, das dem Leser zugewiesen ist und dessen Strang `PauseThread` mit `person` hält; die Art steht dazu in `agent_threads.pause_kind`.
   Grund: `pause_reason` `needs_person` gilt auch für `stopped` und `left`; übernimmt der Verantwortliche das Item seines Agenten selbst, hielt die Ableitung über `owner_id` das für eine Rückgabe (Review von PR #282).
   Die Migration gibt Strängen, die vor dem Update mit `needs_person` hielten und deren Item beim Verantwortlichen des Bots liegt, die Art `person`, damit keine Rückgabe aus „Zu tun“ fällt.
+  Alter und Reihenfolge kommen aus `paused_at`, nicht aus `updated_at`: ein Push auf den PR eines gehaltenen Strangs ändert ihn (`HandleAgentPullRequest`); für den Bestand nimmt die Migration `updated_at`.
   Alternative: ohne Spalte aus den Events ableiten, wer das Item zuletzt zugewiesen hat; das liest JSON in `events` je Abfrage und hängt an einer Regel von `UpdateWorkItem`.
   Falls falsch: `pause_kind` entfernen und in `ListTodo::returned` wieder über die Zuweisung filtern.

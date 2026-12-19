@@ -75,7 +75,7 @@ final class ListTodo
             ->where('pause_kind', Pause::Person->value)
             ->whereIn('work_item_id', WorkItem::query()->select('id')->where('assignee_id', $user->id)
                 ->whereNull('closed_at')->whereNull('archived_at')->whereIn('project_id', $projects))
-            ->orderBy('updated_at')->orderBy('id')->get()
+            ->orderBy('paused_at')->orderBy('id')->get()
             ->unique('work_item_id'); // the oldest held strand of an item, if two bots hold one
 
         $items = WorkItem::query()->with('project')->findMany($threads->pluck('work_item_id'));
@@ -85,7 +85,7 @@ final class ListTodo
         $entries = [];
         foreach ($threads as $thread) {
             $reason = $comments->first(fn (Comment $comment) => $comment->work_item_id === $thread->work_item_id && $comment->author_id === $thread->bot_id);
-            $entries[] = ['kind' => 'returned', 'item' => $items->firstOrFail('id', $thread->work_item_id), 'question' => null, 'reason' => $reason, 'since' => $thread->updated_at];
+            $entries[] = ['kind' => 'returned', 'item' => $items->firstOrFail('id', $thread->work_item_id), 'question' => null, 'reason' => $reason, 'since' => $thread->paused_at];
         }
 
         $reasons = array_filter(array_column($entries, 'reason'));

@@ -48,7 +48,7 @@ final class PauseThread
                 return $locked;
             }
 
-            $locked->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => self::REASON, 'pause_kind' => $how->value])->save();
+            $locked->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => self::REASON, 'pause_kind' => $how->value, 'paused_at' => now()])->save();
             if ($how === Pause::Left) {
                 return $locked;
             }

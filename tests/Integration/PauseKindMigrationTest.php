@@ -7,7 +7,8 @@ use App\Models\WorkItem;
 /*
  * The migration 2026_12_19_000100_add_pause_kind_to_agent_threads, rolled back and run again on the migrations of the
  * test (FreshMigrations): a strand held for a person before the update whose item is with the responsible person of the
- * bot becomes `person`, so it stays in „Zu tun“; every other strand keeps no kind (WEBU-248).
+ * bot becomes `person`, so it stays in „Zu tun“; every other strand keeps no kind; each held for a person gets its
+ * `updated_at` as `paused_at` (WEBU-248).
  */
 
 const PAUSE_KIND_MIGRATION = 'database/migrations/2026_12_19_000100_add_pause_kind_to_agent_threads.php';
@@ -30,6 +31,8 @@ it('gives the strands held for the responsible person the kind person', function
     ];
     $this->artisan('migrate')->assertSuccessful();
 
-    expect($returned->fresh()->pause_kind)->toBe('person')
-        ->and(array_map(fn (AgentThread $thread) => $thread->fresh()->pause_kind, $others))->toBe([null, null, null, null]);
+    expect($returned->fresh()->only(['pause_kind', 'paused_at']))->toEqual(['pause_kind' => 'person', 'paused_at' => $returned->updated_at])
+        ->and(array_map(fn (AgentThread $thread) => $thread->fresh()->pause_kind, $others))->toBe([null, null, null, null])
+        // the moment of every strand held for a person, the kind or not; other strands keep none
+        ->and(array_map(fn (AgentThread $thread) => $thread->fresh()->paused_at !== null, $others))->toBe([true, true, false, false]);
 });

@@ -18,7 +18,7 @@
   MCP `questions` (`list`, `get`) und `manage-questions` (`ask`, `answer`, `withdraw`).
   Tests: `tests/Feature/Questions/QuestionsApiTest.php`, Zeilen in `tests/Feature/Access/matrix.php`, `tests/Feature/Api/routes.php`, `tests/Feature/Mcp/tools.php`.
 - **Zu tun: Abfrage, REST und MCP** (WEBU-248, Spec Zu tun 7.1, 7.4, Ruling WEBU-248): `ListTodo::run($actor)` ist die eine Abfrage für REST, MCP und das Dashboard; sie speichert nichts und gibt eine Liste ohne Seiten.
-  Einträge `question` (offene Rückfragen an den Leser, `Question::openFor`) vor `returned` (offene, ihm zugewiesene Items, deren Strang mit `needs_person` und `pause_kind` `person` hält; ein gestoppter oder von einer Person übernommener Strang nicht), je die älteste zuerst; ein Strang mit `pause_reason` `question` (WEBU-246) ist kein `returned`.
+  Einträge `question` (offene Rückfragen an den Leser, `Question::openFor`) vor `returned` (offene, ihm zugewiesene Items, deren Strang mit `needs_person` und `pause_kind` `person` hält; ein gestoppter oder von einer Person übernommener Strang nicht), je die älteste zuerst (zurückgegebene nach `paused_at`); ein Strang mit `pause_reason` `question` (WEBU-246) ist kein `returned`.
   Nur Items in Projekten, die der Leser sieht und die nicht archiviert sind; ein Bot hat eine leere Liste.
   Der Grund ist der letzte Kommentar des Bots am Item als Markdown, `null` ohne einen; die Rückfrage kommt als `QuestionResource`.
   `GET /todo` (`TodoController`, `TodoEntryResource`), MCP `todo` (eine Aktion `list`); beantwortet wird über `POST /questions/{question}/answer`.
