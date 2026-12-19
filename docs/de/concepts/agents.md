@@ -69,7 +69,7 @@ werkbuch liest keine Zeile der Antwort des Agenten. Endet eine Session an einem 
 | **In Arbeit** oder **Todo**, ein offener, bereiter Pull Request und ein neuer Commit | werkbuch setzt **In Review** im Namen des Bots |
 | alles andere (Commits, aber nach ein paar Minuten kein Pull Request, **In Review** ohne Pull Request, keine Änderung) | weckt den Agenten noch einmal (`unfinished`); endet auch diese Session so, geht das Item auf **Pending** und an die verantwortliche Person des Bots, mit einem Kommentar, was fehlt, und der Strang pausiert |
 
-Der Schlusstext der Session bleibt im Protokoll des Auftrags. Ein Kommentar des Bots wird er nur, wenn die Session am Item selbst keinen Kommentar schrieb und sie entweder ein Kommentar weckte oder das Item jetzt wartet (`blocked`) oder geschlossen ist. So bekommt jede Frage eine Antwort und jedes Warten einen Grund, ohne doppelte Kommentare.
+Der Schlusstext der Session bleibt im Protokoll des Auftrags. Ein Kommentar des Bots wird er nur, wenn die Session am Item selbst keinen Kommentar schrieb und sie entweder ein Kommentar weckte, eine Antwort auf eine Rückfrage einen Auftrag ohne Strang weckte, das Item jetzt wartet (`blocked`) oder geschlossen ist. So bekommt jede Frage eine Antwort und jedes Warten einen Grund, ohne doppelte Kommentare.
 
 ## Auftragstypen
 
