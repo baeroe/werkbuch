@@ -140,7 +140,7 @@ it('picks the contract that fits the run: repo, step blocked, light, review', fu
 it('leaves reading the ticket to the contract and the job in every standard of the rules', function (RunType $type, Locale $locale) {
     // one way to read the ticket: the call of the job, never calls of their own (A770)
     expect(AgentRules::standard($type, $locale))->not->toContain('werkbuch-run')->not->toContain('"action"')->not->toContain('lean');
-})->with(RunType::cases())->with(Locale::cases());
+})->with(array_map(RunType::from(...), RunType::VALUES))->with(Locale::cases());
 
 it('words contract, rules and job in the language of the organization with the call unchanged', function (string $type) use ($prompts, $review) {
     $item = WorkItem::factory()->for($this->project)->create();

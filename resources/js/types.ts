@@ -1116,7 +1116,7 @@ export type AgentCli = 'claude' | 'codex';
 export type AgentRole = 'developer' | 'manager';
 
 /** The kinds of run (spec 6.4). */
-export type RunType = 'work' | 'review';
+export type RunType = 'work' | 'review' | 'manage';
 
 export type RunStatus = 'queued' | 'waiting' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled' | 'timed_out' | 'lost';
 
@@ -1305,7 +1305,8 @@ export interface AgentRun {
   runner_online: boolean;
   /** The last contact of its runner; `null` without a runner or before its first. */
   runner_last_seen_at?: string | null;
-  project_id: string;
+  /** null only for a round of the manager */
+  project_id: string | null;
   work_item_id: string | null;
   thread_id?: string | null;
   head_sha?: string | null;

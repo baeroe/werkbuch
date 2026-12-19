@@ -17,6 +17,15 @@ final class Protocol
     /** The version a runner has to speak; a runner with an older one gets no runs (spec 6.1). */
     public const VERSION = 3;
 
+    /**
+     * The rounds of the manager (`manage`, spec Klaus 8.2) go only to a runner of at least this protocol: a round has no
+     * project, no item, no strand and no `git`. Instead `repositories` lists the repos it reads: one entry per project with
+     * a repo where agents work or the manager keeps the backlog, `{project: {id, identifier}, full_name, repo_url,
+     * default_branch, token, expires_at}`, the token of its installation with `contents: read` (each repo its own, so
+     * several apps work). The runner fetches with it and keeps it out of the environment of the round.
+     */
+    public const MANAGE_VERSION = 4;
+
     /** A heartbeat extends the lease by this much; the runner sends one about every 15 seconds. */
     public const LEASE_SECONDS = 60;
 

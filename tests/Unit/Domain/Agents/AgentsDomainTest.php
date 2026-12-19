@@ -7,8 +7,9 @@ use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 
 it('knows the kinds of run with their fixed limits', function () {
-    expect(array_map(fn (RunType $type) => $type->value, RunType::cases()))->toBe(RunType::VALUES)->toBe(['work', 'review'])
-        ->and([RunType::Work->timeoutMinutes(false), RunType::Work->timeoutMinutes(true), RunType::Review->timeoutMinutes(true)])->toBe([120, 30, 20]);
+    expect(array_map(fn (RunType $type) => $type->value, RunType::cases()))->toBe(RunType::ALL)->toBe(['work', 'review', 'manage'])
+        ->and(RunType::VALUES)->toBe(['work', 'review'])
+        ->and([RunType::Work->timeoutMinutes(false), RunType::Work->timeoutMinutes(true), RunType::Review->timeoutMinutes(true), RunType::Manage->timeoutMinutes(true)])->toBe([120, 30, 20, 15]);
 });
 
 it('knows the life of a run', function () {

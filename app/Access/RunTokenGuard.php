@@ -3,10 +3,12 @@
 namespace App\Access;
 
 use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Exceptions\Problem;
+use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Attachment;
 use App\Models\Comment;
@@ -29,7 +31,7 @@ use App\Support\Actor;
  * run; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
  * automations, templates, views, deleting pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
  * allow-list of abilities per subject); the actions whose ability allows more than a run token may do call `refuse`
- * themselves.
+ * themselves. The token of a round of the manager has its own list (`MANAGE`, spec Klaus 8.3).
  */
 final class RunTokenGuard
 {
@@ -48,10 +50,38 @@ final class RunTokenGuard
         'uploadInline' => [Attachment::class],
     ];
 
+    /**
+     * The same for the token of a round of the manager (spec Klaus 8.3, „without a question“): read, create items,
+     * comment, ask and withdraw, change items only by `UpdateWorkItem::ROUND_KEYS` (assign, move but never to a closed
+     * state, defer), relations, start a run again (`steer`, but never cancel) and run failed CI jobs again. No wiki,
+     * no settings; merging, closing, tags and deleting stay a question to a person.
+     */
+    public const MANAGE = [
+        'view' => '*',
+        'viewAny' => [View::class, Template::class, Project::class, Page::class],
+        'viewMembers' => [Project::class],
+        'viewSkills' => [Project::class],
+        'update' => [WorkItem::class, Comment::class],
+        'create' => [Comment::class, WorkItem::class, Question::class],
+        'withdraw' => [Question::class],
+        'react' => [Comment::class],
+        'uploadInline' => [Attachment::class],
+        'steer' => [AgentRun::class],
+        'rerunCi' => [Project::class],
+    ];
+
     /** Whether the actor acts through the token of a run. */
     public static function isRunToken(Actor $actor): bool
     {
         return $actor->token?->agent_run_id !== null;
+    }
+
+    /** Whether the actor acts through the token of a round of the manager (spec Klaus 8.2). */
+    public static function isRound(Actor $actor): bool
+    {
+        $run = $actor->token?->agent_run_id;
+
+        return $run !== null && AgentRun::query()->whereKey($run)->value('type') === RunType::Manage;
     }
 
     /**
@@ -88,7 +118,7 @@ final class RunTokenGuard
             return true;
         }
 
-        $allowed = self::ALLOWED[$ability] ?? [];
+        $allowed = (self::isRound($actor) ? self::MANAGE : self::ALLOWED)[$ability] ?? [];
         $subject = $arguments[0] ?? null;
         $class = is_object($subject) ? $subject::class : $subject;
 
@@ -119,6 +149,11 @@ final class RunTokenGuard
         }
         if (! self::isRunToken($actor)) {
             return;
+        }
+
+        // the manager closes and cancels nothing: that is a question to a person (spec Klaus 8.3)
+        if ($to->category->isClosed() && self::isRound($actor)) {
+            self::refuse($actor);
         }
 
         $allowed = AgentStates::allowed($steps, $workflow->initial_state_id, $workflow->agentExtraStates());

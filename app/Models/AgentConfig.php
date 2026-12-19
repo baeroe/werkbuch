@@ -6,6 +6,7 @@ use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\AgentRole;
 use Database\Factories\AgentConfigFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -59,10 +60,11 @@ final class AgentConfig extends Model
         return $config;
     }
 
-    /** The configuration of the manager of the organization with its bot (spec Klaus 8.1), or null when there is none. */
+    /** The configuration of the manager of the organization with its active bot (spec Klaus 8.1), or null when there is none. */
     public static function manager(): ?self
     {
-        return self::query()->with('bot')->where('role', AgentRole::Manager->value)->first();
+        return self::query()->with('bot')->where('role', AgentRole::Manager->value)
+            ->whereHas('bot', fn (Builder $bot) => $bot->whereNull('disabled_at'))->first();
     }
 
     /** @return BelongsTo<User, $this> */

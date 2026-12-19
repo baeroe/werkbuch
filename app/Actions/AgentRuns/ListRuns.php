@@ -32,7 +32,7 @@ final class ListRuns
                 ListFilter::ulid('bot_id', 'agent_runs.bot_id'),
                 ListFilter::ulid('project_id', 'agent_runs.project_id'),
                 ListFilter::exact('status', 'agent_runs.status', RunStatus::VALUES),
-                ListFilter::exact('type', 'agent_runs.type', RunType::VALUES),
+                ListFilter::exact('type', 'agent_runs.type', RunType::ALL),
             ],
             sorts: ['created_at' => 'agent_runs.id'],
             default: ['-created_at'],

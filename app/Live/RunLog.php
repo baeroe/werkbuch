@@ -20,7 +20,7 @@ final class RunLog
 
     public static function grew(AgentRun $run): void
     {
-        if ($run->work_item_id === null) {
+        if ($run->work_item_id === null || $run->project_id === null) {
             return;
         }
 
@@ -41,7 +41,7 @@ final class RunLog
     /** The message at the end of a pause (SendRunLog), which starts a pause of its own. */
     public static function send(AgentRun $run): void
     {
-        if ($run->work_item_id === null) {
+        if ($run->work_item_id === null || $run->project_id === null) {
             return;
         }
 

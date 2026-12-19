@@ -19,6 +19,7 @@ export const systemOf = (runner: Pick<Runner, 'os' | 'arch'>): string =>
 const TYPE_KEYS: Record<RunType, TranslationKey> = {
   work: 'settings.runners.run.type.work',
   review: 'settings.runners.run.type.review',
+  manage: 'settings.runners.run.type.manage',
 };
 
 const STATUS_KEYS: Record<RunStatus, TranslationKey> = {

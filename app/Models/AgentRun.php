@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Access\Permission;
 use App\Access\Visibility;
 use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\Protocol;
@@ -39,7 +40,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $effort
  * @property string|null $effort_source
  * @property string|null $runner_id
- * @property string $project_id
+ * @property string|null $project_id null only for a round of the manager (`manage`)
  * @property string|null $work_item_id
  * @property string|null $thread_id
  * @property string|null $head_sha
@@ -65,7 +66,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read User $bot
  * @property-read Runner|null $runner
- * @property-read Project $project
+ * @property-read Project|null $project
  * @property-read WorkItem|null $workItem
  * @property-read AgentThread|null $thread
  */
@@ -82,15 +83,16 @@ final class AgentRun extends Model
     /** With microseconds (`created_at`, `updated_at` are timestamp(6)): the activity orders runs among events by moment. */
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    public const TYPES = RunType::VALUES;
+    public const TYPES = RunType::ALL;
 
     public const STATUSES = RunStatus::VALUES;
 
     /**
      * Why a run was woken (spec Agenten 4.1, 6.2), the `kind` of each entry of `causes`; its other keys are the facts
-     * (`pull_request`: `reason`, `pr_number`, `head_sha`; `comment`: `comment_ids`; `retry`: `run_id`; `answer`: `question_id`).
+     * (`pull_request`: `reason`, `pr_number`, `head_sha`; `comment`: `comment_ids`; `retry`: `run_id`; `answer`: `question_id`);
+     * `round` is the round of the manager (spec Klaus 8.2).
      */
-    public const CAUSES = ['assigned', 'pull_request', 'unblocked', 'comment', 'epic', 'unfinished', 'retry', 'answer'];
+    public const CAUSES = ['assigned', 'pull_request', 'unblocked', 'comment', 'epic', 'unfinished', 'retry', 'answer', 'round'];
 
     /** Where the model of a run came from (spec 7.7): a model label, the project, the bot per kind, the bot's default. */
     public const MODEL_SOURCES = ['label', 'project', 'bot', 'default'];
@@ -129,13 +131,15 @@ final class AgentRun extends Model
     }
 
     /**
-     * The runs the account sees: those of the projects it sees (never of a project being deleted).
+     * The runs the account sees: those of the projects it sees (never of a project being deleted), the rounds of the
+     * manager (no project) only with `org.manage`.
      *
      * @param  Builder<AgentRun>  $query
      */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        $query->whereIn('agent_runs.project_id', Visibility::projectIds($user));
+        $query->where(fn (Builder $seen) => $seen->whereIn('agent_runs.project_id', Visibility::projectIds($user))
+            ->when(Visibility::can($user, Permission::OrgManage), fn (Builder $rounds) => $rounds->orWhereNull('agent_runs.project_id')));
     }
 
     /**

@@ -54,7 +54,7 @@ final class ProposeSkill
         $proposal = DB::transaction(function () use ($actor, $run, $valid): SkillProposal {
             CatalogLock::take();
             if (isset($valid['skill_id'])) {
-                $skill = ($run === null ? Skill::query() : Skill::ofRunsIn($run->project_id))->whereKey($valid['skill_id'])->sharedLock()->first()
+                $skill = ($run?->project_id === null ? Skill::query() : Skill::ofRunsIn($run->project_id))->whereKey($valid['skill_id'])->sharedLock()->first()
                     ?? throw ValidationException::withMessages(['skill_id' => __('field.skill_proposal.skill_unknown')]);
                 $name = $skill->name;
             } else {

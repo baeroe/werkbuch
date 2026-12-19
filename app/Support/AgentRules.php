@@ -51,7 +51,7 @@ final class AgentRules
             'type' => $type,
             'body' => $own[$type->value] ?? self::standard($type, Locale::default()),
             'standard' => ! isset($own[$type->value]),
-        ], RunType::cases());
+        ], array_map(RunType::from(...), RunType::VALUES));
     }
 
     /** One way of writing a text: Unix line ends, no blank lines at its ends. */

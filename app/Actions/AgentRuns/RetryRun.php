@@ -16,6 +16,7 @@ use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\ItemLock;
+use App\Support\ManagerRounds;
 use App\Support\RunQueue;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -28,7 +29,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * has not ended is 409 `run_not_retryable`; a bot that is no agent any more 409 `agent_off`; any bot, switched on or not,
  * 409 `agent_needs_person` at a held ticket (RunTokenGuard::checkHeld, WEBU-191). A run that waits for the
  * retry of a transient error (`retry`, WEBU-96) waits no longer: it goes into the queue now. Locks the item, the run,
- * the runs of the strand, then the strand (A592).
+ * the runs of the strand, then the strand (A592). A round of the manager at its brake is 409 `manager_brake` (ManagerRounds).
  */
 final class RetryRun
 {
@@ -45,6 +46,7 @@ final class RetryRun
             $item = $run->work_item_id === null ? null : WorkItem::query()->find($run->work_item_id);
             if ($item !== null) {
                 ItemLock::take($item);
+                ManagerRounds::brake($actor, [$item->id]);
             }
             $locked = AgentRun::query()->lockForUpdate()->find($run->id) ?? throw Problem::notFound();
 

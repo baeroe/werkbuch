@@ -51,8 +51,7 @@ final class ProjectPolicy
      */
     public function rerunCi(User $user, Project $project): Response
     {
-        return Visibility::can($user, Permission::OrgManage) && Visibility::roleIn($user, $project) !== null ? Response::allow()
-            : self::inProject($user, $project, Permission::ItemEdit, __('problem.detail.ci_rerun_editors_only'));
+        return self::inProject($user, $project, Permission::ItemEdit, __('problem.detail.ci_rerun_editors_only'));
     }
 
     /** The agent settings of the project (spec 10.3): `project.manage`, the admins of the project. */

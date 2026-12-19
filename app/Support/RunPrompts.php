@@ -16,6 +16,7 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
+use App\Models\Project;
 use App\Models\Question;
 use App\Models\Skill;
 use App\Models\User;
@@ -40,19 +41,25 @@ final class RunPrompts
      */
     public static function for(AgentRun $run, array $mcpServers = [], array $variables = []): array
     {
+        $project = $run->project;
+        // only a round of the manager has no project (EnqueueRun)
+        if ($project === null) {
+            return self::round($run, Locale::default()->value);
+        }
+
         $item = $run->workItem;
-        $settings = AgentProjectSettings::of($run->project_id);
+        $settings = AgentProjectSettings::of($project->id);
         $locale = Locale::default()->value;
-        $workflow = Workflow::query()->with('states')->find($run->project->workflow_id);
+        $workflow = Workflow::query()->with('states')->find($project->workflow_id);
 
         return RunPrompt::build(
             Contract::for($run->type, $locale, $run->bot->name, repo: $run->thread?->repository_github_id !== null, blocked: $workflow?->agentState(AgentStep::Blocked) !== null, light: $run->light, mcpServers: $mcpServers, variables: $variables, shell: $run->cli === AgentCli::Claude),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             AgentRules::text($run->type),
-            self::skills($run, $locale),
+            self::skills($project, $locale),
             $item?->type->agent_guidance,
             $settings->instructions,
-            self::job($run, $item, $workflow, $locale),
+            self::job($run, $item, $workflow, $settings, $locale),
         );
     }
 
@@ -60,12 +67,11 @@ final class RunPrompts
      * The skills of the project, work and review alike (WEBU-167, spec Skills 7): name and description of each active one
      * switched on there and the call that reads its text; never the text. Null without any (the layer is left out).
      */
-    private static function skills(AgentRun $run, string $locale): ?string
+    private static function skills(Project $project, string $locale): ?string
     {
-        $project = $run->project->identifier;
-        $skills = Skill::ofRunsIn($run->project_id)->get(['id', 'name', 'description'])
+        $skills = Skill::ofRunsIn($project->id)->get(['id', 'name', 'description'])
             ->map(fn (Skill $skill) => "- `{$skill->name}`: ".preg_replace('/\s+/', ' ', trim($skill->description))."\n  "
-                .self::t($locale, 'Read: ', 'Lesen: ').'`'.Protocol::MCP_SERVER.'` → `skills` `{"action": "read", "project": '.json_encode($project).', "skill": "'.$skill->id.'"}`');
+                .self::t($locale, 'Read: ', 'Lesen: ').'`'.Protocol::MCP_SERVER.'` → `skills` `{"action": "read", "project": '.json_encode($project->identifier).', "skill": "'.$skill->id.'"}`');
         if ($skills->isEmpty()) {
             return null;
         }
@@ -75,13 +81,42 @@ final class RunPrompts
             ."\n\n".$skills->implode("\n");
     }
 
+    /** Where the handbook of the manager lies (spec Klaus 8.4, written in WEBU-259): one file per language. */
+    public static function handbookPath(string $locale): string
+    {
+        return resource_path("agents/manager/{$locale}.md");
+    }
+
+    /**
+     * The prompts of a round of the manager (spec Klaus 8.2, 8.4): its contract, its handbook when there is one, the
+     * description of its bot; the job is the cause, the time limit and the situation as data. No project, no item.
+     *
+     * @return array{system_prompt: string, prompt: string}
+     */
+    private static function round(AgentRun $run, string $locale): array
+    {
+        $path = self::handbookPath($locale);
+        $job = self::t($locale, 'Cause: your round as the manager.', 'Anlass: deine Runde als Manager.').'
+'.self::limit($run, $locale).'
+
+'
+            .ManagerSituation::for($run, $locale).self::data($locale);
+
+        return RunPrompt::build(
+            Contract::for(RunType::Manage, $locale, $run->bot->name),
+            AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
+            '', null, null, null, $job,
+            is_file($path) ? (string) file_get_contents($path) : null,
+        );
+    }
+
     /** English or German text of the job, by the language of the organization (A790). */
     private static function t(string $locale, string $en, string $de): string
     {
         return $locale === 'de' ? $de : $en;
     }
 
-    private static function job(AgentRun $run, ?WorkItem $item, ?Workflow $workflow, string $locale): string
+    private static function job(AgentRun $run, ?WorkItem $item, ?Workflow $workflow, AgentProjectSettings $settings, string $locale): string
     {
         $t = fn (string $en, string $de) => self::t($locale, $en, $de);
         $thread = $run->thread;
@@ -105,7 +140,7 @@ final class RunPrompts
 
         $job = implode("\n", $lines)."\n\n";
         if (! $run->light && $thread?->repository_github_id !== null) {
-            $job .= self::where($thread, $locale).self::fresh($run, $locale);
+            $job .= self::where($thread, $locale).self::fresh($run, $settings, $locale);
         }
         if (! $review && $item !== null && $item->type->is_epic) {
             $job .= self::children($item, $locale);
@@ -277,10 +312,10 @@ final class RunPrompts
      * Work for CI or a review of its PR with a new session (WEBU-109, spec Agenten 6.5) knows nothing of the work so far: it reads the diff of its branch
      * against the base first.
      */
-    private static function fresh(AgentRun $run, string $locale): string
+    private static function fresh(AgentRun $run, AgentProjectSettings $settings, string $locale): string
     {
         $thread = $run->thread;
-        if ($thread === null || $thread->repository_github_id === null || ! $run->wokeBy('pull_request', 'ci', 'review') || ! AgentProjectSettings::of($run->project_id)->fresh_correction_session) {
+        if ($thread === null || $thread->repository_github_id === null || ! $run->wokeBy('pull_request', 'ci', 'review') || ! $settings->fresh_correction_session) {
             return '';
         }
 
