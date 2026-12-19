@@ -1427,7 +1427,6 @@
     "items.empty.filtered.view_title": "Keine Treffer in „:name“",
     "items.empty.project.description": "Lege das erste Item an. Mit C geht das von überall.",
     "items.empty.project.title": "Noch keine Items in :name",
-    "items.empty.projects_link": "Projekte ansehen",
     "items.empty.view.all": "Alle Views",
     "items.empty.view.description": "Sobald Items zur View passen, stehen sie hier. Die übrigen Views des Teams stehen unter Views.",
     "items.empty.view.title": "„:name“ zeigt noch nichts",

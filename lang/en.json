@@ -1427,7 +1427,6 @@
     "items.empty.filtered.view_title": "No matches in “:name”",
     "items.empty.project.description": "Create the first item. C does that from anywhere.",
     "items.empty.project.title": "No items in :name yet",
-    "items.empty.projects_link": "View projects",
     "items.empty.view.all": "All views",
     "items.empty.view.description": "As soon as items match the view, they show here. The other views of the team are under Views.",
     "items.empty.view.title": "“:name” shows nothing yet",

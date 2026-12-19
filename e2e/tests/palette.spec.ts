@@ -43,7 +43,7 @@ test('lists the shortcuts of the palette in the help', async ({ page }) => {
 });
 
 test('closes with Escape and mod+k, and gives the focus back', async ({ page }) => {
-  const link = page.getByRole('link', { name: tr('en', 'items.empty.projects_link') });
+  const link = page.getByRole('link', { name: tr('en', 'shell.nav.all_views') });
   await tabTo(page, link);
 
   const palette = await openPalette(page);

@@ -167,6 +167,7 @@ Dashboard
 - **Verlauf** ist die bisherige Inbox: dieselben Daten, aber ohne Zahl, ohne Badge und ohne Hervorhebung von Ungelesenem in der Leiste. `/inbox` leitet auf die neue Adresse um. REST und MCP der Benachrichtigungen bleiben unverändert (`/api/v1` nur additiv). Die Mail-Einstellungen der Personen bleiben, wie sie sind *(Rafael: Verlauf statt Abriss; Mails unverändert: Claude)*.
 - **„Meine Items“ entfällt** *(Rafael)*: die Seiten `/my-items`, `/created` und `/subscribed`, ihre Kürzel im Katalog, Einträge in der Palette und Abschnitte der Doku. Die alten Adressen leiten auf `/` um. Views können das schon heute nachbauen: `assignee is me`, `created_by is me`, `subscribed`.
 - Beim Update bekommt jede Person (kein Bot) einmal eine persönliche View „Mir zugewiesen“ (`assignee is me`, offen) als Favorit. Sie lässt sich löschen. Grund: werkbuch ist öffentlich, andere Installationen sollen nach dem Update nicht ohne ihre Liste dastehen *(Claude)*.
+- Umgesetzt mit WEBU-250: der Verlauf liegt unter `/history` und behält `g i`; die View bekommen die aktiven Personen beim Update, später kommende keine (Rulings WEBU-250, WEBU-250.2).
 
 ### 7.4 Zu tun über API und MCP
 
