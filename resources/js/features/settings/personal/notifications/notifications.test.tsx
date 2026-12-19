@@ -291,7 +291,7 @@ describe('Notifications', () => {
     await screen.findByRole('table');
 
     // no mail later either (A274, T18-M3)
-    const reason = 'Diese Instanz hat keinen Mailserver: Es gehen keine E-Mails raus, auch später keine für das, was jetzt passiert. Die Inbox zeigt alles.';
+    const reason = 'Diese Instanz hat keinen Mailserver: Es gehen keine E-Mails raus, auch später keine für das, was jetzt passiert. Der Verlauf zeigt alles.';
     const note = screen.getByText(reason);
     for (const row of screen.getAllByRole('rowheader')) {
       const box = cell(row.firstElementChild!.textContent!, 'E-Mail');
