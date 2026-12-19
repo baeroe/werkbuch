@@ -1002,3 +1002,15 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alter und Reihenfolge kommen aus `paused_at`, nicht aus `updated_at`: ein Push auf den PR eines gehaltenen Strangs ändert ihn (`HandleAgentPullRequest`); für den Bestand nimmt die Migration `updated_at`.
   Alternative: ohne Spalte aus den Events ableiten, wer das Item zuletzt zugewiesen hat; das liest JSON in `events` je Abfrage und hängt an einer Regel von `UpdateWorkItem`.
   Falls falsch: `pause_kind` entfernen und in `ListTodo::returned` wieder über die Zuweisung filtern.
+
+- **WEBU-249 · Wie „Zu tun“ live wird** (2026-12-19):
+  `question.*` geht zusätzlich an `private-project.{project}`; kein neuer Kanal.
+  Grund: der Tab hält die Kanäle aller Projekte, die die Person sieht, schon; wer den Kanal des Projekts bekommt, darf das Item sehen, die Nachricht trägt nur IDs, die Rechte ändern sich also nicht.
+  Alternative: die Rückfrage an `presence-user.{adressat}` schicken; das erreicht nur den Adressaten, nicht den Org-Admin, der für ihn antwortet, und nicht die zurückgegebenen Items.
+  Falls falsch: in `LiveConsumer::channels` `question` wieder nur an `work-item.{item}` schicken und im Browser `qk.todo` an `presence-user` hängen.
+
+- **WEBU-249.2 · Woher der Block „Agenten“ seine Daten hat** (2026-12-19):
+  Ein Prop der Seite `/` aus `ListAgentActivity`, neu geladen als partieller Besuch, keine neue Route unter `/api/v1`.
+  Grund: die wartenden Stränge gibt es in keiner Liste der API, eine neue Liste braucht OpenAPI, MCP-Zwilling und Doku für eine Ansicht, die nur das Dashboard braucht.
+  Alternative: `GET /api/v1/agent-activity` mit Tool in MCP; dann käme der Block über TanStack Query wie „Zu tun“.
+  Falls falsch: die Action hinter einen Controller unter `/api/v1` hängen und `DashboardScreen` auf eine Abfrage umstellen.

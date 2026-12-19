@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, pressMod, tr, type DocsLocale } from '../helpers';
+import { allEntries, api, artisanEval, pressMod, tr, type DocsLocale } from '../helpers';
 
 /*
  * Screenshots of the docs, committed under docs/public/screenshots/{en,de}/<name>.png: the demo data of each language
@@ -43,6 +43,7 @@ const DEMO = {
     mcpLocal: 'Analytics',
     skillNotes: { description: 'Wenn du die Release-Notizen eines Projekts schreibst.', body: '# Release-Notizen\n\n1. Neueste Version oben.\n2. Je Punkt ein Satz, was sich für Kundinnen ändert.', proposed: '# Release-Notizen\n\n1. Neueste Version oben, mit Datum.\n2. Je Punkt ein Satz, was sich für Kundinnen ändert.\n3. Den Key des Items in Klammern.', reason: 'Ich habe die Notizen für WEB zweimal von Hand mit Datum und Key gebaut.' },
     skillCheck: 'Bevor du eine Migration anlegst, die Daten ändert.',
+    dashboard: { ask: 'Release 0.4 heute Abend ausrollen?', yes: 'Freigeben', later: 'Später', domain: 'Unter welcher Domain läuft die Staging-Umgebung?', reason: 'Die CI ist zweimal rot geblieben. Bitte schau dir den Test `checkout` an.' },
     skillNew: { description: 'Bevor du einen Pull Request öffnest.', body: '# Checkliste\n\n- Tests grün\n- Diff gelesen', reason: 'Zweimal kam ein Pull Request mit Debug-Resten.' },
   },
   en: {
@@ -57,6 +58,7 @@ const DEMO = {
     mcpLocal: 'Analytics',
     skillNotes: { description: 'When you write the release notes of a project.', body: '# Release notes\n\n1. Newest version first.\n2. One sentence per point on what changes for customers.', proposed: '# Release notes\n\n1. Newest version first, with the date.\n2. One sentence per point on what changes for customers.\n3. The key of the item in brackets.', reason: 'I built the notes for WEB twice by hand with date and key.' },
     skillCheck: 'Before you add a migration that changes data.',
+    dashboard: { ask: 'Roll out release 0.4 tonight?', yes: 'Approve', later: 'Later', domain: 'Which domain does the staging environment run on?', reason: 'The CI stayed red twice. Please look at the test `checkout`.' },
     skillNew: { description: 'Before you open a pull request.', body: '# Checklist\n\n- Tests green\n- Diff read', reason: 'Twice a pull request came with debug leftovers.' },
   },
 } satisfies Record<DocsLocale, Record<string, string | Record<string, string>>>;
@@ -69,6 +71,44 @@ type Shot = {
   /** Opens the page and waits until it shows what the shot is about. */
   open(page: Page, locale: DocsLocale): Promise<void>;
 };
+
+/**
+ * What the dashboard shows (WEBU-249), which the demo has not: two questions to Mara (one of Theo with buttons, one of
+ * Kira with an input, whose strand waits for the answer), an item Kira gave back to her with its reason, two runs of Kira on a runner since a while
+ * before NOW (in UTC: the columns keep no offset), two waiting runs and a strand whose pull request waits for the CI (WEB gets the steps of the agents for
+ * it). Once per language: the second theme finds the first question and adds nothing.
+ */
+function demoDashboard(locale: DocsLocale): void {
+  const json = JSON.stringify({ now: NOW, ...DEMO[locale].dashboard }).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const done = artisanEval(
+    [
+      `$p = json_decode('${json}', true);`,
+      "if (! App\\Models\\Question::query()->where('summary', $p['ask'])->exists()) {",
+      "$at = Carbon\\CarbonImmutable::parse($p['now'])->utc();",
+      "$u = fn ($handle) => App\\Models\\User::query()->where('handle', $handle)->sole();",
+      "$item = fn ($key) => App\\Models\\WorkItem::query()->whereHas('project', fn ($q) => $q->where('identifier', explode('-', $key)[0]))->where('number', (int) explode('-', $key)[1])->sole();",
+      "$mara = $u('mara'); $kira = $u('kira');",
+      "App\\Models\\Question::factory()->create(['work_item_id' => $item('WEB-47')->id, 'asked_by' => $u('theo')->id, 'addressee_id' => $mara->id, 'summary' => $p['ask'], 'options' => [['id' => 'yes', 'label' => $p['yes']], ['id' => 'later', 'label' => $p['later']]], 'created_at' => $at->subHours(2)]);",
+      "App\\Models\\Question::factory()->create(['work_item_id' => $item('WEB-45')->id, 'asked_by' => $kira->id, 'addressee_id' => $mara->id, 'summary' => $p['domain'], 'options' => null, 'input' => ['kind' => 'text', 'label' => 'Domain'], 'created_at' => $at->subHour()]);",
+      "$back = $item('WEB-56'); $back->forceFill(['assignee_id' => $mara->id])->save();",
+      "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $back->id, 'status' => 'paused', 'pause_reason' => App\\Actions\\Agents\\PauseThread::REASON, 'pause_kind' => 'person', 'paused_at' => $at->subMinutes(40)]);",
+      "App\\Support\\AgentFlow::comment($kira, $back, $p['reason']);",
+      "$runner = App\\Models\\Runner::factory()->create(['name' => 'mac-studio']);",
+      "$run = fn ($key, $minutes, $step, $pr = null) => App\\Models\\AgentRun::factory()->step($step)->create(['bot_id' => $kira->id, 'work_item_id' => $item($key)->id, 'project_id' => $item($key)->project_id, 'status' => 'running', 'runner_id' => $runner->id, 'started_at' => $at->subMinutes($minutes), 'lease_expires_at' => now()->addHour()]);",
+      "$run('WEB-42', 12, 'task');",
+      "$run('OPS-12', 3, 'correction')->forceFill(['causes' => [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 31, 'head_sha' => null]]])->save();",
+      "App\\Models\\AgentRun::factory()->count(2)->create(['bot_id' => $kira->id, 'work_item_id' => $item('APP-15')->id, 'project_id' => $item('APP-15')->project_id]);",
+      "$wf = $item('WEB-52')->project->workflow; $started = $wf->states->filter(fn ($s) => $s->category === App\\Domain\\Workflow\\StateCategory::Started)->sortBy('position')->values();",
+      "$wf->forceFill(['agent_states' => ['working' => $started->first()->id, 'review' => $started->last()->id, 'merged' => $wf->states->firstWhere('category', App\\Domain\\Workflow\\StateCategory::Completed)->id]])->save();",
+      "$ci = $item('WEB-52'); $ci->forceFill(['assignee_id' => $kira->id, 'state_id' => $started->last()->id])->save();",
+      "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $ci->id, 'pr_number' => 54, 'head_sha' => str_repeat('a', 40)]);",
+      "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $item('WEB-45')->id, 'status' => 'paused', 'pause_reason' => App\\Actions\\Agents\\AwaitAnswer::REASON]);",
+      '}',
+      "echo 'ok', PHP_EOL;",
+    ].join('\n'),
+  );
+  expect(done).toBe('ok');
+}
 
 /** The id of the entry of a list of the API whose `name` is `name`. */
 async function idOf(page: Page, list: string, name: string): Promise<string> {
@@ -384,6 +424,17 @@ const SHOTS: Shot[] = [
       const title = page.getByRole('heading', { name: tr(locale, 'settings.project.agents.worktree.title'), exact: true });
       await expect(page.getByRole('textbox', { name: tr(locale, 'settings.project.agents.variables.name', { n: 2 }) })).toHaveValue('STRIPE_WEBHOOK_SECRET');
       await title.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    },
+  },
+  {
+    // the dashboard of Mara (WEBU-249): two questions and an item given back, Kira at work (`demoDashboard`)
+    name: 'dashboard',
+    dark: true,
+    open: async (page, locale) => {
+      demoDashboard(locale);
+      await page.goto('/');
+      await expect(page.locator('[data-question-card]')).toHaveCount(2);
+      await expect(page.getByRole('region', { name: tr(locale, 'dashboard.agents.title') }).getByRole('link', { name: /^WEB-52 / })).toBeVisible();
     },
   },
   {

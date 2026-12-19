@@ -34,6 +34,17 @@ Every person chooses per event where they hear about it, in their personal setti
 
 Bots have no inbox and no settings; they never get notifications.
 
+## Dashboard
+
+The dashboard is the start page (`/`, <kbd>G</kbd> <kbd>D</kbd>). It shows two blocks side by side.
+
+- **To do** lists where you hold things up right now: the open questions to you, then your open items an agent of yours gave back to you, each oldest first. A question is answered right there, with the same buttons and inputs as at its item; the entry then leaves the list. A returned item shows the reason its agent wrote in its last comment. The badge next to **Dashboard** in the sidebar counts these entries. Changes of fields, comments without a question and mentions are not in it: they stay in the inbox. The same list comes from `GET /api/v1/todo` and the MCP tool `todo`.
+- **Agents** shows per bot the runs on a runner (item, step, how long, which runner), how many runs wait in the queue, the pull requests of its strands that wait for the CI or the merge, and the strands that wait for the answer to a question. It shows only what happens in the projects you see.
+
+Both blocks follow changes live: a new question, an answer, a run that starts or ends.
+
+![The dashboard with two questions, an item given back and a running agent](/screenshots/en/dashboard.png)
+
 ## Inbox
 
 The inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) groups the notifications by item, the newest first, and shows the newest 50; older ones move up once you delete newer ones. Each row says who did what, with a short excerpt of the comment or the description where you were mentioned, and when. The badge next to **Inbox** in the sidebar and the folded sidebar counts the unread notifications and follows them live.
@@ -73,7 +84,7 @@ Read notifications are deleted after 90 days; unread ones stay. Collected mails 
 
 ## Live updates
 
-Lists, boards, tables and timelines, the item page and the preview (fields, comments, reactions, history), the projects you see and their members, the wiki (tree and pages), the templates of a project with their logs, the automations, and the inbox with its badge follow changes by others live. A message only says what changed (ids and the kind of change, never a title, a text or a value); the browser then loads the new state through the API, which checks your access. A project that is new or turns public reaches everyone who may see it now, members or not (a private one its members and the org admins). Changes to catalogs, views, accounts and favorites show the next time a page loads. When your org role changes, the page takes your new rights at once. An item page or a preview of an item that was deleted says so.
+Lists, boards, tables and timelines, the item page and the preview (fields, comments, reactions, history), the projects you see and their members, the wiki (tree and pages), the templates of a project with their logs, the automations, the dashboard with its badge, and the inbox with its badge follow changes by others live. A message only says what changed (ids and the kind of change, never a title, a text or a value); the browser then loads the new state through the API, which checks your access. A project that is new or turns public reaches everyone who may see it now, members or not (a private one its members and the org admins). Changes to catalogs, views, accounts and favorites show the next time a page loads. When your org role changes, the page takes your new rights at once. An item page or a preview of an item that was deleted says so.
 
 - **Your own changes** are not applied twice: the tab that made a change does not get it back, your other tabs do.
 - **Losing access cuts the connection.** When you are removed from a project, a project turns private, your org role goes from admin to member or your account is deactivated, werkbuch closes your live connections. The browser connects again and asks for every channel anew; a project you no longer see is refused, and its lists and pages reload and show what you may still see.

@@ -19,6 +19,7 @@ werkbuch geht ohne Maus. Mit <kbd>?</kbd> zeigt jeder Bildschirm die Kürzel, di
 
 | Taste | Aktion |
 | --- | --- |
+| <kbd>G</kbd>, dann <kbd>D</kbd> | Dashboard |
 | <kbd>G</kbd>, dann <kbd>I</kbd> | Inbox |
 | <kbd>G</kbd>, dann <kbd>M</kbd> | Meine Items |
 | <kbd>G</kbd>, dann <kbd>V</kbd> | Views |

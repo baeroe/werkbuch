@@ -326,7 +326,7 @@ it('has the same screenshots in English and German', function () use ($screensho
 
     expect($screenshots('en'))->toContain(
         'board.png', 'board-dark.png', 'item.png', 'item-dark.png', 'palette.png', 'templates.png', 'webhooks.png', 'my-items.png', 'table.png',
-        'timeline.png', 'inbox.png', 'wiki.png', 'views.png', 'settings-workflow.png', 'automations.png', 'api-docs.png',
+        'timeline.png', 'inbox.png', 'dashboard.png', 'dashboard-dark.png', 'wiki.png', 'views.png', 'settings-workflow.png', 'automations.png', 'api-docs.png',
     )
         ->and($english)->toEqualCanonicalizing($screenshots('de'));
 });

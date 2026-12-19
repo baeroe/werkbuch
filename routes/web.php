@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttachmentFileController;
 use App\Http\Controllers\ChannelBatchController;
+use App\Http\Controllers\DashboardPageController;
 use App\Http\Controllers\EmailChangePageController;
 use App\Http\Controllers\GitHubPageController;
 use App\Http\Controllers\ItemPageController;
@@ -23,7 +24,8 @@ use Laravel\Sanctum\Http\Middleware\AuthenticateSession as SanctumAuthenticateSe
 require __DIR__.'/auth.php';
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/my-items');
+    // the dashboard (WEBU-249): „Zu tun“ and what the agents do
+    Route::get('/', DashboardPageController::class)->name('dashboard');
     // the three lists of "Meine Items": assigned, created, watched; their state (filter, layout …) lives in the query
     Route::inertia('/my-items', 'Items/MyItems')->name('my-items');
     Route::inertia('/created', 'Items/Created')->name('created');

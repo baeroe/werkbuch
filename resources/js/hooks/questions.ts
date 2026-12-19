@@ -5,7 +5,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { answerQuestion, askQuestion, listQuestions, withdrawQuestion, type AnswerInput, type AskInput } from '@/api/questions';
+import { answerQuestion, askQuestion, listQuestions, listTodo, withdrawQuestion, type AnswerInput, type AskInput } from '@/api/questions';
 import { qk } from './keys';
 import { useApiMutation } from './mutation';
 import { allPages } from './pages';
@@ -19,7 +19,15 @@ export function useItemQuestions(itemId: string | null | undefined, { enabled = 
   });
 }
 
-const QUESTION_KEYS = [qk.questions.all, qk.activity.all] as const;
+/**
+ * „Zu tun“ of the reader, for the dashboard and the count in the sidebar (one query for both). Live makes it stale on
+ * `question.*`, `work_item.*` and the end of a run (`hooks/live.ts`).
+ */
+export function useTodo() {
+  return useQuery({ queryKey: qk.todo.list({}), queryFn: listTodo });
+}
+
+const QUESTION_KEYS = [qk.questions.all, qk.activity.all, qk.todo.all] as const;
 
 /** Variables: `{ work_item_id, input }`. */
 export function useAskQuestion() {

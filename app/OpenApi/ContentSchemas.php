@@ -267,6 +267,9 @@ final class ContentSchemas
                 'withdrawn_at' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When its asker or werkbuch (the item closed, was archived or deleted) withdrew it.'],
                 'created_at' => $time,
             ],
+            'TodoEntryResource' => [
+                'reason_json' => ['anyOf' => [self::ref('RichTextDocument'), ['type' => 'null']], 'description' => 'The reason as stored, the comment of the agent; `null` for a question and without a comment.'],
+            ],
             'AttachmentResource' => [
                 'owner' => [
                     'type' => ['object', 'null'],

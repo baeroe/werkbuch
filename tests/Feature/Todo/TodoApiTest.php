@@ -67,6 +67,8 @@ it('lists the open questions and then the returned items of the reader, each old
         ->assertJsonPath('data.2.project', ['id' => $web->id, 'identifier' => 'WEB', 'name' => $web->name])
         ->assertJsonPath('data.2.question', null)
         ->assertJsonPath('data.2.reason', 'Die CI ist **rot**.')
+        ->assertJsonPath('data.2.reason_json.type', 'doc')
+        ->assertJsonPath('data.1.reason_json', null)
         ->assertJsonPath('data.2.since', '2026-12-18T09:00:00.000000Z')
         ->assertJsonPath('data.3.item.key', $new->key)
         ->assertJsonPath('data.3.since', '2026-12-18T11:00:00.000000Z');

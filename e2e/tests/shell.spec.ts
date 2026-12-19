@@ -50,6 +50,7 @@ test('shows the 404 page inside the shell', async ({ page, allowedErrors }) => {
 
 test('reaches the other main places with their g sequences', async ({ page }) => {
   for (const [key, path, title] of [
+    ['d', '/', 'dashboard.title'],
     ['i', '/inbox', 'inbox.title'],
     ['v', '/views', 'views.title'],
     ['m', '/my-items', 'items.my.title'],

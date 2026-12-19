@@ -27,6 +27,7 @@ export const SHORTCUT_TESTS: Record<string, Proof | Proof[]> = {
   'shell.palette': { file: 'palette.spec.ts', test: 'closes with Escape and mod+k, and gives the focus back' },
   'shell.search': { file: 'shell.spec.ts', test: 'opens the palette with / and from the search button' },
   'shell.undo': { file: 'items.spec.ts', test: 'deletes an item with mod+backspace and undoes it with mod+z' },
+  'shell.go.dashboard': { file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' },
   'shell.go.inbox': { file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' },
   'shell.go.my_items': { file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' },
   'shell.go.views': { file: 'shell.spec.ts', test: 'reaches the other main places with their g sequences' },

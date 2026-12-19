@@ -27,6 +27,7 @@ export const SHORTCUTS = {
   // the palette, ready to search; in an item list `list.search` (the title search) wins, and the help names only that
   'shell.search': { keys: '/', scope: 'global', label: 'shortcuts.shell.search', group: 'shortcuts.group.general' },
   'shell.undo': { keys: 'mod+z', scope: 'global', label: 'shortcuts.shell.undo', group: 'shortcuts.group.general' },
+  'shell.go.dashboard': { keys: 'g d', scope: 'global', label: 'shortcuts.shell.go.dashboard', group: 'shortcuts.group.navigation' },
   'shell.go.inbox': { keys: 'g i', scope: 'global', label: 'shortcuts.shell.go.inbox', group: 'shortcuts.group.navigation' },
   'shell.go.my_items': { keys: 'g m', scope: 'global', label: 'shortcuts.shell.go.my_items', group: 'shortcuts.group.navigation' },
   'shell.go.views': { keys: 'g v', scope: 'global', label: 'shortcuts.shell.go.views', group: 'shortcuts.group.navigation' },

@@ -240,6 +240,20 @@ describe('useLiveSync', () => {
     expect(comments.fetches()).toBe(1);
   });
 
+  it('makes „Zu tun“ stale on questions, items and the end of a run, never on a comment (WEBU-249)', async () => {
+    const todo = await shown(qk.todo.list({}));
+    renderHook(() => useLiveSync(), { wrapper });
+
+    for (const [n, type] of ['question.asked', 'work_item.updated', 'work_item.state_changed', 'agent_run.finished'].entries()) {
+      send({ event_id: `ev_${n}`, type, item_id: 'wi_web_47' });
+      await pass(LIVE_BURST_MS);
+    }
+    send({ event_id: 'ev_comment', type: 'comment.created', item_id: 'wi_web_47' });
+    await pass(LIVE_BURST_MS);
+
+    expect(todo.fetches()).toBe(5);
+  });
+
   it('loads the projects again on project events and a new org role, so the channels follow (K14)', async () => {
     const projects = await shown(qk.projects.list({ include_archived: true }));
     const members = await shown(qk.members.list({ project: 'p_web' }));

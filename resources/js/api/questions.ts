@@ -4,9 +4,9 @@
  * asker withdraws.
  */
 
-import type { Question } from '@/types';
+import type { Question, TodoEntry } from '@/types';
 import type { Page, PageArgs } from './client';
-import { getPage, one, post } from './http';
+import { get, getPage, one, post } from './http';
 
 const questionPath = (id: string) => `/questions/${encodeURIComponent(id)}`;
 
@@ -40,4 +40,9 @@ export function answerQuestion(id: string, answer: AnswerInput): Promise<Questio
 
 export function withdrawQuestion(id: string): Promise<Question> {
   return one(post<{ data: Question }>(`${questionPath(id)}/withdraw`));
+}
+
+/** „Zu tun“ of the reader (`GET /todo`, WEBU-248): open questions to them, then items an agent gave back; no pages. */
+export async function listTodo(): Promise<TodoEntry[]> {
+  return (await get<{ data: TodoEntry[] }>('/todo')).data;
 }
