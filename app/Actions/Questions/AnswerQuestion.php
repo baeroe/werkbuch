@@ -3,6 +3,7 @@
 namespace App\Actions\Questions;
 
 use App\Access\Authorize;
+use App\Actions\Agents\AwaitAnswer;
 use App\Actions\Agents\SetProjectVariables;
 use App\Events\EventRecorder;
 use App\Events\EventType;
@@ -24,7 +25,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * the input (`value`), as the question offers them, at least one, and an optional `note`. A question that is no longer
  * open is 409 `question_not_open`, one in an archived project 409 `project_archived`. `question.answered` hangs on the item with `meta.question_id` and `meta.option_id`,
  * never the value. The value of a secret is never stored here (WEBU-245, spec Zu tun 6.3): it becomes the project
- * variable `input.variable` through SetProjectVariables, which wants the right to set variables (QuestionPolicy).
+ * variable `input.variable` through SetProjectVariables, which wants the right to set variables (QuestionPolicy). The
+ * strand of the agent that asked stops waiting (AwaitAnswer); the answer wakes it after the commit (FollowEvent, cause `answer`).
  */
 final class AnswerQuestion
 {
@@ -88,6 +90,7 @@ final class AnswerQuestion
                 'state' => Question::ANSWERED, 'option_id' => $optionId, 'value' => $variable === null ? $value : null, 'note' => $note,
                 'answered_by' => $actor->user->id, 'answered_at' => $fresh->freshTimestamp(),
             ])->save();
+            AwaitAnswer::release($fresh);
             EventRecorder::record(EventType::QuestionAnswered, $actor, $locked, $locked->project, null, ['question_id' => $fresh->id, 'option_id' => $optionId]);
 
             return GetQuestion::loaded($fresh, $actor->user);

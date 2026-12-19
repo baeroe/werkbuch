@@ -218,6 +218,10 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
           </Link>
         );
       }
+    } else if (reason === 'question' && withBot) {
+      // the agent asked a person at its ticket (WEBU-246): the answer wakes it, nothing to do here
+      title = t('items.agents.paused.question_title', { bot: bot.name });
+      text = t('items.agents.paused.question', { bot: bot.name });
     } else if (reason === 'github' && withBot) {
       title = t('items.agents.paused.github_title', { bot: bot.name });
       text = t('items.agents.paused.github', { pr, bot: bot.name });
