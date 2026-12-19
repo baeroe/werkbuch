@@ -1438,6 +1438,8 @@ export interface GitHubInstallation {
   repository_selection: string;
   suspended_at: string | null;
   removed_at: string | null;
+  /** The permissions of the manifest the owner has not accepted for it yet; `null` until werkbuch read them. */
+  missing_permissions: Record<string, string> | null;
 }
 
 export interface GitHubRepository {

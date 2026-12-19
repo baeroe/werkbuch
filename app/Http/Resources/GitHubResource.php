@@ -45,6 +45,7 @@ final class GitHubResource extends JsonResource
                     'repository_selection' => $installation->repository_selection,
                     'suspended_at' => $installation->suspended_at?->toJSON(),
                     'removed_at' => $installation->removed_at?->toJSON(),
+                    'missing_permissions' => ($missing = $installation->missingPermissions()) === null ? null : (object) $missing,
                 ])->values()->all(),
             ])->values()->all(),
             'repositories' => $status['repositories']->map(function (GitHubRepository $repository) use ($status) {

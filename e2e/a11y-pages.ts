@@ -1359,7 +1359,8 @@ async function connectGitHub(page: Page, release = ''): Promise<string> {
         "$erik = App\\Models\\User::query()->where('email', 'e2e@example.com')->firstOrFail();",
         `$org = App\\Models\\GitHubApp::factory()->account('${login}')->create(['created_by' => $erik->id]);`,
         `$own = App\\Models\\GitHubApp::factory()->account('${login}-me', 'User')->create(['created_by' => $erik->id]);`,
-        `$installation = App\\Models\\GitHubInstallation::factory()->create(['github_app_id' => $org->id, 'account_login' => '${login}', 'suspended_at' => now()]);`,
+        // without `actions: write`: the row says what the owner has not accepted yet (WEBU-256)
+        `$installation = App\\Models\\GitHubInstallation::factory()->create(['github_app_id' => $org->id, 'account_login' => '${login}', 'suspended_at' => now(), 'permissions' => ['contents' => 'write', 'actions' => 'read', 'metadata' => 'read']]);`,
         `$site = App\\Models\\GitHubRepository::factory()->create(['installation_id' => $installation->id, 'full_name' => '${repo}-site']);`,
         `App\\Models\\GitHubRepository::factory()->create(['installation_id' => $installation->id, 'full_name' => '${repo}-docs', 'private' => false]);`,
         `App\\Models\\ProjectRepository::query()->create(['project_id' => '${project.id}', 'repository_id' => $site->id, 'base_branch' => 'main', 'protected' => false, 'guard_detected_at' => now(), 'guard_sha' => 'a41c9e7d00ff11', 'guard_branch' => 'main', ${release}]);`,

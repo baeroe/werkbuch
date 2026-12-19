@@ -55,7 +55,7 @@ const app: GitHubApp = {
   permissions: {},
   events: [],
   created_at: null,
-  installations: [{ id: 'i_1', installation_id: 1, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'all', suspended_at: null, removed_at: null }],
+  installations: [{ id: 'i_1', installation_id: 1, account_login: 'feldwerk', account_type: 'Organization', repository_selection: 'all', suspended_at: null, removed_at: null, missing_permissions: null }],
 };
 
 /** The app of a second GitHub account (A680) with one repo. */

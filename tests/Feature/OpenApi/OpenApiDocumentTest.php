@@ -186,6 +186,8 @@ it('gives a pattern only to ULID parameters', function () {
 
             match ($parameter['name']) {
                 'item', 'project' => expect($parameter['schema'])->toBe(['type' => 'string'], $key),
+                // IDs at GitHub (WEBU-256): digits, the action answers 404 for anything else
+                'job', 'workflowRun' => expect($parameter['schema'])->toBe(['type' => 'string'], $key),
                 'key' => expect($parameter['schema'])->toBe(['type' => 'string', 'enum' => array_column(AutomationKey::cases(), 'value')], $key),
                 'kind' => expect($parameter['schema'])->toBe(['type' => 'string', 'enum' => RunType::VALUES], $key),
                 default => expect($parameter['schema'])->toBe(['type' => 'string', 'pattern' => $ulid], "{$key} {$parameter['name']}")
