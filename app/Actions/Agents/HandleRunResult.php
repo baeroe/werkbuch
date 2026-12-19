@@ -369,7 +369,8 @@ final class HandleRunResult
      */
     private static function closing(AgentRun $run, WorkItem $item, bool $wrote): bool
     {
-        $asked = $run->wokeBy('comment');
+        // an answer to its question asked a light run something too: without a strand its final text is all it leaves
+        $asked = $run->wokeBy('comment') || ($run->thread_id === null && $run->wokeBy('answer'));
         $item = $item->fresh(['state', 'project']) ?? $item;
         $text = self::report($run) ?? ($asked ? (string) __('agents.comment.no_answer', [], AgentFlow::locale()) : null);
         if ($wrote || $text === null || ! ($asked || $item->state->category->isClosed() || AgentFlow::on($item, AgentStep::Blocked))) {

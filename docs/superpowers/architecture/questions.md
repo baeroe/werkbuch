@@ -19,7 +19,7 @@
   Tests: `tests/Feature/Questions/QuestionsApiTest.php`, Zeilen in `tests/Feature/Access/matrix.php`, `tests/Feature/Api/routes.php`, `tests/Feature/Mcp/tools.php`.
 - **Rückfragen: Agenten warten** (WEBU-246, Spec Zu tun 6.2, Ruling WEBU-246): Endet eine Session mit einer offenen Rückfrage eines Auftrags des Strangs an seinem Item, pausiert `AwaitAnswer` den Strang mit `pause_reason` `question` (`AwaitAnswer::REASON`); Item, Status und Zuweisung bleiben, kein Kommentar.
   `AnswerQuestion` und `WithdrawQuestion::write` rufen `AwaitAnswer::release` in ihrer Transaktion (Item gesperrt): der Strang ist wieder offen, ohne Auftrag.
-  `question.answered` steht in `AgentConsumer::TYPES`; `FollowEvent::answered` weckt den fragenden Bot durch die Tür mit `{kind: answer, question_id}`, als `WokeBy::Person` (ein antwortender Bot als `Agent`); Fragen von Personen und von werkbuch wecken nichts.
+  `question.answered` steht in `AgentConsumer::TYPES`; `FollowEvent::answered` weckt den fragenden Bot durch die Tür mit `{kind: answer, question_id}`, als `WokeBy::Person` (ein antwortender Bot als `Agent`); Fragen von Personen und von werkbuch wecken nichts; ohne Strang am eigenen Item läuft `answer` leicht wie `comment` (`WakeAgent::LIGHT`), und der Schlusstext wird Kommentar.
   `RunPrompts::answers` liest beim Claim jede beantwortete Rückfrage der Anlässe und zeigt Frage, Option, Eingabe (bei `input.variable` nur „Variable `X` gesetzt“) und Notiz als zitierte Daten.
   `pause_reason` `question` ist nicht `needs_person`: „Zu tun“ (WEBU-248) zeigt es nicht als zurückgegeben, die offene Rückfrage steht dort selbst.
   In einem archivierten Projekt bleibt der Strang wie jeder andere stehen; nach dem Wiederherstellen weckt die Antwort.

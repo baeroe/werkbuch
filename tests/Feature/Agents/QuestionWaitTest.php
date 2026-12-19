@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Agents\AwaitAnswer;
+use App\Actions\Comments\AddComment;
 use App\Actions\Questions\AnswerQuestion;
 use App\Actions\Questions\AskQuestion;
 use App\Actions\WorkItems\TransitionWorkItem;
@@ -164,6 +165,24 @@ it('names only the variable of a secret in the prompt, never a value', function 
     $next = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
     expect($next['prompt'])->toContain("Question: Which payment provider takes the refunds?\nVariable `STRIPE_WEBHOOK_SECRET` set\nNote: Test mode.\n```")
         ->not->toContain('Signing secret:')->not->toContain('whsec_demo');
+});
+
+it('wakes a light run with the answer to its question at its own ticket without a strand', function () use ($ask) {
+    // the ticket of the bot waits in the backlog: a mention makes a light run without a strand
+    $this->item->forceFill(['state_id' => $this->states['Backlog'], 'assignee_id' => $this->kira->id])->save();
+    AddComment::run(actor($this->mara), $this->item, ['body' => "@{$this->kira->handle} which provider should we use?"]);
+    $run = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
+    expect($run['light'])->toBeTrue();
+    $question = $ask($this, $run);
+    $this->postJson("/api/runner/runs/{$run['id']}/result", ['attempt' => $run['attempt'], 'status' => 'succeeded', 'text' => 'I asked you at the ticket.'], AgentWorld::headers($this->token))->assertOk();
+
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$question}/answer", ['option_id' => 'paddle'])->assertOk();
+
+    $next = $this->postJson('/api/runner/claim', [], AgentWorld::headers($this->token))->assertOk()->json('run');
+    expect(AgentRun::query()->findOrFail($next['id'])->only(['causes', 'light', 'thread_id']))->toBe(['causes' => [['kind' => 'answer', 'question_id' => $question]], 'light' => true, 'thread_id' => null])
+        ->and($next['prompt'])->toContain("Question: Which payment provider takes the refunds?\nOption: Paddle\n```");
+    $this->postJson("/api/runner/runs/{$next['id']}/result", ['attempt' => $next['attempt'], 'status' => 'succeeded', 'text' => 'Paddle then: the plan is in the ticket.'], AgentWorld::headers($this->token))->assertOk();
+    expect(Comment::query()->where('author_id', $this->kira->id)->orderByDesc('id')->value('body_text'))->toBe('Paddle then: the plan is in the ticket.');
 });
 
 it('wakes nobody for an answer to a question of a person', function () use ($start, $finish) {

@@ -60,8 +60,8 @@ werkbuch liest keine Zeile der Antwort des Agenten. Endet eine Session an einem 
 |---|---|
 | am Strang warten Kommentare oder Befunde | weckt den Agenten damit, sonst nichts |
 | gehört nicht mehr dem Bot | nichts |
-| **In Review** mit offenem Pull Request | CI und Review laufen |
 | eine Rückfrage des Agenten am Item ist offen | nichts; der Strang wartet auf die Antwort, die den Agenten weckt |
+| **In Review** mit offenem Pull Request | CI und Review laufen |
 | `blocked` (meist **Pending**) | nichts; es wartet auf einen Kommentar oder seinen Blocker. Ist der letzte Blocker während der Session zugegangen, weckt werkbuch den Agenten sofort |
 | geschlossen, ohne neuen Commit und ohne offenen Pull Request | der Strang endet |
 | nur etwas gefragt, Status unverändert, kein neuer Commit | nichts, die Frage ist beantwortet |
@@ -128,7 +128,7 @@ Kommentare von Bots (außer [freigeschalteten](#kommentare-von-bots)), Bearbeitu
 
 ## Wenn der Agent nicht weiterkommt
 
-Braucht der Agent etwas von einer Person (Information, Zugriff, Entscheidung), stellt er ihr an seinem Item eine Rückfrage, mit Buttons, Eingabefeld oder beidem ([`manage-questions`](/de/mcp#manage-questions)), und beendet seine Session. Das Item bleibt beim Bot und auf seinem Status; der Strang wartet, und am Item steht „Bob wartet auf eine Antwort“. Die Antwort weckt den Agenten, mit Frage, gewählter Option, Eingabe und Notiz als Daten im Prompt. Jede Antwort weckt ihn einmal; ist nach dieser Session noch eine seiner Rückfragen am Item offen, wartet der Strang wieder. Ein Kommentar einer Person weckt ihn währenddessen wie gewohnt. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück und beendet das Warten ohne Auftrag.
+Braucht der Agent etwas von einer Person (Information, Zugriff, Entscheidung), stellt er ihr an seinem Item eine Rückfrage, mit Buttons, Eingabefeld oder beidem ([`manage-questions`](/de/mcp#manage-questions)), und beendet seine Session. Das Item bleibt beim Bot und auf seinem Status; der Strang wartet, und am Item steht „Bob wartet auf eine Antwort“. Die Antwort weckt den Agenten, mit Frage, gewählter Option, Eingabe und Notiz als Daten im Prompt. Jede Antwort weckt ihn einmal; ist nach dieser Session noch eine seiner Rückfragen am Item offen, wartet der Strang wieder. Ein Kommentar einer Person weckt ihn währenddessen wie gewohnt. Ein Auftrag ohne Strang am eigenen Item (eine Erwähnung, während das Item im Backlog steht) fragt genauso; die Antwort weckt einen Auftrag, der mit einem Kommentar antwortet. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück und beendet das Warten ohne Auftrag.
 
 Für Arbeit, die nur die Person tun kann, legt der Agent ein Item für sie an, weist es ihr zu und verknüpft es als Blocker mit seinem. Dann setzt er sein Item auf den Schritt `blocked` (meist **Pending**, [Schritte der Agenten](/de/concepts/workflows#schritte-der-agenten)) und beendet seine Session. werkbuch stellt seinen Schlusstext als Kommentar ein, wenn er keinen schrieb; solange das Item wartet, laufen kein Review und kein Merge. Der Agent macht weiter, wenn der Blocker zugeht oder jemand kommentiert. Wartet ein Kind eines Epics so, weckt werkbuch den Agenten am Epic; das Epic wird nicht bereit, solange ein Kind offen ist. Ohne den Schritt `blocked` gibt der Agent das Item stattdessen mit einem Kommentar der Person.
 

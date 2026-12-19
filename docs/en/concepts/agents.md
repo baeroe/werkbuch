@@ -60,8 +60,8 @@ werkbuch reads no line of the answer of the agent. When a session at an item wit
 |---|---|
 | comments or findings wait at the strand | wakes the agent with them, nothing else |
 | no longer assigned to the bot | nothing |
-| **In review** with an open pull request | CI and review run |
 | a question of the agent at the item is open | nothing; the strand waits for the answer, which wakes the agent |
+| **In review** with an open pull request | CI and review run |
 | `blocked` (usually **Pending**) | nothing; it waits for a comment or its blocker. If the last blocker closed during the session, the agent wakes at once |
 | closed, without a new commit and without an open pull request | the strand ends |
 | only asked something, state unchanged, no new commit | nothing, the question is answered |
@@ -128,7 +128,7 @@ Comments of bots (except [switched on ones](#comments-of-bots)), edits of a comm
 
 ## When the agent is stuck
 
-If the agent needs something from a person (information, access, a decision), it asks that person a question at its item, with buttons, an input or both ([`manage-questions`](/en/mcp#manage-questions)), and ends its session. The item stays with the bot and on its state; the strand waits, and the item says "Bob waits for an answer". The answer wakes the agent, with the question, the chosen option, the input and the note in its prompt as data. Each answer wakes it once; if another of its questions at the item is still open after that session, the strand waits again. A comment of a person wakes it meanwhile as usual. Closing, archiving or deleting the item withdraws its open questions and ends the wait without a run.
+If the agent needs something from a person (information, access, a decision), it asks that person a question at its item, with buttons, an input or both ([`manage-questions`](/en/mcp#manage-questions)), and ends its session. The item stays with the bot and on its state; the strand waits, and the item says "Bob waits for an answer". The answer wakes the agent, with the question, the chosen option, the input and the note in its prompt as data. Each answer wakes it once; if another of its questions at the item is still open after that session, the strand waits again. A comment of a person wakes it meanwhile as usual. A run without a strand at the agent's own item (a mention while the item is in the backlog) asks the same way; the answer wakes a run that answers in a comment. Closing, archiving or deleting the item withdraws its open questions and ends the wait without a run.
 
 For work only the person can do, the agent creates an item for that person, assigns it and links it as a blocker of its own. Then it sets its item to the step `blocked` (usually **Pending**, [steps of the agents](/en/concepts/workflows#steps-of-the-agents)) and ends its session. werkbuch posts its final text as a comment if it wrote none; no review and no merge run while the item waits. The agent goes on when the blocker closes or someone comments. When a child of an epic waits so, werkbuch wakes the agent at the epic; the epic is not marked ready while a child is open. Without the step `blocked` the agent gives the item to the person with a comment instead.
 
