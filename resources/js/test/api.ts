@@ -11,7 +11,7 @@
  * A route is `<METHOD> <path>` without the query; it gets the parsed JSON body and the full URL. An answer without
  * `body` is empty (204 unless `status` says otherwise); a body is sent as JSON, as a problem document from 400 on. A call
  * no route knows rejects, so a test never waits on a request it did not expect; only the search, the runs of agents, the
- * comments and the wiki pages of an item answer empty without a route (`fallbackRoute`).
+ * comments, the questions and the wiki pages of an item answer empty without a route (`fallbackRoute`).
  */
 
 import { emptySearch } from './fixtures';
@@ -49,7 +49,7 @@ function answer({ status, body, file }: { status?: number; body?: unknown; file?
 /** Answers the search with no hits until a test sets the route itself (the palette of any screen searches the root list). */
 const searchRoute: MockRoute = () => ({ body: { data: emptySearch } });
 
-/** Answers the comments of any item with none until a test sets the route itself (every activity reads them, A247). */
+/** Answers the comments (and the questions) of any item with none until a test sets the route itself (every activity reads them, A247). */
 const commentsRoute: MockRoute = () => ({ body: { data: [], links: {}, meta: { next_cursor: null, total: 0 } } });
 
 /** Answers the wiki pages of any item with none until a test sets the route itself (every item detail reads them). */
@@ -64,6 +64,7 @@ function fallbackRoute(method: string, path: string): MockRoute | undefined {
   if (path === '/api/v1/search') return searchRoute;
   if (path === '/api/v1/runs') return runsRoute;
   if (/^\/api\/v1\/work-items\/[^/]+\/pages$/.test(path)) return itemPagesRoute;
+  if (/^\/api\/v1\/work-items\/[^/]+\/questions$/.test(path)) return commentsRoute;
   return /^\/api\/v1\/work-items\/[^/]+\/comments$/.test(path) ? commentsRoute : undefined;
 }
 

@@ -7,13 +7,14 @@
  * command needs still load, its shortcut says so instead of acting, and the palette leaves it out.
  * Several targets (a selection) change together, only when the change is allowed for every one of them (A198): of a
  * mixed selection the palette leaves the command out and its key says why. Type and parent change for one item alone.
- * "Zurückstellen" and "Zurückstellung aufheben" (WEBU-141) are for one item alone and have no key of their own.
+ * "Zurückstellen" and "Zurückstellung aufheben" (WEBU-141) and "Rückfrage stellen" (WEBU-247) are for one item alone and
+ * have no key of their own.
  * `mod+backspace` archives a closed item and deletes any other; several only when it does the same to each of them
  * (`removalVerdict`), never archiving some and deleting the others.
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { Archive, CalendarArrowUp, CalendarClock, CalendarOff, CircleDashed, CornerLeftUp, Hourglass, Shapes, Signal, Tag, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
+import { Archive, CalendarArrowUp, CalendarClock, CalendarOff, CircleDashed, CornerLeftUp, Hourglass, MessageCircleQuestion, Shapes, Signal, Tag, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import { createElement } from 'react';
 import { toast } from '@/components/ui/toast';
 import { registerCommand, type CommandDef, type CommandOption } from '@/lib/commands';
@@ -21,10 +22,10 @@ import { t, type TranslationKey } from '@/lib/i18n';
 import { SHORTCUTS, type ShortcutId } from '@/lib/shortcuts/catalog';
 import { registerShortcut } from '@/lib/shortcuts/registry';
 import { useUiStore } from '@/store/ui';
-import { askDefer } from '../ItemDialogs';
+import { askDefer, askQuestionAt } from '../ItemDialogs';
 import { apply, archiveTargets, deleteManyWithUndo, deleteWithUndo } from './actions';
 import { removalVerdict, selectionVerdict } from './bulk';
-import { editReason, rulesOf, type ItemCommandContext, type ItemCommandSource } from './context';
+import { editReason, isClosed, rulesOf, type ItemCommandContext, type ItemCommandSource } from './context';
 import {
   assign,
   assigneeOptions,
@@ -245,6 +246,20 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
         const c = ctx();
         apply(c, t('items.commands.what.undeferred'), (target) => c.update.mutateAsync({ id: target.id, patch: { deferred_until: null } }), {});
       },
+    }),
+  );
+
+  // ask a person of the project a question at one item (WEBU-247)
+  offs.push(
+    registerCommand({
+      id: 'item.ask',
+      label: t('items.commands.ask'),
+      group: source.group,
+      icon: createElement(MessageCircleQuestion),
+      keywords: [t('items.commands.keywords.ask')],
+      // a closed item takes no question (409 `item_closed`), as the menu of the item says
+      when: () => deferrable() && !isClosed(ctx(), ctx().targets[0]!),
+      run: () => askQuestionAt(ctx().targets[0]!),
     }),
   );
 
