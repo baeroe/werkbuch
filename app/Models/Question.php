@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $run_id the run of an agent whose token asked
  * @property string $summary
  * @property array<string, mixed>|null $background
- * @property list<array{id: string, label: string}>|null $options
+ * @property list<array{id: string, label: string, action?: string}>|null $options
  * @property array{kind: string, label: string, variable?: string}|null $input
  * @property string $state
  * @property string|null $option_id
@@ -60,6 +60,19 @@ final class Question extends Model
 
     /** Set by GetQuestion::loaded(), never stored: why its reader may not answer it (the reason of the 403), `null` when they may. */
     public ?string $answer_refusal = null;
+
+    /** Set by GetQuestion::loaded(), never stored: why its reader may not pick an option with an action (WEBU-258), `null` when they may. */
+    public ?string $action_refusal = null;
+
+    /**
+     * The option the answer picked, `null` without one.
+     *
+     * @return array{id: string, label: string, action?: string}|null
+     */
+    public function chosenOption(): ?array
+    {
+        return collect($this->options ?? [])->firstWhere('id', $this->option_id);
+    }
 
     /**
      * The open questions to a person, oldest first: what waits for them (Zu tun, WEBU-248). Whether the person still

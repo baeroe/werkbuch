@@ -32,7 +32,7 @@ final class GetQuestion
 
     /**
      * Loads what QuestionResource reads for its reader, for one question or a page: the names of the backgrounds
-     * (ReaderNames) and whether the reader may answer (QuestionPolicy::answer), with a fixed number of queries.
+     * (ReaderNames), whether the reader may answer (QuestionPolicy::answer) and pick an option with an action (`act`), with a fixed number of queries.
      *
      * @template T of Collection<int, Question>|Question
      *
@@ -48,6 +48,8 @@ final class GetQuestion
             $question->rich_names = $names;
             $refusal = Gate::forUser($reader)->inspect('answer', $question);
             $question->answer_refusal = $refusal->allowed() ? null : (is_string($refusal->code()) ? $refusal->code() : 'forbidden');
+            $act = Gate::forUser($reader)->inspect('act', $question);
+            $question->action_refusal = $act->allowed() ? null : 'question_action_forbidden';
         });
 
         return $questions;

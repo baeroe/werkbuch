@@ -2,7 +2,9 @@
  * An open question and its answer form (WEBU-247, spec `2026-12-18-zu-tun-und-klaus-design.md` 6.4): who asks whom, the
  * situation, the background folded, then the note and the answer. Each option is a button that sends itself with the
  * note; an input (a secret hidden as a password) sends with "Senden". It needs the question alone, not the item, so the
- * dashboard shows the same card (WEBU-249). Whoever may not answer (`answer_refusal`) reads why instead of the form;
+ * dashboard shows the same card (WEBU-249). Whoever may not answer (`answer_refusal`) reads why instead of the form,
+ * whoever may not pick an option with an action (`refusal`, WEBU-258) reads why at its button; a failed action shows as
+ * the notice of the form, the question stays open;
  * the asker may withdraw it. After an answer or a withdrawal the question is no longer open and its list drops it:
  * `onSettled` tells the place that shows it, so it can give the focus somewhere.
  */
@@ -121,6 +123,7 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
                 size="sm"
                 pending={answer.isPending && chosen === option.id}
                 disabled={busy && chosen !== option.id}
+                disabledReason={option.refusal ? refusalText(option.refusal) : null}
                 onClick={() => send({ option_id: option.id }, option.id)}
               >
                 {option.label}
