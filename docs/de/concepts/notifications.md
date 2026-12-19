@@ -34,6 +34,17 @@ Jede Person wählt je Ereignis, wo sie davon erfährt, in ihren persönlichen Ei
 
 Bots haben keine Inbox und keine Einstellungen; sie bekommen nie Benachrichtigungen.
 
+## Dashboard
+
+Das Dashboard ist die Startseite (`/`, <kbd>G</kbd> <kbd>D</kbd>). Es zeigt zwei Blöcke nebeneinander.
+
+- **Zu tun** listet, wo du gerade etwas aufhältst: die offenen Rückfragen an dich, dann deine offenen Items, die ein Agent von dir an dich zurückgegeben hat, jeweils die ältesten zuerst. Eine Rückfrage beantwortest du direkt dort, mit denselben Buttons und Eingaben wie an ihrem Item; danach verschwindet der Eintrag. Ein zurückgegebenes Item zeigt den Grund, den sein Agent im letzten Kommentar geschrieben hat. Das Badge neben **Dashboard** in der Seitenleiste zählt diese Einträge. Änderungen an Feldern, Kommentare ohne Rückfrage und Erwähnungen stehen nicht darin, sondern in der Inbox. Dieselbe Liste liefern `GET /api/v1/todo` und das MCP-Tool `todo`.
+- **Agenten** zeigt je Bot die Aufträge auf einem Runner (Item, Schritt, Dauer, Runner), wie viele Aufträge in der Warteschlange stehen und die Pull Requests seiner Stränge, die auf die CI oder den Merge warten. Es zeigt nur, was in den Projekten passiert, die du siehst.
+
+Beide Blöcke folgen den Änderungen live: eine neue Rückfrage, eine Antwort, ein Auftrag, der startet oder endet.
+
+![Das Dashboard mit zwei Rückfragen, einem zurückgegebenen Item und einem laufenden Agenten](/screenshots/de/dashboard.png)
+
 ## Inbox
 
 Die Inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) gruppiert die Benachrichtigungen nach Item, die neuesten zuerst, und zeigt die neuesten 50; ältere rücken nach, sobald du neuere löschst. Jede Zeile sagt, wer was getan hat, mit einem kurzen Auszug aus dem Kommentar oder der Beschreibung, in der du erwähnt wurdest, und wann. Das Badge neben **Inbox** in der Seitenleiste und der eingeklappten Seitenleiste zählt die ungelesenen Benachrichtigungen und folgt ihnen live.
@@ -73,7 +84,7 @@ Gelesene Benachrichtigungen werden nach 90 Tagen gelöscht; ungelesene bleiben. 
 
 ## Live-Updates
 
-Listen, Boards, Tabellen und Timelines, die Item-Seite und die Vorschau (Felder, Kommentare, Reaktionen, History), die Projekte, die du siehst, und ihre Mitglieder, das Wiki (Baum und Seiten), die Vorlagen eines Projekts mit ihren Protokollen, die Automatisierungen sowie die Inbox mit ihrem Badge folgen den Änderungen anderer live. Eine Nachricht sagt nur, was sich geändert hat (IDs und die Art der Änderung, nie einen Titel, einen Text oder einen Wert); der Browser lädt den neuen Stand dann über die API, die deinen Zugriff prüft. Ein Projekt, das neu ist oder öffentlich wird, erreicht alle, die es jetzt sehen dürfen, ob Mitglied oder nicht (ein privates seine Mitglieder und die Org-Admins). Änderungen an Katalogen, Views, Konten und Favoriten erscheinen, wenn eine Seite das nächste Mal lädt. Ändert sich deine Org-Rolle, übernimmt die Seite deine neuen Rechte sofort. Eine Item-Seite oder Vorschau eines gelöschten Items sagt, dass es gelöscht wurde.
+Listen, Boards, Tabellen und Timelines, die Item-Seite und die Vorschau (Felder, Kommentare, Reaktionen, History), die Projekte, die du siehst, und ihre Mitglieder, das Wiki (Baum und Seiten), die Vorlagen eines Projekts mit ihren Protokollen, die Automatisierungen, das Dashboard mit seinem Badge sowie die Inbox mit ihrem Badge folgen den Änderungen anderer live. Eine Nachricht sagt nur, was sich geändert hat (IDs und die Art der Änderung, nie einen Titel, einen Text oder einen Wert); der Browser lädt den neuen Stand dann über die API, die deinen Zugriff prüft. Ein Projekt, das neu ist oder öffentlich wird, erreicht alle, die es jetzt sehen dürfen, ob Mitglied oder nicht (ein privates seine Mitglieder und die Org-Admins). Änderungen an Katalogen, Views, Konten und Favoriten erscheinen, wenn eine Seite das nächste Mal lädt. Ändert sich deine Org-Rolle, übernimmt die Seite deine neuen Rechte sofort. Eine Item-Seite oder Vorschau eines gelöschten Items sagt, dass es gelöscht wurde.
 
 - **Eigene Änderungen** werden nicht doppelt angewendet: der Tab, der eine Änderung gemacht hat, bekommt sie nicht zurück, deine anderen Tabs schon.
 - **Zugriff verloren heißt getrennt.** Wirst du aus einem Projekt entfernt, wird ein Projekt privat, geht deine Org-Rolle von Admin zu Member oder wird dein Konto deaktiviert, schließt werkbuch deine Live-Verbindungen. Der Browser verbindet neu und fragt jeden Kanal neu an; ein Projekt, das du nicht mehr siehst, wird abgelehnt, und seine Listen und Seiten laden neu und zeigen, was du noch sehen darfst.
