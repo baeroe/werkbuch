@@ -100,6 +100,15 @@ it('says when the app no longer reaches the repo, and answers 503 when GitHub br
     $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable');
 
     $grant();
+    // an address that is no https one werkbuch does not follow, a log that breaks off is no 500
+    unset($this->github->refuse['/jobs/*.txt']);
+    $this->github->logAddress = 'http://logs.example.com/jobs/7001.txt';
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable');
+    $this->github->logAddress = null;
+    $this->github->logBreaks = true;
+    $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable');
+    expect($this->github->logDownloads)->toHaveCount(1);
+
     GitHubInstallation::query()->update(['suspended_at' => now()]);
     $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/log')->assertStatus(503)->assertJsonPath('detail', __('problem.reason.repository_unavailable'));
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(409)->assertJsonPath('reason', 'repository_unavailable');

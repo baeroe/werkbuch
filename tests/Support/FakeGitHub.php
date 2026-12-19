@@ -10,11 +10,16 @@ use App\Models\Project;
 use App\Models\ProjectRepository;
 use Closure;
 use Database\Factories\GitHubAppFactory;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Response as Psr7Response;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -163,6 +168,12 @@ final class FakeGitHub
     /** @var list<int> the workflow runs whose failed jobs werkbuch started again */
     public array $reruns = [];
 
+    /** The address GET /actions/jobs/{id}/logs answers instead of the one of the log (one werkbuch must not follow). */
+    public ?string $logAddress = null;
+
+    /** Whether the download of a log breaks off after its first bytes (the connection is reset). */
+    public bool $logBreaks = false;
+
     /** Where the logs of jobs lie (another host than the API, as at GitHub). */
     public const LOGS = 'https://logs.example.com';
 
@@ -302,13 +313,18 @@ final class FakeGitHub
         if (str_starts_with($request->url(), self::LOGS.'/')) {
             $this->logDownloads[] = ['url' => $request->url(), 'authorization' => $request->header('Authorization')];
             $log = $this->jobLogs[(int) basename($path, '.txt')] ?? null;
+            if ($this->logBreaks) {
+                return Create::promiseFor(new Psr7Response(200, [], FnStream::decorate(Utils::streamFor('partial'), [
+                    'read' => fn () => throw new RuntimeException('Connection reset by peer'),
+                ])));
+            }
 
             return $log === null ? Http::response('', 404) : Http::response($log, 200, ['Content-Type' => 'text/plain']);
         }
 
         return match (true) {
             Str::is('/repos/*/*/actions/jobs/*/logs', $path) => isset($this->jobLogs[(int) explode('/', $path)[6]])
-                ? Http::response('', 302, ['Location' => self::LOGS.'/jobs/'.explode('/', $path)[6].'.txt?sig=fake'])
+                ? Http::response('', 302, ['Location' => $this->logAddress ?? self::LOGS.'/jobs/'.explode('/', $path)[6].'.txt?sig=fake'])
                 : Http::response(['message' => 'Not Found'], 404),
             Str::is('/repos/*/*/actions/jobs/*', $path) => isset($this->jobs[(int) last(explode('/', $path))])
                 ? Http::response($this->jobs[(int) last(explode('/', $path))], 200) : Http::response(['message' => 'Not Found'], 404),
