@@ -8,7 +8,7 @@
 {!! $entry['url'] !!}
 
 @endforeach
-{!! __('mail.notifications.reminders.open') !!}: {!! $myItemsUrl !!}
+{!! __('mail.notifications.reminders.open') !!}: {!! $historyUrl !!}
 
 {!! __('mail.notifications.footer') !!}
 {!! __('mail.notifications.settings') !!}: {!! $settingsUrl !!}

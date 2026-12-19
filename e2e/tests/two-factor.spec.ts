@@ -26,8 +26,8 @@ test('asks for the code after the password and signs in with it', async ({ page 
   await page.keyboard.type(totp(PEOPLE.twoFactor[variant()]!.secret));
   await page.keyboard.press('Enter');
 
-  await expect(page).toHaveURL(/\/my-items$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'items.my.title'));
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
 });
 
 test('signs in with a recovery code', async ({ page }) => {
@@ -39,7 +39,7 @@ test('signs in with a recovery code', async ({ page }) => {
   await page.keyboard.type(PEOPLE.twoFactor[variant()]!.recoveryCodes[0]!);
   await page.keyboard.press('Enter');
 
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
 });
 
 test('names a wrong code at the field', async ({ page }) => {

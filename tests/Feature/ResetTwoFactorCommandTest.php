@@ -33,7 +33,7 @@ it('turns the second factor off, ends the sessions and notes why', function () {
         ->and([$event->actor_id, $event->subject_id, $event->meta['via'], $event->meta['reason']])->toBe([$user->id, $user->id, 'system', 'two_factor_reset']);
 
     // the person signs in with the password alone again
-    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/');
 });
 
 it('gives back the day of codes, so a second factor set up again works the same day', function () {
@@ -54,7 +54,7 @@ it('gives back the day of codes, so a second factor set up again works the same 
     $enable();
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass'])->assertRedirect('/two-factor-challenge');
     $this->post('/two-factor-challenge', ['code' => app(Google2FA::class)->getCurrentOtp(decrypt((string) $user->two_factor_secret))])
-        ->assertRedirect('/my-items');
+        ->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 });
 

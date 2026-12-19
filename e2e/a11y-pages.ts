@@ -367,11 +367,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   { name: 'not found', page: 'Errors/NotFound', status: 404, path: () => '/a11y-nowhere' },
   // the dashboard of Lene: as a rule nothing waits for her (WEBU-249)
   { name: 'dashboard', page: 'Dashboard/Index', path: () => '/', person: 'lene' },
-  { name: 'my items', page: 'Items/MyItems', path: () => '/my-items' },
-  { name: 'created items', page: 'Items/Created', path: () => '/created' },
-  { name: 'watched items', page: 'Items/Subscribed', path: () => '/subscribed' },
   { name: 'item page', page: 'Items/Show', path: () => '/items/WEB-47' },
-  { name: 'inbox', page: 'Inbox/Index', path: () => '/inbox' },
+  { name: 'history', page: 'Inbox/Index', path: () => '/history' },
   { name: 'projects', page: 'Projects/Index', path: () => '/projects' },
   { name: 'project items', page: 'Projects/Show', path: () => '/projects/WEB' },
   { name: 'project settings', page: 'Projects/Settings', path: () => '/projects/WEB/settings/general' },
@@ -385,8 +382,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   // the states of the screens
   state({
     name: 'narrow window',
-    page: 'Items/MyItems',
-    path: () => '/my-items',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
     // below 768 px the notice covers every page (shell/PageStates.tsx)
     state: async (page) => {
       await page.setViewportSize({ width: 600, height: 800 });
@@ -395,8 +392,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   }),
   state({
     name: 'palette',
-    page: 'Items/MyItems',
-    path: () => '/my-items',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
     state: async (page) => {
       await pressMod(page, 'k');
       await expect(page.getByRole('dialog', { name: en('palette.title') }).getByRole('option').first()).toBeVisible();
@@ -404,8 +401,8 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
   }),
   state({
     name: 'shortcut help',
-    page: 'Items/MyItems',
-    path: () => '/my-items',
+    page: 'Projects/Show',
+    path: () => '/projects/WEB',
     state: async (page) => {
       await page.keyboard.press('?');
       await expect(page.getByRole('dialog', { name: en('shortcuts.help.title') })).toBeVisible();
@@ -691,7 +688,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: async (page) => {
       const response = await api(page, 'GET', '/api/v1/projects?per_page=100&include_archived=1');
       const { data } = (await response.json()) as { data: { identifier: string; name: string }[] };
-      await page.goto('/my-items');
+      await page.goto('/');
       for (const project of data.filter((entry) => entry.name === e2eName())) await removeE2eProject(page, project.identifier);
     },
   }),
@@ -1112,10 +1109,10 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     cleanup: (page) => removeA11yRunners(page),
   }),
   state({
-    name: 'inbox with cards',
+    name: 'history with cards',
     page: 'Inbox/Index',
     person: 'mara',
-    path: () => '/inbox',
+    path: () => '/history',
     state: async (page) => {
       await expect(page.getByRole('article').first()).toBeVisible();
     },

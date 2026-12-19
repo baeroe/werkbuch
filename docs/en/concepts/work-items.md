@@ -85,7 +85,7 @@ Images and files inside a text (the description, a comment) are not part of this
 
 ## Watching
 
-Watchers hear about comments, state changes and other changes of the item in their inbox and, if they like, by mail; who hears about what is on [Notifications](/en/concepts/notifications). The person who creates an item, the person it is assigned to, whoever comments on it and whoever is mentioned in it watch it automatically. Anyone who can read an item can start or stop watching it, viewers included, also in an archived project. Whoever stops watching stays away until the item is assigned to them again or they are mentioned in it anew; commenting does not bring them back. Bots do not watch items.
+Watchers hear about comments, state changes and other changes of the item in their history and, if they like, by mail; who hears about what is on [Notifications](/en/concepts/notifications). The person who creates an item, the person it is assigned to, whoever comments on it and whoever is mentioned in it watch it automatically. Anyone who can read an item can start or stop watching it, viewers included, also in an archived project. Whoever stops watching stays away until the item is assigned to them again or they are mentioned in it anew; commenting does not bring them back. Bots do not watch items.
 
 ## Archive and delete
 
@@ -100,10 +100,10 @@ Watchers hear about comments, state changes and other changes of the item in the
 Some items are not due for months, say a customer is interested but has no budget yet. **Defer** keeps such an item out of the way and brings it back by itself. Unlike a due date, it is no deadline: nothing reminds you of it as overdue.
 
 - **Defer:** on the item, the menu **⋯ → Defer …** or the palette (`mod+k`, "Defer"). Pick a day after today under **Until** and, if you like, a **Reason**, which becomes your comment on the item. Whoever may change the item may defer it.
-- **The item keeps its status.** It is out of every list until that day, in every layout: Meine Items, projects and views. The numbers of the list and its groups leave it out too. A list says how many it leaves out ("2 deferred"); a click on it shows them, and **Display → Show deferred** switches it on and off (see [Views](/en/concepts/views#deferred-items)). Shown, a deferred item carries a mark with its day.
+- **The item keeps its status.** It is out of every list until that day, in every layout: projects and views. The numbers of the list and its groups leave it out too. A list says how many it leaves out ("2 deferred"); a click on it shows them, and **Display → Show deferred** switches it on and off (see [Views](/en/concepts/views#deferred-items)). Shown, a deferred item carries a mark with its day.
 - **Always there:** in the search, under its own link, in relations and among the children on the page of its epic.
 - **On the item:** "Deferred until 01/04/2027" with **Change** and **Lift**.
-- **The day comes:** from that day on (the calendar of the organization, like `today` in a filter) the item is back in the lists by its date alone. In the morning, at 08:00 in their time zone, its assignee hears of it once in the inbox; without an assignee, or when it is a bot, whoever created the item. The run then empties the field, which the history shows as a change by werkbuch. When the server was off at 08:00, the next run makes up for it, without a second notice.
+- **The day comes:** from that day on (the calendar of the organization, like `today` in a filter) the item is back in the lists by its date alone. In the morning, at 08:00 in their time zone, its assignee hears of it once in the history; without an assignee, or when it is a bot, whoever created the item. The run then empties the field, which the history shows as a change by werkbuch. When the server was off at 08:00, the next run makes up for it, without a second notice.
 - **While it is deferred** the item gets no [due reminders](/en/concepts/notifications#reminders) and [Auto-close](/en/concepts/automations#auto-close) passes it over. The end of the deferral counts as activity, so Auto-close does not close it the next night.
 - **Closing and archiving** end the deferral without a notice. Other moves of the status keep it.
 

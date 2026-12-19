@@ -71,5 +71,5 @@ test('answers an unknown address like a known one, then sets a new password from
 
   await page.goto('/login');
   await login(page, person.email, NEW_PASSWORD);
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
 });

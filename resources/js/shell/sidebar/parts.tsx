@@ -21,8 +21,6 @@ type SideLinkProps = {
   leading?: ReactNode;
   /** Active only on exactly this path, not below it. */
   end?: boolean;
-  /** Further paths on which the link counts as current. */
-  also?: string[];
   /** Sub-entries of a project and the "Alle …" links. */
   indent?: boolean;
   /** Medium weight for the main entries. */
@@ -36,8 +34,8 @@ type SideLinkProps = {
 };
 
 /** One row of the sidebar. The current page is a sheet of card laid on the tracing paper (the active stripe). */
-export function SideLink({ href, children, leading, end = false, also = [], indent = false, strong = false, quiet = false, label, trailing }: SideLinkProps) {
-  const active = useActivePath(href, end, also);
+export function SideLink({ href, children, leading, end = false, indent = false, strong = false, quiet = false, label, trailing }: SideLinkProps) {
+  const active = useActivePath(href, end);
   return (
     <Link
       href={href}

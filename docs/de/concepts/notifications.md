@@ -1,6 +1,6 @@
 # Benachrichtigungen
 
-werkbuch sagt Personen Bescheid, wenn sich etwas an ihrer Arbeit tut: in der **Inbox** der App und, wenn gewünscht, **per Mail**. Listen, Item-Seiten und die Inbox folgen außerdem den Änderungen anderer **live**, ohne Neuladen. Über die API sind Inbox und Einstellungen `GET /api/v1/notifications` und `GET /api/v1/notification-preferences`.
+werkbuch sagt Personen Bescheid, wenn sich etwas an ihrer Arbeit tut: im **Verlauf** der App und, wenn gewünscht, **per Mail**. Listen, Item-Seiten und der Verlauf folgen außerdem den Änderungen anderer **live**, ohne Neuladen. Über die API sind Benachrichtigungen und Einstellungen `GET /api/v1/notifications` und `GET /api/v1/notification-preferences`.
 
 ## Wer benachrichtigt wird
 
@@ -30,24 +30,24 @@ Der Zugriff wird dreimal geprüft: wenn die Benachrichtigung entsteht, wenn du s
 
 ## Kanäle und Standardwerte
 
-Jede Person wählt je Ereignis, wo sie davon erfährt, in ihren persönlichen Einstellungen unter **Benachrichtigungen** (`/me/notifications`): **In-App** (die Inbox) und **E-Mail**. Die Inbox ist für jedes Ereignis an, Mail für zugewiesen, erwähnt, neuer Kommentar sowie fällig oder überfällig. **Standardwerte** stellt alles zurück. Hat die Instanz keinen Mailserver, ist die Spalte **E-Mail** gesperrt, und die gespeicherte Wahl bleibt für später stehen.
+Jede Person wählt je Ereignis, wo sie davon erfährt, in ihren persönlichen Einstellungen unter **Benachrichtigungen** (`/me/notifications`): **In-App** (der Verlauf) und **E-Mail**. In-App ist für jedes Ereignis an, Mail für zugewiesen, erwähnt, neuer Kommentar sowie fällig oder überfällig. **Standardwerte** stellt alles zurück. Hat die Instanz keinen Mailserver, ist die Spalte **E-Mail** gesperrt, und die gespeicherte Wahl bleibt für später stehen.
 
-Bots haben keine Inbox und keine Einstellungen; sie bekommen nie Benachrichtigungen.
+Bots haben keinen Verlauf und keine Einstellungen; sie bekommen nie Benachrichtigungen.
 
 ## Dashboard
 
 Das Dashboard ist die Startseite (`/`, <kbd>G</kbd> <kbd>D</kbd>). Es zeigt zwei Blöcke nebeneinander.
 
-- **Zu tun** listet, wo du gerade etwas aufhältst: die offenen Rückfragen an dich, dann deine offenen Items, die ein Agent von dir an dich zurückgegeben hat, jeweils die ältesten zuerst. Eine Rückfrage beantwortest du direkt dort, mit denselben Buttons und Eingaben wie an ihrem Item; danach verschwindet der Eintrag. Ein zurückgegebenes Item zeigt den Grund, den sein Agent im letzten Kommentar geschrieben hat. Das Badge neben **Dashboard** in der Seitenleiste zählt diese Einträge. Änderungen an Feldern, Kommentare ohne Rückfrage und Erwähnungen stehen nicht darin, sondern in der Inbox. Dieselbe Liste liefern `GET /api/v1/todo` und das MCP-Tool `todo`.
+- **Zu tun** listet, wo du gerade etwas aufhältst: die offenen Rückfragen an dich, dann deine offenen Items, die ein Agent von dir an dich zurückgegeben hat, jeweils die ältesten zuerst. Eine Rückfrage beantwortest du direkt dort, mit denselben Buttons und Eingaben wie an ihrem Item; danach verschwindet der Eintrag. Ein zurückgegebenes Item zeigt den Grund, den sein Agent im letzten Kommentar geschrieben hat. Das Badge neben **Dashboard** in der Seitenleiste zählt diese Einträge. Änderungen an Feldern, Kommentare ohne Rückfrage und Erwähnungen stehen nicht darin, sondern im Verlauf. Dieselbe Liste liefern `GET /api/v1/todo` und das MCP-Tool `todo`.
 - **Agenten** zeigt je Bot die Aufträge auf einem Runner (Item, Schritt, Dauer, Runner), wie viele Aufträge in der Warteschlange stehen die Pull Requests seiner Stränge, die auf die CI oder den Merge warten, und die Stränge, die auf die Antwort auf eine Rückfrage warten. Es zeigt nur, was in den Projekten passiert, die du siehst.
 
 Beide Blöcke folgen den Änderungen live: eine neue Rückfrage, eine Antwort, ein Auftrag, der startet oder endet.
 
 ![Das Dashboard mit zwei Rückfragen, einem zurückgegebenen Item und einem laufenden Agenten](/screenshots/de/dashboard.png)
 
-## Inbox
+## Verlauf
 
-Die Inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) gruppiert die Benachrichtigungen nach Item, die neuesten zuerst, und zeigt die neuesten 50; ältere rücken nach, sobald du neuere löschst. Jede Zeile sagt, wer was getan hat, mit einem kurzen Auszug aus dem Kommentar oder der Beschreibung, in der du erwähnt wurdest, und wann. Das Badge neben **Inbox** in der Seitenleiste und der eingeklappten Seitenleiste zählt die ungelesenen Benachrichtigungen und folgt ihnen live.
+Der Verlauf (`/history`, <kbd>G</kbd> <kbd>I</kbd>; früher `/inbox`, das dorthin leitet) gruppiert die Benachrichtigungen nach Item, die neuesten zuerst, und zeigt die neuesten 50; ältere rücken nach, sobald du neuere löschst. Jede Zeile sagt, wer was getan hat, mit einem kurzen Auszug aus dem Kommentar oder der Beschreibung, in der du erwähnt wurdest, und wann. Er ist ein ruhiges Protokoll: die Seitenleiste zeigt dafür keine Zahl und kein Badge. Was dich braucht, steht unter **Zu tun** im Dashboard.
 
 - **Filter:** **Ungelesen** und **Erwähnungen**, auch zusammen; sie stehen in der Adresse.
 - **Öffnen liest.** Ein Klick auf eine Zeile oder <kbd>↵</kbd> öffnet das Item in der Vorschau und markiert die Benachrichtigung als gelesen; ein Klick mit <kbd>⌘ / Strg</kbd> oder der mittleren Taste öffnet es in einem neuen Tab und liest sie ebenfalls. Eine Benachrichtigung ohne Item öffnet ihre Seite. **Als ungelesen markieren** (<kbd>U</kbd>) nimmt das zurück.
@@ -57,22 +57,22 @@ Die Inbox (`/inbox`, <kbd>G</kbd> <kbd>I</kbd>) gruppiert die Benachrichtigungen
 
 Ein Auszug kommt immer aus dem aktuellen Text: ein bearbeiteter Kommentar zeigt seine neue Fassung, ein gelöschter keine. Ein Verweis auf ein Item, das du nicht siehst, liest sich als verborgen. Gibt es das Item einer Benachrichtigung nicht mehr, sagt ihre Karte „Nicht mehr verfügbar“.
 
-![Die Inbox mit drei ungelesenen Benachrichtigungen, nach Work Item gruppiert](/screenshots/de/inbox.png)
+![Der Verlauf mit drei ungelesenen Benachrichtigungen, nach Work Item gruppiert](/screenshots/de/inbox.png)
 
 ## Mail
 
-- **Gesammelt.** Benachrichtigungen zu einem Item werden `NOTIFICATION_MAIL_DELAY` Minuten gesammelt (standardmäßig 5) und gehen dann als eine Mail je Person und Item raus, die älteste zuerst. Der Betreff ist `[WEB-47] Titel des Items`, der Fuß verlinkt die Einstellungen der Benachrichtigungen. Gescheiterte Läufe einer Vorlage werden stattdessen je Vorlage gesammelt: Der Betreff nennt Projekt und Vorlage, der Knopf führt zur Vorlage. Ein abgeschalteter Webhook hat eine eigene Mail (Betreff `Webhook „…“ abgeschaltet`), deren Knopf zu seinen Zustellungen führt; in der Inbox führt die Zeile ebenfalls dorthin. Ein eigenmächtiger Merge hat eine Mail je Projekt (Betreff `[WEB] Eigenmächtiger Merge: die Stränge pausieren`), deren Knopf und Zeile der Inbox zu den Einstellungen des Projekts führen.
+- **Gesammelt.** Benachrichtigungen zu einem Item werden `NOTIFICATION_MAIL_DELAY` Minuten gesammelt (standardmäßig 5) und gehen dann als eine Mail je Person und Item raus, die älteste zuerst. Der Betreff ist `[WEB-47] Titel des Items`, der Fuß verlinkt die Einstellungen der Benachrichtigungen. Gescheiterte Läufe einer Vorlage werden stattdessen je Vorlage gesammelt: Der Betreff nennt Projekt und Vorlage, der Knopf führt zur Vorlage. Ein abgeschalteter Webhook hat eine eigene Mail (Betreff `Webhook „…“ abgeschaltet`), deren Knopf zu seinen Zustellungen führt; im Verlauf führt die Zeile ebenfalls dorthin. Ein eigenmächtiger Merge hat eine Mail je Projekt (Betreff `[WEB] Eigenmächtiger Merge: die Stränge pausieren`), deren Knopf und Zeile der Inbox zu den Einstellungen des Projekts führen.
 - **In deiner Sprache,** der Sprache deines Profils, sonst der der Organisation; Zeiten in deiner Zeitzone.
 - **Kommentare und Erwähnungen** kommen mit ihrem aktuellen Text. Links bleiben Links, Bilder und Dateien erscheinen als Links zu werkbuch; eine Mail hat nie Anhänge oder eingebettete Bilder. Ein langer Text wird mit **Weiterlesen** gekürzt.
-- **Beim Senden geprüft.** Kurz bevor die Mail rausgeht, prüft werkbuch jede Zeile noch einmal: das Konto ist aktiv, es sieht das Projekt noch, das Item gibt es, die Benachrichtigung ist noch ungelesen und Mail ist für das Ereignis noch an. Was du inzwischen in der Inbox gelesen hast, wird nicht gemailt. Bleibt nichts übrig, geht keine Mail raus.
-- **Ohne Mailserver** (`MAIL_MAILER` `log` oder `array`) gibt es keine Benachrichtigungsmails, nur die Inbox, und es kommen auch keine nach, wenn später ein Mailserver eingerichtet wird.
+- **Beim Senden geprüft.** Kurz bevor die Mail rausgeht, prüft werkbuch jede Zeile noch einmal: das Konto ist aktiv, es sieht das Projekt noch, das Item gibt es, die Benachrichtigung ist noch ungelesen und Mail ist für das Ereignis noch an. Was du inzwischen im Verlauf gelesen hast, wird nicht gemailt. Bleibt nichts übrig, geht keine Mail raus.
+- **Ohne Mailserver** (`MAIL_MAILER` `log` oder `array`) gibt es keine Benachrichtigungsmails, nur den Verlauf, und es kommen auch keine nach, wenn später ein Mailserver eingerichtet wird.
 - **Scheitert der Mailserver,** versucht werkbuch es erneut (nach 1, 5, 15 und 30 Minuten, und der Scheduler gibt eine Mail erst erneut an die Queue, wenn 35 Minuten lang nichts sie versucht hat: ihr Job ging verloren). Eine Mail, die 24 Stunden nach ihrer Fälligkeit noch scheitert, wird aufgegeben und im Log gemeldet. Ein Absturz genau zwischen Mailserver und Datenbank kann eine Mail doppelt schicken; verloren geht so keine.
 
 `php artisan app:send-notification-mails --now` schickt jede offene Sammlung sofort, etwa vor einer Wartung. Scheitert eine Mail, steht sie im Log, die übrigen gehen trotzdem raus; der Befehl endet dann mit einem Fehler. Ohne die Option gibt er höchstens 500 verlorene Mails je Minute an die Queue.
 
 ## Erinnerungen
 
-Jeden Morgen um 08:00 in deiner Zeitzone (der deines Profils, sonst der der Organisation) erinnert werkbuch an jedes dir zugewiesene Item, dessen Due-Date heute (**fällig**) oder früher (**überfällig**) ist, gezählt in deinem eigenen Kalender. Das geschieht jeden Tag, solange das Item offen ist. Geschlossene und archivierte Items, [zurückgestellte Items](/de/concepts/work-items#zuruckstellen) und Items archivierter Projekte bleiben außen vor. Jedes Item ist eine Benachrichtigung in der Inbox; die Mail fasst alle Erinnerungen des Tages in einer Mail zusammen („Deine fälligen und überfälligen Items“).
+Jeden Morgen um 08:00 in deiner Zeitzone (der deines Profils, sonst der der Organisation) erinnert werkbuch an jedes dir zugewiesene Item, dessen Due-Date heute (**fällig**) oder früher (**überfällig**) ist, gezählt in deinem eigenen Kalender. Das geschieht jeden Tag, solange das Item offen ist. Geschlossene und archivierte Items, [zurückgestellte Items](/de/concepts/work-items#zuruckstellen) und Items archivierter Projekte bleiben außen vor. Jedes Item ist eine Benachrichtigung im Verlauf; die Mail fasst alle Erinnerungen des Tages in einer Mail zusammen („Deine fälligen und überfälligen Items“).
 
 Der Scheduler startet die Erinnerungen jede Stunde, für alle, bei denen es gerade 08:00 ist, auch in Zeitzonen mit halben Stunden und an den Tagen der Zeitumstellung.
 
@@ -84,7 +84,7 @@ Gelesene Benachrichtigungen werden nach 90 Tagen gelöscht; ungelesene bleiben. 
 
 ## Live-Updates
 
-Listen, Boards, Tabellen und Timelines, die Item-Seite und die Vorschau (Felder, Kommentare, Reaktionen, History), die Projekte, die du siehst, und ihre Mitglieder, das Wiki (Baum und Seiten), die Vorlagen eines Projekts mit ihren Protokollen, die Automatisierungen, das Dashboard mit seinem Badge sowie die Inbox mit ihrem Badge folgen den Änderungen anderer live. Eine Nachricht sagt nur, was sich geändert hat (IDs und die Art der Änderung, nie einen Titel, einen Text oder einen Wert); der Browser lädt den neuen Stand dann über die API, die deinen Zugriff prüft. Ein Projekt, das neu ist oder öffentlich wird, erreicht alle, die es jetzt sehen dürfen, ob Mitglied oder nicht (ein privates seine Mitglieder und die Org-Admins). Änderungen an Katalogen, Views, Konten und Favoriten erscheinen, wenn eine Seite das nächste Mal lädt. Ändert sich deine Org-Rolle, übernimmt die Seite deine neuen Rechte sofort. Eine Item-Seite oder Vorschau eines gelöschten Items sagt, dass es gelöscht wurde.
+Listen, Boards, Tabellen und Timelines, die Item-Seite und die Vorschau (Felder, Kommentare, Reaktionen, History), die Projekte, die du siehst, und ihre Mitglieder, das Wiki (Baum und Seiten), die Vorlagen eines Projekts mit ihren Protokollen, die Automatisierungen, das Dashboard mit seinem Badge sowie der Verlauf folgen den Änderungen anderer live. Eine Nachricht sagt nur, was sich geändert hat (IDs und die Art der Änderung, nie einen Titel, einen Text oder einen Wert); der Browser lädt den neuen Stand dann über die API, die deinen Zugriff prüft. Ein Projekt, das neu ist oder öffentlich wird, erreicht alle, die es jetzt sehen dürfen, ob Mitglied oder nicht (ein privates seine Mitglieder und die Org-Admins). Änderungen an Katalogen, Views, Konten und Favoriten erscheinen, wenn eine Seite das nächste Mal lädt. Ändert sich deine Org-Rolle, übernimmt die Seite deine neuen Rechte sofort. Eine Item-Seite oder Vorschau eines gelöschten Items sagt, dass es gelöscht wurde.
 
 - **Eigene Änderungen** werden nicht doppelt angewendet: der Tab, der eine Änderung gemacht hat, bekommt sie nicht zurück, deine anderen Tabs schon.
 - **Zugriff verloren heißt getrennt.** Wirst du aus einem Projekt entfernt, wird ein Projekt privat, geht deine Org-Rolle von Admin zu Member oder wird dein Konto deaktiviert, schließt werkbuch deine Live-Verbindungen. Der Browser verbindet neu und fragt jeden Kanal neu an; ein Projekt, das du nicht mehr siehst, wird abgelehnt, und seine Listen und Seiten laden neu und zeigen, was du noch sehen darfst.
@@ -94,11 +94,11 @@ Live-Updates laufen über [Reverb](https://reverb.laravel.com) mit WebSockets. D
 
 ## REST
 
-Inbox und Einstellungen gehören dem Konto des Tokens: Lesen braucht `read`, alles andere `write`.
+Benachrichtigungen und Einstellungen gehören dem Konto des Tokens: Lesen braucht `read`, alles andere `write`.
 
 | Endpunkt | Bedeutung |
 |---|---|
-| `GET /api/v1/notifications` | Die Inbox, die neuesten zuerst, in Seiten (`cursor`, `per_page` 1–100). `filter[unread]=1` behält die ungelesenen, `filter[event]=mentioned` die Erwähnungen (mehrere Arten mit Komma getrennt). |
+| `GET /api/v1/notifications` | Die Benachrichtigungen, die neuesten zuerst, in Seiten (`cursor`, `per_page` 1–100). `filter[unread]=1` behält die ungelesenen, `filter[event]=mentioned` die Erwähnungen (mehrere Arten mit Komma getrennt). |
 | `POST /api/v1/notifications/read` | `{"ids": [...]}` (1 bis 100) oder `{"all": true}`, mit `"mentions_only": true` nur die Erwähnungen. Antwortet `{"updated": n}`. |
 | `POST /api/v1/notifications/unread` | `{"ids": [...]}`; antwortet `{"updated": n}`. |
 | `DELETE /api/v1/notifications/{id}` | Löscht eine Benachrichtigung; `204`. |
@@ -156,7 +156,7 @@ curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/jso
   https://werkbuch.example.com/api/v1/notification-preferences
 ```
 
-IDs anderer Konten, Benachrichtigungen, die du nicht mehr siehst, und unbekannte IDs werden übergangen (`updated` zählt nur, was sich geändert hat); eine davon zu löschen ist ein `404`. `ids` und `all` zusammen, `mentions_only` neben `ids` oder eine Zeile mit unbekanntem `event` oder `channel` sind ein `422` mit allen Fehlern auf einmal. Bots lesen eine leere Inbox und leere Einstellungen; Einstellungen ändern ist für sie ein `403`. Lesen, Markieren und Löschen schreiben keine History.
+IDs anderer Konten, Benachrichtigungen, die du nicht mehr siehst, und unbekannte IDs werden übergangen (`updated` zählt nur, was sich geändert hat); eine davon zu löschen ist ein `404`. `ids` und `all` zusammen, `mentions_only` neben `ids` oder eine Zeile mit unbekanntem `event` oder `channel` sind ein `422` mit allen Fehlern auf einmal. Bots lesen keine Benachrichtigungen und leere Einstellungen; Einstellungen ändern ist für sie ein `403`. Lesen, Markieren und Löschen schreiben keine History.
 
 ## System-Seite
 

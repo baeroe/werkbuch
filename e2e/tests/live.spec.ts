@@ -119,7 +119,7 @@ test('updates the comments of an open item live', async ({ page, browser }) => {
     await stillTheSameDocument(other.page);
   } finally {
     // away from the item page first: it would load its item again after the project went and report the 404
-    await other.page.goto('/my-items');
+    await other.page.goto('/');
     await cleanUp(page, other.context, project.identifier);
   }
 });
@@ -171,7 +171,7 @@ test('does not apply the own change twice', async ({ page, browser }) => {
     const changed = tr('en', 'items.activity.field.priority', { old: tr('en', 'priority.none'), new: tr('en', 'priority.high') });
     await expect(timeline.getByRole('listitem').filter({ hasText: changed })).toHaveCount(1);
   } finally {
-    await other.page.goto('/my-items');
+    await other.page.goto('/');
     await cleanUp(page, other.context, project.identifier);
   }
 });
@@ -217,7 +217,7 @@ test.describe('without Reverb', () => {
       open = ws;
     });
     const held = channelHeld(page, 'presence-user.', { prefix: true });
-    await page.goto('/my-items');
+    await page.goto('/');
     await held;
     const banner = page.getByRole('status').filter({ hasText: tr('en', 'shell.live.paused_title') });
     await expect(banner).toBeHidden();

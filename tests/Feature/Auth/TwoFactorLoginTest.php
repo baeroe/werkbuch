@@ -47,7 +47,7 @@ it('signs in with the code of the app', function () {
     $mara = maraWithTwoFactor();
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass']);
 
-    $this->post('/two-factor-challenge', ['code' => currentCode($mara)])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['code' => currentCode($mara)])->assertRedirect('/');
 
     $this->assertAuthenticatedAs($mara);
 });
@@ -57,7 +57,7 @@ it('signs in with a recovery code, which then is used up', function () {
     $code = $mara->recoveryCodes()[3];
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass']);
 
-    $this->post('/two-factor-challenge', ['recovery_code' => $code])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['recovery_code' => $code])->assertRedirect('/');
 
     $this->assertAuthenticatedAs($mara);
     expect($mara->fresh()?->recoveryCodes())->toHaveCount(7)->not->toContain($code);
@@ -151,7 +151,7 @@ it('counts a successful code too', function () {
     // 29 wrong tries, then the right code is the 30th and passes; the next sign-in is the 31st attempt
     dayOfTries($this, 29);
     $this->travel(61)->seconds();
-    $this->post('/two-factor-challenge', ['code' => currentCode($mara)])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['code' => currentCode($mara)])->assertRedirect('/');
     $this->post('/logout');
 
     $this->travel(31)->seconds();
@@ -168,7 +168,7 @@ it('starts again the next day', function () {
     $this->travel(1)->days();
     $this->flushSession();
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass']);
-    $this->post('/two-factor-challenge', ['code' => currentCode($mara)])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['code' => currentCode($mara)])->assertRedirect('/');
     $this->assertAuthenticatedAs($mara);
 });
 
@@ -183,7 +183,7 @@ it('starts again after a new password', function () {
     $this->travel(61)->seconds();
     $this->flushSession();
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'new-secret-pass-1']);
-    $this->post('/two-factor-challenge', ['code' => currentCode($mara->fresh())])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['code' => currentCode($mara->fresh())])->assertRedirect('/');
     $this->assertAuthenticatedAs($mara);
 });
 
@@ -212,7 +212,7 @@ it('counts the tries per account that signs in', function () {
     $this->flushSession();
     $this->post('/login', ['email' => 'ida@example.com', 'password' => 'secret-pass']);
 
-    $this->post('/two-factor-challenge', ['code' => currentCode($ida)])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['code' => currentCode($ida)])->assertRedirect('/');
     $this->assertAuthenticatedAs($ida);
 });
 
@@ -244,7 +244,7 @@ it('takes a code of the app only once per account', function () {
     $mara = maraWithTwoFactor();
     $code = currentCode($mara);
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass']);
-    $this->post('/two-factor-challenge', ['code' => $code])->assertRedirect('/my-items');
+    $this->post('/two-factor-challenge', ['code' => $code])->assertRedirect('/');
     $this->post('/logout');
 
     $this->post('/login', ['email' => 'mara@example.com', 'password' => 'secret-pass']);
@@ -303,7 +303,7 @@ it('widens the memory with a window of its own', function () {
 });
 
 it('sends signed-in people on', function () {
-    $this->actingAs(User::factory()->create())->get('/two-factor-challenge')->assertRedirect('/my-items');
+    $this->actingAs(User::factory()->create())->get('/two-factor-challenge')->assertRedirect('/');
 });
 
 it('signs a person without two-factor sign-in in directly, also during an unconfirmed setup', function (bool $started) {
@@ -312,7 +312,7 @@ it('signs a person without two-factor sign-in in directly, also during an unconf
         app(EnableTwoFactorAuthentication::class)($lene, true);
     }
 
-    $this->post('/login', ['email' => 'lene@example.com', 'password' => 'secret-pass'])->assertRedirect('/my-items');
+    $this->post('/login', ['email' => 'lene@example.com', 'password' => 'secret-pass'])->assertRedirect('/');
 
     $this->assertAuthenticatedAs($lene);
 })->with(['without' => false, 'setup started' => true]);

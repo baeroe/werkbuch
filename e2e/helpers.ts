@@ -107,16 +107,14 @@ export function tr(locale: Locale, key: string, params: Record<string, string | 
 }
 
 /**
- * The name of the inbox link for `count` unread notifications, as the shell says it in English: the badge shows "99+"
- * above 99, so the name says that and the whole number; none without a count.
+ * The history (`/history`, before the inbox) says `count` unread notifications in its head, in English; the link of the
+ * sidebar stays quiet: its name is the plain "History", without a badge (WEBU-250).
  */
-export function inboxName(count: number): string {
-  if (count === 0) return tr('en', 'shell.nav.inbox');
-  return count > 99 ? tr('en', 'shell.nav.inbox_unread_over', { shown: '99+', count }) : tr('en', 'shell.nav.inbox_unread', { count });
+export async function expectHistoryCount(page: Page, count: number, options: { timeout?: number } = {}): Promise<void> {
+  const said = count === 0 ? tr('en', 'inbox.all_read') : tr('en', `inbox.unread_count.${count === 1 ? 'one' : 'other'}`, { count });
+  await expect(page.getByRole('main').getByRole('status').filter({ hasText: /unread|All read/ })).toHaveText(said, options);
+  await expect(page.getByRole('link', { name: tr('en', 'shell.nav.inbox'), exact: true }).filter({ visible: true })).toHaveText(tr('en', 'shell.nav.inbox'));
 }
-
-/** Any name of the inbox link (`inboxName`), to find it before the count is known. */
-export const INBOX_NAMED = /^Inbox(, \S+ unread.*)?$/;
 
 const frameworkTexts: Partial<Record<string, Record<string, string>>> = {};
 
@@ -257,7 +255,7 @@ export function channelHeld(page: Page, channel: string, { prefix = false } = {}
   const named = (name: string) => (prefix ? name.startsWith(channel) : name === channel);
   return page.waitForResponse(async (response) => {
     if (!response.url().endsWith('/broadcasting/batch') || !response.ok()) return false;
-    // the answer of a page the browser has left since (the sign-in's `/my-items`) has no body any more: not this one
+    // the answer of a page the browser has left since (the sign-in's dashboard) has no body any more: not this one
     const body = (await response.json().catch(() => null)) as { channels?: Record<string, { auth?: unknown }> } | null;
     const channels = body?.channels ?? {};
     return Object.entries(channels).some(([name, answer]) => named(name) && typeof answer.auth === 'string');
@@ -293,7 +291,7 @@ export async function signedInContext(
   watchPageErrors(page, accountPageErrors, person.email);
   await page.goto('/login');
   await login(page, person.email, person.password);
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
   // an account in another language than the sign-in page loads the page anew right after the visit: wait for that load,
   // or the test's first `goto` is interrupted by it
   await expect(page.locator('html')).toHaveAttribute('lang', person.locale ?? 'en');
@@ -633,7 +631,7 @@ export function makeTemplateDue(id: string): void {
 
 /**
  * Deletes a project of a spec with its items (cleanup in `finally`): the answer is 202, the purge runs in the queue; a
- * project that is gone already (404) is fine. The page leaves the app for the delete and comes back on `/my-items`
+ * project that is gone already (404) is fine. The page leaves the app for the delete and comes back on `/views`
  * afterwards: a page that shows the project, or only joins its live channel, would load it once more while the delete
  * is on its way (a live message of something else, the join of a list from just before) and get a 404 or a refused
  * channel (403) for it; the page that comes back never sees the project.
@@ -644,7 +642,7 @@ export async function removeE2eProject(page: Page, identifier: string): Promise<
   if (inApp) await page.goto('about:blank');
   const response = await api(page, 'DELETE', `/api/v1/projects/${identifier}`);
   expect([202, 404], await response.text()).toContain(response.status());
-  if (inApp) await page.goto('/my-items');
+  if (inApp) await page.goto('/views');
 }
 
 /**
@@ -994,7 +992,7 @@ export async function createE2eAgentWorld(
   what: string,
   { bot: kind = 'runs', beforeAssign }: { bot?: string; beforeAssign?: (item: { id: string; key: string }) => Promise<void> } = {},
 ) {
-  await page.goto('/my-items');
+  await page.goto('/');
   const name = `E2E ${variant()} ${runId()} ${what}`;
   const workflow = await api(page, 'POST', '/api/v1/workflows', {
     name,

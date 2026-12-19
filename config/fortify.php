@@ -18,7 +18,7 @@ return [
     // the address is compared in lower case (sign-in, reset link, reset)
     'lowercase_usernames' => true,
 
-    'home' => '/my-items',
+    'home' => '/',
 
     'redirects' => [
         'logout' => '/login',

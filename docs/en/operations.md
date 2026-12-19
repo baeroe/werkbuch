@@ -140,7 +140,7 @@ During the import the search keeps answering from the old index, which the new o
 
 ## Mail
 
-`MAIL_MAILER=log` (the default) sends nothing: invitations are handed on as links, **Forgot password** is hidden and notifications stay in the inbox. With `MAIL_MAILER=smtp` and `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` in `.env` werkbuch sends them; `MAIL_SCHEME=smtps` (or port 465) speaks TLS from the first byte, otherwise werkbuch switches to TLS when the server offers it. After `docker compose up -d`, send a test mail from the system page.
+`MAIL_MAILER=log` (the default) sends nothing: invitations are handed on as links, **Forgot password** is hidden and notifications stay in the history. With `MAIL_MAILER=smtp` and `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` in `.env` werkbuch sends them; `MAIL_SCHEME=smtps` (or port 465) speaks TLS from the first byte, otherwise werkbuch switches to TLS when the server offers it. After `docker compose up -d`, send a test mail from the system page.
 
 ## PDF
 

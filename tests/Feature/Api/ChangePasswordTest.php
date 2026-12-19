@@ -90,10 +90,10 @@ it('signs out a session elsewhere that still carries the old password', function
     Auth::forgetGuards();
 
     if ($change) {
-        $this->get('/my-items')->assertRedirect('/login');
+        $this->get('/')->assertRedirect('/login');
         $this->assertGuest();
     } else {
-        $this->get('/my-items')->assertOk();
+        $this->get('/')->assertOk();
     }
 })->with(['after the change' => true, 'without a change' => false]);
 

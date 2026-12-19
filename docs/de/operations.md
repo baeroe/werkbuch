@@ -140,7 +140,7 @@ Während des Imports antwortet die Suche weiter aus dem alten Index, den der neu
 
 ## Mail
 
-`MAIL_MAILER=log` (der Standard) sendet nichts: Einladungen werden als Links weitergegeben, **Passwort vergessen** ist ausgeblendet, und Benachrichtigungen bleiben in der Inbox. Mit `MAIL_MAILER=smtp` und `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` in der `.env` sendet werkbuch sie; `MAIL_SCHEME=smtps` (oder Port 465) spricht TLS ab dem ersten Byte, sonst wechselt werkbuch zu TLS, wenn der Server es anbietet. Nach `docker compose up -d` eine Testmail von der System-Seite schicken.
+`MAIL_MAILER=log` (der Standard) sendet nichts: Einladungen werden als Links weitergegeben, **Passwort vergessen** ist ausgeblendet, und Benachrichtigungen bleiben im Verlauf. Mit `MAIL_MAILER=smtp` und `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` in der `.env` sendet werkbuch sie; `MAIL_SCHEME=smtps` (oder Port 465) spricht TLS ab dem ersten Byte, sonst wechselt werkbuch zu TLS, wenn der Server es anbietet. Nach `docker compose up -d` eine Testmail von der System-Seite schicken.
 
 ## PDF
 

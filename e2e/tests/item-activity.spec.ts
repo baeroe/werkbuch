@@ -26,7 +26,7 @@ async function timelineOf(page: Page) {
 
 /** Removes the project from a page outside it: the item page would load its item again and report the 404. */
 async function cleanUp(page: Page, identifier: string) {
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, identifier);
 }
 

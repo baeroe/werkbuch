@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\Schema;
 it('signs out every other session after a password change, whatever the session driver', function () {
     User::factory()->create(['email' => 'lene@example.com', 'password' => 'old-password']);
     $this->post('/login', ['email' => 'lene@example.com', 'password' => 'old-password']);   // a real session, not actingAs
-    $this->get('/my-items')->assertOk();                            // AuthenticateSession keeps the hash in the session
+    $this->get('/')->assertOk();                            // AuthenticateSession keeps the hash in the session
 
     SetPassword::run(User::query()->where('email', 'lene@example.com')->sole(), 'new-password');
     Auth::forgetGuards();                                           // the next request loads the account afresh, as a new request would
 
-    $this->get('/my-items')->assertRedirect('/login');
+    $this->get('/')->assertRedirect('/login');
     $this->assertGuest();
 });
 
@@ -60,14 +60,14 @@ it('leaves the session table alone with another session driver', function () {
 it('signs out a disabled account on its next page and says why', function () {
     User::factory()->create(['email' => 'sven@example.com', 'password' => 'secret-pass']);
     $this->post('/login', ['email' => 'sven@example.com', 'password' => 'secret-pass']);
-    $this->get('/my-items')->assertOk();
+    $this->get('/')->assertOk();
 
     User::query()->where('email', 'sven@example.com')->update(['disabled_at' => now()]);
     Auth::forgetGuards();
 
-    $this->get('/my-items')->assertRedirect('/login')->assertSessionHas('error', __('errors.account_disabled'));
+    $this->get('/')->assertRedirect('/login')->assertSessionHas('error', __('errors.account_disabled'));
     $this->assertGuest();
-    $this->get('/my-items')->assertRedirect('/login');
+    $this->get('/')->assertRedirect('/login');
 });
 
 it('answers 401 under /api for a disabled account', function () {

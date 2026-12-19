@@ -6,6 +6,6 @@ import { AUTH_FILE, login, PEOPLE } from '../helpers';
 setup('sign in', async ({ page }) => {
   await page.goto('/login');
   await login(page, PEOPLE.e2e.email, PEOPLE.e2e.password);
-  await expect(page).toHaveURL(/\/my-items$/);
+  await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
   await page.context().storageState({ path: AUTH_FILE });
 });

@@ -4,8 +4,7 @@
  * project, type and fields, the status offers the start state and its moves, a closed draft comes back with undo, a
  * failed reload keeps the draft, a stale refusal disappears with a change, an item created while the dialog closed
  * parks nothing, and a viewer is told why. Pictures pasted into the description go out with the item, "Anlegen" waits
- * for running uploads and for pictures of another project to go. Also the host (`c`, lazy) and "Neues Item" of
- * "Meine Items".
+ * for running uploads and for pictures of another project to go. Also the host (`c`, lazy).
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,7 +16,6 @@ import { currentToasts, dismissToast, resetToasts, runToastAction } from '@/comp
 import { preloadEditor } from '@/editor/RichTextEditor';
 import { qk } from '@/hooks/keys';
 import { resetForUser } from '@/hooks/queryClient';
-import { MyItemsEmpty } from '@/features/items/MyItemsEmpty';
 import { canUndo, undoLatest } from '@/lib/undo';
 import { CreateHost } from '@/shell/CreateHost';
 import { useUiStore, type CreateDefaults } from '@/store/ui';
@@ -28,7 +26,7 @@ import { FakeXhr, installFakeXhr, restoreFakeXhr } from '@/test/xhr';
 import type { Attachment, Project, Property, RichText, Template, TemplateDraft, User, WorkItem } from '@/types';
 import { CreateItemDialog } from './CreateItemDialog';
 
-const inertia = vi.hoisted(() => ({ url: '/my-items' }));
+const inertia = vi.hoisted(() => ({ url: '/' }));
 let signedIn: User = lene;
 
 vi.mock('@inertiajs/react', () => ({
@@ -206,7 +204,7 @@ function holdCreates() {
 beforeEach(() => {
   useUiStore.setState(useUiStore.getInitialState());
   signedIn = lene;
-  inertia.url = '/my-items';
+  inertia.url = '/';
   projects = [web, app, ops];
   failing = new Set();
   answerCreate = created;
@@ -1451,27 +1449,5 @@ describe('templates in the create dialog', () => {
     await waitFor(() => expect(templateSelect(dialog).textContent).toContain('Lädt …'));
     release();
     await waitFor(() => expect(templateSelect(dialog).textContent).toContain('Keine Vorlage'));
-  });
-});
-
-describe('MyItemsEmpty', () => {
-  it('opens the create dialog with "Neues Item"', async () => {
-    const user = userEvent.setup();
-    renderWith(<MyItemsEmpty />);
-    const button = await screen.findByRole('button', { name: /^Neues Item/ });
-    await waitFor(() => expect(button.hasAttribute('aria-disabled')).toBe(false));
-    await user.click(button);
-    expect(useUiStore.getState()).toMatchObject({ createOpen: true, createDefaults: null });
-  });
-
-  it('says why without a project to create in', async () => {
-    projects = [project('WEB', 'viewer')];
-    const user = userEvent.setup();
-    renderWith(<MyItemsEmpty />);
-    const button = await screen.findByRole('button', { name: /^Neues Item/ });
-    await waitFor(() => expect(button.getAttribute('aria-describedby')).toBeTruthy());
-    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe('Items anlegen darfst du in keinem Projekt. Tritt einem Projekt bei oder bitte eine Projekt-Admin um die Rolle Member.');
-    await user.click(button);
-    expect(useUiStore.getState().createOpen).toBe(false);
   });
 });

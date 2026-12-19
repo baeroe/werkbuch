@@ -62,13 +62,10 @@ it('renders a view by id and the 404 page for an unknown one', function () {
     }
 });
 
-it('renders the three lists of Meine Items', function () {
+it('leads the former lists of Meine Items to the dashboard (WEBU-250)', function () {
     $mara = User::factory()->create();
 
-    foreach (['/my-items' => 'Items/MyItems', '/created' => 'Items/Created', '/subscribed' => 'Items/Subscribed'] as $path => $component) {
-        $this->actingAs($mara)->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->component($component));
+    foreach (['/my-items', '/created', '/subscribed'] as $path) {
+        $this->actingAs($mara)->get($path)->assertRedirect('/');
     }
-    // the state of the list stays in the query (the server orders its parameters)
-    $this->actingAs($mara)->get('/created?layout=board&group=priority')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Items/Created')->url('/created?group=priority&layout=board'));
 });

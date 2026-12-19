@@ -33,8 +33,8 @@ export function NotFound({ title = t('errors.page.not_found.title'), description
       description={description}
       actions={
         <>
-          <Link href={paths.myItems()} className={buttonClass({ variant: 'primary' })}>
-            {t('errors.page.not_found.open_my_items')}
+          <Link href={paths.dashboard()} className={buttonClass({ variant: 'primary' })}>
+            {t('errors.page.not_found.open_dashboard')}
           </Link>
           {signedIn && (
             <Button variant="secondary" icon={Search} shortcut={SHORTCUTS['shell.palette'].keys} onClick={openSearch}>

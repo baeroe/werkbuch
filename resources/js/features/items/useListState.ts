@@ -1,6 +1,6 @@
 /*
  * The state of an item list (filter and display, spec 4.11) between its base and the address. The base is a saved view
- * (`viewStateOf`) or a built-in list (`presetState`); what differs from it lives in the query of the address
+ * (`viewStateOf`) or the built-in list of a project (`projectState`); what differs from it lives in the query of the address
  * (`encodeViewState`), so a link shows the same list and a reload keeps it. Every other parameter of the address stays.
  *
  * A change goes through Inertia (`router.get` with `preserveState`, `replace`): the page stays mounted and keeps
@@ -26,7 +26,7 @@ import {
   decodeViewState,
   encodeViewState,
   hasUnsavedChanges,
-  presetState,
+  projectState,
   sameDisplay,
   sameFilter,
   VIEW_STATE_PARAMS,
@@ -48,18 +48,17 @@ export interface ListState {
   unsaved: boolean;
 }
 
-/** Which list remembers a layout: the built-in one, the project or the view. */
-function listOf(preset: ItemsPreset, project: Project | undefined, view: View | undefined): string | null {
+/** Which list remembers a layout: the project or the view. */
+function listOf(project: Project | undefined, view: View | undefined): string | null {
   if (view) return `view:${view.id}`;
-  if (preset === 'project') return project ? `project:${project.id}` : null;
-  return preset === 'view' ? null : preset;
+  return project ? `project:${project.id}` : null;
 }
 
 export function useListState({ preset, project, view }: { preset: ItemsPreset; project?: Project; view?: View }): ListState {
   const { url } = usePage();
   const me = useCurrentUser();
   const address = new URL(url, window.location.origin);
-  const list = listOf(preset, project, view);
+  const list = listOf(project, view);
   const key = me && list ? layoutKey(me.id, list) : null;
   const remembered = useRememberedLayout(key);
   // a view keeps the display it saved
@@ -68,7 +67,7 @@ export function useListState({ preset, project, view }: { preset: ItemsPreset; p
   const base = useMemo<ViewState>(() => {
     // the screen shows a view list once its view is there; without it there is no base to invent
     if (!view && preset === 'view') throw new Error('A view list needs its view.');
-    const own = view ? viewStateOf(view) : presetState(preset as Exclude<ItemsPreset, 'view'>);
+    const own = view ? viewStateOf(view) : projectState();
     return { ...own, display: { ...own.display, ...shown, layout: remembered ?? own.display.layout } };
   }, [view, preset, remembered, shown]);
 

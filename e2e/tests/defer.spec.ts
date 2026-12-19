@@ -14,8 +14,8 @@ const TYPED = '04042099';
 /** The hint of a list that leaves deferred items out: "<n> deferred" (other specs may defer items of the e2e person too). */
 const hint = (page: Page) => page.getByRole('button', { name: /^\d+ deferred$/ });
 
-test('defers an item from the palette, leaves Meine Items, shows it with ":count deferred" after a reload too, and lifts it (WEBU-141)', async ({ page }) => {
-  await page.goto('/my-items');
+test('defers an item from the palette, leaves its list, shows it with ":count deferred" after a reload too, and lifts it (WEBU-141)', async ({ page }) => {
+  await page.goto('/');
   const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
   const project = await createE2eProject(page, name('mine'));
   const title = `No budget yet ${variant()} ${runId()}`;
@@ -47,15 +47,15 @@ test('defers an item from the palette, leaves Meine Items, shows it with ":count
     await expect(note).toContainText(tr('en', 'items.deferred.mark', { day: '' }).trim());
     await expect(page.getByText('The customer has a budget again in spring')).toBeVisible();
 
-    // Meine Items leaves it out and says so; one key shows it, with its mark
-    await page.goto('/my-items');
+    // the list of the project leaves it out and says so; one key shows it, with its mark
+    await page.goto(`/projects/${project.identifier}`);
     await expect(hint(page)).toBeVisible();
     await expect(page.getByText(title)).toHaveCount(0);
     await tabTo(page, hint(page), { max: 80 });
     await page.keyboard.press('Enter');
     await expect(page.getByText(title)).toBeVisible();
     await expect(page.locator('[data-deferred]').first()).toBeVisible();
-    // Meine Items remembers it (WEBU-92)
+    // the list remembers it (WEBU-92)
     await page.reload();
     await expect(page.getByText(title)).toBeVisible();
 
@@ -72,7 +72,7 @@ test('defers an item from the palette, leaves Meine Items, shows it with ":count
 });
 
 test('shows the deferred items of a view and saves it with the view (WEBU-141)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('view'));
   const { key } = await createItem(page, { project_id: project.id, title: 'Waiting for the customer' });
   await api(page, 'PATCH', `/api/v1/work-items/${key}`, { deferred_until: DAY });

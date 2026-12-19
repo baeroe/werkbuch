@@ -554,7 +554,7 @@ describe('useLiveSync', () => {
       const projects = await shown(qk.projects.list({ include_archived: true }));
       const project = await shown(qk.projects.detail('WEB'));
       queryClient.setQueryData(qk.projects.detail('WEB'), { id: 'p_web', identifier: 'WEB' });
-      const items = await shown(qk.workItems.list({ preset: 'my' }));
+      const items = await shown(qk.workItems.list({ preset: 'view' }));
       const inbox = await shown(qk.notifications.list({}));
       const { unmount } = renderHook(() => useLiveSync(), { wrapper });
 
@@ -622,7 +622,7 @@ describe('useLiveSync', () => {
     queryClient.setQueryData(qk.projects.detail('WEB'), { id: 'p_web', identifier: 'WEB' });
     const members = await shown(qk.members.list({ project: 'p_web' }));
     const list = await shown(qk.workItems.list({ filter: { conditions: [{ field: 'project', op: 'is', value: 'p_web' }] } }));
-    const mine = await shown(qk.workItems.list({ preset: 'my' }));
+    const mine = await shown(qk.workItems.list({ preset: 'view' }));
     const detail = await shown(qk.workItems.detail('APP-3'));
     queryClient.setQueryData(qk.workItems.detail('APP-3'), { item: { id: 'wi_app_3' } });
     const activity = await shown(qk.activity.list({ item: 'wi_app_3', pages: 'all' }));

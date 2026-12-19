@@ -78,7 +78,7 @@ test('uploads a file to the list and downloads it', async ({ page }) => {
     for await (const chunk of stream) chunks.push(chunk as Buffer);
     expect(Buffer.concat(chunks).toString()).toBe('Angebot: 3 Funkmasten, Lieferung in KW 48.');
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
@@ -113,7 +113,7 @@ test('removes it with undo and for good', async ({ page }) => {
     await expect(section.getByText(tr('en', 'items.attachments.empty'))).toBeVisible();
     await expect(link).toHaveCount(0);
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });

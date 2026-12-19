@@ -51,12 +51,12 @@ async function subList(page: Page, key: string, label: string): Promise<Locator>
  * report the 404.
  */
 async function cleanUp(page: Page, identifier: string) {
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, identifier);
 }
 
 test('indexes a new item for the search', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { id, identifier } = await createE2eProject(page, name('search index'));
   try {
     const item = await createItem(page, { project_id: id, title: `E2E Kontaktformular ${searchToken()}` });
@@ -68,7 +68,7 @@ test('indexes a new item for the search', async ({ page }) => {
 });
 
 test('Flow 1: finds the item over the palette and closes it with the resolution set', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { id, identifier } = await createE2eProject(page, name('search flow'), { types: ['Task'] });
   try {
     const title = `E2E Kontaktformular sendet doppelt ${searchToken()}`;
@@ -119,7 +119,7 @@ test('Flow 1: finds the item over the palette and closes it with the resolution 
 });
 
 test('jumps to an item over its former key', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('former key'), { types: ['Task'] });
   let identifier = project.identifier;
   try {
@@ -147,7 +147,7 @@ test('jumps to an item over its former key', async ({ page }) => {
 });
 
 test('finds a project and a view by name', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const word = `Suchprojekt ${searchToken()}`;
   const project = await createE2eProject(page, `E2E ${word} ${variant()} ${runId()}`);
   let view: { id: string } | undefined;
@@ -173,14 +173,14 @@ test('finds a project and a view by name', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`/views/${view.id}$`));
     await expect(palette).toBeHidden();
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     if (view) await removeE2eView(page, view.id);
     await removeE2eProject(page, project.identifier);
   }
 });
 
 test('shows Ida no item of a private project she is not in', async ({ page, browser, allowedErrors }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { id, identifier } = await createE2eProject(page, name('search private'), { types: ['Task'], visibility: 'private' });
   // signed in inside the try: a sign-in that fails still removes the project
   let ida: Awaited<ReturnType<typeof signedInContext>> | undefined;
@@ -193,8 +193,8 @@ test('shows Ida no item of a private project she is not in', async ({ page, brow
     // the e2e person (org admin) finds it: it is in the index
     await waitForSearch(page, query, (data) => data.items.some((hit) => hit.id === item.id));
 
-    await ida.page.goto('/my-items');
-    await expect(ida.page.getByRole('heading', { level: 1, name: tr('de', 'items.my.title') })).toBeVisible();
+    await ida.page.goto('/');
+    await expect(ida.page.getByRole('heading', { level: 1, name: tr('de', 'dashboard.title') })).toBeVisible();
     const palette = await openPalette(ida.page, 'de');
     await ida.page.keyboard.type(query);
     await expect(palette.getByText(tr('de', 'palette.no_results', { query }))).toBeVisible();

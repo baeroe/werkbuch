@@ -46,7 +46,7 @@ let shared: { id: string; identifier: string; name: string };
 
 test.beforeAll(async ({ browser }, workerInfo) => {
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   const what = `shared ${workerInfo.workerIndex}`;
   shared = { ...(await projectWithItems(page, what)), name: name(what) };
   await page.close();
@@ -56,7 +56,7 @@ test.afterAll(async ({ browser }) => {
   // nothing to remove when beforeAll failed before the project existed
   if (!shared) return;
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, shared.identifier);
   await page.close();
 });
@@ -194,7 +194,7 @@ test('switches to the board with 1 and back with 2, and remembers it for the lis
 });
 
 test('opens a former identifier at the current address', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier } = await createE2eProject(page, name('renamed'), { types: ['Task'] });
   const renamed = `${identifier.slice(0, -1)}${identifier.endsWith('X') ? 'Y' : 'X'}`;
   try {
@@ -208,24 +208,19 @@ test('opens a former identifier at the current address', async ({ page }) => {
   }
 });
 
-test('switches between the lists of my items with their tabs', async ({ page }) => {
-  await page.goto('/my-items');
-  const tabs = page.getByRole('navigation', { name: tr('en', 'items.my.title') });
-  await expect(tabs.getByRole('link', { name: tr('en', 'items.my.tab.assigned'), exact: true })).toHaveAttribute('aria-current', 'page');
-
-  await tabTo(page, tabs.getByRole('link', { name: tr('en', 'items.my.tab.created'), exact: true }), { max: 80 });
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/created$/);
-  await expect(tabs.getByRole('link', { name: tr('en', 'items.my.tab.created'), exact: true })).toHaveAttribute('aria-current', 'page');
-
-  await tabTo(page, tabs.getByRole('link', { name: tr('en', 'items.my.tab.subscribed'), exact: true }), { max: 80 });
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/subscribed$/);
-  await expect(tabs.getByRole('link', { name: tr('en', 'items.my.tab.subscribed'), exact: true })).toHaveAttribute('aria-current', 'page');
+test('leads the former lists of my items to the dashboard and the inbox to the history (WEBU-250)', async ({ page }) => {
+  for (const path of ['/my-items', '/created', '/subscribed']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'dashboard.title'));
+  }
+  await page.goto('/inbox?unread=1');
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tr('en', 'inbox.title'));
 });
 
 test('shows the items of a saved view', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('view'), { types: ['Task'] });
   await createItem(page, { project_id: project.id, title: 'Item in view' });
   const view = await createE2eView(page, { name: 'list', filter: { version: 1, conditions: [{ field: 'project', op: 'is', value: project.id }] } });

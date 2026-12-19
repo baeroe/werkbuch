@@ -26,11 +26,13 @@ require __DIR__.'/auth.php';
 Route::middleware('auth')->group(function () {
     // the dashboard (WEBU-249): „Zu tun“ and what the agents do
     Route::get('/', DashboardPageController::class)->name('dashboard');
-    // the three lists of "Meine Items": assigned, created, watched; their state (filter, layout …) lives in the query
-    Route::inertia('/my-items', 'Items/MyItems')->name('my-items');
-    Route::inertia('/created', 'Items/Created')->name('created');
-    Route::inertia('/subscribed', 'Items/Subscribed')->name('subscribed');
-    Route::inertia('/inbox', 'Inbox/Index')->name('inbox');
+    // the history of the notifications (WEBU-250, before the inbox at /inbox)
+    Route::inertia('/history', 'Inbox/Index')->name('history');
+    Route::redirect('/inbox', '/history');
+    // the former lists of "Meine Items" (WEBU-250): views do what they did, the dashboard is the start
+    Route::redirect('/my-items', '/');
+    Route::redirect('/created', '/');
+    Route::redirect('/subscribed', '/');
     // the settings of the organization, one address per section; an unknown section is the page's business (it says so
     // and keeps the list)
     Route::redirect('/settings', '/settings/general');

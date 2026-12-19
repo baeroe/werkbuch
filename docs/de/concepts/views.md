@@ -2,20 +2,13 @@
 
 Eine View ist eine gespeicherte Liste von [Work Items](/de/concepts/work-items): ein Filter und eine Art, das Gefundene zu zeigen. Views gehören dem ganzen Team und gelten projektübergreifend; das Projekt ist ein Filter wie jeder andere. Jede Person sieht in einer View nur Items aus Projekten, die sie sehen darf; dieselbe View kann Mara also mehr Items zeigen als Ida.
 
-Jede Item-Liste in werkbuch funktioniert gleich, gespeichert oder nicht: **Meine Items**, die Liste eines Projekts und jede View haben die Filterleiste, das Menü **Anzeige** und die vier Layouts. Filtern, Sortieren, Gruppieren und Blättern macht der Server; der Browser zeigt nur, was zurückkommt.
+Jede Item-Liste in werkbuch funktioniert gleich, gespeichert oder nicht: die Liste eines Projekts und jede View haben die Filterleiste, das Menü **Anzeige** und die vier Layouts. Filtern, Sortieren, Gruppieren und Blättern macht der Server; der Browser zeigt nur, was zurückkommt.
 
 ## Views und eingebaute Listen
 
-Vier Listen sind eingebaut und lassen sich nicht löschen:
+Jedes Projekt hat eine eingebaute Liste unter `/projects/WEB`: die Items des Projekts, nach Status gruppiert in der manuellen Reihenfolge. Sie lässt sich nicht löschen. Eine eingebaute Liste ist eine View, die nie gespeichert wird. Du kannst sie filtern und ihre Anzeige ändern; als ungespeicherte Änderung zählt nur ein anderer Filter. **Als neue View speichern …** (in der Leiste der ungespeicherten Änderungen oder am Ende von **Anzeige**) macht aus dem, was du siehst, eine View und behält das Projekt als Bedingung: „Projekt ist Website“.
 
-| Liste | Adresse | Enthält | Beginnt mit |
-|---|---|---|---|
-| Meine Items: Zugewiesen | `/my-items` | Offene Items, die dir zugewiesen sind | Board nach Kategorie gruppiert, nach Priorität sortiert |
-| Meine Items: Erstellt | `/created` | Items, die du angelegt hast | Nach Kategorie gruppiert, neueste zuerst |
-| Meine Items: Beobachtet | `/subscribed` | Items, die du beobachtest | Nach Kategorie gruppiert, zuletzt geänderte zuerst |
-| Projekt | `/projects/WEB` | Die Items des Projekts | Nach Status gruppiert, manuelle Reihenfolge |
-
-Eine eingebaute Liste ist eine View, die nie gespeichert wird. Du kannst sie filtern und ihre Anzeige ändern; als ungespeicherte Änderung zählt nur ein anderer Filter. **Als neue View speichern …** (in der Leiste der ungespeicherten Änderungen oder am Ende von **Anzeige**) macht aus dem, was du siehst, eine View und behält, wofür die Liste steht, als Bedingung: „Projekt ist Website“, „Assignee ist ich“, „Ersteller ist ich“ oder „Beobachtet ist ja“.
+Listen deiner eigenen Items sind Views mit einer Bedingung auf dich: „Assignee ist ich“, „Ersteller ist ich“ oder „Beobachtet ist ja“. Jede zeigt die Items dessen, der sie liest, also reicht eine View für das ganze Team. Als die festen Listen von „Meine Items“ wegfielen, hat das Update jeder Person eine View **Mir zugewiesen** (offene Items, die dir zugewiesen sind, nach Kategorie gruppiert, nach Priorität sortiert) mit Stern gegeben; du kannst sie ändern oder löschen wie jede eigene View.
 
 Gespeicherte Views stehen unter **Views** (`/views`) und unter `/views/<id>`. Ein Stern legt eine View in die Seitenleiste, in deiner eigenen Reihenfolge; wird eine View gelöscht, verschwindet sie aus allen Seitenleisten.
 
@@ -35,13 +28,13 @@ Ein Filter darf ein Projekt, eine Person oder ein Item nennen, das der Leser nic
 
 ## Layouts
 
-`1` bis `4` wechseln zwischen den Layouts; der Schalter steht auch im Kopf jeder Liste. Jede Liste merkt sich das Layout, das du dort zuletzt gewählt hast, für dich und in diesem Browser: Meine Items, Erstellt, Beobachtet, jedes Projekt und jede View. Eine Liste, die du nie umgeschaltet hast, beginnt in ihrem Standard (das Board bei Meine Items, sonst die Liste). Das Layout gehört nicht zu einer gespeicherten View und macht eine Liste nie ungespeichert; ein Link mit `?layout=board` zeigt zuerst sein Layout.
+`1` bis `4` wechseln zwischen den Layouts; der Schalter steht auch im Kopf jeder Liste. Jede Liste merkt sich das Layout, das du dort zuletzt gewählt hast, für dich und in diesem Browser: jedes Projekt und jede View. Eine Liste, die du nie umgeschaltet hast, beginnt als Liste. Das Layout gehört nicht zu einer gespeicherten View und macht eine Liste nie ungespeichert; ein Link mit `?layout=board` zeigt zuerst sein Layout.
 
 ### Liste
 
 Items in Gruppen, die sich einklappen lassen, die Felder der Anzeige als Chips hinter dem Titel, Kind-Items eingerückt unter ihrem Epic. Jede Gruppe zeigt die Zahl ihrer Items vom Server und lädt ihre Items seitenweise beim Scrollen; eingeklappte oder weit entfernte Gruppen laden nichts.
 
-![Meine Items als Liste, nach Kategorie gruppiert, weil die Items in zwei Workflows liegen](/screenshots/de/my-items.png)
+![Die Liste eines Projekts, nach Status gruppiert](/screenshots/de/list.png)
 
 ### Board
 

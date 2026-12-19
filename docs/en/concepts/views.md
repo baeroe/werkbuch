@@ -2,20 +2,13 @@
 
 A view is a saved list of [work items](/en/concepts/work-items): a filter and a way to show what it finds. Views belong to the whole team and work across projects; the project is a filter like any other. Everybody sees in a view only the items of projects they may see, so the same view can show Mara more items than Ida.
 
-Every item list in werkbuch works the same way, saved or not: **My items**, the list of a project and every view have the filter bar, the **Display** menu and the four layouts. Filtering, sorting, grouping and paging happen on the server; the browser only shows what comes back.
+Every item list in werkbuch works the same way, saved or not: the list of a project and every view have the filter bar, the **Display** menu and the four layouts. Filtering, sorting, grouping and paging happen on the server; the browser only shows what comes back.
 
 ## Views and built-in lists
 
-Four lists are built in and cannot be deleted:
+Every project has a built-in list at `/projects/WEB`: the items of the project, grouped by status in the manual order. It cannot be deleted. A built-in list is a view that is never saved. You can filter and change its display; only a different filter counts as an unsaved change. **Save as new view …** (in the bar of unsaved changes, or at the end of **Display**) turns what you see into a view, and keeps the project as a condition: "Project is Website".
 
-| List | Address | Holds | Starts with |
-|---|---|---|---|
-| My items: Assigned | `/my-items` | Open items assigned to you | Board grouped by category, sorted by priority |
-| My items: Created | `/created` | Items you created | Grouped by category, newest first |
-| My items: Watching | `/subscribed` | Items you watch | Grouped by category, last changed first |
-| Project | `/projects/WEB` | The items of the project | Grouped by status, manual order |
-
-A built-in list is a view that is never saved. You can filter and change its display; only a different filter counts as an unsaved change. **Save as new view …** (in the bar of unsaved changes, or at the end of **Display**) turns what you see into a view, and keeps what the list stands for as a condition: "Project is Website", "Assignee is me", "Creator is me" or "Watched is yes".
+Lists of your own items are views with a condition on you: "Assignee is me", "Creator is me" or "Watched is yes". Each one shows the items of whoever reads it, so one view serves the whole team. When the fixed lists of "My items" went, the update gave every person a view **Assigned to me** (open items assigned to you, grouped by category, sorted by priority) with a star; you can change or delete it like any view of your own.
 
 Saved views live under **Views** (`/views`) and at `/views/<id>`. A star puts a view into the sidebar, in your own order; deleting a view takes it out of everybody's sidebar.
 
@@ -35,13 +28,13 @@ A filter may name a project, person or item the reader does not see. werkbuch ke
 
 ## Layouts
 
-`1` to `4` switch between the layouts; the switch is also in the header of every list. Each list remembers the layout you last chose there, for you and in this browser: My items, Created, Subscribed, every project and every view. A list you have never switched starts in its own default (the board for My items, the list for all others). The layout is not part of a saved view and never makes a list unsaved; a link with `?layout=board` shows its layout first.
+`1` to `4` switch between the layouts; the switch is also in the header of every list. Each list remembers the layout you last chose there, for you and in this browser: every project and every view. A list you have never switched starts as a list. The layout is not part of a saved view and never makes a list unsaved; a link with `?layout=board` shows its layout first.
 
 ### List
 
 Items in groups that fold, the fields of the display as chips behind the title, child items indented below their epic. Each group shows the number of its items from the server and loads its items page by page while you scroll; groups that are folded or far away load nothing.
 
-![My items as a list, grouped by category because the items lie in two workflows](/screenshots/en/my-items.png)
+![The list of a project, grouped by status](/screenshots/en/list.png)
 
 ### Board
 

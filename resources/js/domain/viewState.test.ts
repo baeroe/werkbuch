@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Display, Filter, View } from '@/types';
-import { applyViewState, decodeViewState, encodeViewState, hasUnsavedChanges, OPEN_CATEGORIES, presetState, scopeConditions, viewStateOf } from './viewState';
+import { applyViewState, decodeViewState, encodeViewState, hasUnsavedChanges, OPEN_CATEGORIES, projectState, scopeConditions, viewStateOf } from './viewState';
 
 const filter: Filter = {
   version: 1,
@@ -181,31 +181,18 @@ describe('unsaved changes', () => {
   });
 });
 
-describe('the built-in lists', () => {
-  it('"Meine Items" starts with the open items and the project list with no condition', () => {
-    expect(presetState('my').filter.conditions).toEqual([{ field: 'state_category', op: 'in', value: ['backlog', 'unstarted', 'started'] }]);
-    expect(presetState('project').filter.conditions).toEqual([]);
-    expect(presetState('project').display.layout).toBe('list');
-  });
-
-  it('"Created" and "Subscribed" start without a condition and sort by what matters there', () => {
-    expect(presetState('created')).toMatchObject({ filter: { conditions: [] }, display: { group_by: 'category', sort: { field: 'created_at', direction: 'desc' } } });
-    expect(presetState('subscribed')).toMatchObject({ filter: { conditions: [] }, display: { sort: { field: 'updated_at', direction: 'desc' } } });
-    expect(presetState('my').display.fields).not.toContain('assignee');
+describe('the list of a project', () => {
+  it('starts with no condition, as a list', () => {
+    expect(projectState().filter.conditions).toEqual([]);
+    expect(projectState().display.layout).toBe('list');
     expect(OPEN_CATEGORIES).toEqual(['backlog', 'unstarted', 'started']);
   });
 });
 
-describe('the scope of the built-in lists', () => {
+describe('the scope of a list', () => {
   it('holds the project of the project list, and nothing without one', () => {
     expect(scopeConditions('project', 'p_web')).toEqual([{ field: 'project', op: 'is', value: 'p_web' }]);
     expect(scopeConditions('project')).toEqual([]);
-  });
-
-  it('holds "assigned to me", "created by me" and "subscribed"', () => {
-    expect(scopeConditions('my')).toEqual([{ field: 'assignee', op: 'is', value: 'me' }]);
-    expect(scopeConditions('created')).toEqual([{ field: 'created_by', op: 'is', value: 'me' }]);
-    expect(scopeConditions('subscribed')).toEqual([{ field: 'subscribed', op: 'is', value: true }]);
   });
 
   it('holds nothing for a saved view', () => {

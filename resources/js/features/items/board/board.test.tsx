@@ -604,7 +604,7 @@ describe('the board', () => {
             ? { ...entry, rank: 'c000' }
             : entry,
     );
-    renderBoard('/my-items?layout=board&sort=rank');
+    renderBoard('/views/v_mine?layout=board&sort=rank');
     await waitFor(() => expect(keysIn('Unstarted')).toEqual(['WEB-48', 'WEB-44', 'APP-16', 'APP-17', 'APP-18', 'WEB-43']));
     act(() => cardIn('Unstarted', 'WEB-48').focus());
 
@@ -755,11 +755,11 @@ describe('the board', () => {
   });
 
   it('keeps the card and says no room when the neighbours belong to another project', async () => {
-    // on Meine Items APP-16 and APP-17 stand above WEB-43, with no room between them; WEB's ranks do not change that
+    // on a view across projects APP-16 and APP-17 stand above WEB-43, with no room between them; WEB's ranks do not change that
     board.items = board.items.map((entry) =>
       entry.id === 'wi_app_16' ? { ...entry, rank: 'a0' } : entry.id === 'wi_app_17' ? { ...entry, rank: `a0${'0'.repeat(125)}1` } : entry,
     );
-    renderBoard('/my-items?layout=board&sort=rank');
+    renderBoard('/views/v_mine?layout=board&sort=rank');
     await waitFor(() => expect(keysIn('Unstarted').slice(0, 3)).toEqual(['APP-16', 'APP-17', 'WEB-43']));
     act(() => cardIn('Unstarted', 'WEB-43').focus());
 

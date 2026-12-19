@@ -20,8 +20,7 @@ werkbuch works without a mouse. Press <kbd>?</kbd> on any screen to see the shor
 | Keys | Action |
 | --- | --- |
 | <kbd>G</kbd> then <kbd>D</kbd> | Dashboard |
-| <kbd>G</kbd> then <kbd>I</kbd> | Inbox |
-| <kbd>G</kbd> then <kbd>M</kbd> | My items |
+| <kbd>G</kbd> then <kbd>I</kbd> | History |
 | <kbd>G</kbd> then <kbd>V</kbd> | Views |
 | <kbd>G</kbd> then <kbd>P</kbd> | Projects |
 
@@ -102,7 +101,7 @@ werkbuch works without a mouse. Press <kbd>?</kbd> on any screen to see the shor
 | <kbd>⌥ / Alt</kbd>+<kbd>←</kbd> | Make the epic shorter |
 | <kbd>⌥ / Alt</kbd>+<kbd>→</kbd> | Make the epic longer |
 
-## Inbox
+## History
 
 | Keys | Action |
 | --- | --- |

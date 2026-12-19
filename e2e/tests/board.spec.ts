@@ -30,7 +30,7 @@ async function openBoard(page: Page, identifier: string, key: string) {
 }
 
 test('moves a card with shift+arrow to the next allowed column', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, key } = await boardProject(page, 'move');
   try {
     await openBoard(page, identifier, key);
@@ -51,7 +51,7 @@ test('moves a card with shift+arrow to the next allowed column', async ({ page }
 });
 
 test('keeps the preview on its item when a status from the preview takes the card off a filtered board (WEBU-80)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, key } = await boardProject(page, 'preview', ['Signup form']);
   try {
     const todoOnly = encodeURIComponent(JSON.stringify([{ field: 'state_category', op: 'in', value: ['unstarted'] }]));
@@ -76,13 +76,13 @@ test('keeps the preview on its item when a status from the preview takes the car
     await expect(preview.getByRole('heading', { name: 'Login form' })).toBeVisible();
     await expect(preview.getByRole('combobox', { name: new RegExp(`^${tr('en', 'items.fields.picker.name', { label: tr('en', 'items.fields.state.label'), value: 'In Progress' })}`) })).toBeVisible();
   } finally {
-    await page.goto('/my-items');
+    await page.goto('/');
     await removeE2eProject(page, identifier);
   }
 });
 
 test('hides the empty columns from the display menu with the keyboard (WEBU-79)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, key } = await boardProject(page, 'hide empty');
   try {
     await openBoard(page, identifier, key);
@@ -102,7 +102,7 @@ test('hides the empty columns from the display menu with the keyboard (WEBU-79)'
 
     // the project remembers its display (WEBU-92): not in the address, still on after leaving and coming back
     await expect(page).not.toHaveURL(/[?&]empty=/);
-    await page.goto('/my-items');
+    await page.goto('/');
     await page.goto(`/projects/${identifier}?layout=board`);
     await expect(card(page, 'Todo', key)).toBeVisible();
     await expect(column(page, 'Review')).toHaveCount(0);
@@ -120,7 +120,7 @@ async function blockedProject(page: Page, what: string): Promise<{ identifier: s
 }
 
 test('hides the blocked cards from the display menu with the keyboard (WEBU-196)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, blocker, held } = await blockedProject(page, 'hide blocked');
   try {
     await openBoard(page, identifier, blocker);
@@ -145,12 +145,11 @@ const hideButton = (page: Page, state: string) => column(page, state).getByRole(
 const hiddenArea = (page: Page) => page.getByRole('region', { name: tr('en', 'items.board.hidden_columns'), exact: true });
 const showButton = (page: Page, state: string) => hiddenArea(page).getByRole('button', { name: new RegExp(`^${state}, `) });
 
-test('hides a column of Meine Items with the keyboard, keeps it after a reload and shows it again (WEBU-140)', async ({ page }) => {
-  await page.goto('/my-items');
-  const me = (await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } };
-  const { identifier } = await boardProject(page, 'hide mine', [], { assignee_id: me.data.id });
+test('hides a column of the board with the keyboard, keeps it after a reload and shows it again (WEBU-140)', async ({ page }) => {
+  await page.goto('/');
+  const { identifier } = await boardProject(page, 'hide');
   try {
-    await page.goto('/my-items?layout=board');
+    await page.goto(`/projects/${identifier}?layout=board`);
     await expect(column(page, 'Backlog')).toBeVisible();
     await expect(hiddenArea(page)).toHaveCount(0);
 
@@ -158,13 +157,13 @@ test('hides a column of Meine Items with the keyboard, keeps it after a reload a
     await page.keyboard.press('Enter');
     await expect(column(page, 'Backlog')).toHaveCount(0);
     // the focus went to the next column, not to the page
-    await expect(hideButton(page, 'Unstarted')).toBeFocused();
+    await expect(hideButton(page, 'Todo')).toBeFocused();
     await expect(showButton(page, 'Backlog')).toBeVisible();
 
-    // Meine Items remembers it (WEBU-92), not in the address
+    // the list of the project remembers it (WEBU-92), not in the address
     await expect(page).not.toHaveURL(/[?&]hidden=/);
     await page.reload();
-    await expect(column(page, 'Unstarted')).toBeVisible();
+    await expect(column(page, 'Todo')).toBeVisible();
     await expect(column(page, 'Backlog')).toHaveCount(0);
 
     await tabTo(page, showButton(page, 'Backlog'), { max: 120 });
@@ -178,7 +177,7 @@ test('hides a column of Meine Items with the keyboard, keeps it after a reload a
 });
 
 test('hides a column of a view, saves it, and shows every column of another grouping (WEBU-140)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { id, identifier, key } = await boardProject(page, 'hide column');
   const view = await createE2eView(page, {
     name: 'hidden columns',
@@ -228,7 +227,7 @@ test('hides a column of a view, saves it, and shows every column of another grou
 });
 
 test('copies the key from the tab of a card and leaves the card closed', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, key } = await boardProject(page, 'copy');
   try {
     await page.goto(`/projects/${identifier}?layout=board`);
@@ -243,7 +242,7 @@ test('copies the key from the tab of a card and leaves the card closed', async (
 });
 
 test('moves the cursor to the column before and after with ← and →', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, keys } = await boardProject(page, 'columns', ['Password reset']);
   const [login, password] = keys as [string, string];
   try {
@@ -265,7 +264,7 @@ test('moves the cursor to the column before and after with ← and →', async (
 });
 
 test('refuses a move the workflow does not allow and names it', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, key } = await boardProject(page, 'refuse');
   try {
     await openBoard(page, identifier, key);
@@ -283,7 +282,7 @@ test('refuses a move the workflow does not allow and names it', async ({ page })
 });
 
 test('changes the place of a card in its column with alt+arrow and keeps the focus on it', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, keys } = await boardProject(page, 'reorder', ['Password reset']);
   const [first, second] = keys as [string, string];
   const order = () => column(page, 'Todo').getByRole('article');
@@ -321,7 +320,7 @@ test('changes the place of a card in its column with alt+arrow and keeps the foc
 });
 
 test('moves a card where the ranks ran out', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, keys } = await boardProject(page, 'ranks', ['Password reset', 'Profile page']);
   const [login, password, profile] = keys as [string, string, string];
   // Login form and Password reset leave no room between them: a rank between the two would be longer than 128 characters
@@ -374,7 +373,7 @@ test.describe('with the mouse on a wide screen', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   test('drags a card from Todo to Done and gets it back with the reason', async ({ page }) => {
-    await page.goto('/my-items');
+    await page.goto('/');
     const { identifier, key } = await boardProject(page, 'drag refuse');
     try {
       await page.goto(`/projects/${identifier}?layout=board`);
@@ -397,7 +396,7 @@ test.describe('with the mouse on a wide screen', () => {
   });
 
   test('drags a card to In Progress and keeps it there after reload', async ({ page }) => {
-    await page.goto('/my-items');
+    await page.goto('/');
     const { identifier, key } = await boardProject(page, 'drag move');
     try {
       await page.goto(`/projects/${identifier}?layout=board`);
@@ -422,7 +421,7 @@ test.describe('with the mouse on a wide screen', () => {
 });
 
 test('creates an item with the quick add of a column', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const { identifier, key } = await boardProject(page, 'quick add');
   const title = `Quick ${runId()}`;
   try {
@@ -472,7 +471,7 @@ test.describe('the wheel over a column', () => {
   }
 
   test('scrolls the board sideways with the wheel over a column', async ({ page }) => {
-    await page.goto('/my-items');
+    await page.goto('/');
     const { identifier, board } = await wideBoard(page, 'wheel x');
     try {
       await page.mouse.wheel(300, 0);
@@ -483,7 +482,7 @@ test.describe('the wheel over a column', () => {
   });
 
   test('keeps the vertical wheel in the column', async ({ page }) => {
-    await page.goto('/my-items');
+    await page.goto('/');
     const { identifier, board, list } = await wideBoard(page, 'wheel y');
     try {
       const before = await board.evaluate((el) => el.scrollLeft);
@@ -520,7 +519,7 @@ test.describe('the wheel over a column', () => {
   }
 
   test('scrolls only the columns, not the page, also with the filter bar and the selection (WEBU-106)', async ({ page }) => {
-    await page.goto('/my-items');
+    await page.goto('/');
     const { identifier, board, list } = await wideBoard(page, 'page');
     try {
       await pageStays(page, list);

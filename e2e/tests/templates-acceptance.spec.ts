@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
-import { allEntries, api, artisan, channelHeld, createE2eProject, createE2eTemplate, INBOX_NAMED, inboxName, makeTemplateDue, PEOPLE, removeE2eProject, runId, signedInContext, tr, variant, waitForNotification } from '../helpers';
+import { allEntries, api, artisan, channelHeld, createE2eProject, createE2eTemplate, expectHistoryCount, makeTemplateDue, PEOPLE, removeE2eProject, runId, signedInContext, tr, variant, waitForNotification } from '../helpers';
 
 // The acceptance of phase 10 (success criterion 3, flow 6): a due template creates its item once, as the default bot
 // "Automation", however often the scheduler runs; a template that fails at run time tells the lead of its project live.
@@ -89,7 +89,7 @@ test('a template that fails at run time tells the lead live', async ({ page, bro
 
     // the lead on her inbox, holding her own live channel; a mark on the document tells it never loaded again
     const held = channelHeld(lead.page, `presence-user.${person.id}`);
-    await lead.page.goto('/inbox');
+    await lead.page.goto('/history');
     await expect(lead.page.getByRole('heading', { level: 1, name: tr('en', 'inbox.title') })).toBeVisible();
     await held;
     await lead.page.evaluate(() => ((window as Window & { __accept?: boolean }).__accept = true));
@@ -101,16 +101,14 @@ test('a template that fails at run time tells the lead live', async ({ page, bro
     const notification = await waitForNotification(lead.page, (each) => each.event === 'template_run_failed' && each.data.template_id === template.id, 60_000);
     expect(notification.data.error).toBe(error);
 
-    // live: the row and the badge, without loading the page again
+    // live: the row and the count of the history, without loading the page again
     const row = lead.page.getByRole('link').filter({ hasText: tr('en', 'inbox.kind.template_run_failed') }).filter({ hasText: error });
     await expect(row).toBeVisible(LIVE);
     await expect(async () => {
       const response = await api(lead.page, 'GET', '/api/v1/notifications?filter[unread]=1&per_page=1');
       const count = ((await response.json()) as { meta: { total: number } }).meta.total;
       expect(count).toBeGreaterThan(0);
-      const link = lead.page.getByRole('link', { name: INBOX_NAMED }).filter({ visible: true });
-      await expect(link).toHaveAccessibleName(inboxName(count), { timeout: 1_000 });
-      await expect(link.locator('[data-inbox-badge]')).toHaveText(count > 99 ? '99+' : String(count), { timeout: 1_000 });
+      await expectHistoryCount(lead.page, count, { timeout: 1_000 });
     }).toPass(LIVE);
     expect(await lead.page.evaluate(() => (window as Window & { __accept?: boolean }).__accept)).toBe(true);
 
@@ -121,7 +119,7 @@ test('a template that fails at run time tells the lead live', async ({ page, bro
     await expect(runs).toHaveCount(1);
     await expect(runs).toContainText(tr('en', 'templates.runs.failed', { error }));
   } finally {
-    await lead.page.goto('/my-items').catch(() => {});
+    await lead.page.goto('/').catch(() => {});
     await lead.context.close().catch(() => {});
     await removeE2eProject(page, project.identifier);
   }

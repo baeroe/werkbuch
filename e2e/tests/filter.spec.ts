@@ -14,7 +14,7 @@ let effort: string;
 
 test.beforeAll(async ({ browser }, workerInfo) => {
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   shared = await createE2eProject(page, name(workerInfo.workerIndex), { types: ['Task'] });
   effort = String((await allEntries(page, 'properties')).find((entry) => entry.key === 'effort')!.label);
   const items = [
@@ -33,7 +33,7 @@ test.beforeAll(async ({ browser }, workerInfo) => {
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  await page.goto('/my-items');
+  await page.goto('/');
   await removeE2eProject(page, shared.identifier);
   await page.close();
 });

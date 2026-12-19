@@ -18,7 +18,7 @@ const stateOf = (workflow: Workflow, name: string) => workflow.states.find((stat
 
 /** A free workflow of this run over the API, with the states named, in their order, the first one the start. */
 async function createWorkflow(page: Page, name: string, states: [string, string][]): Promise<Workflow> {
-  await page.goto('/my-items');
+  await page.goto('/');
   const created = await api(page, 'POST', '/api/v1/workflows', {
     name,
     description: '',

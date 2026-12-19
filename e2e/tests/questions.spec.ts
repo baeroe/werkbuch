@@ -18,7 +18,7 @@ async function ask(page: Page, key: string, body: Record<string, unknown>): Prom
 }
 
 test('answers a question with a button and a secret with the keyboard only (WEBU-247)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('answer'));
   const { key } = await createItem(page, { project_id: project.id, title: `Newsletter block ${variant()} ${runId()}` });
   const variable = `E2E_KEY_${runId()}`.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
@@ -55,7 +55,7 @@ test('answers a question with a button and a secret with the keyboard only (WEBU
 });
 
 test('asks a question from the palette with the keyboard only (WEBU-247)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('ask'));
   const { key } = await createItem(page, { project_id: project.id, title: `Footer links ${variant()} ${runId()}` });
   try {
@@ -93,7 +93,7 @@ test('asks a question from the palette with the keyboard only (WEBU-247)', async
 });
 
 test('shows a question asked and answered elsewhere without a reload (WEBU-247)', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const project = await createE2eProject(page, name('live'));
   const { key } = await createItem(page, { project_id: project.id, title: `Live question ${variant()} ${runId()}` });
   try {

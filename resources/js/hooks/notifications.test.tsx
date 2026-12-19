@@ -14,7 +14,6 @@ import {
   useNotifications,
   usePreferences,
   useSavePreferences,
-  useUnreadCount,
 } from './notifications';
 
 let queryClient: QueryClient;
@@ -33,8 +32,6 @@ afterEach(() => {
   api = undefined;
 });
 
-const unread = maraInbox.filter((notification) => notification.read_at === null);
-
 describe('the inbox', () => {
   it('reads a page of the inbox with its filters', async () => {
     api = mockApi({ 'GET /api/v1/notifications': () => ({ body: list(maraInbox) }) });
@@ -43,16 +40,6 @@ describe('the inbox', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ items: maraInbox, next_cursor: null, total: 14 });
     expect(api.calls.map((call) => call.url)).toEqual(['/api/v1/notifications?filter%5Bevent%5D=mentioned']);
-  });
-
-  it('counts the unread from the total of one row', async () => {
-    api = mockApi({ 'GET /api/v1/notifications': () => ({ body: { data: unread.slice(0, 1), links: {}, meta: { next_cursor: 'next', total: unread.length } } }) });
-    const { result } = renderHook(() => useUnreadCount(), { wrapper });
-
-    // nothing is known before the answer
-    expect(result.current).toBe(0);
-    await waitFor(() => expect(result.current).toBe(3));
-    expect(api.calls.map((call) => call.url)).toEqual(['/api/v1/notifications?per_page=1&filter%5Bunread%5D=1']);
   });
 
   it('makes the notifications stale after a mark', async () => {

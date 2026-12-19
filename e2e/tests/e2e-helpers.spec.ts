@@ -5,7 +5,7 @@ import { api, createE2eProject, e2eIdentifier, removeE2eProject, runId, variant 
 // and variant) does not stop createE2eProject.
 
 test('creates a project although the identifier of its name is taken', async ({ page }) => {
-  await page.goto('/my-items');
+  await page.goto('/');
   const name = `E2E helpers ${variant()} ${runId()}`;
   const taken = e2eIdentifier(name, 0);
   const blocker = await api(page, 'POST', '/api/v1/projects', { name: `E2E blocker ${variant()} ${runId()}`, identifier: taken });

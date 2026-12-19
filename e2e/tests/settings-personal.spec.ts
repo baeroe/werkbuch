@@ -256,7 +256,7 @@ test('changes the own address with the link of the mail and signs in with it', a
     await signOut(page, 'en', 'Ada Address');
     await login(page, address, ada.password);
     // E2eSeeder gives Ada the seeded address back on the next run
-    await expect(page).toHaveURL(/\/my-items$/);
+    await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
   } finally {
     await context.close();
   }
@@ -283,6 +283,6 @@ test('changes the password and signs in with the new one', async ({ browser }) =
 
     await signOut(page, 'en', NAME);
     await login(page, person().email, password);
-    await expect(page).toHaveURL(/\/my-items$/);
+    await expect(page).toHaveURL(/:\/\/[^/]+\/$/);
   });
 });

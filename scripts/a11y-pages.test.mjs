@@ -81,7 +81,7 @@ describe('a11y pages', () => {
       'token dialog with the plain text',
       'webhook dialog',
       'webhook secret',
-      'inbox with cards',
+      'history with cards',
       'system page',
     ];
     expect(states.filter((state) => !listed.has(state))).toEqual([]);

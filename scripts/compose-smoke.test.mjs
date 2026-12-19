@@ -23,7 +23,7 @@ describe('compose smoke', () => {
   });
 
   it('reads the Inertia page from the script tag and from data-page', () => {
-    const page = { component: 'Items/MyItems', props: { features: { live: { key: 'k', host: 'localhost', port: 7740, scheme: 'http' } } } };
+    const page = { component: 'Dashboard/Index', props: { features: { live: { key: 'k', host: 'localhost', port: 7740, scheme: 'http' } } } };
     const json = JSON.stringify(page);
     const entities = json.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
