@@ -3,7 +3,6 @@
 use App\Access\ProjectRole;
 use App\Actions\Automations\SaveAutomation;
 use App\Actions\Comments\AddComment;
-use App\Actions\Questions\AskQuestion;
 use App\Actions\Comments\AddReaction;
 use App\Actions\Labels\SaveLabel;
 use App\Actions\Pages\CreatePage;
@@ -13,6 +12,7 @@ use App\Actions\Pages\UpdatePage;
 use App\Actions\Projects\AddMember;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\UpdateProject;
+use App\Actions\Questions\AskQuestion;
 use App\Actions\Templates\DeleteTemplate;
 use App\Actions\Templates\RunTemplate;
 use App\Actions\Templates\SaveTemplate;

@@ -56,7 +56,7 @@ final class ListAgentActivity
             $own = $runs->where('bot_id', $bot->id);
             $activity[] = [
                 'bot' => $bot,
-                'running' => $own->filter(fn (AgentRun $run) => $run->status->busy())->values()->all(),
+                'running' => array_values($own->filter(fn (AgentRun $run) => $run->status->busy())->all()),
                 'waiting' => $own->filter(fn (AgentRun $run) => $run->status->pending())->count(),
                 'strands' => $strands[$bot->id] ?? [],
             ];
