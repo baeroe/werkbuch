@@ -1,17 +1,22 @@
 // Package doctor checks what a runner needs (spec 8.5, 8.7, 8.8): config, token in the keychain, the instance and the
-// token, git, the CLIs (installed, version, signed in), the data folder, the checkouts of the rounds, the daemon, and the equipment of the machine
+// token, git, the CLIs (installed, version, signed in), the data folder, the checkouts of the rounds and the sandbox of their shell, the daemon, and the equipment of the machine
 // with a warning for another way to werkbuch (an MCP server reaching the instance past the run token).
 package doctor
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/baeroe/werkbuch/runner/internal/adapters"
 	"github.com/baeroe/werkbuch/runner/internal/client"
 	"github.com/baeroe/werkbuch/runner/internal/clis"
 	"github.com/baeroe/werkbuch/runner/internal/config"
@@ -19,6 +24,8 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/keyring"
 	"github.com/baeroe/werkbuch/runner/internal/load"
+	"github.com/baeroe/werkbuch/runner/internal/paths"
+	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/socket"
 	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
@@ -92,7 +99,8 @@ func Checks(ctx context.Context, env Env) []Check {
 	}
 
 	ready := 0
-	for _, c := range (&clis.Detector{Run: env.Run}).All(ctx, true) {
+	found := (&clis.Detector{Run: env.Run}).All(ctx, true)
+	for _, c := range found {
 		switch {
 		case !c.Installed:
 			add(c.CLI, Warn, "not installed (runs of agents with "+c.CLI+" wait for another runner)")
@@ -132,6 +140,11 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("checkouts", OK, fmt.Sprintf("%d for the rounds of the manager in %s: %s", len(list), repos.CheckoutsDir(), strings.Join(parts, ", ")))
 	}
 
+	level, detail := sandbox(runtime.GOOS, found, paths.ClaudeDir(env.ClaudeDir))
+	add("sandbox", level, detail)
+	level, detail = roundTools(exec.LookPath)
+	add("round tools", level, detail)
+
 	eq := (&equipment.Collector{Run: env.Run, Host: cfg.Host(), ClaudeDir: env.ClaudeDir}).Collect(ctx, true)
 	add("equipment", OK, fmt.Sprintf("MCP servers: %s; skills: %d; plugins: %s", list(eq.MCPServers), len(eq.Skills), list(eq.Plugins)))
 	for _, s := range eq.WerkbuchAccess {
@@ -149,6 +162,68 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("daemon", OK, fmt.Sprintf("runs since %s, %d runs now", st.Started.Format(time.RFC3339), st.Running))
 	}
 	return out
+}
+
+// sandbox says whether the shell of a round of the manager runs in the sandbox of each installed CLI (WEBU-281): where
+// it was not seen holding the runner starts no round; sandbox settings of the runner's user add to those of a round
+// (`excludedCommands` even run outside it).
+func sandbox(goos string, found []protocol.CLI, claudeDir string) (string, string) {
+	var problems []string
+	for _, c := range found {
+		if !c.Installed {
+			continue
+		}
+		if p := adapters.RoundProblem(c.CLI, deref(c.Version), goos); p != "" {
+			problems = append(problems, p)
+		}
+	}
+	if len(problems) > 0 {
+		return Warn, "no round of the manager starts here: " + strings.Join(problems, "; ")
+	}
+	var settings struct {
+		Sandbox json.RawMessage `json:"sandbox"`
+	}
+	file := filepath.Join(claudeDir, "settings.json")
+	if raw, err := os.ReadFile(file); err == nil && json.Unmarshal(raw, &settings) == nil && settings.Sandbox != nil {
+		return Warn, file + " has sandbox settings: they widen the sandbox of the rounds of the manager, remove them for the runner's user"
+	}
+	return OK, "the shell of a round of the manager runs in the sandbox of its CLI"
+}
+
+// roundTools says whether the shell of a round finds `git` and `rg` (WEBU-260 reads the checkouts with them): in its
+// sandbox a program in the home or temporary folder still starts, a script there (the shim of a tool manager) does not.
+func roundTools(lookPath func(string) (string, error)) (string, string) {
+	var found, problems []string
+	for _, tool := range []string{"git", "rg"} {
+		path, err := lookPath(tool)
+		if err != nil {
+			problems = append(problems, tool+" is not installed")
+			continue
+		}
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			path = resolved
+		}
+		if script(path) && slices.ContainsFunc(adapters.Hidden(), func(d string) bool { return strings.HasPrefix(path, d+"/") }) {
+			problems = append(problems, tool+" is a script in a folder the shell of a round cannot read ("+path+")")
+			continue
+		}
+		found = append(found, path)
+	}
+	if len(problems) > 0 {
+		return Warn, "the shell of a round of the manager lacks a tool: " + strings.Join(problems, "; ") + " (install it outside the home folder, e.g. with Homebrew)"
+	}
+	return OK, "the shell of a round of the manager has " + strings.Join(found, " and ")
+}
+
+func script(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 2)
+	n, _ := f.Read(head)
+	return string(head[:n]) == "#!"
 }
 
 func firstOf(s, otherwise string) string {

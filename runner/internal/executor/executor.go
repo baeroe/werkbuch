@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -29,12 +30,14 @@ import (
 	_ "github.com/baeroe/werkbuch/runner/internal/adapters/claude"
 	_ "github.com/baeroe/werkbuch/runner/internal/adapters/codex"
 	"github.com/baeroe/werkbuch/runner/internal/client"
+	"github.com/baeroe/werkbuch/runner/internal/clis"
 	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/hooks"
 	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/procs"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/redact"
+	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
 
 // RunTokenEnv carries the run token to Codex, which reads its MCP token from the environment.
@@ -69,6 +72,8 @@ type Executor struct {
 	Retry time.Duration
 	// LookPath finds the binary of a CLI (tests point it at a fake).
 	LookPath func(string) (string, error)
+	// OS is the system the runner runs on (runtime.GOOS unless a test says otherwise).
+	OS string
 	// RenewBefore is how long before its expiry the git token of a run is renewed (WEBU-31: 10 min).
 	RenewBefore time.Duration
 	// RenewRetry is the first pause after a failed renewal (5 s, doubling up to a minute).
@@ -118,6 +123,9 @@ func (x *Executor) setDefaults() {
 	}
 	if x.LookPath == nil {
 		x.LookPath = exec.LookPath
+	}
+	if x.OS == "" {
+		x.OS = runtime.GOOS
 	}
 	if x.Log == nil {
 		x.Log = slog.New(redact.Handler{Next: slog.NewTextHandler(io.Discard, nil)})
@@ -329,6 +337,13 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	binary, err := x.LookPath(run.CLI)
 	if err != nil {
 		return failed(run.CLI + " is not installed on the runner"), ""
+	}
+	if run.Type == protocol.Manage {
+		// a round whose shell would run without the sandbox it was seen holding in does not start (WEBU-281)
+		out, _ := sysexec.Run(ctx, binary, "--version")
+		if problem := adapters.RoundProblem(run.CLI, clis.Version(string(out)), x.OS); problem != "" {
+			return failed("no round of the manager on this runner: " + problem), ""
+		}
 	}
 
 	spec := x.spec(run)

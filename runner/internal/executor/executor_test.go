@@ -91,6 +91,7 @@ func newWorld(t *testing.T) *world {
 		Flush:     50 * time.Millisecond,
 		Heartbeat: 100 * time.Millisecond,
 		Retry:     time.Second,
+		OS:        "darwin",
 		LookPath: func(name string) (string, error) {
 			if name == "claude" {
 				return cli, nil
