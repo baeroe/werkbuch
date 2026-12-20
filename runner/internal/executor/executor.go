@@ -37,6 +37,7 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/procs"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/redact"
+	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
 
 // RunTokenEnv carries the run token to Codex, which reads its MCP token from the environment.
@@ -339,7 +340,7 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	if run.Type == protocol.Manage {
 		// a round whose shell would run without the sandbox it was seen holding in does not start (WEBU-281)
-		out, _ := exec.CommandContext(ctx, binary, "--version").Output()
+		out, _ := sysexec.Run(ctx, binary, "--version")
 		if problem := adapters.RoundProblem(run.CLI, clis.Version(string(out)), x.OS); problem != "" {
 			return failed("no round of the manager on this runner: " + problem), ""
 		}

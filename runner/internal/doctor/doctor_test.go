@@ -113,3 +113,29 @@ func TestSandboxOfTheRounds(t *testing.T) {
 		t.Fatalf("%s %s", level, detail)
 	}
 }
+
+func TestToolsOfTheRounds(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	bin := t.TempDir()
+	binary, shim := filepath.Join(bin, "rg"), filepath.Join(bin, "rg-shim")
+	os.WriteFile(binary, []byte("\xcf\xfa\xed\xfe"), 0o755)
+	os.WriteFile(shim, []byte("#!/bin/sh\nexec mise x -- rg"), 0o755)
+	at := func(paths map[string]string) func(string) (string, error) {
+		return func(tool string) (string, error) {
+			if p, ok := paths[tool]; ok {
+				return p, nil
+			}
+			return "", exec.ErrNotFound
+		}
+	}
+	if level, detail := roundTools(at(map[string]string{"git": "/usr/bin/git", "rg": binary})); level != OK || !strings.Contains(detail, "/usr/bin/git and ") {
+		t.Fatalf("%s %s", level, detail)
+	}
+	if level, detail := roundTools(at(map[string]string{"git": "/usr/bin/git"})); level != Warn || !strings.Contains(detail, "rg is not installed") {
+		t.Fatalf("%s %s", level, detail)
+	}
+	// t.TempDir lies in the temporary folder, which the shell of a round cannot read either
+	if level, detail := roundTools(at(map[string]string{"git": "/usr/bin/git", "rg": shim})); level != Warn || !strings.Contains(detail, "rg is a script") {
+		t.Fatalf("%s %s (home %s)", level, detail, home)
+	}
+}

@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -140,6 +142,8 @@ func Checks(ctx context.Context, env Env) []Check {
 
 	level, detail := sandbox(runtime.GOOS, found, paths.ClaudeDir(env.ClaudeDir))
 	add("sandbox", level, detail)
+	level, detail = roundTools(exec.LookPath)
+	add("round tools", level, detail)
 
 	eq := (&equipment.Collector{Run: env.Run, Host: cfg.Host(), ClaudeDir: env.ClaudeDir}).Collect(ctx, true)
 	add("equipment", OK, fmt.Sprintf("MCP servers: %s; skills: %d; plugins: %s", list(eq.MCPServers), len(eq.Skills), list(eq.Plugins)))
@@ -184,6 +188,42 @@ func sandbox(goos string, found []protocol.CLI, claudeDir string) (string, strin
 		return Warn, file + " has sandbox settings: they widen the sandbox of the rounds of the manager, remove them for the runner's user"
 	}
 	return OK, "the shell of a round of the manager runs in the sandbox of its CLI"
+}
+
+// roundTools says whether the shell of a round finds `git` and `rg` (WEBU-260 reads the checkouts with them): in its
+// sandbox a program in the home or temporary folder still starts, a script there (the shim of a tool manager) does not.
+func roundTools(lookPath func(string) (string, error)) (string, string) {
+	var found, problems []string
+	for _, tool := range []string{"git", "rg"} {
+		path, err := lookPath(tool)
+		if err != nil {
+			problems = append(problems, tool+" is not installed")
+			continue
+		}
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			path = resolved
+		}
+		if script(path) && slices.ContainsFunc(adapters.Hidden(), func(d string) bool { return strings.HasPrefix(path, d+"/") }) {
+			problems = append(problems, tool+" is a script in a folder the shell of a round cannot read ("+path+")")
+			continue
+		}
+		found = append(found, path)
+	}
+	if len(problems) > 0 {
+		return Warn, "the shell of a round of the manager lacks a tool: " + strings.Join(problems, "; ") + " (install it outside the home folder, e.g. with Homebrew)"
+	}
+	return OK, "the shell of a round of the manager has " + strings.Join(found, " and ")
+}
+
+func script(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 2)
+	n, _ := f.Read(head)
+	return string(head[:n]) == "#!"
 }
 
 func firstOf(s, otherwise string) string {
