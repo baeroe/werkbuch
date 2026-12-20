@@ -46,7 +46,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * canceled as „Erneut starten“ (RetryRun), one past a brake by giving the item back to the bot (the brakes start from zero). Who may not change the item gets 403 `question_action_forbidden`; an action that fails rolls the answer
  * back with its problem (409 `question_retry_nothing` without a strand to go on), the question stays open. `release`
  * (WEBU-264) tags the tag of the option, or the value of an input with that action, after the commit (PublishReleaseJob):
- * one that is no release of the project is 422 at `option_id` or `value`; a failure of GitHub comes later as a question.
+ * one that is no release of the project (also a typed one where a release PR carries the version, WEBU-289) is 422 at
+ * `option_id` or `value`; a failure of GitHub comes later as a question.
  */
 final class AnswerQuestion
 {
@@ -99,7 +100,7 @@ final class AnswerQuestion
             Authorize::check($actor, 'act', $question);
         }
         $tag = $action !== AskQuestion::RELEASE ? null : ($option === null ? trim((string) $value) : ($option['tag'] ?? ''));
-        $error = $tag === null ? null : PublishRelease::tagError($question->workItem->project, $tag);
+        $error = $tag === null ? null : PublishRelease::tagError($question->workItem->project, $tag, $option === null);
         if ($error !== null) {
             throw ValidationException::withMessages([$option === null ? 'value' : 'option_id' => $error]);
         }

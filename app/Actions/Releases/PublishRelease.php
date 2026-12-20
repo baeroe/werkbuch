@@ -66,7 +66,7 @@ final class PublishRelease
         }
         $project = $question->workItem->project;
 
-        $error = self::tagError($project, $tag);
+        $error = self::tagError($project, $tag, $question->option_id === null);
         if ($error !== null) {
             // trying the same tag again would fail the same way
             self::ask($actor, $question, $tag, $error, false);
@@ -105,14 +105,17 @@ final class PublishRelease
     }
 
     /**
-     * Why a tag is no release of the project: it does not release by tag, or the tag (when given) matches none of its
-     * patterns; null when it is one.
+     * Why a tag is no release of the project: it does not release by tag, a typed tag where the release PR carries the
+     * version (WEBU-289), or the tag (when given) matches none of its patterns; null when it is one.
      */
-    public static function tagError(Project $project, ?string $tag): ?string
+    public static function tagError(Project $project, ?string $tag, bool $typed = false): ?string
     {
         $link = ProjectRepository::query()->where('project_id', $project->id)->first();
         if ($link === null || $link->release_mode !== ReleaseMode::Tags->value) {
             return (string) __('field.question.release_off');
+        }
+        if ($typed && $link->release_prepare === ReleasePrepare::PullRequest->value) {
+            return (string) __('field.question.release_typed');
         }
         $patterns = $link->release_tag_patterns ?? TagPatterns::DEFAULT;
 

@@ -29,7 +29,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Asks a person a question at a work item (`POST /api/v1/work-items/{item}/questions`, WEBU-244, spec Zu tun 6.1):
  * whoever may change the item (`item.edit`, a run token too). The addressee is an active person who sees the project;
  * the answer takes 0 to 6 options and/or one input, at least one of them. An option may carry an action (`close`,
- * `retry`, WEBU-258; `release` with its `tag`, WEBU-264, and a `text` input may carry `release` too) that AnswerQuestion does with the rights of whoever picks it. An input of the kind `secret` names the project
+ * `retry`, WEBU-258; `release` with its `tag`, WEBU-264, and a `text` input may carry `release` too, not where a release PR carries the version, WEBU-289) that AnswerQuestion does with the rights of whoever picks it. An input of the kind `secret` names the project
  * variable its answer is set to (`input.variable`, a name SetProjectVariables takes) and stands without options, so an
  * answered secret is always a variable set. An archived project or item and a closed item
  * take no question (409). A release question at an item whose last answered release question chose „Später“ (`later`)
@@ -209,7 +209,7 @@ final class AskQuestion
                 $errors["options.{$index}.tag"] = $error;
             }
         }
-        if (isset($form['action']) && ($error = PublishRelease::tagError($item->project, null)) !== null) {
+        if (isset($form['action']) && ($error = PublishRelease::tagError($item->project, null, true)) !== null) {
             $errors['input.action'] = $error;
         }
         if ($errors !== []) {
