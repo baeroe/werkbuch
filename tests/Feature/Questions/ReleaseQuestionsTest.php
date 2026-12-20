@@ -128,6 +128,26 @@ it('asks a release only with a tag of the patterns in a project that releases by
     ]);
 });
 
+it('takes no typed version in a project that prepares releases by PR: asking, answering and tagging (WEBU-289)', function () use ($ask) {
+    $question = $ask($this);
+    ProjectRepository::query()->update(['release_prepare' => 'pull_request']);
+
+    $this->actingAs($this->lene)->postJson("/api/v1/work-items/{$this->ticket->key}/questions", ['addressee_id' => $this->mara->id, 'summary' => 'v0.5.0: Login',
+        'options' => [['id' => 'release', 'label' => 'Release v0.5.0', 'action' => 'release', 'tag' => 'v0.5.0']], 'input' => ['kind' => 'text', 'label' => 'Andere Version', 'action' => 'release']])
+        ->assertUnprocessable()->assertJsonPath('errors', ['input.action' => [__('field.question.release_typed')]]);
+
+    // the question asked while it still prepared by tag
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$question->id}/answer", ['value' => 'v1.0.0'])->assertUnprocessable()
+        ->assertJsonPath('errors.value.0', __('field.question.release_typed'));
+    expect($question->fresh()->state)->toBe(Question::OPEN);
+
+    // typed before the project changed, tagged after: the job asks the lead, without „Erneut versuchen“
+    $question->forceFill(['state' => Question::ANSWERED, 'value' => 'v1.0.0', 'answered_by' => $this->mara->id])->save();
+    expect(PublishRelease::run(Actor::automation(PublishRelease::REASON), $question->id, 'v1.0.0'))->toBe('failed')
+        ->and($this->github->createdTags)->toBe([])
+        ->and(array_column(Question::query()->where('state', Question::OPEN)->sole()->options, 'id'))->toBe(['mine']);
+});
+
 it('refuses an approval once the project no longer releases by tag', function () use ($ask) {
     $question = $ask($this);
     ProjectRepository::query()->update(['release_mode' => 'off']);
