@@ -170,7 +170,7 @@ final class PublishRelease
                 $outcome = $decided ? MergeThread::run($actor, $thread->id, $head) : (self::checking($thread) ? 'ci_pending' : 'not_ready');
             } finally {
                 if ($decided && $outcome !== 'merged') {
-                    // the decision of this try must not stand for the next one (`pending`, GitHub without an answer)
+                    // the decision of this try does not stand (`pending`, GitHub without an answer); one a killed try left is decided over
                     AgentThread::query()->whereKey($thread->id)->where('merge_sha', $head)->update(['merge_sha' => null]);
                 }
             }
@@ -191,12 +191,26 @@ final class PublishRelease
             ->orderByDesc('started_at')->value('merge_sha') ?? throw new RuntimeException("werkbuch knows no merge commit of the release pull request #{$thread->pr_number}.")];
     }
 
-    /** Whether the CI of the strand's PR still decides: a new head (the base merged into it) whose checks run or have not come. */
+    /**
+     * Whether the strand's PR is still on its way to a merge: its checks run or have not come, or the approve went on to a
+     * commit GitHub has not told of as the head yet (the base merged into it, WEBU-211).
+     */
     private static function checking(AgentThread $thread): bool
     {
-        $link = AgentFlow::linkOf($thread->fresh() ?? $thread);
+        $fresh = $thread->fresh() ?? $thread;
+        $link = AgentFlow::linkOf($fresh);
 
-        return $link !== null && in_array(AgentFlow::ci($link), [CiState::PENDING, CiState::NONE], true);
+        return $link !== null && (in_array(AgentFlow::ci($link), [CiState::PENDING, CiState::NONE], true)
+            || ($fresh->review_verdict === 'approve' && $fresh->review_sha !== $fresh->head_sha));
+    }
+
+    /** The job gave up (killed, timed out at its last attempt): the lead is asked as after a failure, with „Erneut versuchen“. */
+    public static function abandon(Actor $actor, string $questionId, string $tag, string $error): void
+    {
+        $question = Question::query()->with('workItem.project')->find($questionId);
+        if ($question !== null) {
+            self::ask($actor, $question, $tag, $error, true);
+        }
     }
 
     /** The question of werkbuch after a failure; at an item that takes none (closed meanwhile) it is reported. */

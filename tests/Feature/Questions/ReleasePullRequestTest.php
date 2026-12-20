@@ -182,6 +182,9 @@ it('waits for the CI of the base merged into the release PR and merges once it i
         ->and($this->github->merges)->toBe([])
         ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0);
 
+    // GitHub has not told of the new head yet: the next attempt waits
+    expect(PublishRelease::run(Actor::automation(PublishRelease::REASON), $question->id, 'v0.5.0', false))->toBe('ci');
+
     // GitHub tells of the new head; its CI runs: the next attempt waits again
     FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('synchronize', 14, [
         'author' => 'feldwerk-werkbuch[bot]', 'head' => ['ref' => $thread->branch, 'sha' => $updated, 'label' => 'feldwerk:'.$thread->branch],
@@ -240,13 +243,29 @@ it('asks the lead when no release PR blocks the release ticket, or one is not re
     $approve($this);
     expect($this->github->merges)->toBe([])->and($failure()->summary)->toContain('did not merge (not_ready).');
 
-    // a decision this approval did not make stays (another one merges)
+    // a decision a killed try left at the head holds nothing: only the approval decides a release PR
     $failure()->forceFill(['state' => Question::WITHDRAWN])->save();
     $head = AgentThread::query()->latest('id')->firstOrFail()->head_sha;
     AgentThread::query()->update(['review_verdict' => 'approve', 'merge_sha' => $head]);
     $approve($this);
-    expect($failure()->summary)->toContain('did not merge (not_ready).')
-        ->and(AgentThread::query()->latest('id')->firstOrFail()->merge_sha)->toBe($head);
+    expect($this->github->merges)->toBe([['number' => 14, 'sha' => $head, 'method' => 'squash']])
+        ->and($this->github->createdTags)->toBe([['tag' => 'v0.5.0', 'sha' => $this->github->mergeSha]]);
+});
+
+it('asks the lead when the job dies, and releases one ticket at a time', function () use ($prepared, $approve, $failure) {
+    $prepared($this);
+    Queue::fake([PublishReleaseJob::class]);
+    $question = $approve($this);
+    $job = new PublishReleaseJob($question->id, 'v0.5.0');
+
+    $job->failed(new RuntimeException('The job was killed.'));
+
+    expect($failure()->summary)->toContain('The job was killed.')
+        ->and(array_column($failure()->options, 'id'))->toBe(['retry', 'mine'])
+        ->and($job->middleware()[0]->getLockKey($job))->toContain("release:{$this->ticket->id}");
+    PublishReleaseJob::dispatchSync('01kxxxxxxxxxxxxxxxxxxxxxxx', 'v0.5.0');
+    (new PublishReleaseJob('01kxxxxxxxxxxxxxxxxxxxxxxx', 'v0.5.0'))->failed(new RuntimeException('gone'));
+    expect(Question::query()->where('state', Question::OPEN)->count())->toBe(1);
 });
 
 it('merges a green PR by itself as before once the project prepares releases without PR', function () use ($prepared) {

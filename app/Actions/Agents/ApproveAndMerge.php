@@ -19,7 +19,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * through its children (A594), no guard against an unauthorized merge in the project (spec 11.3). Under the lock of the strand, once per head commit (`merge_sha`): two who decide at
  * once (the end of the review, the last check) merge once (MergeDecisionRaceTest). The merge itself asks GitHub, in a job
  * after the commit (MergeThread). Answers whether it decided now. The PR of a release waits for its approval (WEBU-265,
- * PublishRelease::holds): only the approval decides it (`$release`) and merges it itself.
+ * PublishRelease::holds): only the approval decides it (`$release`) and merges it itself, also over a decision a broken try of its job left.
  */
 final class ApproveAndMerge
 {
@@ -34,7 +34,7 @@ final class ApproveAndMerge
             $link = AgentFlow::linkOf($locked);
 
             if (! AgentFlow::onReview($locked, $item) || $link === null || $locked->pr_draft || $link->state !== 'open'
-                || $locked->head_sha === null || $locked->merge_sha === $locked->head_sha || $link->head_sha !== $locked->head_sha
+                || $locked->head_sha === null || ($locked->merge_sha === $locked->head_sha && ! $release) || $link->head_sha !== $locked->head_sha
                 || $locked->review_sha !== $locked->head_sha || $locked->review_verdict !== 'approve' || AgentFlow::ci($link) !== 'success'
                 || AgentFlow::coding($locked) || AgentFlow::epicPending($locked) || AgentFlow::guarded($locked->project_id)
                 || (! $release && PublishRelease::holds($locked))) {
