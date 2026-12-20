@@ -164,6 +164,14 @@ Bekannte Grenzen:
 - Ein Revert nennt den Key und zählt das Item mit, ebenso ein Key, den eine Nachricht nur beiläufig erwähnt.
 - GitHub schickt kein Push-Ereignis, wenn mehr als drei Tags auf einmal kommen; das holt der nächste Push nach.
 
+### Release aus werkbuch freigeben
+
+Im Modus **Tags** kann eine Rückfrage am Release-Ticket releasen. Eine Option mit der Aktion `release` nennt ihr Tag (`v0.5.0`, `v0.5.0-rc.1`), ein einzeiliges Eingabefeld mit dieser Aktion nimmt ein anderes (**Andere Version**), und jedes muss zu einem Muster des Projekts passen, sonst lehnt werkbuch die Rückfrage oder die Antwort ab. Wählt sie eine Person, die die Agenten des Projekts einrichten darf, setzt werkbuch das Tag über die App auf den Kopf des Basis-Branches, und das offene Ticket schließt wie oben. Mitglieder ohne dieses Recht sehen, warum sie nicht wählen können. Lehnt GitHub das Tag ab, fragt werkbuch selbst die Lead-Person des Projekts am selben Ticket, mit dem Fehler und den Optionen **Erneut versuchen** und **Übernehme ich**.
+
+**Vor dem Tag** wählt, was ein Release zuerst braucht: **Nichts** oder einen **Release-PR** für Projekte, die Version oder Upgrade-Notizen in den Code schreiben.
+
+Ein Ruleset, das Tags schützt (etwa `release-tags` auf `refs/tags/v*`), lehnt das Tag der App ab, bis die App in seiner Bypass-Liste steht. Trag sie ein wie beim Basis-Branch, aber mit **Always** statt **For pull requests only** (mit `gh`: der Name `release-tags` und `bypass_mode: "always"`). Ob das Tag der App einen Workflow auf `push: tags` startet (ein Deploy), ist an einem echten Repo noch zu prüfen: Tokens einer Installation starten Workflows, das `GITHUB_TOKEN` eines Workflows nicht.
+
 ## Eigenmächtiger Merge
 
 werkbuch kennt seine eigenen Merges. Pusht die App des Repos auf den Basis-Branch eines Projekts und erklärt das kein Merge von werkbuch (ein direkter Push oder ein Merge über die API mit dem Token eines Auftrags), dann

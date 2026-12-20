@@ -1068,3 +1068,9 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Ein Item im Backlog mit offener Rückfrage oder offenem Blocker steht nicht in der Lage; die Grenze `manager_max_waiting` zählt offene Items des Bots auf `backlog` und `unstarted`, geprüft beim Zuweisen und Anlegen durch die Runde.
   Alternative: `AskQuestion` lehnt eine zweite offene Rückfrage der Runde am selben Item ab; das hätte auch berechtigte zweite Fragen am selben Ticket gesperrt (etwa zu einem angehaltenen Strang), und ohne Zeile in der Lage fragt Klaus ohnehin nicht neu.
   Falls falsch: fragt Klaus trotzdem doppelt, lehnt `AskQuestion` für `RunTokenGuard::isRound` eine zweite offene Rückfrage desselben Fragenden am Item mit 409 ab.
+- **WEBU-264 · Die Freigabe taggt als Job nach dem Commit, die andere Version trägt ihre Aktion am Eingabefeld** (2026-12-20):
+  `AnswerQuestion` führt `release` nicht in seiner Transaktion aus wie `close` und `retry`, sondern stellt `PublishReleaseJob` nach dem Commit ein: kein HTTP unter Sperren, und ein Fehler soll eine Rückfrage werden, keine zurückgerollte Antwort.
+  Alternative: das Tag synchron nach dem Commit in der Anfrage setzen; die Person sähe den Fehler sofort, aber ein langsames GitHub hielte die Anfrage und der Fehlerweg wäre doppelt (Antwort und Rückfrage).
+  „Andere Version“ ist `input.action` `release`: die Karte sendet einen Button ohne Wert, also braucht der getippte Wert eine eigene Aktion; bei `pull_request` lässt Klaus sie weg, dann geht der Wert an ihn.
+  Das Recht ist `manageAgentSettings` am Projekt statt `item.edit`: ein Tag ändert das Repo, nicht das Ticket.
+  Falls falsch: soll jedes Mitglied releasen, fällt die Bedingung in `QuestionPolicy::act` weg; soll die Person den Fehler sofort sehen, läuft `PublishRelease` synchron nach dem Commit.
