@@ -5,6 +5,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -43,20 +44,86 @@ type Job struct {
 // The servers of the organization come whole, writing tools too: their key limits them (spec MCP-Server 6).
 func ReadRules(private string, servers []string) []string {
 	rules := []string{"Read(./**)"}
-	if private != "" {
-		dirs := []string{private}
-		if resolved, err := filepath.EvalSymlinks(private); err == nil && resolved != private {
-			dirs = append(dirs, resolved)
-		}
-		for _, d := range dirs {
-			rules = append(rules, "Read(/"+strings.TrimRight(d, "/")+"/**)")
-		}
+	for _, d := range Paths(private) {
+		rules = append(rules, "Read(/"+d+"/**)")
 	}
 	rules = append(rules, "mcp__werkbuch-run__*")
 	for _, name := range servers {
 		rules = append(rules, "mcp__"+name+"__*")
 	}
 	return rules
+}
+
+// Paths are the folders each as given and with symlinks resolved (`/var` is `/private/var` on macOS), without a
+// trailing slash; an empty one is left out.
+func Paths(dirs ...string) []string {
+	var out []string
+	for _, d := range dirs {
+		if d = strings.TrimRight(d, "/"); d == "" {
+			continue
+		}
+		out = append(out, d)
+		if resolved, err := filepath.EvalSymlinks(d); err == nil && resolved != d {
+			out = append(out, resolved)
+		}
+	}
+	return out
+}
+
+// Hidden are the folders the shell of a round of the manager may not read (spec Klaus 8.2, WEBU-281): the home folder
+// (logins of gh and git, keychains, the runner's config and data) and the temporary folder (the private folders of
+// other runs with their tokens). Of them it reads only its checkouts and its own private folder (Paths of Dir and
+// Private); it writes nothing and reaches no host. The CLI itself, outside that sandbox, still reaches the model and werkbuch.
+func Hidden() []string {
+	home, _ := os.UserHomeDir()
+	return Paths(home, os.TempDir())
+}
+
+// RoundFloor is the oldest version of each CLI whose sandbox of a round was seen holding (WEBU-281, on macOS: Claude
+// Code with `claude -p`, Codex with `codex exec`); an older one might pass over the settings without a word.
+var RoundFloor = map[string]string{"claude": "2.1.332", "codex": "0.179.0"}
+
+// RoundProblem says why a round of the manager may not start with this CLI of this version on this system ("" when it
+// may): its shell would run without the sandbox it was seen holding in. Linux waits for that check (WEBU-283).
+func RoundProblem(cli, version, goos string) string {
+	floor, ok := RoundFloor[cli]
+	switch {
+	case !ok:
+		return "the runner knows no sandbox of " + cli + " for a round"
+	case goos != "darwin":
+		return "the sandbox of a round is checked on macOS only, not yet on " + goos
+	case version == "":
+		return "the version of " + cli + " is unknown, a round needs " + floor + " or newer"
+	case older(version, floor):
+		return cli + " " + version + " is older than " + floor + ", the first whose sandbox of a round was checked: update it"
+	}
+	return ""
+}
+
+// older compares the numbers of two versions part by part; a part that is no number counts as 0.
+func older(version, than string) bool {
+	a, b := strings.Split(version, "."), strings.Split(than, ".")
+	for i := range b {
+		x, y := 0, number(b[i])
+		if i < len(a) {
+			x = number(a[i])
+		}
+		if x != y {
+			return x < y
+		}
+	}
+	return false
+}
+
+func number(part string) int {
+	n := 0
+	for _, r := range part {
+		if r < '0' || r > '9' {
+			break
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
 }
 
 // WriteTools are what a light run never gets.

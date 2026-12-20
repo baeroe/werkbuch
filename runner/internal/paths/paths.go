@@ -43,3 +43,15 @@ func Socket() string {
 	}
 	return filepath.Join(StateDir(), "runner.sock")
 }
+
+// ClaudeDir is the folder of Claude Code: the given one, else CLAUDE_CONFIG_DIR, else ~/.claude.
+func ClaudeDir(given string) string {
+	if given != "" {
+		return given
+	}
+	if v := os.Getenv("CLAUDE_CONFIG_DIR"); v != "" {
+		return v
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".claude")
+}

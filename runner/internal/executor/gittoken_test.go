@@ -481,6 +481,12 @@ func TestRoundReadsCheckoutsOfTwoInstallations(t *testing.T) {
 		})
 	}
 
+	// where the sandbox of a round was not seen holding, the round does not start (WEBU-281)
+	w.x.OS = "linux"
+	if _, status := w.execute(claim("01round0")); status != protocol.Failed || !strings.Contains(*w.fake.State("01round0").Result.Error, "macOS only") || len(w.remote.Requests()) > 0 {
+		t.Fatalf("status %q, %+v", status, w.fake.State("01round0").Result)
+	}
+	w.x.OS = "darwin"
 	if _, status := w.execute(claim("01round1")); status != protocol.Succeeded {
 		t.Fatalf("status %q\n%s\n%s", status, w.texts("01round1"), w.log.String())
 	}
