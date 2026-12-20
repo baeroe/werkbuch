@@ -292,3 +292,4 @@ Nur für Projekte im Release-Modus `tags`. Im Modus `branches` bleibt das Releas
 ## Änderungen vom 2026-12-20
 
 - Abschnitt 9, `pull_request` (WEBU-265, Ruling WEBU-265): Das Vorbereitungs-Ticket ist kein Kind des Release-Tickets (das ist kein Epic), sondern blockiert es per `blocks`. Daraus liest werkbuch das Merkmal, das den Strang vom automatischen Merge ausnimmt.
+- Abschnitt 9, „Später“ (WEBU-266, Ruling WEBU-266): „Später“ ist die Option mit der ID `later`. werkbuch lehnt danach 24 Stunden lang eine weitere Release-Rückfrage am Ticket mit 409 `question_release_later` ab, außer seitdem kam ein Ticket per `relates` dazu; nur die zuletzt beantwortete Release-Rückfrage zählt.

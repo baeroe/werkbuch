@@ -1081,3 +1081,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   „Die Rückfrage wird zurückgezogen“ heißt: die Freigabe zählt nicht; die Rückfrage bleibt beantwortet, denn zurückziehen geht nur offen, und eine Antwort umzuschreiben fälschte den Verlauf.
   Alternative: eine Spalte `release_tickets.prepare_item_id`, gesetzt über eine eigene Aktion in REST und MCP; robuster gegen ein `blocks` von Hand, aber neue öffentliche API und ein Werkzeug über dem Budget.
   Falls falsch: Spalte und Aktion ergänzen und `holds` und `merge` darauf lesen; Klaus' Handbuch nennt dann die Aktion statt `blocks`.
+- **WEBU-266 · „Später“ ist die Option mit der ID `later`, und nur die letzte Release-Antwort zählt** (2026-12-20):
+  werkbuch erkennt „Später“ an der ID `later` einer Release-Rückfrage; die 24-Stunden-Sperre greift nur, wenn die zuletzt beantwortete Release-Rückfrage des Items `later` wählte, damit eine Freigabe, die wegen weitergelaufener Basis nichts tat oder scheiterte, sofort neu fragen lässt.
+  „Neue Tickets“ heißt eine `relates`-Relation am Item, die nach der Antwort entstand; so hängt der Abgleich jedes neue Ticket an.
+  Alternative: eine Aktion `later` an der Option; ausdrücklicher, aber sie bräuchte Rechte, Ausführung und Anzeige wie die anderen Aktionen, ohne etwas zu tun.
+  Falls falsch: `later` in `AskQuestion::ACTIONS` aufnehmen und `laterUntil` auf die Aktion statt auf die ID lesen lassen.
