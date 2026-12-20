@@ -2,18 +2,26 @@
 
 namespace App\Actions\Releases;
 
+use App\Actions\Agents\ApproveAndMerge;
+use App\Actions\Agents\MergeThread;
+use App\Actions\Agents\WakeAgent;
 use App\Actions\Questions\AskQuestion;
 use App\Domain\Releases\ReleaseMode;
+use App\Domain\Releases\ReleasePrepare;
 use App\Domain\Releases\TagPatterns;
 use App\Exceptions\Problem;
 use App\GitHub\GitHubApi;
 use App\GitHub\InstallationTokens;
 use App\Jobs\SyncReleaseTicketsJob;
+use App\Models\AgentThread;
+use App\Models\GitHubMerge;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\Question;
 use App\Models\User;
+use App\Models\WorkItem;
 use App\Support\Actor;
+use App\Support\AgentFlow;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -26,6 +34,9 @@ use RuntimeException;
  * a project that no longer releases by tag, a tag that no longer matches the patterns or a refusal of GitHub fail.
  * A failure is a question of werkbuch itself to the lead of the project (else whoever approved) with the error and
  * the options „Erneut versuchen“ (action `release`, the same tag) and „Übernehme ich“. No HTTP under a lock.
+ * A project that prepares releases by PR (WEBU-265) merges the release PR first, as any strand, and tags the merge: the
+ * PR is the strand of the one item that blocks the release ticket, and the auto-merge holds it until then (`holds`). Did
+ * tickets land on the base since the head of that PR, nothing happens: the strand goes back to its agent to update.
  */
 final class PublishRelease
 {
@@ -38,7 +49,7 @@ final class PublishRelease
     public const REASON = 'release';
 
     /**
-     * @return string `tagged`, `failed` (a question asks the lead) or `stale` (the question is gone)
+     * @return string `tagged`, `failed` (a question asks the lead), `outdated` (the release PR goes back to its agent) or `stale` (the question is gone)
      */
     public function handle(Actor $actor, string $questionId, string $tag): string
     {
@@ -60,8 +71,11 @@ final class PublishRelease
             $link = ProjectRepository::query()->with('repository.installation.app')->where('project_id', $project->id)->firstOrFail();
             $token = InstallationTokens::forLink($link, self::PERMISSIONS)['token'];
             $repo = $link->repository->full_name;
-            $head = GitHubApi::branchSha($token, $repo, $link->base_branch)
-                ?? throw new RuntimeException("GitHub knows no branch {$link->base_branch}.");
+            $head = $link->release_prepare === ReleasePrepare::PullRequest->value ? self::merge($question->workItem, $link, $token)
+                : (GitHubApi::branchSha($token, $repo, $link->base_branch) ?? throw new RuntimeException("GitHub knows no branch {$link->base_branch}."));
+            if ($head === null) {
+                return 'outdated';
+            }
             $tagged = GitHubApi::tags($token, $repo)[$tag] ?? null;
             if ($tagged === null) {
                 GitHubApi::createTag($token, $repo, $tag, $head);
@@ -94,6 +108,65 @@ final class PublishRelease
 
         return $tag === null || TagPatterns::highest($patterns, [$tag]) !== null ? null
             : (string) __('field.question.release_tag', ['tag' => $tag, 'patterns' => implode(', ', $patterns)]);
+    }
+
+    /**
+     * Whether a strand waits for the approval of a release (WEBU-265): its item blocks the open release ticket of a project
+     * that prepares releases by PR. No auto-merge then (ApproveAndMerge), the approval merges it.
+     */
+    public static function holds(AgentThread $thread): bool
+    {
+        $link = ProjectRepository::query()->where('project_id', $thread->project_id)->first();
+
+        return $link !== null && $link->release_open_item_id !== null && $link->release_mode === ReleaseMode::Tags->value
+            && $link->release_prepare === ReleasePrepare::PullRequest->value
+            && AgentFlow::blockersOf($link->release_open_item_id)->whereKey($thread->work_item_id)->exists();
+    }
+
+    /**
+     * Merges the release PR as any strand and answers the commit of the merge: the strand of the one item with a PR that
+     * blocks the release ticket. A strand merged before (the tag failed then) answers its merge. Tickets on the base since
+     * the head of the PR (the PR itself aside) wake its agent to update and answer null.
+     */
+    private static function merge(WorkItem $ticket, ProjectRepository $link, string $token): ?string
+    {
+        $threads = AgentThread::query()->whereIn('work_item_id', AgentFlow::blockersOf($ticket->id)->select('id'))->whereNotNull('pr_number')
+            ->whereIn('status', [AgentThread::OPEN, AgentThread::PAUSED, AgentThread::MERGED])->orderByDesc('id')->get()->unique('work_item_id');
+        if ($threads->count() !== 1) {
+            throw new RuntimeException("The release ticket needs exactly one item with a pull request that blocks it, it has {$threads->count()}.");
+        }
+        /** @var AgentThread $thread */
+        $thread = $threads->first();
+        $actor = Actor::system(User::defaultBot(), 'agents');
+
+        if ($thread->status !== AgentThread::MERGED) {
+            $head = (string) $thread->head_sha;
+            $landed = array_values(array_diff(SyncReleaseTickets::itemsOf($link, GitHubApi::compare($token, $link->repository->full_name, $head, $link->base_branch)), [$thread->work_item_id]));
+            if ($landed !== []) {
+                $keys = WorkItem::query()->whereIn('id', $landed)->orderBy('number')->get()->map(fn (WorkItem $item) => $item->key)->implode(', ');
+                $said = ['pr' => '#'.$thread->pr_number, 'base' => $link->base_branch, 'keys' => $keys];
+                WakeAgent::pullRequest($actor, $thread, self::REASON, __('releases.outdated.findings', $said, AgentFlow::locale()));
+                AgentFlow::comment(User::defaultBot(), $ticket, __('releases.outdated.comment', $said, AgentFlow::locale()));
+
+                return null;
+            }
+
+            $outcome = 'failed';
+            try {
+                $outcome = ApproveAndMerge::run($actor, $thread, true) ? MergeThread::run($actor, $thread->id, $head) : 'not_ready';
+            } finally {
+                if ($outcome !== 'merged') {
+                    // a decision the merge left (`pending`, GitHub without an answer) must not stand for the next try
+                    AgentThread::query()->whereKey($thread->id)->where('merge_sha', $head)->update(['merge_sha' => null]);
+                }
+            }
+            if ($outcome !== 'merged') {
+                throw new RuntimeException("The release pull request #{$thread->pr_number} did not merge ({$outcome}).");
+            }
+        }
+
+        return GitHubMerge::query()->where('repository_id', $link->repository_id)->where('pr_number', $thread->pr_number)->whereNotNull('merge_sha')
+            ->orderByDesc('started_at')->value('merge_sha') ?? throw new RuntimeException("werkbuch knows no merge commit of the release pull request #{$thread->pr_number}.");
     }
 
     /** The question of werkbuch after a failure; at an item that takes none (closed meanwhile) it is reported. */

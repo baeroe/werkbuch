@@ -200,6 +200,8 @@ final class RunPrompts
             ['pull_request', 'review'] => $t("Review findings on the pull request {$pr}{$at}.", "Review-Befunde zum Pull Request {$pr}{$at}."),
             ['pull_request', 'conflict'] => $t("The pull request {$pr} has conflicts with its base branch `{$run->thread?->base_branch}`: merge the base into your branch (no rebase), resolve them and push.",
                 "Der Pull Request {$pr} hat Konflikte mit seinem Basis-Branch `{$run->thread?->base_branch}`: merge die Basis in deinen Branch (kein Rebase), löse sie und pushe."),
+            ['pull_request', 'release'] => $t("A release was approved, but tickets landed on the base branch `{$run->thread?->base_branch}` since the head of the release pull request {$pr}: werkbuch did not release. Update the pull request and push; the question comes again after that.",
+                "Ein Release wurde freigegeben, aber seit dem Kopf des Release-Pull-Requests {$pr} sind Tickets auf dem Basis-Branch `{$run->thread?->base_branch}` gelandet: werkbuch hat nicht released. Aktualisiere den Pull Request und pushe; danach wird neu gefragt."),
             ['pull_request', 'comments'] => $t("Comments of people at the ticket of the pull request {$pr}.", "Kommentare von Personen am Ticket des Pull Requests {$pr}."),
             default => $cause['kind'] === 'pull_request'
                 ? $t("The pull request {$pr} needs you (`{$cause['reason']}`).", "Der Pull Request {$pr} braucht dich (`{$cause['reason']}`).")

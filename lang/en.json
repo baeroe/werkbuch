@@ -2318,6 +2318,8 @@
     "questions.release.mine": "I will take it",
     "questions.release.retry": "Try again",
     "releases.comment.not_moved": "werkbuch could not move this release ticket from “:from” to “:to”: the workflow does not allow it. It counts as released anyway.",
+    "releases.outdated.comment": "werkbuch did not carry out the approval: :keys landed on `:base` since the head of the release pull request :pr. The pull request goes back to be updated; the question comes again after that.",
+    "releases.outdated.findings": "Since the head of the release pull request :pr, :keys landed on `:base`. Merge the base into your branch (no rebase) and add the tickets to the release notes.",
     "releases.title.next": "Next release",
     "releases.title.release": "Release :name",
     "reset_password.back": "Back to sign-in",
