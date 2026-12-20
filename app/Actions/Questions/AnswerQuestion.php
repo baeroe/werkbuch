@@ -9,11 +9,13 @@ use App\Actions\Agents\PauseThread;
 use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SetProjectVariables;
 use App\Actions\GitHub\DisconnectGitHub;
+use App\Actions\Releases\PublishRelease;
 use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
+use App\Jobs\PublishReleaseJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Question;
@@ -42,7 +44,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its
  * held strand again: one that waits for GitHub as „Weitermachen“ (ResumeThread, and past the brake it reaches there as below), one whose last run failed or was
  * canceled as „Erneut starten“ (RetryRun), one past a brake by giving the item back to the bot (the brakes start from zero). Who may not change the item gets 403 `question_action_forbidden`; an action that fails rolls the answer
- * back with its problem (409 `question_retry_nothing` without a strand to go on), the question stays open.
+ * back with its problem (409 `question_retry_nothing` without a strand to go on), the question stays open. `release`
+ * (WEBU-264) tags the tag of the option, or the value of an input with that action, after the commit (PublishReleaseJob):
+ * one that is no release of the project is 422 at `option_id` or `value`; a failure of GitHub comes later as a question.
  */
 final class AnswerQuestion
 {
@@ -88,12 +92,19 @@ final class AnswerQuestion
         $note = isset($valid['note']) && trim($valid['note']) !== '' ? trim($valid['note']) : null;
 
         $variable = $kind === AskQuestion::SECRET ? ($question->input['variable'] ?? null) : null;
-        $action = collect($question->options ?? [])->firstWhere('id', $optionId)['action'] ?? null;
+        $option = $optionId === null ? null : array_find($question->options ?? [], fn (array $option) => $option['id'] === $optionId);
+        // the chosen option acts; without one a typed release tag does (WEBU-264, „Andere Version“)
+        $action = $option === null ? ($value === null ? null : ($question->input['action'] ?? null)) : ($option['action'] ?? null);
         if ($action !== null) {
             Authorize::check($actor, 'act', $question);
         }
+        $tag = $action !== AskQuestion::RELEASE ? null : ($option === null ? trim((string) $value) : ($option['tag'] ?? ''));
+        $error = $tag === null ? null : PublishRelease::tagError($question->workItem->project, $tag);
+        if ($error !== null) {
+            throw ValidationException::withMessages([$option === null ? 'value' : 'option_id' => $error]);
+        }
 
-        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable, $action): Question {
+        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable, $action, $tag): Question {
             if ($variable !== null) {
                 // the variable as in the project settings: the project before the item (the order of the locks)
                 CatalogLock::share();
@@ -113,7 +124,10 @@ final class AnswerQuestion
             AwaitAnswer::release($fresh);
             EventRecorder::record(EventType::QuestionAnswered, $actor, $locked, $locked->project, null, ['question_id' => $fresh->id, 'option_id' => $optionId]);
             // after the answer: closing withdraws the open questions of the item, this one is no longer open
-            if ($action !== null) {
+            if ($tag !== null) {
+                // GitHub never under a lock: the job tags after the commit, a failure becomes a question of werkbuch
+                PublishReleaseJob::dispatch($fresh->id, $tag)->afterCommit();
+            } elseif ($action !== null) {
                 self::act($actor, $locked, $action);
             }
 

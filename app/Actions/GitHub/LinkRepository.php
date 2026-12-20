@@ -5,6 +5,7 @@ namespace App\Actions\GitHub;
 use App\Access\Authorize;
 use App\Domain\Catalog\Tone;
 use App\Domain\Releases\ReleaseMode;
+use App\Domain\Releases\ReleasePrepare;
 use App\Domain\Releases\TagPatterns;
 use App\Events\EventRecorder;
 use App\Events\EventType;
@@ -20,6 +21,7 @@ use App\Support\Actor;
 use App\Support\CatalogLock;
 use App\Support\ProjectLock;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -33,9 +35,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * `merge_guard_open`: a project admin confirms first). `project.repository_changed` names the repo and branch, old and new.
  * The admins of the project (`project.manage`); an archived project stays changeable for them.
  *
- * The release tickets (WEBU-101, A815): `release` with `mode`, `tag_patterns` and `branch`; a key not sent keeps its
+ * The release tickets (WEBU-101, A815): `release` with `mode`, `tag_patterns`, `branch` and `prepare` (WEBU-264); a key not sent keeps its
  * value, another repo starts at `off`. Switched on, it takes the label „Release“ (or makes it) when it has none. A change
- * of mode, patterns, release branch or base branch while on forgets the released state (taken anew without a release,
+ * of mode, patterns, release branch or base branch while on (not of `prepare`) forgets the released state (taken anew without a release,
  * spec 5.1) and keeps the open ticket; off forgets the state and the tickets.
  */
 final class LinkRepository
@@ -104,7 +106,8 @@ final class LinkRepository
                 } else {
                     $state = match (true) {
                         $kept === null || $after['release_mode'] === ReleaseMode::Off->value => self::RELEASE_STATE,
-                        $before !== $after => self::RELEASED,
+                        // how a release is prepared is no other release: the released state stays
+                        Arr::except($before, 'release_prepare') !== Arr::except($after, 'release_prepare') => self::RELEASED,
                         default => [],
                     };
                     $link = ProjectRepository::query()->updateOrCreate(['project_id' => $locked->id], [
@@ -134,19 +137,20 @@ final class LinkRepository
     /**
      * The release setting of a link as the event compares it; `off` without a link.
      *
-     * @return array{release_mode: string, release_tag_patterns: list<string>|null, release_branch: string|null}
+     * @return array{release_mode: string, release_tag_patterns: list<string>|null, release_branch: string|null, release_prepare: string}
      */
     private static function releaseOf(?ProjectRepository $link): array
     {
-        return ['release_mode' => $link->release_mode ?? ReleaseMode::Off->value, 'release_tag_patterns' => $link?->release_tag_patterns, 'release_branch' => $link?->release_branch];
+        return ['release_mode' => $link->release_mode ?? ReleaseMode::Off->value, 'release_tag_patterns' => $link?->release_tag_patterns, 'release_branch' => $link?->release_branch,
+            'release_prepare' => $link->release_prepare ?? ReleasePrepare::Tag->value];
     }
 
     /**
      * The release setting after the input: what is sent, else what the link had (`off` for a new repo). The patterns
      * of the tag mode default to {@see TagPatterns::DEFAULT}; the release branch is required for the branch mode and
-     * differs from the base branch. Every error comes in one 422.
+     * differs from the base branch; `prepare` is `tag` or `pull_request`. Every error comes in one 422.
      *
-     * @return array{release_mode: string, release_tag_patterns: list<string>|null, release_branch: string|null}
+     * @return array{release_mode: string, release_tag_patterns: list<string>|null, release_branch: string|null, release_prepare: string}
      *
      * @throws ValidationException
      */
@@ -180,14 +184,20 @@ final class LinkRepository
             $errors['release.branch'] = __('field.release_branch.base');
         }
 
+        $prepare = array_key_exists('prepare', $sent) ? $sent['prepare'] : $setting['release_prepare'];
+        if (! in_array($prepare, ReleasePrepare::VALUES, true)) {
+            $errors['release.prepare'] = __('field.release_prepare.invalid');
+        }
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
 
         /** @var string $mode */
+        /** @var string $prepare */
         /** @var list<string>|null $patterns */
         /** @var string|null $release */
-        return ['release_mode' => $mode, 'release_tag_patterns' => $mode === ReleaseMode::Tags->value ? ($patterns ?? TagPatterns::DEFAULT) : $patterns, 'release_branch' => $release];
+        return ['release_mode' => $mode, 'release_tag_patterns' => $mode === ReleaseMode::Tags->value ? ($patterns ?? TagPatterns::DEFAULT) : $patterns, 'release_branch' => $release, 'release_prepare' => $prepare];
     }
 
     /**

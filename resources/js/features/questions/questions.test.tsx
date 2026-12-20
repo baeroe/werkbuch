@@ -152,6 +152,22 @@ describe('QuestionCard', () => {
     await waitFor(() => expect(sent('POST', '/api/v1/questions/q_1/answer')).toEqual([{ option_id: 'mine', note: null }]));
   });
 
+  it('says at an input that releases why the reader may not send it, even with a tag typed', async () => {
+    const user = userEvent.setup();
+    const question = makeQuestion({
+      options: [{ id: 'release', label: 'Release v1.3.0', action: 'release', tag: 'v1.3.0', refusal: 'question_release_forbidden' }],
+      input: { kind: 'text', label: 'Andere Version', action: 'release', refusal: 'question_release_forbidden' },
+    });
+    renderWith(<QuestionCard question={question} />);
+
+    await user.type(await screen.findByLabelText('Andere Version'), 'v1.4.0');
+    const send = screen.getByRole('button', { name: 'Senden' });
+    expect(send.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(send.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Diese Option setzt einen Release-Tag: wählen darf sie nur eine Person, die die Agenten des Projekts einrichten darf.',
+    );
+  });
+
   it('reads an unknown refusal and an unknown person as they are', async () => {
     renderWith(<QuestionCard question={makeQuestion({ asked_by: 'u_gone', addressee_id: 'u_gone', answer_refusal: 'something_new' })} />);
     expect(await screen.findByText('something_new')).toBeTruthy();

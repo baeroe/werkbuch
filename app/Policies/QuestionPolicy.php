@@ -52,9 +52,17 @@ final class QuestionPolicy
         return Response::allow();
     }
 
-    /** An option with an action (WEBU-258) closes the item or starts its strand again: whoever may change the item picks it. */
+    /**
+     * An option with an action (WEBU-258) closes the item or starts its strand again: whoever may change the item picks it.
+     * A question that releases (WEBU-264) tags the repo: only a person who may set up the project's repo (`manageAgentSettings`).
+     */
     public function act(User $user, Question $question): Response
     {
+        $releases = ($question->input['action'] ?? null) === AskQuestion::RELEASE || in_array(AskQuestion::RELEASE, array_column($question->options ?? [], 'action'), true);
+        if ($releases && (! $user->isPerson() || Gate::forUser($user)->denies('manageAgentSettings', $question->workItem->project))) {
+            return Response::deny(__('problem.detail.question_release_forbidden'), 'question_release_forbidden');
+        }
+
         return Gate::forUser($user)->allows('update', $question->workItem) ? Response::allow() : Response::deny(__('problem.detail.question_action_forbidden'), 'question_action_forbidden');
     }
 

@@ -7,6 +7,7 @@ use App\Actions\GitHub\ListCiJobHistory;
 use App\Actions\GitHub\StartManifest;
 use App\Domain\GitHub\CiJob;
 use App\Domain\Releases\ReleaseMode;
+use App\Domain\Releases\ReleasePrepare;
 use App\Domain\Releases\TagPatterns;
 
 /**
@@ -83,6 +84,7 @@ final class GitHubSchemas
                 'mode' => ['type' => 'string', 'enum' => ReleaseMode::VALUES, 'description' => '`off` (the default), `tags` or `branches`.'],
                 'tag_patterns' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The tag patterns (the default ones when none were saved).'],
                 'branch' => ['type' => ['string', 'null'], 'description' => 'The release branch of the mode `branches`.'],
+                'prepare' => ['type' => 'string', 'enum' => ReleasePrepare::VALUES, 'description' => 'For `tags`: what comes before the tag an approval sets, nothing (`tag`) or a release PR (`pull_request`).'],
                 'label_id' => ['type' => ['string', 'null'], 'description' => 'The label release tickets get; `null` after it was deleted until the setting is saved again.'],
                 'released_sha' => ['type' => ['string', 'null'], 'description' => 'The last released commit; `null` until werkbuch read it.'],
                 'released_name' => ['type' => ['string', 'null'], 'description' => 'Its tag, or the date of the branch release.'],
@@ -90,7 +92,7 @@ final class GitHubSchemas
                 'last_item_id' => ['type' => ['string', 'null'], 'description' => 'The release ticket closed last.'],
                 'synced_at' => [...self::time(), 'description' => 'The last update that worked.'],
                 'error' => ['type' => ['string', 'null'], 'description' => 'Why the last update failed; `null` when it worked.'],
-            ], ['mode', 'tag_patterns', 'branch', 'label_id', 'released_sha', 'released_name', 'open_item_id', 'last_item_id', 'synced_at', 'error']),
+            ], ['mode', 'tag_patterns', 'branch', 'prepare', 'label_id', 'released_sha', 'released_name', 'open_item_id', 'last_item_id', 'synced_at', 'error']),
             'updated_at' => self::time(),
         ], ['project_id', 'repository', 'base_branch', 'protected', 'protected_checked_at', 'guard', 'release', 'updated_at']);
     }
@@ -195,12 +197,13 @@ final class GitHubSchemas
     public static function repositoryBody(): array
     {
         return self::object('The admins of the project (`'.implode('`, `', LinkRepository::FIELDS).'`); every error comes in one 422. While the guard holds the project it is 409 `merge_guard_open`.', [
-            'repository_id' => ['type' => ['string', 'null'], 'description' => 'A repo an app reaches, by its ULID or `owner/name`; another project having it is 422; `null` takes the repo away.'],
-            'base_branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'The base branch; left out or `null`: the default branch of the repo.'],
-            'release' => self::object('Release tickets; a key left out keeps its value, another repo starts at `off`.', [
+            'repository_id' => ['type' => ['string', 'null'], 'description' => 'A repo an app reaches (ULID or `owner/name`), not one of another project (422); `null`: none.'],
+            'base_branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'Left out or `null`: the default branch of the repo.'],
+            'release' => self::object('Release tickets; a key left out stays, another repo starts at `off`.', [
                 'mode' => ['type' => 'string', 'enum' => ReleaseMode::VALUES],
-                'tag_patterns' => ['type' => ['array', 'null'], 'minItems' => 1, 'maxItems' => TagPatterns::MAX, 'items' => ['type' => 'string', 'maxLength' => TagPatterns::LENGTH], 'description' => 'Text with at least one of `{'.implode('}`, `{', TagPatterns::PLACEHOLDERS).'}`; `null`: the default.'],
+                'tag_patterns' => ['type' => ['array', 'null'], 'minItems' => 1, 'maxItems' => TagPatterns::MAX, 'items' => ['type' => 'string', 'maxLength' => TagPatterns::LENGTH], 'description' => 'With one of `{'.implode('}`, `{', TagPatterns::PLACEHOLDERS).'}`; `null`: the default.'],
                 'branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'Required for `branches`, not the base branch.'],
+                'prepare' => ['type' => 'string', 'enum' => ReleasePrepare::VALUES],
             ], [], true),
         ], ['repository_id'], true);
     }

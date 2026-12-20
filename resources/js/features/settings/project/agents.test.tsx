@@ -84,6 +84,7 @@ const releaseOff: ProjectRelease = {
   mode: 'off',
   tag_patterns: ['v{major}.{minor}.{patch}', 'v{major}.{minor}.{patch}-rc.{n}'],
   branch: null,
+  prepare: 'tag',
   label_id: null,
   released_sha: null,
   released_name: null,
@@ -1068,7 +1069,7 @@ describe('Agents: release tickets', () => {
     expect(calls('PUT', '/api/v1/projects/p_web/repository')[0].body).toEqual({
       repository_id: 'r_web',
       base_branch: 'main',
-      release: { mode: 'tags', tag_patterns: ['v{year}.{month}.{day}', 'v{year}.{month}.{day}.{n}'] },
+      release: { mode: 'tags', tag_patterns: ['v{year}.{month}.{day}', 'v{year}.{month}.{day}.{n}'], prepare: 'tag' },
     });
     expect(calls('PUT', '/api/v1/projects/p_web/agents')).toHaveLength(0);
     // saved and not updated yet: the state says so
@@ -1089,6 +1090,35 @@ describe('Agents: release tickets', () => {
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(calls('PUT', '/api/v1/projects/p_web/repository')).toHaveLength(2));
     expect(calls('PUT', '/api/v1/projects/p_web/repository')[1].body).toMatchObject({ release: { mode: 'off' } });
+  });
+
+  it('chooses a release PR before the tag and shows the refusal at its field', async () => {
+    const user = userEvent.setup();
+    let refuse = true;
+    renderAgents({
+      link: linkOf(github.repositories[0], { release: tagged }),
+      overrides: {
+        'PUT /api/v1/projects/p_web/repository': (body) => {
+          if (refuse) return problem(422, 'validation_failed', { errors: { 'release.prepare': ['Wähle Tag oder Pull Request.'] } });
+          const input = body as { release: ReleaseInput };
+          return { body: { data: linkOf(github.repositories[0], { release: { ...tagged, prepare: input.release.prepare ?? 'tag' } }) } };
+        },
+      },
+    });
+
+    await screen.findByRole('heading', { name: 'Release-Tickets' });
+    expect(within(sheet()).getByText(/kommt davor ein Pull Request/)).toBeTruthy();
+    await user.click(within(sheet()).getByRole('button', { name: 'Release-PR' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Wähle Tag oder Pull Request.')).toBeTruthy();
+
+    refuse = false;
+    await user.click(within(sheet()).getByRole('button', { name: 'Nichts' }));
+    expect(screen.queryByText('Wähle Tag oder Pull Request.')).toBeNull();
+    await user.click(within(sheet()).getByRole('button', { name: 'Release-PR' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(toastNamed('Agenten gespeichert')).toBeTruthy());
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[1].body).toMatchObject({ release: { mode: 'tags', prepare: 'pull_request' } });
   });
 
   it('asks for the release branch with the hint on real merges and shows the refusal at its field', async () => {
@@ -1185,6 +1215,7 @@ describe('Agents: release tickets', () => {
     renderAgents({ role: 'viewer', link: linkOf(github.repositories[0], { release: tagged }) });
 
     expect(await screen.findByRole('button', { name: 'Release per: Tags' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vor dem Tag: Nichts' })).toBeTruthy();
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Tag-Muster/ }).readOnly).toBe(true);
     expect(within(sheet()).queryByRole('button', { name: 'Branches' })).toBeNull();
   });

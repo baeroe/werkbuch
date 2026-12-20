@@ -41,7 +41,7 @@ it('starts off and keeps the setting for an old call with only the repo and the 
     $this->actingAs($this->admin, 'web');
 
     ($this->put)([])->assertOk()->assertJsonPath('data.release', [
-        'mode' => 'off', 'tag_patterns' => TagPatterns::DEFAULT, 'branch' => null, 'label_id' => null, 'released_sha' => null,
+        'mode' => 'off', 'tag_patterns' => TagPatterns::DEFAULT, 'branch' => null, 'prepare' => 'tag', 'label_id' => null, 'released_sha' => null,
         'released_name' => null, 'open_item_id' => null, 'last_item_id' => null, 'synced_at' => null, 'error' => null,
     ]);
     expect(Label::query()->exists())->toBeFalse();
@@ -64,6 +64,19 @@ it('starts off and keeps the setting for an old call with only the repo and the 
     expect(eventsOf(EventType::ProjectRepositoryChanged))->toHaveCount(2);
 
     $this->getJson('/api/v1/projects/WEB/repository')->assertOk()->assertJsonPath('data.release.mode', 'tags');
+});
+
+it('keeps the released state when only the preparation of a release changes, and refuses an unknown one (WEBU-264)', function () {
+    $link = FakeGitHub::link($this->project);
+    $link->forceFill(['release_mode' => 'tags', 'release_tag_patterns' => TagPatterns::DEFAULT, 'released_sha' => str_repeat('a', 40), 'released_name' => 'v0.4.0'])->save();
+    $this->actingAs($this->admin, 'web');
+
+    ($this->put)(['release' => ['prepare' => 'pull_request']])->assertOk()
+        ->assertJsonPath('data.release.prepare', 'pull_request')
+        ->assertJsonPath('data.release.released_name', 'v0.4.0');
+    expect(eventsOf(EventType::ProjectRepositoryChanged)->last()->changes)->toBe(['release_prepare' => ['old' => 'tag', 'new' => 'pull_request']]);
+
+    ($this->refuses)(['release' => ['mode' => 'tags', 'prepare' => 'merge']], ['release.prepare' => [__('field.release_prepare.invalid')]]);
 });
 
 it('keeps keys not sent, forgets the released state on a change and everything on off', function () {
