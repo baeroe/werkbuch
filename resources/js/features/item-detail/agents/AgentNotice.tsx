@@ -357,7 +357,7 @@ export function AgentNotice({ item, runs, agent, links }: { item: WorkItem; runs
   );
 }
 
-/** What the live region says: the CI of the PR turned from pending to green or red while the item was open. */
+/** What the live region says: the CI of the PR turned from pending to green, red or cancelled while the item was open. */
 function useCiChange(pr: WorkItemLink | undefined): string {
   const [said, setSaid] = useState('');
   const before = useRef<string | undefined>(undefined);
@@ -368,6 +368,7 @@ function useCiChange(pr: WorkItemLink | undefined): string {
     if (!pr || was !== `${pr.id}:pending`) return;
     if (pr.ci === 'success') setSaid(t('items.agents.ci.green', { number: pr.number }));
     if (pr.ci === 'failure') setSaid(t('items.agents.ci.failure', { number: pr.number }));
+    if (pr.ci === 'cancelled') setSaid(t('items.agents.ci.cancelled', { number: pr.number }));
   }, [ci, pr]);
   return said;
 }

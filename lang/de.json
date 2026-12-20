@@ -947,6 +947,7 @@
     "items.agents.chip.queued": ":run wartet auf einen Runner",
     "items.agents.chip.running": ":bot arbeitet: :run",
     "items.agents.chip.since": "seit :time",
+    "items.agents.ci.cancelled": "CI abgebrochen bei #:number",
     "items.agents.ci.checks": "Checks ansehen",
     "items.agents.ci.failure": "CI rot bei #:number",
     "items.agents.ci.failure_text": "Ein Check des Pull Requests ist gescheitert. Meist wird der Agent gleich wieder geweckt.",

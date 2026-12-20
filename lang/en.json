@@ -947,6 +947,7 @@
     "items.agents.chip.queued": ":run waits for a runner",
     "items.agents.chip.running": ":bot is working: :run",
     "items.agents.chip.since": "since :time",
+    "items.agents.ci.cancelled": "CI cancelled at #:number",
     "items.agents.ci.checks": "See the checks",
     "items.agents.ci.failure": "CI red at #:number",
     "items.agents.ci.failure_text": "A check of the pull request failed. The agent is usually woken again at once.",

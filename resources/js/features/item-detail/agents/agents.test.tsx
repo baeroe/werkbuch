@@ -701,6 +701,8 @@ describe('pull requests', () => {
     expect(within(rows[5]).getByText('CI grün')).toBeTruthy();
     expect(within(rows[6]).getByText('Keine Checks')).toBeTruthy();
     expect(within(rows[7]).getByText('CI abgebrochen')).toBeTruthy();
+    expect(within(within(rows[7]).getByRole('list')).getByText('abgebrochen').closest('li')!.querySelector('svg')!.getAttribute('class')).toContain('text-muted');
+    expect(within(rows[7]).queryByText('rot')).toBeNull();
   });
 
   it('links the CI to the checks, shows the progress and links every check with a url', async () => {
@@ -754,6 +756,16 @@ describe('pull requests', () => {
     await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
     await waitFor(() => expect(document.querySelector('[data-agent-ci]')).toBeNull());
     expect(document.querySelector('[data-agent-ci-status]')!.textContent).toBe('CI grün bei #211');
+  });
+
+  it('says the turn to cancelled once and shows no notice (WEBU-287)', async () => {
+    links = [pr({ thread_id: 'th_1', ci: 'pending', checks: [check('tests', 'in_progress')] })];
+    renderItem();
+    await waitFor(() => expect(document.querySelector('[data-agent-ci]')).not.toBeNull());
+    links = [pr({ thread_id: 'th_1', ci: 'cancelled', checks: [check('tests', 'completed', 'cancelled')] })];
+    await act(() => client.invalidateQueries({ queryKey: qk.workItems.all }));
+    await waitFor(() => expect(document.querySelector('[data-agent-ci]')).toBeNull());
+    expect(document.querySelector('[data-agent-ci-status]')!.textContent).toBe('CI abgebrochen bei #211');
   });
 
   it('says nothing about the CI of a draft, of another PR or while a run works', async () => {
