@@ -560,6 +560,7 @@
     "field.question.option_unknown": "Die Option ist eine von :allowed.",
     "field.question.release_off": "Dieses Projekt released nicht per Tag.",
     "field.question.release_tag": "Das Tag :tag passt zu keinem Tag-Muster des Projekts (:patterns).",
+    "field.question.release_typed": "Dieses Projekt bereitet Releases per Pull Request vor: die Version kommt aus dem Release-PR, eine getippte releast nicht. Eine andere Version gehört als Kommentar ans Release-Ticket.",
     "field.question.secret_alone": "Ein Geheimnis steht ohne Optionen: seine Antwort ist immer der Wert.",
     "field.question.tag_release_only": "Nur eine Option mit der Aktion release nennt ein Tag.",
     "field.question.tag_required": "Eine Option mit der Aktion release nennt ihr Tag.",

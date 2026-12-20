@@ -133,7 +133,7 @@ final class ContentSchemas
     private static function inputAction(bool $read): array
     {
         return ['type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? [AskQuestion::RELEASE] : [AskQuestion::RELEASE, null],
-            'description' => 'Only for `text` in a project in the release mode `tags`: `release` sets the typed tag like an option with that action (a tag no pattern matches is 422 at `value`), when the answer picks no option.'];
+            'description' => 'Only for `text` in a project in the release mode `tags` that prepares releases without a release PR (`prepare` `tag`): `release` sets the typed tag like an option with that action (a tag no pattern matches is 422 at `value`), when the answer picks no option.'];
     }
 
     /**

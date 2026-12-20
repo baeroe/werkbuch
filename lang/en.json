@@ -560,6 +560,7 @@
     "field.question.option_unknown": "The option is one of :allowed.",
     "field.question.release_off": "This project does not release by tag.",
     "field.question.release_tag": "The tag :tag matches no tag pattern of the project (:patterns).",
+    "field.question.release_typed": "This project prepares releases by pull request: the version comes from the release PR, a typed one does not release. Name another version in a comment at the release ticket.",
     "field.question.secret_alone": "A secret stands without options: its answer is always the value.",
     "field.question.tag_release_only": "Only an option with the action release names a tag.",
     "field.question.tag_required": "An option with the action release names its tag.",
