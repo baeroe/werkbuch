@@ -8,7 +8,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { isMac } from '../resources/js/lib/platform';
-import { expect, request, test, type APIResponse, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -979,6 +979,36 @@ async function agentBot(page: Page, kind: string): Promise<{ id: string; name: s
 async function setAgent(page: Page, botId: string, runnerIds: string[] | null): Promise<void> {
   const saved = await api(page, 'PUT', `/api/v1/bots/${botId}/agent`, { enabled: runnerIds !== null, runner_ids: runnerIds ?? [], cli: 'claude', model: 'sonnet', models: {} });
   expect(saved.status(), await saved.text()).toBe(200);
+}
+
+/**
+ * The manager of the dashboard (WEBU-261): the bot `e2e-manager-<variant>` with the role (its agent off, no runner
+ * takes its rounds), the rounds before moved an hour back and its last one finished just now, so the next one comes
+ * after the interval. `queueRound` queues the next one at once and gives a client with the token of that round;
+ * `cleanup` cancels the rounds and makes the bot a developer again.
+ */
+export async function createE2eManager(page: Page) {
+  const bot = await agentBot(page, 'manager');
+  const agent = { enabled: false, runner_ids: [], cli: 'claude', model: 'sonnet', models: {} };
+  const saved = await api(page, 'PUT', `/api/v1/bots/${bot.id}/agent`, { ...agent, role: 'manager' });
+  expect(saved.status(), await saved.text()).toBe(200);
+  const rounds = "App\\Models\\AgentRun::query()->where('type', 'manage')";
+  const cancel = `${rounds}->whereIn('status', ['queued', 'waiting', 'running', 'canceling'])->update(['status' => 'canceled', 'finished_at' => now()]);`;
+  const queue = [`${rounds}->update(['created_at' => now()->subHour()]);`, "$round = App\\Actions\\Manager\\QueueManagerRound::run(App\\Support\\Actor::system(App\\Models\\User::defaultBot(), 'e2e')) ?? App\\Support\\ManagerRounds::current();"];
+  expect(artisanEval([cancel, ...queue, "$round->forceFill(['status' => 'succeeded', 'finished_at' => now(), 'created_at' => now()])->save();", "echo 'ok', PHP_EOL;"].join('\n'))).toBe('ok');
+  return {
+    ...bot,
+    async queueRound(): Promise<APIRequestContext> {
+      const token = artisanEval([...queue, 'echo App\\Support\\RunTokens::issue($round), PHP_EOL;'].join('\n'));
+      return request.newContext({ baseURL: test.info().project.use.baseURL, ignoreHTTPSErrors: true, extraHTTPHeaders: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+    },
+    async cleanup(): Promise<void> {
+      expect(artisanEval([cancel, "echo 'ok', PHP_EOL;"].join('\n'))).toBe('ok');
+      const developer = await api(page, 'PUT', `/api/v1/bots/${bot.id}/agent`, { ...agent, role: 'developer' });
+      expect(developer.status(), await developer.text()).toBe(200);
+      await api(page, 'PATCH', `/api/v1/users/${bot.id}`, { wakes_agents: false });
+    },
+  };
 }
 
 /**

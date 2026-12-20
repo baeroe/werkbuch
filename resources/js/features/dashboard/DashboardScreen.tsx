@@ -3,29 +3,33 @@
  * agents do. „Zu tun“ loads `GET /todo` (`useTodo`, the query of the sidebar's count too); a question is answered right
  * here with the card of the item (`QuestionCard`; after the answer the focus goes to the heading of the block), a returned item says the agent's reason and links the item. The
  * block „Agenten“ is the page's prop `agents` (ListAgentActivity): per bot its runs on a runner (item, step, duration,
- * runner), how many wait, and the strands that wait for an answer, or whose PR waits for the CI or the merge.
+ * runner), how many wait, and the strands that wait for an answer, or whose PR waits for the CI or the merge. For the
+ * manager (WEBU-261) its round or the next one, and a line of what rounds did today with links to the items.
  *
  * Live: `useLiveSync` makes „Zu tun“ stale on `question.*`, `work_item.*` and the end of a run; the agents reload as a
  * partial visit on `agent_run.*`, `work_item.*` and `question.*` (a burst once, after it paused for `LIVE_BURST_MS`).
  */
 
 import { Link, router } from '@inertiajs/react';
-import { Bot, CircleDot, Hourglass, ListTodo, MessageCircleQuestion, PauseCircle, Undo2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Bot, CircleDot, Hourglass, ListChecks, ListTodo, MessageCircleQuestion, PauseCircle, Timer, Undo2 } from 'lucide-react';
+import { Fragment, useEffect, useRef } from 'react';
 import { subscribeLive } from '@/api/live';
+import { useToday } from '@/components/fields/itemData';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { RichTextView } from '@/editor/RichTextView';
-import { formatDuration, runDuration, runLabel } from '@/features/item-detail/agents/runParts';
+import { formatWhen } from '@/features/item-detail/activity/when';
+import { formatDuration, isBusy, runDuration, runLabel } from '@/features/item-detail/agents/runParts';
 import { QuestionCard } from '@/features/questions/QuestionCard';
 import { useNow } from '@/features/settings/org/runners/runnerParts';
 import { LIVE_BURST_MS } from '@/hooks/live';
+import { useOrganization } from '@/hooks/organization';
 import { useTodo } from '@/hooks/questions';
 import { t, tn } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import type { AgentActivity, TodoEntry } from '@/types';
+import type { AgentActivity, AgentManagerActivity, TodoEntry } from '@/types';
 
 /** The key and title of an item as a link to its page. */
 function ItemLink({ item }: { item: { key: string; title: string } }) {
@@ -102,6 +106,54 @@ function TodoBlock() {
 /** What a strand without a run waits for: the wording of the item's head for an answer (`AgentNotice`). */
 const WAITS = { answer: 'dashboard.agents.waits_answer', ci: 'dashboard.agents.waits_ci', merge: 'dashboard.agents.waits_merge' } as const;
 
+/** The round of the manager or the next one, and what rounds did today: each count with links to its items. */
+function ManagerRows({ manager, now }: { manager: AgentManagerActivity; now: number }) {
+  const { today } = useToday();
+  const timeZone = useOrganization().data.timezone;
+  const { round } = manager;
+  let when;
+  if (round && isBusy(round)) when = t('dashboard.agents.manager.round_running', { duration: formatDuration(runDuration(round, now) ?? 0), runner: round.runner_name ?? '—' });
+  else if (round) when = t('dashboard.agents.manager.round_waiting');
+  else if (manager.next_at) when = t('dashboard.agents.manager.next', { when: formatWhen(manager.next_at, today, timeZone) });
+  const parts = [
+    { text: tn('dashboard.agents.manager.nudged', manager.nudges), items: manager.nudged },
+    { text: tn('dashboard.agents.manager.created', manager.created.length), items: manager.created },
+    { text: tn('dashboard.agents.manager.assigned', manager.assigned.length), items: manager.assigned },
+  ];
+  return (
+    <>
+      {when && (
+        <li className="flex items-center gap-2 text-sm text-muted">
+          <Timer className="size-3.5 shrink-0" aria-hidden="true" />
+          {when}
+        </li>
+      )}
+      <li className="flex min-w-0 items-start gap-2 text-sm text-muted">
+        <ListChecks className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">
+          {t('dashboard.agents.manager.today')}{' '}
+          {parts.map((part, index) => (
+            <Fragment key={index}>
+              {index > 0 && ', '}
+              {part.text}
+              {part.items.length > 0 && ' ('}
+              {part.items.map((item, at) => (
+                <Fragment key={item.id}>
+                  {at > 0 && ', '}
+                  <Link href={paths.item(item.key)} title={item.title} className="text-accent-text tabular-nums underline underline-offset-2" translate="no">
+                    {item.key}
+                  </Link>
+                </Fragment>
+              ))}
+              {part.items.length > 0 && ')'}
+            </Fragment>
+          ))}
+        </span>
+      </li>
+    </>
+  );
+}
+
 function BotRows({ activity, now }: { activity: AgentActivity; now: number }) {
   return (
     <li className="flex flex-col gap-1.5">
@@ -126,6 +178,7 @@ function BotRows({ activity, now }: { activity: AgentActivity; now: number }) {
             <span className="text-sm text-muted">{t(WAITS[strand.waits], { number: strand.pr_number ?? '' })}</span>
           </li>
         ))}
+        {activity.manager && <ManagerRows manager={activity.manager} now={now} />}
         {activity.waiting > 0 && (
           <li className="flex items-center gap-2 text-sm text-muted">
             <Hourglass className="size-3.5 shrink-0" aria-hidden="true" />
@@ -138,7 +191,7 @@ function BotRows({ activity, now }: { activity: AgentActivity; now: number }) {
 }
 
 function AgentsBlock({ agents }: { agents: AgentActivity[] }) {
-  const now = useNow(agents.some((activity) => activity.running.length > 0));
+  const now = useNow(agents.some((activity) => activity.running.length > 0 || (activity.manager?.round != null && isBusy(activity.manager.round))));
   const titleId = 'dashboard-agents';
   return (
     <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-elev-1">
