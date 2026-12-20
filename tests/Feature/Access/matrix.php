@@ -165,6 +165,7 @@ use App\Actions\RelationTypes\DeleteRelationType;
 use App\Actions\RelationTypes\GetRelationType;
 use App\Actions\RelationTypes\ListRelationTypes;
 use App\Actions\RelationTypes\SaveRelationType;
+use App\Actions\Releases\PublishRelease;
 use App\Actions\Releases\SyncReleaseTickets;
 use App\Actions\Resolutions\DeleteResolution;
 use App\Actions\Resolutions\GetResolution;
@@ -2226,6 +2227,12 @@ return [
 
             return SyncReleaseTickets::run($a, $w->project('project_admin')->id);
         },
+        'system' => true,
+    ],
+    // the work of PublishReleaseJob (WEBU-264): a question gone meanwhile tags nothing
+    'PublishRelease' => [
+        'action' => PublishRelease::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => PublishRelease::run($a, '01kxxxxxxxxxxxxxxxxxxxxxxx', 'v1.0.0'),
         'system' => true,
     ],
     // a Dependabot PR becomes an item of the project with the setting on (WEBU-215)

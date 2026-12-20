@@ -415,6 +415,13 @@ final class GitHubApi
             ->post('/repos/'.self::repoPath($fullName).'/git/refs', ['ref' => 'refs/heads/'.$branch, 'sha' => $sha]), 'git/refs');
     }
 
+    /** Creates a lightweight tag at a commit (an approved release, WEBU-264; GitHub answers 422 when it exists or a ruleset forbids it). */
+    public static function createTag(string $token, string $fullName, string $tag, string $sha): void
+    {
+        self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->post('/repos/'.self::repoPath($fullName).'/git/refs', ['ref' => 'refs/tags/'.$tag, 'sha' => $sha]), 'git/refs');
+    }
+
     /**
      * Opens a pull request (as a draft or not) and answers it; GitHub refuses with 422 when the head has no commit
      * the base lacks, or a PR of that head is open already.

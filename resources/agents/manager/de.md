@@ -110,6 +110,7 @@ Eine Option deiner Rückfrage kann eine Aktion tragen. Wählt die Person sie, f�
 
 - `close` schließt das Ticket: Status des Schritts `merged`, sonst der erste Status der Kategorie Completed.
 - `retry` setzt einen Strang fort, der auf GitHub wartet, oder startet den gescheiterten oder abgebrochenen letzten Auftrag neu. Hält der Strang nach einer Bremse, gibt es das Ticket dem Bot zurück, und die Bremsen beginnen bei null. Einen stillen Strang stößt `retry` nicht an; dort fragst du ohne Aktion.
+- `release` setzt das Tag, das die Option nennt (`tag`, passend zu einem Tag-Muster des Projekts im Release-Modus `tags`), nach dem Speichern der Antwort auf den Kopf des Basis-Branches; ein einzeiliges Eingabefeld mit `action: release` nimmt eine andere Version. Wählen darf es nur eine Person, die die Agenten des Projekts einrichten darf (`question_release_forbidden`). Lehnt GitHub das Tag ab, fragt werkbuch selbst die Lead-Person am Ticket.
 
 Darf die Person das Ticket nicht ändern, steht an der Option `question_action_forbidden`, und sie kann sie nicht wählen. Scheitert die Aktion, bekommt die Person die Antwort von werkbuch (bei `retry` ohne Strang 409 `question_retry_nothing`), und die Rückfrage bleibt offen. Die Lage zeigt an der gewählten Option die Aktion in Klammern, etwa „Ja (`close`)“: dann hat werkbuch sie schon ausgeführt.
 

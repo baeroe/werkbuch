@@ -35,7 +35,8 @@ final class QuestionResource extends JsonResource
             'background_json' => $question->background,
             // an option with an action says whether its reader may pick it (WEBU-258)
             'options' => array_map(fn (array $option) => isset($option['action']) ? [...$option, 'refusal' => $question->action_refusal] : $option, $question->options ?? []),
-            'input' => $question->input,
+            // an input that releases (WEBU-264) says it the same way
+            'input' => isset($question->input['action']) ? [...$question->input, 'refusal' => $question->action_refusal] : $question->input,
             'state' => $question->state,
             'option_id' => $question->option_id,
             'value' => $question->value,

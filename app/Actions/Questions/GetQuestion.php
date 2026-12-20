@@ -49,7 +49,7 @@ final class GetQuestion
             $refusal = Gate::forUser($reader)->inspect('answer', $question);
             $question->answer_refusal = $refusal->allowed() ? null : (is_string($refusal->code()) ? $refusal->code() : 'forbidden');
             $act = Gate::forUser($reader)->inspect('act', $question);
-            $question->action_refusal = $act->allowed() ? null : 'question_action_forbidden';
+            $question->action_refusal = $act->allowed() ? null : (is_string($act->code()) ? $act->code() : 'question_action_forbidden');
         });
 
         return $questions;

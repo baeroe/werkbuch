@@ -110,6 +110,7 @@ An option of your question can carry an action. When the person picks it, werkbu
 
 - `close` closes the ticket: the state of the step `merged`, else the first state of the category Completed.
 - `retry` resumes a strand that waits for GitHub, or starts the failed or canceled last run again. If the strand holds past a brake, it gives the ticket back to the bot and the brakes start from zero. `retry` does not nudge a silent strand; there you ask without an action.
+- `release` sets the tag the option names (`tag`, matching a tag pattern of the project in the release mode `tags`) on the head of the base branch, after the answer is saved; a one-line input with `action: release` takes another version. Only a person who may set up the agents of the project picks it (`question_release_forbidden`). If GitHub refuses the tag, werkbuch itself asks the lead at the ticket.
 
 If the person may not change the ticket, the option carries `question_action_forbidden` and they cannot pick it. If the action fails, the person gets the answer of werkbuch (for `retry` without a strand 409 `question_retry_nothing`), and the question stays open. Your situation shows the action in brackets at the chosen option, say "Yes (`close`)": werkbuch has already done it then.
 

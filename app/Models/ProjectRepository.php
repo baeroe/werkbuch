@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property string $release_mode `off`, `tags` or `branches` (release tickets, A815)
  * @property list<string>|null $release_tag_patterns
  * @property string|null $release_branch
+ * @property string $release_prepare `tag` or `pull_request`, read in the mode `tags` (WEBU-264)
  * @property string|null $release_label_id
  * @property string|null $released_sha
  * @property string|null $released_name
@@ -44,7 +45,7 @@ use Illuminate\Support\Carbon;
  * @property-read GitHubRepository $repository
  */
 #[Fillable(['project_id', 'repository_id', 'base_branch', 'protected', 'protected_checked_at', 'guard_detected_at', 'guard_sha', 'guard_branch', 'guard_runs',
-    'release_mode', 'release_tag_patterns', 'release_branch', 'release_label_id', 'released_sha', 'released_name', 'released_previous_sha',
+    'release_mode', 'release_tag_patterns', 'release_branch', 'release_prepare', 'release_label_id', 'released_sha', 'released_name', 'released_previous_sha',
     'release_open_item_id', 'release_last_item_id', 'release_synced_at', 'release_error'])]
 final class ProjectRepository extends Model
 {

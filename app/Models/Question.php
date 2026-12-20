@@ -25,8 +25,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $run_id the run of an agent whose token asked
  * @property string $summary
  * @property array<string, mixed>|null $background
- * @property list<array{id: string, label: string, action?: string}>|null $options
- * @property array{kind: string, label: string, variable?: string}|null $input
+ * @property list<array{id: string, label: string, action?: string, tag?: string}>|null $options
+ * @property array{kind: string, label: string, variable?: string, action?: string}|null $input
  * @property string $state
  * @property string|null $option_id
  * @property string|null $value

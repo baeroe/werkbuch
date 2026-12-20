@@ -164,6 +164,14 @@ Known limits:
 - A revert names the key and counts the item too, as does a key a message mentions only in passing.
 - GitHub sends no push event when more than three tags come at once; the next push catches up.
 
+### Releasing from werkbuch
+
+In the mode **Tags** a question at the release ticket can release. An option with the action `release` names its tag (`v0.5.0`, `v0.5.0-rc.1`), a one-line input with that action takes another one (**Other version**), and each must match a pattern of the project, else werkbuch refuses the question or the answer. When a person who may set up the agents of the project picks it, werkbuch sets the tag on the head of the base branch through the app, and the open ticket closes as above. Members without that right see why they cannot pick it. When GitHub refuses the tag, werkbuch itself asks the lead of the project at the same ticket, with the error and the options **Try again** and **I will take it**.
+
+**Before the tag** chooses what a release needs first: **Nothing**, or a **Release PR** for projects that put the version or upgrade notes into the code.
+
+A ruleset that protects tags (such as `release-tags` on `refs/tags/v*`) refuses the tag of the app until the app is in its bypass list. Add it as for the base branch, but with **Always** instead of **For pull requests only** (with `gh`: the name `release-tags` and `bypass_mode: "always"`). Whether the tag of the app starts a workflow on `push: tags` (a deploy) is still to be checked on a real repo: tokens of an installation start workflows, the `GITHUB_TOKEN` of a workflow does not.
+
 ## Unauthorized merge
 
 werkbuch knows its own merges. When the app of the repo pushes to the base branch of a project and no merge of werkbuch explains it (a direct push, or a merge through the API with the token of a run), werkbuch

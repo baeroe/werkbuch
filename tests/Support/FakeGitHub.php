@@ -99,6 +99,9 @@ final class FakeGitHub
     /** @var list<array{branch: string, sha: string}> the branches werkbuch created */
     public array $createdBranches = [];
 
+    /** @var list<array{tag: string, sha: string}> the tags werkbuch created (an approved release, WEBU-264) */
+    public array $createdTags = [];
+
     /** @var list<array{number: int, head: string, base: string, title: string, body: string, draft: bool}> the PRs werkbuch opened */
     public array $openedPulls = [];
 
@@ -543,6 +546,17 @@ final class FakeGitHub
 
     private function createBranch(Request $request): mixed
     {
+        $ref = (string) ($request->data()['ref'] ?? '');
+        if (str_starts_with($ref, 'refs/tags/')) {
+            $tag = Str::after($ref, 'refs/tags/');
+            if (isset($this->tags[$tag])) {
+                return Http::response(['message' => 'Reference already exists'], 422);
+            }
+            $this->tags[$tag] = (string) ($request->data()['sha'] ?? '');
+            $this->createdTags[] = ['tag' => $tag, 'sha' => $this->tags[$tag]];
+
+            return Http::response(['ref' => $ref, 'object' => ['sha' => $this->tags[$tag]]], 201);
+        }
         $branch = Str::after((string) ($request->data()['ref'] ?? ''), 'refs/heads/');
         if (isset($this->branches[$branch])) {
             return Http::response(['message' => 'Reference already exists'], 422);

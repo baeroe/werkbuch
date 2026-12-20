@@ -176,7 +176,7 @@ it('takes only the actions it knows', function () {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
 
     $this->actingAs($this->mara)->postJson("/api/v1/work-items/{$item->key}/questions", [
-        'addressee_id' => $this->mara->id, 'summary' => 'Freigeben?', 'options' => [['id' => 'go', 'label' => 'Ja', 'action' => 'release']],
+        'addressee_id' => $this->mara->id, 'summary' => 'Freigeben?', 'options' => [['id' => 'go', 'label' => 'Ja', 'action' => 'deploy']],
     ])->assertUnprocessable()->assertJsonValidationErrors(['options.0.action']);
 });
 

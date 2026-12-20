@@ -312,8 +312,9 @@ export interface Question {
   background: string | null;
   background_json: RichText | null;
   /** An option with an `action` does it with the reader's rights when picked (WEBU-258); `refusal`: why the reader may not pick it. */
-  options: { id: string; label: string; action?: 'close' | 'retry'; refusal?: string | null }[];
-  input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string } | null;
+  options: { id: string; label: string; action?: 'close' | 'retry' | 'release'; tag?: string; refusal?: string | null }[];
+  /** An input with `action` `release` tags what is typed (WEBU-264); `refusal` as at an option. */
+  input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string; action?: 'release'; refusal?: string | null } | null;
   state: 'open' | 'answered' | 'withdrawn';
   option_id: string | null;
   value: string | null;
@@ -1510,10 +1511,14 @@ export interface ProjectRepository {
 
 export type ReleaseMode = 'off' | 'tags' | 'branches';
 
+/** What comes before the tag of an approved release in the mode `tags` (WEBU-264). */
+export type ReleasePrepare = 'tag' | 'pull_request';
+
 export interface ProjectRelease {
   mode: ReleaseMode;
   tag_patterns: string[];
   branch: string | null;
+  prepare: ReleasePrepare;
   label_id: string | null;
   released_sha: string | null;
   released_name: string | null;
@@ -1528,6 +1533,7 @@ export interface ReleaseInput {
   mode: ReleaseMode;
   tag_patterns?: string[] | null;
   branch?: string | null;
+  prepare?: ReleasePrepare;
 }
 
 /** The projects of a bot, kept at the bot (WEBU-273): all, or exactly `project_ids` (not archived), with the role there. */

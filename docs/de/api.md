@@ -272,7 +272,7 @@ curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yr
   -d '{"option_id": "yes"}'
 ```
 
-Eine Option mit `action` (`close` schließt das Item, `retry` startet seinen angehaltenen Strang eines Agenten neu) führt werkbuch in deinem Namen und mit deinen Rechten aus, bevor die Antwort an den Fragenden geht. Ihr `refusal` sagt, wann du sie nicht wählen darfst (`question_action_forbidden`: du darfst das Item nicht ändern); scheitert die Aktion, wird die Antwort mit ihrem Problem abgelehnt, und die Rückfrage bleibt offen.
+Eine Option mit `action` (`close` schließt das Item, `retry` startet seinen angehaltenen Strang eines Agenten neu) führt werkbuch in deinem Namen und mit deinen Rechten aus, bevor die Antwort an den Fragenden geht. Ihr `refusal` sagt, wann du sie nicht wählen darfst (`question_action_forbidden`: du darfst das Item nicht ändern); scheitert die Aktion, wird die Antwort mit ihrem Problem abgelehnt, und die Rückfrage bleibt offen. Die Aktion `release` (eine Option mit ihrem `tag` oder ein einzeiliges `input` mit `action: release`, das das getippte Tag nimmt) setzt nach der Antwort ein Release-Tag über die GitHub-App, siehe [Release aus werkbuch freigeben](/de/github#release-aus-werkbuch-freigeben); wählen darf sie nur, wer die Agenten des Projekts einrichten darf (`question_release_forbidden`).
 
 ### Ein Item anlegen
 

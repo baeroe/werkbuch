@@ -19,6 +19,7 @@
   `retry` setzt einen Strang, der auf GitHub wartet, über `ResumeThread` fort, sonst nimmt es den letzten Auftrag des Strangs über `RetryRun`, wenn er scheiterte oder abgebrochen wurde, sonst nach einer Bremse (`needs_person`, Item nicht beim Bot) die Zuweisung an den Bot über `UpdateWorkItem`; ohne all das 409 `question_retry_nothing`.
   Das Recht ist `QuestionPolicy::act` (das Item ändern dürfen, 403 `question_action_forbidden`); `GetQuestion::loaded` setzt `action_refusal`, die Ressource gibt es als `refusal` jeder Option mit Aktion aus, die Karte zeigt es am Button. Scheitert die Aktion, rollt die Antwort mit zurück, die Karte zeigt das Problem.
   Der Fragende liest das Ergebnis in `RunPrompts::answers` und in der Lage der Runde (`ManagerSituation`). Tests: `tests/Feature/Questions/QuestionActionsTest.php`, `e2e/tests/dashboard.spec.ts`.
+  `release` (WEBU-264) läuft nicht in der Transaktion, sondern als Job nach dem Commit, und kann auch an `input` stehen; siehe „Release-Tickets: Freigabe“ in `agents.md`.
 - **Rückfragen: REST und MCP**: `GET|POST /work-items/{item}/questions`, `GET /questions/{question}`, `POST /questions/{question}/answer|withdraw`; Bodies `ContentSchemas::question()` und `answer()`, Ressource `QuestionResource`.
   MCP `questions` (`list`, `get`) und `manage-questions` (`ask`, `answer`, `withdraw`).
   Tests: `tests/Feature/Questions/QuestionsApiTest.php`, Zeilen in `tests/Feature/Access/matrix.php`, `tests/Feature/Api/routes.php`, `tests/Feature/Mcp/tools.php`.
