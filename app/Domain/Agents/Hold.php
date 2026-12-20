@@ -4,7 +4,7 @@ namespace App\Domain\Agents;
 
 /**
  * Why a strand holds for the responsible person of its bot (PauseThread with Pause::Person, WEBU-257): a brake, a
- * failed run (`transient` when it was lost or failed after its retries), GitHub refused or gave up, two sessions
+ * failed run (`transient` when it was lost, or its last attempt failed transiently (`error_kind`)), GitHub refused or gave up, two sessions
  * without a clear end, a PR quiet after its nudge, a commit that never reached the PR, an epic without a PR.
  */
 enum Hold: string

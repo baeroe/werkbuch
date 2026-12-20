@@ -81,21 +81,20 @@ final class RunPrompts
             ."\n\n".$skills->implode("\n");
     }
 
-    /** Where the handbook of the manager lies (spec Klaus 8.4, written in WEBU-259): one file per language. */
+    /** Where the handbook of the manager lies (spec Klaus 8.4): one file per language, kept in step with the flow (ManagerHandbookTest). */
     public static function handbookPath(string $locale): string
     {
         return resource_path("agents/manager/{$locale}.md");
     }
 
     /**
-     * The prompts of a round of the manager (spec Klaus 8.2, 8.4): its contract, its handbook when there is one, the
+     * The prompts of a round of the manager (spec Klaus 8.2, 8.4): its contract, its handbook, the
      * description of its bot; the job is the cause, the time limit and the situation as data. No project, no item.
      *
      * @return array{system_prompt: string, prompt: string}
      */
     private static function round(AgentRun $run, string $locale): array
     {
-        $path = self::handbookPath($locale);
         $job = self::t($locale, 'Cause: your round as the manager.', 'Anlass: deine Runde als Manager.').'
 '.self::limit($run, $locale).'
 
@@ -106,7 +105,7 @@ final class RunPrompts
             Contract::for(RunType::Manage, $locale, $run->bot->name),
             AgentConfig::query()->where('bot_id', $run->bot_id)->value('instructions'),
             '', null, null, null, $job,
-            is_file($path) ? (string) file_get_contents($path) : null,
+            (string) file_get_contents(self::handbookPath($locale)),
         );
     }
 

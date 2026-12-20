@@ -2,10 +2,6 @@
 
 namespace App\OpenApi;
 
-use App\Actions\Agents\AwaitAnswer;
-use App\Actions\Agents\PauseThread;
-use App\Actions\GitHub\DetectUnauthorizedPush;
-use App\Actions\GitHub\DisconnectGitHub;
 use App\Actions\WorkItems\BulkUpdateWorkItems;
 use App\Actions\WorkItems\GetWorkItem;
 use App\Domain\Views\GroupBy;
@@ -397,7 +393,7 @@ final class WorkItemSchemas
             'thread' => ['anyOf' => [self::object('The open or paused strand of an agent at the item.', [
                 'id' => ['type' => 'string'], 'bot_id' => ['type' => 'string'],
                 'status' => ['type' => 'string', 'enum' => [AgentThread::OPEN, AgentThread::PAUSED]],
-                'pause_reason' => ['type' => ['string', 'null'], 'enum' => [PauseThread::REASON, DetectUnauthorizedPush::REASON, DisconnectGitHub::REASON, AwaitAnswer::REASON, null],
+                'pause_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentFlow::PAUSE_REASONS, null],
                     'description' => '`needs_person`: held until a person goes on (a brake, a failed or canceled run, a session without an end, the item given to someone else or canceled); `guard`: an unauthorized merge; `github`: GitHub was disconnected (resume with `POST /work-items/{item}/agent/resume`); `question`: waits for the answer to a question the agent asked at the item (the answer wakes it).'],
                 'corrections' => ['type' => 'integer'], 'conflicts' => ['type' => 'integer'],
                 'pr_number' => ['type' => ['integer', 'null']], 'branch' => $nullable, 'runner_id' => $nullable,

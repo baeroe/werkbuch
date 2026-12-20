@@ -20,6 +20,7 @@ use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\GitHubInstallation;
 use App\Models\GitHubRepository;
+use App\Models\Organization;
 use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\Question;
@@ -138,7 +139,7 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
     $system = $answer['system_prompt'];
     $prompt = $answer['prompt'];
     expect($system)->toStartWith("# Contract\n\nYou are Klaus, the manager of the team in werkbuch.")
-        ->toContain('`manager_brake`')->not->toContain('# Handbook')->not->toContain('# Working rules')
+        ->toContain('`manager_brake`')->toContain("# Handbook\n\n".trim(File::get(RunPrompts::handbookPath('en'))))->not->toContain('# Working rules')
         ->and($prompt)->toStartWith('Cause: your round as the manager.')
         ->toContain("{$failed->id} · {$failed->workItem->key} · work · failed · github")
         ->toContain("{$backlog->key} · high · Export als CSV")->not->toContain('Später')
@@ -151,22 +152,11 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
         ->toContain(RunPrompts::DATA);
 });
 
-it('puts the handbook of the manager into the system prompt once there is one', function () use ($queue) {
+it('puts the handbook in the language of the organization into the round', function () use ($queue) {
+    Organization::current()->update(['locale' => 'de']);
     $round = $queue();
-    $path = RunPrompts::handbookPath('en');
-    $existed = is_file($path);
-    if (! $existed) {
-        File::ensureDirectoryExists(dirname($path));
-        File::put($path, "How werkbuch works.\n");
-    }
 
-    try {
-        expect(RunPrompts::for($round->fresh())['system_prompt'])->toContain("# Handbook\n\n")->and(RunPrompts::for($round->fresh())['prompt'])->toContain('none');
-    } finally {
-        if (! $existed) {
-            File::delete($path);
-        }
-    }
+    expect(RunPrompts::for($round->fresh())['system_prompt'])->toContain("# Handbook\n\n".trim(File::get(RunPrompts::handbookPath('de'))));
 });
 
 it('lets the token of a round assign, move, defer, relate and comment, never close or change what a person decides', function () use ($queue, $as) {
