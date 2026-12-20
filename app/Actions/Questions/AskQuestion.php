@@ -10,12 +10,15 @@ use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\Models\Question;
+use App\Models\RelationType;
 use App\Models\User;
 use App\Models\WorkItem;
+use App\Models\WorkItemRelation;
 use App\RichText\RichTextInput;
 use App\Support\Actor;
 use App\Support\ItemLock;
 use App\Support\RichTextRules;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -29,7 +32,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * `retry`, WEBU-258; `release` with its `tag`, WEBU-264, and a `text` input may carry `release` too) that AnswerQuestion does with the rights of whoever picks it. An input of the kind `secret` names the project
  * variable its answer is set to (`input.variable`, a name SetProjectVariables takes) and stands without options, so an
  * answered secret is always a variable set. An archived project or item and a closed item
- * take no question (409). `question.asked` hangs on the item with `meta.question_id` and `meta.addressee_id`; a question
+ * take no question (409). A release question at an item whose last answered release question chose „Später“ (`later`)
+ * less than a day ago is 409 `question_release_later`, unless a ticket was related to it since (WEBU-266). `question.asked` hangs on the item with `meta.question_id` and `meta.addressee_id`; a question
  * through the token of a run names it (`run_id`, never from the input).
  */
 final class AskQuestion
@@ -55,6 +59,11 @@ final class AskQuestion
 
     /** The action that tags a release (WEBU-264): an option names its tag, a `text` input takes another one. */
     public const RELEASE = 'release';
+
+    /** The option of a release question that puts it off (spec Zu tun 9): asking again waits `LATER_HOURS`, unless tickets come. */
+    public const LATER = 'later';
+
+    public const LATER_HOURS = 24;
 
     /** The kinds of the input. */
     public const INPUT_KINDS = ['text', 'textarea', self::SECRET];
@@ -122,6 +131,10 @@ final class AskQuestion
             if ($locked->closed_at !== null) {
                 throw Problem::conflict('item_closed', [], __('problem.detail.question_item_closed', ['key' => $locked->key]));
             }
+            $until = self::releases($options, $form) ? self::laterUntil($locked) : null;
+            if ($until !== null) {
+                throw Problem::conflict('question_release_later', [], __('problem.detail.question_release_later', ['key' => $locked->key, 'until' => $until->toJSON()]));
+            }
 
             $question = Question::query()->create([
                 'work_item_id' => $locked->id,
@@ -147,6 +160,36 @@ final class AskQuestion
     public static function addressable(User $user, WorkItem $item): bool
     {
         return $user->isPerson() && $user->disabled_at === null && Visibility::roleIn($user, $item->project) !== null;
+    }
+
+    /**
+     * Until when a release question at the item waits (WEBU-266): a day after its last answered release question chose
+     * `later`; null when that is not so, the day is over, or a ticket was related to the item since (the sync of release
+     * tickets relates every new one). An approval that did nothing or failed is the last answer then and holds nothing.
+     */
+    public static function laterUntil(WorkItem $item): ?CarbonImmutable
+    {
+        $last = Question::query()->where('work_item_id', $item->id)->where('state', Question::ANSWERED)->orderByDesc('answered_at')->orderByDesc('id')->get()
+            ->first(fn (Question $question) => self::releases($question->options ?? [], $question->input));
+        if ($last?->option_id !== self::LATER || $last->answered_at === null) {
+            return null;
+        }
+        $until = CarbonImmutable::parse($last->answered_at)->addHours(self::LATER_HOURS);
+        $grown = WorkItemRelation::query()->where('type_id', RelationType::query()->where('built_in', 'relates')->value('id'))
+            ->where(fn ($query) => $query->where('source_id', $item->id)->orWhere('target_id', $item->id))->where('created_at', '>', $last->answered_at)->exists();
+
+        return $until->isFuture() && ! $grown ? $until : null;
+    }
+
+    /**
+     * Whether a question releases: an option or the input carries `release`.
+     *
+     * @param  array<array-key, mixed>  $options
+     * @param  array<array-key, mixed>|null  $form
+     */
+    private static function releases(array $options, ?array $form): bool
+    {
+        return in_array(self::RELEASE, [...array_column($options, 'action'), $form['action'] ?? null], true);
     }
 
     /**

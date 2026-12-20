@@ -175,3 +175,42 @@ it('asks without „Erneut versuchen“ when the tag is no release any more, who
     TransitionWorkItem::run(actor($this->mara), $this->ticket, ['to_state_id' => Workflow::query()->findOrFail($this->project->workflow_id)->doneState()]);
     expect($run())->toBe('failed')->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0);
 });
+
+it('refuses a release question for a day after „Später“, sooner only once a ticket joins the release (WEBU-266)', function () use ($ask) {
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$ask($this)->id}/answer", ['option_id' => 'later'])->assertOk();
+    $body = ['addressee_id' => $this->mara->id, 'summary' => 'v0.5.0: Login', 'options' => [['id' => 'release', 'label' => 'Release v0.5.0', 'action' => 'release', 'tag' => 'v0.5.0'], ['id' => 'later', 'label' => 'Später']]];
+    $this->actingAs($this->lene);
+
+    $this->postJson("/api/v1/work-items/{$this->ticket->key}/questions", $body)->assertConflict()->assertJsonPath('reason', 'question_release_later');
+    // through the input alone too; a question without a release is no release question
+    $this->postJson("/api/v1/work-items/{$this->ticket->key}/questions", [...$body, 'options' => null, 'input' => ['kind' => 'text', 'label' => 'Andere Version', 'action' => 'release']])->assertConflict();
+    $this->postJson("/api/v1/work-items/{$this->ticket->key}/questions", [...$body, 'options' => [['id' => 'ok', 'label' => 'Passt das?']]])->assertCreated();
+
+    $this->travel(AskQuestion::LATER_HOURS)->hours();
+    $this->travel(1)->minutes();
+    $again = $this->postJson("/api/v1/work-items/{$this->ticket->key}/questions", $body)->assertCreated()->json('data.id');
+
+    // „Später“ again, then a ticket joins the release: Klaus may ask at once
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$again}/answer", ['option_id' => 'later'])->assertOk();
+    $this->actingAs($this->lene)->postJson("/api/v1/work-items/{$this->ticket->key}/questions", $body)->assertConflict();
+    $this->travel(1)->seconds();
+    $export = WorkItem::factory()->for($this->project)->create(['title' => 'Export']);
+    $this->github->commit("fix: export ({$export->key})");
+    FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('b', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
+    $this->actingAs($this->lene)->postJson("/api/v1/work-items/{$this->ticket->key}/questions", $body)->assertCreated();
+});
+
+it('asks again at once after an approval that did nothing or failed (WEBU-266)', function () use ($ask) {
+    // an approval the base outran stays answered with `release`
+    $ask($this)->forceFill(['state' => Question::ANSWERED, 'option_id' => 'release', 'answered_by' => $this->mara->id, 'answered_at' => now()])->save();
+    $this->travel(1)->seconds();
+    $question = $ask($this);
+
+    // a failed tag: werkbuch asks, Mara takes it over; the next release question goes at once
+    $this->github->refuse['/repos/*/*/git/refs'] = 422;
+    $this->actingAs($this->mara)->postJson("/api/v1/questions/{$question->id}/answer", ['option_id' => 'release'])->assertOk();
+    $this->travel(1)->seconds();
+    $this->postJson('/api/v1/questions/'.Question::query()->where('state', Question::OPEN)->sole()->id.'/answer', ['option_id' => 'mine'])->assertOk();
+    $this->travel(1)->seconds();
+    expect($ask($this)->state)->toBe(Question::OPEN);
+});
