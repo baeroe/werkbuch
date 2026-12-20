@@ -3,9 +3,12 @@
 use App\Access\ProjectRole;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\Questions\AskQuestion;
+use App\Actions\Releases\PublishRelease;
 use App\Actions\WorkItems\AddRelation;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\GitHub\GitHubUnavailable;
+use App\Jobs\PublishReleaseJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
@@ -16,7 +19,9 @@ use App\Models\RelationType;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
+use App\Models\WorkItemRelation;
 use App\Support\Actor;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
 use Tests\TestCase;
@@ -88,9 +93,14 @@ $approve = function (TestCase $test): Question {
     return $question;
 };
 
+/** @return list<string> the items a ticket relates to with `relates` */
+$related = fn (WorkItem $ticket): array => WorkItemRelation::query()->where('type_id', RelationType::query()->where('built_in', 'relates')->value('id'))
+    ->where(fn ($query) => $query->where('source_id', $ticket->id)->orWhere('target_id', $ticket->id))->get()
+    ->map(fn (WorkItemRelation $relation) => $relation->source_id === $ticket->id ? $relation->target_id : $relation->source_id)->values()->all();
+
 $failure = fn (): Question => Question::query()->where('state', Question::OPEN)->sole();
 
-it('merges the green release PR only with the approval, then tags the merge and the release ticket closes', function () use ($prepared, $approve) {
+it('merges the green release PR only with the approval, then tags the merge and the release ticket closes', function () use ($prepared, $approve, $related) {
     $head = $prepared($this);
     $thread = AgentThread::query()->latest('id')->firstOrFail();
     $item = WorkItem::query()->findOrFail($thread->work_item_id);
@@ -110,6 +120,10 @@ it('merges the green release PR only with the approval, then tags the merge and 
         ->and($ticket->title)->toBe('Release v0.5.0')
         ->and($ticket->state->name)->toBe('Done')
         ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0);
+
+    // the preparation is in the release it made, next to Login, and no next ticket opened for it
+    expect($related($ticket))->toEqualCanonicalizing([$this->login->id, $item->id])
+        ->and(ProjectRepository::query()->sole()->release_open_item_id)->toBeNull();
 });
 
 it('releases nothing when tickets landed on the base since the head of the PR: Kira updates it', function () use ($prepared, $approve, $claim) {
@@ -134,29 +148,68 @@ it('releases nothing when tickets landed on the base since the head of the PR: K
         ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0);
 });
 
-it('asks the lead when the release PR does not merge, and trying again merges and tags it', function () use ($prepared, $approve, $failure) {
+it('waits while GitHub computes the release PR and merges on the next attempt, asking only at the last', function () use ($prepared, $approve, $failure) {
     $head = $prepared($this);
     $this->github->pulls[14]['mergeable'] = null;
 
-    $approve($this);
+    $question = $approve($this);
 
+    // the job comes again later (`release`, a no-op on the sync queue of the tests): no question, no decision left
     expect($this->github->merges)->toBe([])
-        ->and($failure()->summary)->toContain('The release pull request #14 did not merge (pending).')
+        ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0)
         ->and(AgentThread::query()->latest('id')->firstOrFail()->merge_sha)->toBeNull();
 
+    // still computing at the last attempt: a question with „Erneut versuchen“
+    expect(PublishRelease::run(Actor::automation(PublishRelease::REASON), $question->id, 'v0.5.0', true))->toBe('failed')
+        ->and($failure()->summary)->toContain('The release pull request #14 did not merge (pending).');
+
     unset($this->github->pulls[14]['mergeable']);
-    $this->postJson("/api/v1/questions/{$failure()->id}/answer", ['option_id' => 'retry'])->assertOk();
+    (new PublishReleaseJob($question->id, 'v0.5.0'))->handle();
     expect($this->github->merges)->toBe([['number' => 14, 'sha' => $head, 'method' => 'squash']])
         ->and($this->github->createdTags)->toBe([['tag' => 'v0.5.0', 'sha' => $this->github->mergeSha]]);
 });
 
-it('keeps no decision when GitHub does not answer the merge', function () use ($prepared, $approve, $failure) {
+it('waits for the CI of the base merged into the release PR and merges once it is green', function () use ($prepared, $approve) {
     $prepared($this);
+    $thread = AgentThread::query()->latest('id')->firstOrFail();
+    // a commit without a ticket on `main`: no reason to update, but the PR is behind
+    $this->github->commit('docs: typo');
+
+    $question = $approve($this);
+
+    $updated = $this->github->branches[$thread->branch];
+    expect($this->github->mergedInto)->toBe([['base' => $thread->branch, 'head' => 'main', 'sha' => $updated]])
+        ->and($this->github->merges)->toBe([])
+        ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0);
+
+    // GitHub tells of the new head; its CI runs: the next attempt waits again
+    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('synchronize', 14, [
+        'author' => 'feldwerk-werkbuch[bot]', 'head' => ['ref' => $thread->branch, 'sha' => $updated, 'label' => 'feldwerk:'.$thread->branch],
+    ]))->assertStatus(202);
+    $this->github->pulls[14]['head']['sha'] = $updated;
+    expect(PublishRelease::run(Actor::automation(PublishRelease::REASON), $question->id, 'v0.5.0', false))->toBe('ci');
+
+    // green: merged without a second review, then tagged; the green CI alone merged nothing
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($updated, 'completed', 'success', 3_000_015))->assertStatus(202);
+    expect($this->github->merges)->toBe([]);
+    (new PublishReleaseJob($question->id, 'v0.5.0'))->handle();
+    expect($this->github->merges)->toBe([['number' => 14, 'sha' => $updated, 'method' => 'squash']])
+        ->and($this->github->createdTags)->toBe([['tag' => 'v0.5.0', 'sha' => $this->github->mergeSha]]);
+});
+
+it('tries again when GitHub does not answer the merge, keeping no decision, and asks at the last attempt', function () use ($prepared, $approve, $failure) {
+    $prepared($this);
+    Queue::fake([PublishReleaseJob::class]);
+    $question = $approve($this);
     $this->github->refuse['/repos/*/*/pulls/*/merge'] = 503;
+    $run = fn (bool $last) => PublishRelease::run(Actor::automation(PublishRelease::REASON), $question->id, 'v0.5.0', $last);
 
-    $approve($this);
+    expect(fn () => $run(false))->toThrow(GitHubUnavailable::class)
+        ->and(AgentThread::query()->latest('id')->firstOrFail()->merge_sha)->toBeNull()
+        ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0);
 
-    expect($failure()->summary)->toContain('503')
+    expect($run(true))->toBe('failed')
+        ->and($failure()->summary)->toContain('503')
         ->and(AgentThread::query()->latest('id')->firstOrFail()->merge_sha)->toBeNull()
         ->and($this->github->createdTags)->toBe([]);
 });
@@ -186,6 +239,14 @@ it('asks the lead when no release PR blocks the release ticket, or one is not re
     AgentThread::query()->update(['review_verdict' => null]);
     $approve($this);
     expect($this->github->merges)->toBe([])->and($failure()->summary)->toContain('did not merge (not_ready).');
+
+    // a decision this approval did not make stays (another one merges)
+    $failure()->forceFill(['state' => Question::WITHDRAWN])->save();
+    $head = AgentThread::query()->latest('id')->firstOrFail()->head_sha;
+    AgentThread::query()->update(['review_verdict' => 'approve', 'merge_sha' => $head]);
+    $approve($this);
+    expect($failure()->summary)->toContain('did not merge (not_ready).')
+        ->and(AgentThread::query()->latest('id')->firstOrFail()->merge_sha)->toBe($head);
 });
 
 it('merges a green PR by itself as before once the project prepares releases without PR', function () use ($prepared) {

@@ -26,10 +26,15 @@ final class MergeAgentPullRequest implements ShouldQueue
 
     public const CI_DELAY = 300;
 
-    public int $tries = 10;
+    public const TRIES = 10;
 
     /** @var list<int> */
-    public array $backoff = [30, 120, 300, 900];
+    public const BACKOFF = [30, 120, 300, 900];
+
+    public int $tries = self::TRIES;
+
+    /** @var list<int> */
+    public array $backoff = self::BACKOFF;
 
     public function __construct(public readonly string $threadId, public readonly string $sha) {}
 
