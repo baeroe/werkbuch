@@ -1074,3 +1074,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   „Andere Version“ ist `input.action` `release`: die Karte sendet einen Button ohne Wert, also braucht der getippte Wert eine eigene Aktion; bei `pull_request` lässt Klaus sie weg, dann geht der Wert an ihn.
   Das Recht ist `manageAgentSettings` am Projekt statt `item.edit`: ein Tag ändert das Repo, nicht das Ticket.
   Falls falsch: soll jedes Mitglied releasen, fällt die Bedingung in `QuestionPolicy::act` weg; soll die Person den Fehler sofort sehen, läuft `PublishRelease` synchron nach dem Commit.
+- **WEBU-265 · Das Vorbereitungs-Ticket blockiert das Release-Ticket, und das ist das Merkmal** (2026-12-20):
+  Die Spec sagt „Kind-Ticket unter dem Release-Ticket“, aber das Release-Ticket hat den Standardtyp, und Kinder gehen nur unter ein Epic; seine Tickets hängen per `relates`.
+  Das Vorbereitungs-Ticket `blocks` das offene Release-Ticket: Klaus legt es an und verknüpft es mit seinem Run-Token (`create`, `manage-relations`), ohne neue Spalte, API oder Tool, und das Release-Ticket zeigt, worauf es wartet.
+  Das Merkmal am Strang wird daraus gelesen (`PublishRelease::holds`), nicht gespeichert; den Abgleich stört es nicht, er liest nur `relates`, und nach dem Merge steht das Vorbereitungs-Ticket mit im Release, das es gebaut hat.
+  „Die Rückfrage wird zurückgezogen“ heißt: die Freigabe zählt nicht; die Rückfrage bleibt beantwortet, denn zurückziehen geht nur offen, und eine Antwort umzuschreiben fälschte den Verlauf.
+  Alternative: eine Spalte `release_tickets.prepare_item_id`, gesetzt über eine eigene Aktion in REST und MCP; robuster gegen ein `blocks` von Hand, aber neue öffentliche API und ein Werkzeug über dem Budget.
+  Falls falsch: Spalte und Aktion ergänzen und `holds` und `merge` darauf lesen; Klaus' Handbuch nennt dann die Aktion statt `blocks`.
