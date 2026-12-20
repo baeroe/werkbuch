@@ -116,6 +116,9 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
     $red = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 41]);
     $link = WorkItemLink::factory()->create(['work_item_id' => $red->work_item_id, 'number' => 41]);
     WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => 1, 'name' => 'tests', 'status' => 'completed', 'conclusion' => 'failure', 'head_sha' => $link->head_sha]);
+    $cancelled = $strand(['repository_github_id' => 700_000_001, 'pr_number' => 42]);
+    $link = WorkItemLink::factory()->create(['work_item_id' => $cancelled->work_item_id, 'number' => 42]);
+    WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => 2, 'name' => 'tests', 'status' => 'completed', 'conclusion' => 'cancelled', 'head_sha' => $link->head_sha]);
     $silent = $strand([]);
     AgentWorld::run($this->bob, WorkItem::query()->findOrFail($silent->work_item_id), 'task', ['thread_id' => $silent->id, 'status' => RunStatus::Succeeded, 'finished_at' => now()->subHours(2)]);
     // a backlog ticket with an open question waits for the answer: not in the backlog (WEBU-260)
@@ -148,6 +151,7 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
         ->toContain(WorkItem::query()->findOrFail($paused->work_item_id)->key.' · Bob · needs_person (person, stuck)')
         ->toContain(WorkItem::query()->findOrFail($disconnected->work_item_id)->key.' · Bob · '.DisconnectGitHub::REASON.' · ')
         ->toContain(WorkItem::query()->findOrFail($red->work_item_id)->key.' · Bob · #41 · red')
+        ->toContain(WorkItem::query()->findOrFail($cancelled->work_item_id)->key.' · Bob · #42 · cancelled')
         ->toContain(WorkItem::query()->findOrFail($silent->work_item_id)->key.' · Bob · ')
         ->not->toContain('Gefragt')
         ->toContain("{$asked->key} · ".User::query()->findOrFail(Question::query()->where('summary', 'Ist das noch nötig?')->value('addressee_id'))->name.' · Ist das noch nötig?')

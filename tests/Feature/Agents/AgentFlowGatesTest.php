@@ -262,8 +262,8 @@ it('tries the merge of a head GitHub has no green CI for with pauses and then ho
     Log::shouldHaveReceived('info')->with("Strand {$thread->id}: no merge at {$a} (ci_pending).")->times(10);
 });
 
-it('tries the merge of a head GitHub has red while werkbuch keeps it green with pauses, then holds the strand for a person', function () use ($stuck, $attempt) {
-    $a = $stuck($this, 'completed', 'failure', 3_000_005);
+it('tries the merge of a head GitHub has red or cancelled while werkbuch keeps it green with pauses, then holds the strand for a person', function (string $conclusion) use ($stuck, $attempt) {
+    $a = $stuck($this, 'completed', $conclusion, 3_000_005);
     $thread = AgentThread::query()->sole();
 
     foreach (range(1, 9) as $n) {
@@ -278,8 +278,8 @@ it('tries the merge of a head GitHub has red while werkbuch keeps it green with 
     expect($this->github->merges)->toBe([])->and(AgentRun::query()->count())->toBe(2)
         ->and($thread->fresh()->only(['merge_sha', 'status', 'pause_reason']))->toBe(['merge_sha' => null, 'status' => 'paused', 'pause_reason' => 'needs_person'])
         ->and($item->assignee_id)->toBe($this->mara->id)
-        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toBe(__('agents.comment.gave_up.ci_failure', ['pr' => '#12', 'sha' => 'aaaaaaa']));
-});
+        ->and(Comment::query()->where('work_item_id', $item->id)->latest('id')->first()->body_text)->toBe(__("agents.comment.gave_up.ci_{$conclusion}", ['pr' => '#12', 'sha' => 'aaaaaaa']));
+})->with(['failure', 'cancelled']);
 
 it('merges once GitHub has the CI green within the attempts', function () use ($stuck, $attempt, $listed) {
     $a = $stuck($this);

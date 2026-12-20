@@ -25,9 +25,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * The CI of a head commit of the repo of a project changed (spec 7.2; a `check_run`, a `check_suite`, or two minutes
  * without any check): for every open PR at that commit,
  * - of an agent (a strand at that head commit): red makes a correction with the failed checks (once per commit, the
- *   agent reads their logs, A511), green starts the review (not for a draft) and may merge (ApproveAndMerge);
+ *   agent reads their logs, A511), green starts the review (not for a draft) and may merge (ApproveAndMerge), cancelled
+ *   does nothing until someone starts the run again or pushes (WEBU-287);
  * - of a person: green and ready starts the review of the review agent, when the project reviews PRs of persons;
- * - of Dependabot, taken as an item (WEBU-215): green or red lets the repo merge its Dependabot PRs, never a review.
+ * - of Dependabot, taken as an item (WEBU-215): green or red lets the repo merge its Dependabot PRs, never a review;
+ *   cancelled waits.
  * Results of older commits count nothing. While a run of a strand that changes code waits or runs, red CI only leaves
  * its findings at the strand (A593, A607: its end looks again), and nothing at all while an epic still works through
  * its children (A594). Else the PR of an agent counts only while its item stands on `review` with the bot of an open

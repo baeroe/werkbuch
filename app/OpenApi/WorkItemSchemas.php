@@ -438,7 +438,7 @@ final class WorkItemSchemas
             'author' => ['type' => 'string', 'description' => 'The GitHub login that opened it.'],
             'thread_id' => ['type' => ['string', 'null'], 'description' => 'The strand of an agent that opened it.'],
             'review' => ['type' => ['string', 'null'], 'enum' => ['approve', 'changes', null], 'description' => 'The verdict of the review of the head commit.'],
-            'ci' => ['type' => 'string', 'enum' => ['none', 'pending', 'success', 'failure'], 'description' => 'The checks of the head commit: `failure` as soon as one fails.'],
+            'ci' => ['type' => 'string', 'enum' => ['none', 'pending', 'success', 'failure', 'cancelled'], 'description' => 'The checks of the head commit: `failure` as soon as one fails, `cancelled` when all ended and one was cancelled but none failed.'],
             'checks' => ['type' => 'array', 'items' => self::object('A check run on the head commit.', [
                 'name' => $text, 'app' => $nullable, 'status' => $text, 'conclusion' => $nullable, 'url' => $nullable,
             ], ['name', 'app', 'status', 'conclusion', 'url'], false)],

@@ -4,9 +4,10 @@ namespace App\Domain\GitHub;
 
 /**
  * The CI state of a PR from the check runs on its head commit (spec 7.2): red as soon as a run ends in anything but
- * `success`, `neutral` or `skipped` (`failure`, `cancelled`, `timed_out`, `action_required`, `stale`), even while others
- * still run; green when every run ended and none is red; pending while one runs; none without a run (what that means
- * after a push is the flow's question, WEBU-26).
+ * `success`, `neutral`, `skipped` or `cancelled` (`failure`, `timed_out`, `action_required`, `stale`), even while others
+ * still run; cancelled when every run ended, one was cancelled and none is red (WEBU-287: someone stopped it, nothing
+ * failed); green when every run ended well; pending while one runs; none without a run (what that means after a push is
+ * the flow's question, WEBU-26).
  */
 final class CiState
 {
@@ -17,6 +18,8 @@ final class CiState
     public const SUCCESS = 'success';
 
     public const FAILURE = 'failure';
+
+    public const CANCELLED = 'cancelled';
 
     /** The conclusions that hold no PR back. */
     public const PASSING = ['success', 'neutral', 'skipped'];
@@ -58,15 +61,17 @@ final class CiState
     public static function of(iterable $runs): string
     {
         $state = self::NONE;
+        $cancelled = false;
 
         foreach ($runs as $run) {
-            if ($run['status'] === 'completed' && ! in_array($run['conclusion'], self::PASSING, true)) {
+            $cancelled = $cancelled || ($run['status'] === 'completed' && $run['conclusion'] === self::CANCELLED);
+            if ($run['status'] === 'completed' && ! in_array($run['conclusion'], [...self::PASSING, self::CANCELLED], true)) {
                 return self::FAILURE;
             }
 
             $state = $run['status'] !== 'completed' || $state === self::PENDING ? self::PENDING : self::SUCCESS;
         }
 
-        return $state;
+        return $state === self::SUCCESS && $cancelled ? self::CANCELLED : $state;
     }
 }

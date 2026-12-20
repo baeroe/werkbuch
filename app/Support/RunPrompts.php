@@ -254,6 +254,7 @@ final class RunPrompts
                     CiState::SUCCESS => self::t($locale, 'CI green', 'CI grün'),
                     CiState::FAILURE => self::t($locale, 'CI red', 'CI rot'),
                     CiState::PENDING => self::t($locale, 'CI running', 'CI läuft'),
+                    CiState::CANCELLED => self::t($locale, 'CI cancelled', 'CI abgebrochen'),
                     default => self::t($locale, 'no CI yet', 'noch keine CI'),
                 };
             }

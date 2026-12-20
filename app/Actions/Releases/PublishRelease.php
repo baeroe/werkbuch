@@ -179,7 +179,7 @@ final class PublishRelease
             }
             $wait = match ($outcome) {
                 'pending' => 'pending',
-                'ci_pending', 'ci_failure', 'updated' => 'ci',
+                'ci_pending', 'ci_failure', 'ci_cancelled', 'updated' => 'ci',
                 default => null,
             };
             if ($wait !== null && ! $last) {

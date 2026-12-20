@@ -170,8 +170,10 @@ it('names the state of the CI of the pull request in the facts', function () use
     WorkItemLinkCheck::query()->delete();
     $check('completed', 'success', 3);
     expect($facts())->toContain('pull request #9 · CI green');
+    $check('completed', 'cancelled', 4);
+    expect($facts())->toContain('pull request #9 · CI cancelled');
     Organization::current()->update(['locale' => 'de']);
-    expect($facts())->toContain('Pull Request #9 · CI grün');
+    expect($facts())->toContain('Pull Request #9 · CI abgebrochen');
 });
 
 it('names two steps on one state together', function () use ($prompts) {

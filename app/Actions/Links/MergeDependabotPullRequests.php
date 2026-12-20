@@ -152,7 +152,8 @@ final class MergeDependabotPullRequests
         if ($ci === CiState::FAILURE) {
             return self::hold($row, $pr, 'ci', $sha);
         }
-        if ($ci === CiState::PENDING) {
+        // cancelled waits as running CI does (WEBU-287): someone starts it again or Dependabot pushes
+        if ($ci === CiState::PENDING || $ci === CiState::CANCELLED) {
             return 'waiting';
         }
 

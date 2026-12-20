@@ -1385,7 +1385,7 @@ export interface WorkItemLink {
   /** The strand of an agent that opened it. */
   thread_id: string | null;
   review: 'approve' | 'changes' | null;
-  ci: 'none' | 'pending' | 'success' | 'failure';
+  ci: 'none' | 'pending' | 'success' | 'failure' | 'cancelled';
   checks: LinkCheck[];
   merged_at: string | null;
   created_at: string | null;

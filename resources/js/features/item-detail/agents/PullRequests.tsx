@@ -6,7 +6,7 @@
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { CircleCheck, CircleDashed, CircleDot, CircleMinus, CircleX, ExternalLink, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleDot, CircleMinus, CircleStop, CircleX, ExternalLink, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react';
 import { useUserMap } from '@/components/fields/itemData';
 import { cx } from '@/components/ui/cx';
 import { Badge } from '@/features/settings/frame/parts';
@@ -23,9 +23,8 @@ function stateOf(pr: WorkItemLink): Look {
   return { label: t('items.prs.state.open'), icon: GitPullRequest, className: 'text-accent-text' };
 }
 
-/** Conclusions that hold a PR back, in words; any other finished one that is no success, skip or neutral is red. */
+/** Conclusions that hold a PR back, in words; any other finished one that is no success, skip, neutral or cancel is red. */
 const RED_WORDS: Record<string, TranslationKey> = {
-  cancelled: 'items.prs.check.cancelled',
   timed_out: 'items.prs.check.timed_out',
   action_required: 'items.prs.check.action_required',
   stale: 'items.prs.check.stale',
@@ -42,6 +41,8 @@ function checkOf(check: LinkCheck): Look {
   if (check.conclusion === 'success') return { label: t('items.prs.check.success'), icon: CircleCheck, className: 'text-st-completed' };
   if (check.conclusion === 'skipped') return { label: t('items.prs.check.skipped'), icon: CircleMinus, className: 'text-muted' };
   if (check.conclusion === 'neutral') return { label: t('items.prs.check.neutral'), icon: CircleMinus, className: 'text-muted' };
+  // someone stopped it, nothing failed (WEBU-287)
+  if (check.conclusion === 'cancelled') return { label: t('items.prs.check.cancelled'), icon: CircleStop, className: 'text-muted' };
   const word = RED_WORDS[check.conclusion ?? ''];
   return { label: word ? t(word) : t('items.prs.check.failure'), icon: CircleX, className: 'text-danger' };
 }
@@ -57,6 +58,7 @@ const CI: Record<WorkItemLink['ci'], { label: TranslationKey; tone: 'neutral' | 
   pending: { label: 'items.prs.ci.pending', tone: 'accent' },
   success: { label: 'items.prs.ci.success', tone: 'neutral' },
   failure: { label: 'items.prs.ci.failure', tone: 'danger' },
+  cancelled: { label: 'items.prs.ci.cancelled', tone: 'quiet' },
 };
 
 function PullRequestRow({ pr, botId }: { pr: WorkItemLink; botId: string | null }) {

@@ -130,6 +130,45 @@ it('runs an item from assignment through a red CI, a correction, a green CI and 
         ->and(ProjectRepository::query()->sole()->guard_detected_at)->toBeNull();
 });
 
+it('waits at cancelled CI without a correction, and reviews once the job started again is green (WEBU-287)', function () use ($claim, $finish, $assign, $pr, $ci) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
+
+    // someone cancelled the run: nothing failed, the strand waits on `review` and the brake counts nothing
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'cancelled', 3_000_002, 'pest (4/8)'))->assertStatus(202);
+    $ci($this, $a, 'success', 3_000_001);
+    expect($claim($this))->toBeNull()
+        ->and(AgentThread::query()->sole()->corrections)->toBe(0)
+        ->and($item->fresh()->state_id)->toBe($this->states['Pending'])
+        ->and(AgentFlow::ci(WorkItemLink::query()->sole()))->toBe('cancelled');
+
+    // the job started again is green: the review starts
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'success', 3_000_003, 'pest (4/8)'))->assertStatus(202);
+    $review = $claim($this);
+    expect($review['type'])->toBe('review')->and($review['head_sha'])->toBe($a)
+        ->and(AgentThread::query()->sole()->corrections)->toBe(0);
+});
+
+it('corrects red CI when another job was cancelled: red wins (WEBU-287)', function () use ($claim, $finish, $assign, $pr, $ci) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
+
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'cancelled', 3_000_002, 'pest (4/8)'))->assertStatus(202);
+    $ci($this, $a, 'failure', 3_000_001);
+    $correction = $claim($this);
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($correction['id'])))->toBe('correction')
+        ->and($correction['prompt'])->toContain('tests: failure')->toContain('pest (4/8): cancelled')
+        ->and(AgentThread::query()->sole()->corrections)->toBe(1);
+});
+
 it('moves no state when a run starts: the agent sets it (spec Agenten 7.1)', function () use ($assign) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $assign($this, $item, $this->kira);
