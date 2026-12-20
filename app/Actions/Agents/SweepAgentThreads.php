@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\Releases\PublishRelease;
 use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
@@ -124,7 +125,7 @@ final class SweepAgentThreads
      * A strand on `review` that stayed quiet (WEBU-222): when its CI finished at its head, the first time it is looked at
      * again as the delivery of its last check would (HandleCheckResult: green starts the review, red the correction, an
      * approve the merge, each once per head); quiet again at the same head, it holds for a person with a comment. Not a
-     * draft, an epic at its children, a guarded project, a commit on its way, a merge decided. Read again under its lock;
+     * green, approved release PR (it waits for the approval of the release, WEBU-265), a draft, an epic at its children, a guarded project, a commit on its way, a merge decided. Read again under its lock;
      * every nudge and hold goes to the log.
      */
     public static function quiet(Actor $actor, AgentThread $thread): int
@@ -140,7 +141,9 @@ final class SweepAgentThreads
             $link = AgentFlow::linkOf($locked);
             if ($runs->isNotEmpty() || ! AgentFlow::onReview($locked, $item) || $link === null || $link->state !== WorkItemLink::OPEN || $link->head_sha !== $locked->head_sha
                 || $locked->pr_draft || $locked->pushed_sha !== null || $locked->merge_sha === $locked->head_sha
-                || ! in_array(AgentFlow::ci($link), [CiState::SUCCESS, CiState::FAILURE], true) || AgentFlow::epicPending($locked) || AgentFlow::guarded($locked->project_id)) {
+                || ! in_array(AgentFlow::ci($link), [CiState::SUCCESS, CiState::FAILURE], true) || AgentFlow::epicPending($locked) || AgentFlow::guarded($locked->project_id)
+                // a green, approved release PR is not stuck: it waits for the approval of the release (WEBU-265)
+                || (AgentFlow::ci($link) === CiState::SUCCESS && $locked->review_sha === $locked->head_sha && $locked->review_verdict === 'approve' && PublishRelease::holds($locked))) {
                 return null;
             }
 

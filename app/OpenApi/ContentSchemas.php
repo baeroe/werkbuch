@@ -89,6 +89,7 @@ final class ContentSchemas
                         'kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS, 'description' => '`text` one line, `textarea` several, `secret` a value that becomes the project variable `variable` and is never stored in the question.'],
                         'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
                         'variable' => self::questionVariable('For `secret` (required there, else 422 at `input.variable`): the name of the project variable the answer sets, as `PUT /projects/{project}/variables` takes it (not `WERKBUCH_…` or `GIT_…`). A secret takes no `options` (else 422 at `options`): an answered secret is always a variable set.'),
+                        'action' => self::inputAction(false),
                     ],
                     'required' => ['kind', 'label'],
                 ],
@@ -125,6 +126,27 @@ final class ContentSchemas
     }
 
     /**
+     * The action of an input: `release` tags what is typed (WEBU-264).
+     *
+     * @return array<string, mixed>
+     */
+    private static function inputAction(bool $read): array
+    {
+        return ['type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? [AskQuestion::RELEASE] : [AskQuestion::RELEASE, null],
+            'description' => 'Only for `text` in a project in the release mode `tags`: `release` sets the typed tag like an option with that action (a tag no pattern matches is 422 at `value`), when the answer picks no option.'];
+    }
+
+    /**
+     * Why the reader may not pick an action.
+     *
+     * @return array<string, mixed>
+     */
+    private static function actionRefusal(): array
+    {
+        return ['type' => ['string', 'null'], 'enum' => ['question_action_forbidden', 'question_release_forbidden', null], 'description' => 'Only with `action`: why the reader may not pick it; `null` when they may.'];
+    }
+
+    /**
      * One option of a question as asked or, with `$read`, as answered with whether its reader may pick it.
      *
      * @return array<string, mixed>
@@ -134,14 +156,16 @@ final class ContentSchemas
         return [
             'type' => 'object',
             'properties' => [
-                'id' => ['type' => 'string', 'pattern' => substr(AskQuestion::OPTION_ID, 1, -1), 'description' => 'What the answer names; unique in the question.'],
+                'id' => ['type' => 'string', 'pattern' => substr(AskQuestion::OPTION_ID, 1, -1), 'description' => 'What the answer names; unique in the question. In a release question (an option or the input with `release`) `later` puts it off: another release question at the item is 409 `question_release_later` for '.AskQuestion::LATER_HOURS.' hours after that answer, unless a `relates` relation came to the item since.'],
                 'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
                 'action' => [
                     'type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? AskQuestion::ACTIONS : [...AskQuestion::ACTIONS, null],
-                    'description' => 'What werkbuch does when this option is picked, in the name and with the rights of whoever answers, before the answer goes to the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its held strand of an agent again (one that waits for GitHub goes on as `POST /work-items/{item}/agent/resume`, else the failed or canceled run starts again, or past a brake the item goes back to the bot). '
-                        .'Whoever may not change the item cannot pick it (403 `question_action_forbidden`); an action that fails leaves the question open with its problem (409 `question_retry_nothing` without a strand to start again). Left out: none, the answer goes to the asker.',
+                    'description' => 'What werkbuch does when this option is picked, in the name and with the rights of whoever answers, before the answer goes to the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its held strand of an agent again (one that waits for GitHub goes on as `POST /work-items/{item}/agent/resume`, else the failed or canceled run starts again, or past a brake the item goes back to the bot), '
+                        .'`release` sets the tag `tag` on the head of the base branch through the GitHub app after the answer is saved and syncs the release tickets; a failure there comes as a new question of werkbuch (without `asked_by`) to the lead of the project. '
+                        .'Whoever may not change the item cannot pick it (403 `question_action_forbidden`), a release only a person who may set up the agents of the project (403 `question_release_forbidden`); an action that fails leaves the question open with its problem (409 `question_retry_nothing` without a strand to start again). Left out: none, the answer goes to the asker.',
                 ],
-                ...($read ? ['refusal' => ['type' => ['string', 'null'], 'enum' => ['question_action_forbidden', null], 'description' => 'Only with `action`: why the reader may not pick it; `null` when they may.']] : []),
+                'tag' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Only and required with `release`: the tag, matching a tag pattern of a project in the release mode `tags` (else 422 at `options.<i>.tag`).'],
+                ...($read ? ['refusal' => self::actionRefusal()] : []),
             ],
             'required' => ['id', 'label'],
         ];
@@ -262,7 +286,8 @@ final class ContentSchemas
                 'background' => ['type' => ['string', 'null'], 'description' => 'The background as Markdown for the reader; `null` without one.'],
                 'background_json' => ['anyOf' => [self::ref('RichTextDocument'), ['type' => 'null']], 'description' => 'The background as stored.'],
                 'options' => ['type' => 'array', 'items' => self::questionOption(true)],
-                'input' => ['type' => ['object', 'null'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS], 'label' => ['type' => 'string'], 'variable' => self::questionVariable('Only for `secret`: the project variable its answer sets.')], 'required' => ['kind', 'label']],
+                'input' => ['type' => ['object', 'null'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AskQuestion::INPUT_KINDS], 'label' => ['type' => 'string'], 'variable' => self::questionVariable('Only for `secret`: the project variable its answer sets.'),
+                    'action' => self::inputAction(true), 'refusal' => self::actionRefusal()], 'required' => ['kind', 'label']],
                 'state' => ['type' => 'string', 'enum' => Question::STATES],
                 'option_id' => ['type' => ['string', 'null'], 'description' => 'The option chosen in the answer.'],
                 'value' => ['type' => ['string', 'null'], 'description' => 'The input of the answer; always `null` for a `secret` (the answer set the variable `input.variable`).'],

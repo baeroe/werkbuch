@@ -1068,3 +1068,21 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Ein Item im Backlog mit offener Rückfrage oder offenem Blocker steht nicht in der Lage; die Grenze `manager_max_waiting` zählt offene Items des Bots auf `backlog` und `unstarted`, geprüft beim Zuweisen und Anlegen durch die Runde.
   Alternative: `AskQuestion` lehnt eine zweite offene Rückfrage der Runde am selben Item ab; das hätte auch berechtigte zweite Fragen am selben Ticket gesperrt (etwa zu einem angehaltenen Strang), und ohne Zeile in der Lage fragt Klaus ohnehin nicht neu.
   Falls falsch: fragt Klaus trotzdem doppelt, lehnt `AskQuestion` für `RunTokenGuard::isRound` eine zweite offene Rückfrage desselben Fragenden am Item mit 409 ab.
+- **WEBU-264 · Die Freigabe taggt als Job nach dem Commit, die andere Version trägt ihre Aktion am Eingabefeld** (2026-12-20):
+  `AnswerQuestion` führt `release` nicht in seiner Transaktion aus wie `close` und `retry`, sondern stellt `PublishReleaseJob` nach dem Commit ein: kein HTTP unter Sperren, und ein Fehler soll eine Rückfrage werden, keine zurückgerollte Antwort.
+  Alternative: das Tag synchron nach dem Commit in der Anfrage setzen; die Person sähe den Fehler sofort, aber ein langsames GitHub hielte die Anfrage und der Fehlerweg wäre doppelt (Antwort und Rückfrage).
+  „Andere Version“ ist `input.action` `release`: die Karte sendet einen Button ohne Wert, also braucht der getippte Wert eine eigene Aktion; bei `pull_request` lässt Klaus sie weg, dann geht der Wert an ihn.
+  Das Recht ist `manageAgentSettings` am Projekt statt `item.edit`: ein Tag ändert das Repo, nicht das Ticket.
+  Falls falsch: soll jedes Mitglied releasen, fällt die Bedingung in `QuestionPolicy::act` weg; soll die Person den Fehler sofort sehen, läuft `PublishRelease` synchron nach dem Commit.
+- **WEBU-265 · Das Vorbereitungs-Ticket blockiert das Release-Ticket, und das ist das Merkmal** (2026-12-20):
+  Die Spec sagt „Kind-Ticket unter dem Release-Ticket“, aber das Release-Ticket hat den Standardtyp, und Kinder gehen nur unter ein Epic; seine Tickets hängen per `relates`.
+  Das Vorbereitungs-Ticket `blocks` das offene Release-Ticket: Klaus legt es an und verknüpft es mit seinem Run-Token (`create`, `manage-relations`), ohne neue Spalte, API oder Tool, und das Release-Ticket zeigt, worauf es wartet.
+  Das Merkmal am Strang wird daraus gelesen (`PublishRelease::holds`), nicht gespeichert; den Abgleich stört es nicht, er liest nur `relates`, und nach dem Merge steht das Vorbereitungs-Ticket mit im Release, das es gebaut hat.
+  „Die Rückfrage wird zurückgezogen“ heißt: die Freigabe zählt nicht; die Rückfrage bleibt beantwortet, denn zurückziehen geht nur offen, und eine Antwort umzuschreiben fälschte den Verlauf.
+  Alternative: eine Spalte `release_tickets.prepare_item_id`, gesetzt über eine eigene Aktion in REST und MCP; robuster gegen ein `blocks` von Hand, aber neue öffentliche API und ein Werkzeug über dem Budget.
+  Falls falsch: Spalte und Aktion ergänzen und `holds` und `merge` darauf lesen; Klaus' Handbuch nennt dann die Aktion statt `blocks`.
+- **WEBU-266 · „Später“ ist die Option mit der ID `later`, und nur die letzte Release-Antwort zählt** (2026-12-20):
+  werkbuch erkennt „Später“ an der ID `later` einer Release-Rückfrage; die 24-Stunden-Sperre greift nur, wenn die zuletzt beantwortete Release-Rückfrage des Items `later` wählte, damit eine Freigabe, die wegen weitergelaufener Basis nichts tat oder scheiterte, sofort neu fragen lässt.
+  „Neue Tickets“ heißt eine `relates`-Relation am Item, die nach der Antwort entstand; so hängt der Abgleich jedes neue Ticket an.
+  Alternative: eine Aktion `later` an der Option; ausdrücklicher, aber sie bräuchte Rechte, Ausführung und Anzeige wie die anderen Aktionen, ohne etwas zu tun.
+  Falls falsch: `later` in `AskQuestion::ACTIONS` aufnehmen und `laterUntil` auf die Aktion statt auf die ID lesen lassen.

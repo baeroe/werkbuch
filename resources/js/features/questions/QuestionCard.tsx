@@ -135,7 +135,7 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
                 variant="primary"
                 size="sm"
                 pending={answer.isPending && chosen === null}
-                disabledReason={value.trim() === '' ? t('questions.card.value_empty') : null}
+                disabledReason={input.refusal ? refusalText(input.refusal) : value.trim() === '' ? t('questions.card.value_empty') : null}
               >
                 {t('questions.card.send')}
               </Button>

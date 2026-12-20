@@ -48,6 +48,7 @@ final class ProjectRepositoryResource extends JsonResource
                 'mode' => $link->release_mode,
                 'tag_patterns' => $link->release_tag_patterns ?? TagPatterns::DEFAULT,
                 'branch' => $link->release_branch,
+                'prepare' => $link->release_prepare,
                 'label_id' => $link->release_label_id,
                 'released_sha' => $link->released_sha,
                 'released_name' => $link->released_name,

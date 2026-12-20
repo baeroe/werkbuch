@@ -53,7 +53,7 @@ import { focusWhenLost } from '@/lib/focusOrigin';
 import { intlLocale, t, tx, type TranslationKey } from '@/lib/i18n';
 import { paths } from '@/lib/links';
 import { usePermissions } from '@/lib/permissions';
-import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMethod, Project, ProjectAgents, ProjectRelease, ProjectRepository, ProjectVariable, ReleaseInput, ReleaseMode, RunType, StateCategory, Workflow } from '@/types';
+import type { AgentStep, GitHubStatus, Label, ListedItem, MergeGuard, MergeMethod, Project, ProjectAgents, ProjectRelease, ProjectRepository, ProjectVariable, ReleaseInput, ReleaseMode, ReleasePrepare, RunType, StateCategory, Workflow } from '@/types';
 import { EffortField, ModelChoice } from '../agents/ModelField';
 import { runName } from '../agents/runTypes';
 import { SaveBar } from '../agents/SaveBar';
@@ -116,6 +116,7 @@ interface Fields {
   /** One tag pattern per line. */
   release_tag_patterns: string;
   release_branch: string;
+  release_prepare: ReleasePrepare;
   variables: VariableRow[];
 }
 
@@ -132,18 +133,21 @@ const MAX_VARIABLES = 30;
 const variableRowsOf = (variables: readonly ProjectVariable[]): VariableRow[] => variables.map(({ name }) => ({ key: `stored:${name}`, name, value: '', stored: true }));
 
 /** The fields that go through `PUT …/repository`; all others through `PUT …/agents`. */
-const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch', 'release_mode', 'release_tag_patterns', 'release_branch'];
+const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch', 'release_mode', 'release_tag_patterns', 'release_branch', 'release_prepare'];
 
 /** Where a 422 of `PUT …/repository` is shown: its fields and the release fields by their path. */
-const REPO_PLACED = ['repository_id', 'base_branch', 'release', 'release.mode', 'release.tag_patterns', 'release.branch'];
+const REPO_PLACED = ['repository_id', 'base_branch', 'release', 'release.mode', 'release.tag_patterns', 'release.branch', 'release.prepare'];
 
 const RELEASE_MODES: ReleaseMode[] = ['off', 'tags', 'branches'];
+
+const RELEASE_PREPARES: ReleasePrepare[] = ['tag', 'pull_request'];
 
 /** The release fields of a stored setting; a project without one (or another repo) starts off with the default patterns. */
 const releaseFieldsOf = (release: ProjectRelease | null | undefined) => ({
   release_mode: release?.mode ?? ('off' as ReleaseMode),
   release_tag_patterns: (release?.tag_patterns ?? DEFAULT_TAG_PATTERNS).join('\n'),
   release_branch: release?.branch ?? '',
+  release_prepare: release?.prepare ?? ('tag' as ReleasePrepare),
 });
 
 /** The default patterns of the server (`TagPatterns::DEFAULT`), shown for another repo before it is saved. */
@@ -153,7 +157,7 @@ const DEFAULT_TAG_PATTERNS = ['v{major}.{minor}.{patch}', 'v{major}.{minor}.{pat
 function releaseInput(value: Fields): ReleaseInput {
   if (value.release_mode === 'tags') {
     const patterns = value.release_tag_patterns.split('\n').map((line) => line.trim()).filter((line) => line !== '');
-    return { mode: 'tags', tag_patterns: patterns.length > 0 ? patterns : null };
+    return { mode: 'tags', tag_patterns: patterns.length > 0 ? patterns : null, prepare: value.release_prepare };
   }
   if (value.release_mode === 'branches') return { mode: 'branches', branch: textOrNull(value.release_branch.trim()) };
   return { mode: 'off' };
@@ -385,7 +389,8 @@ function ReleaseState({ release }: { release: ProjectRelease }) {
 }
 
 /**
- * The release tickets of the project (spec 5.1, 7): off, tags or branches, with the patterns or the release branch, and
+ * The release tickets of the project (spec 5.1, 7): off, tags or branches, with the patterns (and what comes before the tag,
+ * WEBU-264) or the release branch, and
  * where the last update stands. Only with a repo; another repo in the draft starts off and shows no state yet.
  */
 function ReleaseCard({
@@ -404,6 +409,7 @@ function ReleaseCard({
   onEdit: (patch: Partial<Fields>, ...paths: string[]) => void;
 }) {
   const modeLabel = t('settings.project.agents.release.mode');
+  const prepareLabel = t('settings.project.agents.release.prepare');
   return (
     <SettingsCard title={t('settings.project.agents.release.title')} description={t('settings.project.agents.release.description')}>
       {value.repository_id === NO_REPO ? (
@@ -446,6 +452,29 @@ function ReleaseCard({
               error={errors['release.tag_patterns']}
               onChange={(event) => onEdit({ release_tag_patterns: event.target.value }, 'release.tag_patterns')}
             />
+          )}
+          {value.release_mode === 'tags' && (
+            <div className="flex flex-col gap-1.5">
+              {readOnlyReason !== null ? (
+                <ReadOnlyValue label={prepareLabel} value={t(`settings.project.agents.release.prepare_${value.release_prepare}`)} reason={readOnlyReason} />
+              ) : (
+                <>
+                  <p className={labelClass}>{prepareLabel}</p>
+                  <div>
+                    <SegmentedControl
+                      label={prepareLabel}
+                      value={value.release_prepare}
+                      onValueChange={(release_prepare) => onEdit({ release_prepare }, 'release.prepare')}
+                      options={RELEASE_PREPARES.map((prepare) => ({ value: prepare, label: t(`settings.project.agents.release.prepare_${prepare}`) }))}
+                    />
+                  </div>
+                  {errors['release.prepare'] && <p className="text-sm font-medium text-danger">{errors['release.prepare']}</p>}
+                </>
+              )}
+              <Measure>
+                <span className="text-sm text-muted">{t('settings.project.agents.release.prepare_hint')}</span>
+              </Measure>
+            </div>
           )}
           {value.release_mode === 'branches' && (
             <Input

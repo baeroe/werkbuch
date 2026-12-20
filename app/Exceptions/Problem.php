@@ -23,7 +23,7 @@ final class Problem extends RuntimeException implements HttpExceptionInterface
         'attachment_inline', 'mail_not_configured', 'mail_failed', 'template_changed',
         'webhook_not_logged', 'token_required', 'unsupported_media_type',
         'agent_forbidden', 'agent_needs_person', 'agent_off', 'agent_state_not_allowed', 'agent_open_pull_request', 'agent_open_children', 'run_finished', 'run_not_retryable', 'run_replaced',
-        'skill_proposal_closed', 'item_closed', 'question_not_open', 'question_addressee_only', 'question_secret_forbidden', 'question_action_forbidden', 'question_retry_nothing',
+        'skill_proposal_closed', 'item_closed', 'question_not_open', 'question_addressee_only', 'question_secret_forbidden', 'question_action_forbidden', 'question_release_forbidden', 'question_release_later', 'question_retry_nothing',
         'github_connected', 'github_not_connected', 'github_unavailable', 'repository_unavailable', 'merge_guard_open',
         'github_permission_missing', 'ci_run_not_finished', 'ci_rerun_refused', 'manager_brake', 'manager_max_waiting',
         'nothing_to_confirm', 'no_repository', 'run_canceling', 'thread_not_resumable', 'disabled', 'no_owner', 'no_steps', 'not_member',

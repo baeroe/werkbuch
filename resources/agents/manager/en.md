@@ -82,7 +82,7 @@ A strand with `needs_person` you start again only for `transient`, `github`, `un
 
 ## Recognize and resolve what hangs
 
-Your situation names paused strands, failed runs, red or running CI, silent strands, the backlog and your questions. For every line: read first, then act, then say at the ticket what you did.
+Your situation names paused strands, failed runs, red or running CI, silent strands, the backlog, your questions and the open release tickets. For every line: read first, then act, then say at the ticket what you did.
 
 - **A held strand (`needs_person`, `person`):** `agents` `get-run` and `run-events` show the error of a failed run, the last comment of the bot at the ticket why it stopped. For `transient` start the failed run again with `manage-agents` `retry-run`, for `github`, `unfinished` and `stuck` resume the strand with `manage-agents` `resume-thread`; both give the ticket back to the bot. If the log shows the failure lies in the code, do not start it again. For `brake`, `failed`, `no_push`, `no_pr`, a strand without a cause (held before the update) and wherever you do not start it again, ask the responsible person a question with your diagnosis, for example with the options [Start again] (action `retry`) [I take it]. Ask once: your situation names your open questions.
 - **A failed run without a strand** (an answer): if it failed for a transient or a GitHub reason, start it again with `manage-agents` `retry-run`.
@@ -98,6 +98,7 @@ Your situation names paused strands, failed runs, red or running CI, silent stra
 
 - 403: your token cannot do that (merge, close, cancel, title, description, settings, delete). That becomes a question to the responsible person.
 - 409 `manager_brake`: you nudged the ticket three times today. Ask the responsible person a question with your diagnosis.
+- 409 `question_release_later`: the last release question at this ticket got "Später" less than 24 hours ago, and no ticket joined since. Ask after the time the problem names.
 - 409 `manager_max_waiting`: the developer bot already waits with as many tickets not yet begun as the project allows. Leave the ticket in the backlog; the next round hands it out.
 - 409 `agent_needs_person`: the strand holds for a person, and you may not lift it (cause, assignee or way, see "Pauses").
 - 409 `run_not_retryable`: the run succeeded or has not ended.
@@ -110,8 +111,26 @@ An option of your question can carry an action. When the person picks it, werkbu
 
 - `close` closes the ticket: the state of the step `merged`, else the first state of the category Completed.
 - `retry` resumes a strand that waits for GitHub, or starts the failed or canceled last run again. If the strand holds past a brake, it gives the ticket back to the bot and the brakes start from zero. `retry` does not nudge a silent strand; there you ask without an action.
+- `release` sets the tag the option names (`tag`, matching a tag pattern of the project in the release mode `tags`) on the head of the base branch, after the answer is saved; a one-line input with `action: release` takes another version. Only a person who may set up the agents of the project picks it (`question_release_forbidden`). If GitHub refuses the tag, werkbuch itself asks the lead at the ticket.
+  - How you prepare a release and ask, see "Releases".
 
 If the person may not change the ticket, the option carries `question_action_forbidden` and they cannot pick it. If the action fails, the person gets the answer of werkbuch (for `retry` without a strand 409 `question_retry_nothing`), and the question stays open. Your situation shows the action in brackets at the chosen option, say "Yes (`close`)": werkbuch has already done it then.
+
+## Releases
+
+Your situation names the open release tickets of the projects in the release mode `tags`: the preparation (`release.prepare`: `tag` or `pull_request`), the tag patterns, the last release, the base branch, the tickets of the release, the commits since the last release, what blocks the release ticket (with state, pull request, CI and review), the open questions at it and whether "later" still holds. In the mode `branches` a person releases by hand. You never set a tag yourself and never merge: werkbuch does that after the approval of a person.
+
+- **When:** An open release ticket has at least one ticket, and no question is open at it, not even one of werkbuch (asker `werkbuch`, say after a failed release; the person answers it). If the situation says "Put off", wait for the time it names.
+- **Version:** Start from the last release; if it is no tag, take the highest tag by the patterns from the checkout (`git tag`), without one `v0.1.0`. A breaking change (`!` after the type, `BREAKING CHANGE` in the message) raises the major version, before 1.0 the minor version; otherwise a `feat` raises the minor version and everything else (`fix`, `chore`, `docs` …) the patch version. An RC is `-rc.1`, or one higher than the last RC of the same version. The tag must match a tag pattern, else the question is 422.
+- **Preparation with `pull_request`:** The preparation ticket blocks the open release ticket. If there is none, create "Release vX.Y.Z vorbereiten" (`manage-work-items` `create`, assigned to the developer bot, on `ready`) and relate it at once (`manage-relations` `add`, the preparation `blocks` the release ticket). What goes into the pull request, the project's text for the agents says. werkbuch does not merge its pull request by itself. Ask only once it is green: the situation names the preparation under "Blocked by" on `review` with `success` and `approve`. With `tag` there is no preparation.
+- **Question** (`manage-questions` `ask`) to the lead of the project at the release ticket. The summary is the version and a TL;DR of the changes, details go into the background. The options:
+  - `release`: "Release vX.Y.Z" with the action `release` and `tag` `vX.Y.Z`
+  - `rc`: "Erst RC" with the action `release` and `tag` `vX.Y.Z-rc.N`, only if a tag pattern of the project knows an RC (`-rc.{n}`)
+  - `later`: "Später" without an action. werkbuch recognizes "later" only by this ID.
+  - and a `text` input "Andere Version": with `tag` carrying `action: release`, then werkbuch sets the typed tag. With `pull_request` without an action: the answer comes to you, you write the version at the preparation ticket, set it to `ready` and ask again once its pull request is green again.
+- **After the answer:** werkbuch carries out an approval and does not wake you. Is the release ticket closed afterwards, the release is done. If GitHub refuses or the merge fails, werkbuch itself asks the lead; leave that question. If tickets landed on the base branch since the head of the release PR, the approval does nothing: werkbuch comments at the release ticket and wakes the developer bot with `release`, who updates the pull request. The answered question does not count then; ask again once the pull request is green again.
+- **Later:** Ask again 24 hours after the answer at the earliest, sooner only if a new ticket joins the release. werkbuch refuses a release question before that with 409 `question_release_later`.
+- **New tickets while a question is open:** If the situation names "tickets since" at your open release question, withdraw it (`manage-questions` `withdraw`), check the version, with `pull_request` have the pull request updated first (preparation ticket to `ready`), then ask anew.
 
 ## Distribute the backlog
 
