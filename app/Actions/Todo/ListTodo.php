@@ -6,6 +6,7 @@ use App\Access\Visibility;
 use App\Actions\Agents\PauseThread;
 use App\Actions\Questions\GetQuestion;
 use App\Domain\Agents\Pause;
+use App\Models\AgentConfig;
 use App\Models\AgentThread;
 use App\Models\Comment;
 use App\Models\Project;
@@ -22,7 +23,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * „Zu tun“ of the reader (WEBU-248, spec Zu tun 7.1, 7.4): where a person holds things up right now, derived, never
  * stored. Two kinds: `question`, an open question to them; `returned`, an open item assigned to them whose strand an
  * agent gave back (PauseThread with `person`, not one a person stopped or took over), the reason the last comment of
- * that bot at the item. A strand waiting for an answer (`question`, WEBU-246) is not returned: its question stands
+ * that bot at the item; with a manager none, its rounds take them first (spec Klaus 8.3). A strand waiting for an answer (`question`, WEBU-246) is not returned: its question stands
  * here itself. Only items in projects the reader sees and that are not archived. Questions first, then the
  * returned items, each oldest first. A bot has none.
  *
@@ -44,7 +45,7 @@ final class ListTodo
 
         $projects = Project::query()->whereKey(Visibility::projectIds($user))->whereNull('archived_at')->select('id');
 
-        return [...self::questions($user, $projects), ...self::returned($user, $projects)];
+        return [...self::questions($user, $projects), ...(AgentConfig::manager() === null ? self::returned($user, $projects) : [])];
     }
 
     /**

@@ -19,14 +19,14 @@ final class RunModels
     /**
      * @return array{model: string, source: string, label_id: string|null}
      */
-    public static function for(AgentConfig $config, RunType $type, string $projectId, ?WorkItem $item): array
+    public static function for(AgentConfig $config, RunType $type, ?string $projectId, ?WorkItem $item): array
     {
         return ModelChoice::choose(
             $config->cli,
             $type,
             $item === null ? [] : array_map(fn (array $label) => ['id' => $label['id'], 'model' => $label['value']], self::labels($item->id, 'agent_model')),
             $item?->parent_id === null ? [] : array_map(fn (array $label) => ['id' => $label['id'], 'model' => $label['value']], self::labels($item->parent_id, 'agent_model')),
-            AgentProjectSettings::of($projectId)->models,
+            $projectId === null ? [] : AgentProjectSettings::of($projectId)->models,
             $config->models,
             $config->model,
         );
@@ -37,7 +37,7 @@ final class RunModels
      *
      * @return array{effort: string|null, source: string|null}
      */
-    public static function effort(AgentConfig $config, RunType $type, string $projectId, ?WorkItem $item): array
+    public static function effort(AgentConfig $config, RunType $type, ?string $projectId, ?WorkItem $item): array
     {
         if ($config->cli->efforts() === []) {
             return ['effort' => null, 'source' => null];
@@ -48,7 +48,7 @@ final class RunModels
             $type,
             $item === null ? [] : array_map(fn (array $label) => ['id' => $label['id'], 'effort' => $label['value']], self::labels($item->id, 'agent_effort')),
             $item?->parent_id === null ? [] : array_map(fn (array $label) => ['id' => $label['id'], 'effort' => $label['value']], self::labels($item->parent_id, 'agent_effort')),
-            AgentProjectSettings::of($projectId)->efforts ?? [],
+            $projectId === null ? [] : AgentProjectSettings::of($projectId)->efforts ?? [],
             $config->efforts ?? [],
             $config->effort,
         );

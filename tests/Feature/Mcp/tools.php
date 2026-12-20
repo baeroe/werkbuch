@@ -329,6 +329,21 @@ return [
 
         return ['project' => 'WEB'];
     }],
+    'agents:ci-job-log' => ['arguments' => function (MatrixWorld $w) {
+        $w->ci('org_admin');
+
+        return ['project' => 'WEB', 'job' => '7001'];
+    }],
+    'agents:ci-job-history' => ['arguments' => function (MatrixWorld $w) {
+        $w->ci('org_admin');
+
+        return ['project' => 'WEB', 'job' => '7001'];
+    }],
+    'manage-projects:rerun-failed-jobs' => ['arguments' => function (MatrixWorld $w) {
+        $w->ci('org_admin');
+
+        return ['project' => 'WEB', 'workflow_run' => '9001'];
+    }],
     'manage-agents:sync-github' => ['arguments' => function (MatrixWorld $w) {
         $w->github();
 

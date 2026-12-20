@@ -1,8 +1,9 @@
 import { expect, test } from '../fixtures';
-import { api, createE2eAgentWorld, createE2eProject, createItem, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
+import { api, createE2eAgentWorld, createE2eManager, createE2eProject, createItem, removeE2eProject, runId, tabTo, tr, variant } from '../helpers';
 
 // The dashboard at / (WEBU-249) as the e2e person (Erik Ende), in English: a question answered there with the keyboard
-// only leaves „To do“, and a run a runner takes shows up in „Agents“ without a reload. Each test brings its project
+// only leaves „To do“, an option with the action `close` closes its item (WEBU-258), a run a runner takes shows up in
+// „Agents“ without a reload, and so do the round of the manager and what it did today (WEBU-261). Each test brings its project
 // (`E2E …`, removed in `finally`); the agent test the world of the runs (`createE2eAgentWorld`, a bot of its own).
 
 const label = (key: string, params: Record<string, string | number> = {}) => tr('en', key, params);
@@ -33,6 +34,27 @@ test('answers a question on the dashboard with the keyboard only; the entry leav
   }
 });
 
+test('closes the item when an option with the action close is picked on the dashboard', async ({ page }) => {
+  await page.goto('/');
+  const project = await createE2eProject(page, `E2E dashboard close ${variant()} ${runId()}`);
+  const { key } = await createItem(page, { project_id: project.id, title: `Done already ${variant()} ${runId()}` });
+  try {
+    const me = ((await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } }).data.id;
+    const options = [{ id: 'close', label: 'Close it', action: 'close' }, { id: 'mine', label: 'I take it' }];
+    const asked = await api(page, 'POST', `/api/v1/work-items/${key}/questions`, { addressee_id: me, summary: 'Done, close it?', options });
+    expect(asked.status(), await asked.text()).toBe(201);
+
+    const todo = page.getByRole('region', { name: new RegExp(`^${label('dashboard.todo.title')}`) });
+    const entry = todo.getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(`^${key} `) }) });
+    await entry.getByRole('button', { name: 'Close it' }).click(LIVE);
+    await expect(entry).toHaveCount(0);
+    const item = ((await (await api(page, 'GET', `/api/v1/work-items/${key}`)).json()) as { data: { closed_at: string | null } }).data;
+    expect(item.closed_at).not.toBeNull();
+  } finally {
+    await removeE2eProject(page, project.identifier);
+  }
+});
+
 test('shows a run of an agent on the dashboard as soon as a runner takes it', async ({ page }) => {
   // werkbuch queues the task a moment after the assignment (the consumer of the agents), like the specs of the runs
   test.setTimeout(240_000);
@@ -51,5 +73,35 @@ test('shows a run of an agent on the dashboard as soon as a runner takes it', as
     await expect(row).toContainText(runner.name);
   } finally {
     await cleanup();
+  }
+});
+
+test('shows the next round of the manager, then its round and the bug it filed without a reload', async ({ page }) => {
+  await page.goto('/');
+  const manager = await createE2eManager(page);
+  const project = await createE2eProject(page, `E2E dashboard manager ${variant()} ${runId()}`);
+  try {
+    const member = await api(page, 'POST', `/api/v1/projects/${project.id}/members`, { user_id: manager.id, role: 'member' });
+    expect(member.status(), await member.text()).toBe(201);
+    await page.goto('/');
+    const row = page.getByRole('region', { name: label('dashboard.agents.title') }).getByRole('listitem').filter({ hasText: manager.name }).first();
+    await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.next', { when: label('items.activity.when.today', { time: '\\d\\d:\\d\\d' }) })}$`))).toBeVisible();
+    await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.today')}`))).toBeVisible();
+
+    const round = await manager.queueRound();
+    try {
+      await expect(row.getByText(label('dashboard.agents.manager.round_waiting'))).toBeVisible(LIVE);
+      const filed = await round.post('/api/v1/work-items', { data: { project_id: project.id, title: `Checkout fails ${variant()} ${runId()}` } });
+      expect(filed.status(), await filed.text()).toBe(201);
+      const { key } = ((await filed.json()) as { data: { key: string } }).data;
+      const bug = row.getByRole('link', { name: key, exact: true });
+      await expect(bug).toBeVisible(LIVE);
+      await expect(bug).toHaveAttribute('href', `/items/${key}`);
+    } finally {
+      await round.dispose();
+    }
+  } finally {
+    await manager.cleanup();
+    await removeE2eProject(page, project.identifier);
   }
 });

@@ -2,13 +2,14 @@
 // standard input, the contract appended to the system prompt from a private file, `--model`, `--effort`, `--resume <session>`, the
 // server `werkbuch-run` through `--mcp-config` in addition to the machine's own servers (no `--strict-mcp-config`, spec
 // 8.1, 8.7). Runs that change code bypass the permission prompts; light runs (`review`, `comment`) only get reading
-// tools (A493). A code run is steered (WEBU-95): `--input-format stream-json`, standard input stays open for comments
+// tools (A493), a round of the manager a shell in a sandbox besides. A code run is steered (WEBU-95): `--input-format stream-json`, standard input stays open for comments
 // of people until the last message has its result.
 package claude
 
 import (
 	"encoding/json"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,9 +30,15 @@ func Args(job adapters.Job) []string {
 	if job.Run.Light {
 		// only the settings of the runner's user: `.claude/settings.json` of the checked-out pull request could allow
 		// tools and add hooks that run whatever the mode (A493)
-		args = append(args, "--setting-sources", "user", "--permission-mode", "dontAsk",
-			"--allowedTools", strings.Join(adapters.ReadRules(job.Private, job.MCPServers), ","),
-			"--disallowedTools", strings.Join(adapters.WriteTools, ","))
+		allowed, denied := adapters.ReadRules(job.Private, job.MCPServers), adapters.WriteTools
+		args = append(args, "--setting-sources", "user", "--permission-mode", "dontAsk")
+		// a round of the manager has a shell for `git log`, searching and reading its checkouts: its environment has no
+		// token, and it runs in the sandbox of Claude Code (spec Klaus 8.2, WEBU-281)
+		if job.Run.Type == protocol.Manage {
+			allowed, denied = append(allowed, "Bash"), slices.DeleteFunc(slices.Clone(denied), func(t string) bool { return t == "Bash" })
+			args = append(args, "--settings", Sandbox(job))
+		}
+		args = append(args, "--allowedTools", strings.Join(allowed, ","), "--disallowedTools", strings.Join(denied, ","))
 		if job.Private != "" {
 			args = append(args, "--add-dir", job.Private)
 		}
@@ -58,6 +65,32 @@ func Args(job adapters.Job) []string {
 		args = append(args, "--resume", id)
 	}
 	return args
+}
+
+// Sandbox are the settings of the sandbox of a round's shell (adapters.Hidden; checked on macOS with Claude Code
+// 2.1.332): reading the hidden folders but its checkouts and private folder fails, writing and chmod in the checkouts
+// fail, and so does every connection (no host allowed, `dontAsk` refuses the rest). Without a working sandbox (Linux
+// without bubblewrap and socat) Claude Code refuses to start, and no command runs outside it.
+func Sandbox(job adapters.Job) string {
+	type filesystem struct {
+		DenyRead  []string `json:"denyRead"`
+		AllowRead []string `json:"allowRead"`
+		DenyWrite []string `json:"denyWrite"`
+	}
+	type network struct {
+		AllowedDomains []string `json:"allowedDomains"`
+	}
+	type sandbox struct {
+		Enabled                  bool       `json:"enabled"`
+		FailIfUnavailable        bool       `json:"failIfUnavailable"`
+		AllowUnsandboxedCommands bool       `json:"allowUnsandboxedCommands"`
+		Filesystem               filesystem `json:"filesystem"`
+		Network                  network    `json:"network"`
+	}
+	settings, _ := json.Marshal(struct {
+		Sandbox sandbox `json:"sandbox"`
+	}{sandbox{true, true, false, filesystem{adapters.Hidden(), adapters.Paths(job.Dir, job.Private), adapters.Paths(job.Dir)}, network{[]string{}}}})
+	return string(settings)
 }
 
 func (a Adapter) Command(job adapters.Job) *exec.Cmd {

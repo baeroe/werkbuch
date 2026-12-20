@@ -148,9 +148,9 @@ final class RunnerProtocol
 
     /**
      * What runs on the runner now, as the places count it: whether it is light and its repo (the project until projects have
-     * repos, A476: repo and project are one to one).
+     * repos, A476: repo and project are one to one; a round of the manager has none and is light).
      *
-     * @return list<array{light: bool, repo: string}>
+     * @return list<array{light: bool, repo: string|null}>
      */
     public static function running(Runner $runner): array
     {

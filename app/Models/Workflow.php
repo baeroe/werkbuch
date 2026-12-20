@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\State;
+use App\Domain\Workflow\StateCategory;
 use App\Domain\Workflow\TransitionGraph;
 use Database\Factories\WorkflowFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -75,6 +76,13 @@ final class Workflow extends Model
     public function agentState(AgentStep $step): ?string
     {
         return $this->agentStates()[$step->value];
+    }
+
+    /** Where an item goes when it is done: the state of the step `merged`, else the first Completed one, null without either. */
+    public function doneState(): ?string
+    {
+        return $this->agentState(AgentStep::Merged)
+            ?? $this->states->sortBy('position')->first(fn (WorkflowState $state) => $state->category === StateCategory::Completed)?->id;
     }
 
     /**

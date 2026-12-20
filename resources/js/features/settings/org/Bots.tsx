@@ -79,9 +79,11 @@ type BotDialogProps = {
   /** Every person, deactivated ones included. */
   people: User[];
   meId: string | undefined;
+  /** Whether the bot is the manager (WEBU-253): it always wakes agents. */
+  manager?: boolean;
 };
 
-function BotDialog({ open, onOpenChange, bot, people, meId }: BotDialogProps) {
+function BotDialog({ open, onOpenChange, bot, people, meId, manager = false }: BotDialogProps) {
   const settle = useSettle();
   const create = useCreateBot();
   const update = useUpdateUser();
@@ -108,7 +110,7 @@ function BotDialog({ open, onOpenChange, bot, people, meId }: BotDialogProps) {
       toast({ title: bot ? t('settings.bots.dialog.saved', { name: name.trim() }) : t('settings.bots.dialog.created', { name: name.trim() }), tone: 'success' });
       onOpenChange(false);
     };
-    if (bot) settle(update.mutateAsync({ user_id: bot.id, patch: { name, handle, description, owner_id: bot.is_default_bot ? null : owner, wakes_agents: wakes } }), { onSuccess: done });
+    if (bot) settle(update.mutateAsync({ user_id: bot.id, patch: { name, handle, description, owner_id: bot.is_default_bot ? null : owner, wakes_agents: wakes || manager } }), { onSuccess: done });
     else settle(create.mutateAsync({ name, handle, description, owner_id: owner ?? undefined }), { onSuccess: done });
   }
 
@@ -173,9 +175,9 @@ function BotDialog({ open, onOpenChange, bot, people, meId }: BotDialogProps) {
       )}
       {bot && (
         <div className="flex flex-col gap-1">
-          <Switch label={t('settings.bots.dialog.wakes_agents')} aria-describedby="bot-wakes-hint" checked={wakes} onCheckedChange={setWakes} />
+          <Switch label={t('settings.bots.dialog.wakes_agents')} aria-describedby="bot-wakes-hint" checked={wakes || manager} disabled={manager} onCheckedChange={setWakes} />
           <p id="bot-wakes-hint" className="pl-12 text-sm text-pretty text-muted">
-            {t('settings.bots.dialog.wakes_agents_hint')}
+            {t(manager ? 'settings.bots.dialog.wakes_agents_manager' : 'settings.bots.dialog.wakes_agents_hint')}
           </p>
         </div>
       )}
@@ -336,6 +338,7 @@ function BotCard({ bot, owner, onEdit, agent, runnerNames }: BotCardProps) {
                 {bot.name}
               </h3>
               {bot.is_default_bot ? <Badge tone="accent">{t('settings.bots.default_badge')}</Badge> : <Badge tone="quiet">{t('settings.bots.bot_badge')}</Badge>}
+              {agent?.data?.role === 'manager' && <Badge tone="accent">{t('settings.bots.manager_badge')}</Badge>}
               {disabled && (
                 <Badge tone="danger" icon={UserRoundX}>
                   {t('settings.bots.disabled')}
@@ -455,7 +458,15 @@ function BotList(_props: SectionProps) {
           )
         }
       </Loaded>
-      <BotDialog key={dialog.round} open={dialog.open} onOpenChange={dialog.setOpen} bot={dialog.target} people={people} meId={me?.id} />
+      <BotDialog
+        key={dialog.round}
+        open={dialog.open}
+        onOpenChange={dialog.setOpen}
+        bot={dialog.target}
+        people={people}
+        meId={me?.id}
+        manager={dialog.target !== null && agents[agentBots.indexOf(dialog.target.id)]?.data?.role === 'manager'}
+      />
     </div>
   );
 }

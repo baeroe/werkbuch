@@ -193,7 +193,7 @@ Die Projekte, die das Konto sieht, ein Projekt, seine Mitglieder und die eigenen
 
 ### `manage-projects`
 
-Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine Admins. (Braucht `write`.)
+Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine Admins; wer seine Items ändern darf, startet gescheiterte CI-Jobs seines Repos neu. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -204,6 +204,7 @@ Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine A
 | `delete` | Löscht ein Projekt sofort für alle; seine Daten gehen im Hintergrund. | `project` | `DELETE /projects/{project}` |
 | `set-workflow` | Wechselt den Workflow; jeder benutzte Status braucht ein Ziel in `mapping`, sonst 422 mit `states`. | `project`, `input` | `PUT /projects/{project}/workflow` |
 | `redistribute-ranks` | Gibt den Items neue kurze Ränge in ihrer Ordnung; antwortet `{redistributed}`. | `project` | `POST /projects/{project}/redistribute-ranks` |
+| `rerun-failed-jobs` | Startet die gescheiterten Jobs eines fertigen CI-Laufs im Repo neu (wer Items ändern darf). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
 | `join` | Tritt einem Projekt als Mitglied bei. | `project` | `POST /projects/{project}/join` |
 | `add-member` | Fügt ein Konto mit einer Rolle hinzu. | `project`, `input` | `POST /projects/{project}/members` |
 | `update-member` | Ändert die Rolle eines Mitglieds. | `project`, `user`, `input` | `PATCH /projects/{project}/members/{user}` |
@@ -306,7 +307,7 @@ Die Rückfragen an einem Item, offene, beantwortete und zurückgezogene, ältest
 
 ### `manage-questions`
 
-Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht sie zurück. Eine Rückfrage bietet bis zu 6 Optionen (`id`, `label`) und/oder ein Eingabefeld (`text`, `textarea` oder `secret`). Die Antwort auf ein `secret` (eine Rückfrage ohne Optionen) setzt die Projekt-Variable, die die Rückfrage nennt (`input.variable`), und steht nie in der Rückfrage; beantworten darf sie nur, wer die Variablen des Projekts ändern darf. Beantworten darf die gefragte Person oder ein Org-Admin, zurückziehen, wer gefragt hat; das Token eines Auftrags fragt und zieht zurück, beantwortet aber nie. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. (Braucht `write`.)
+Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht sie zurück. Eine Rückfrage bietet bis zu 6 Optionen (`id`, `label`) und/oder ein Eingabefeld (`text`, `textarea` oder `secret`). Eine Option kann eine Aktion tragen, `close` (Item schließen) oder `retry` (den angehaltenen Strang eines Agenten neu starten, auch nach einer Bremse): werkbuch führt sie im Namen und mit den Rechten dessen aus, der die Option wählt, und wählen darf sie nur, wer das Item ändern darf (`refusal`); scheitert die Aktion, bleibt die Rückfrage offen. Die Antwort auf ein `secret` (eine Rückfrage ohne Optionen) setzt die Projekt-Variable, die die Rückfrage nennt (`input.variable`), und steht nie in der Rückfrage; beantworten darf sie nur, wer die Variablen des Projekts ändern darf. Beantworten darf die gefragte Person oder ein Org-Admin, zurückziehen, wer gefragt hat; das Token eines Auftrags fragt und zieht zurück, beantwortet aber nie. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -316,7 +317,7 @@ Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht si
 
 ### `todo`
 
-Was auf das Konto des Tokens wartet: die offenen Rückfragen an es (`question`, mit der Rückfrage, wie `questions` sie liefert), dann seine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus dem Kommentar von werkbuch), je die älteste zuerst. Ein Bot hat eine leere Liste. Beantwortet wird mit `manage-questions:answer`. (Braucht `read`.)
+Was auf das Konto des Tokens wartet: die offenen Rückfragen an es (`question`, mit der Rückfrage, wie `questions` sie liefert), dann seine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus dem Kommentar von werkbuch; keine, solange es einen Manager gibt), je die älteste zuerst. Ein Bot hat eine leere Liste. Beantwortet wird mit `manage-questions:answer`. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -452,7 +453,7 @@ Schreibt Webhooks; nur Org-Admins. `create` und `rotate-secret` nennen das Gehei
 
 ### `agents`
 
-Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die MCP-Server, die Namen der Variablen und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
+Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge der Agenten mit ihrem Protokoll (wer das Projekt sieht), die GitHub-App, das Repo, die CI-Jobs seines Repos mit dem Ende ihres Logs und ihrer Historie am Branch, die MCP-Server, die Namen der Variablen und die Agenten-Einstellungen eines Projekts, die MCP-Server der Organisation (Org-Admins) und die Arbeitsregeln der Agenten. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -467,6 +468,8 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `list-project-variables` | Die Namen der Variablen eines Projekts, nie ein Wert. | `project` | `GET /projects/{project}/variables` |
 | `get-github` | Die GitHub-Apps (eine je Konto), ihre Installationen und Repos mit ihrem Projekt; nie ein Schlüssel. | – | `GET /github` |
 | `get-repository` | Das Repo eines Projekts mit Basis-Branch, Ruleset-Hinweis und dem Wächter gegen einen eigenmächtigen Merge; `data` null ohne Repo. | `project` | `GET /projects/{project}/repository` |
+| `ci-job-log` | Ein CI-Job des Repos eines Projekts (`job`: seine ID bei GitHub, die seines Check-Runs) mit seinen gescheiterten Schritten und dem Ende seines Logs. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/log` |
+| `ci-job-history` | Ein CI-Job in den neuesten Läufen seines Workflows an seinem Branch, jeder Versuch eine Zeile: rot und grün am selben Commit ist ein wackliger Test. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/history` |
 | `list-rules` | Die Arbeitsregeln der Organisation je Auftragstyp, jeweils mit dem Vertrag des Typs. | – | `GET /agent-rules` |
 | `get-project-agents` | Die Agenten-Einstellungen eines Projekts: Review-Agent, Text für Agenten, Modelle, Bremsen, Schalter. | `project` | `GET /projects/{project}/agents` |
 
@@ -480,7 +483,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `revoke-runner` | Widerruft einen Runner; was darauf läuft, endet abgebrochen. Antwortet `{canceled}`. | `runner` | `DELETE /runners/{runner}` |
 | `cancel-run` | Bricht einen Auftrag ab; einer auf einem Runner endet, sobald der Runner ihn gestoppt hat. | `run` | `POST /runs/{run}/cancel` |
 | `retry-run` | Startet einen ohne Erfolg beendeten Auftrag erneut; antwortet den neuen Auftrag. | `run` | `POST /runs/{run}/retry` |
-| `resume-thread` | Setzt einen Strang fort, der seit dem Trennen von GitHub wartet; die Bremsen zählen weiter. Antwortet `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
+| `resume-thread` | Setzt einen Strang fort, der seit dem Trennen von GitHub wartet, in einer Runde des Managers auch einen, den werkbuch aus einem Grund angehalten hat, den er aufheben darf; die Bremsen zählen weiter. Antwortet `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
 | `save-config` | Setzt die Agenten-Konfiguration eines Bots ganz. | `bot`, `input` | `PUT /bots/{user}/agent` |
 | `sync-github` | Liest die Installationen der GitHub-Apps und ihre Repos neu von GitHub (Org-Admins). | – | `POST /github/sync` |
 | `set-repository` | Gibt einem Projekt sein Repo (eines, das die App erreicht, höchstens ein Projekt je Repo) und den Basis-Branch, oder keins; Admins des Projekts. | `project`, `input` | `PUT /projects/{project}/repository` |

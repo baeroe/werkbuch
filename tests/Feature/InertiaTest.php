@@ -20,6 +20,11 @@ it('shares the page context with guests', function () {
         ->where('flash', ['status' => null, 'error' => null, 'error_link' => null]));
 });
 
+it('shares the settings of the manager only with a signed-in account', function () {
+    $this->actingAs(User::factory()->create())->get(inertiaProbe())->assertInertia(fn (Assert $page) => $page
+        ->where('organization.manager_interval', 15)->where('organization.werkbuch_project_id', null));
+});
+
 it('shares the live settings when Reverb is the broadcaster', function () {
     config([
         'broadcasting.default' => 'reverb',

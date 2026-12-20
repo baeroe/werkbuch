@@ -142,7 +142,7 @@ Without `sort`, every list keeps its own order (the default in the table). Fixed
 | `GET /skills` | – | `name`, `created_at` | `name` | – |
 | `GET /skills/{skill}/versions` | – | – | newest first | – |
 | `GET /skill-proposals` | `status` (`open`, `approved`, `rejected`, `replaced`) | `created_at` | `-created_at` (newest first) | – |
-| `GET /runs` | `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status` (`queued`, `waiting`, `running`, `canceling`, `succeeded`, `failed`, `canceled`, `timed_out`, `lost`), `type` (`work`, `review`) | `created_at` | `-created_at` (newest first) | – |
+| `GET /runs` | `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status` (`queued`, `waiting`, `running`, `canceling`, `succeeded`, `failed`, `canceled`, `timed_out`, `lost`), `type` (`work`, `review`, `manage`) | `created_at` | `-created_at` (newest first) | – |
 | `GET /runs/{run}/events` | `after` (the ULID of a line: only the lines after it) | – | the order they came | – |
 <!-- lists:end -->
 
@@ -230,7 +230,7 @@ curl -g -H "Authorization: Bearer $TOKEN" \
 
 ### What waits for you
 
-`GET /todo` lists where you hold things up: the open questions to you (`question`), then your open items an agent of yours gave back (`returned`, with the reason it commented as Markdown in `reason` and as stored in `reason_json`), each oldest first. A read-only token may read it; a bot gets an empty list.
+`GET /todo` lists where you hold things up: the open questions to you (`question`), then your open items an agent of yours gave back (`returned`, with the reason it commented as Markdown in `reason` and as stored in `reason_json`; none while the organization has a [manager](/en/bots#the-manager), it takes them first), each oldest first. A read-only token may read it; a bot gets an empty list.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
@@ -273,6 +273,8 @@ curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yr
   -H "Content-Type: application/json" \
   -d '{"option_id": "yes"}'
 ```
+
+An option with an `action` (`close` closes the item, `retry` starts its held strand of an agent again) is done in your name and with your rights before the answer goes to whoever asked. Its `refusal` says when you may not pick it (`question_action_forbidden`: you may not change the item); when the action fails, the answer is refused with its problem and the question stays open.
 
 ### Create an item
 

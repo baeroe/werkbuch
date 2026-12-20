@@ -22,6 +22,7 @@ use App\Models\ProjectRepository;
 use App\Models\ProjectVariable;
 use App\Models\Runner;
 use App\Support\Actor;
+use App\Support\ManagerRounds;
 use App\Support\RunnerProtocol;
 use App\Support\RunPrompts;
 use App\Support\RunQueue;
@@ -73,7 +74,7 @@ final class ClaimRun
             $locked = Runner::query()->lockForUpdate()->whereNull('revoked_at')->find($runner->id) ?? throw Problem::notFound();
             RunnerProtocol::keep($locked, $report, RunnerProtocol::version($input['version'] ?? null), $protocol);
 
-            $run = $protocol >= Protocol::VERSION ? $this->take($locked) : null;
+            $run = $protocol >= Protocol::VERSION ? $this->take($locked, $protocol) : null;
 
             return [$run, $run === null ? null : RunTokens::issue($run), RunnerProtocol::answer($locked)];
         }, 3);
@@ -82,6 +83,11 @@ final class ClaimRun
 
         if ($run === null || $token === null) {
             return ['run' => null, ...$answer, 'closed_threads' => $closed];
+        }
+
+        // a round reads the repos of every project it looks after, each with its own token (spec Klaus 8.2)
+        if ($run->type === RunType::Manage) {
+            return ['run' => self::payload($run, $token, null, ManagerRounds::repositories()), ...$answer, 'closed_threads' => $closed];
         }
 
         // the installation token after the commit: never HTTP under the locks of the claim (A511)
@@ -152,8 +158,8 @@ final class ClaimRun
         }, 3);
     }
 
-    /** The first run of the queue the runner may take now, started on it. */
-    private function take(Runner $runner): ?AgentRun
+    /** The first run of the queue the runner may take now, started on it; a round of the manager only from `Protocol::MANAGE_VERSION`. */
+    private function take(Runner $runner, int $protocol): ?AgentRun
     {
         // over its usage limit it takes no new run of `claude` (WEBU-65): those stay out of the candidates in SQL
         $clis = array_values(array_filter($runner->readyClis(), fn (string $cli) => $runner->takesCli(AgentCli::from($cli))));
@@ -162,7 +168,9 @@ final class ClaimRun
         }
 
         $running = RunnerProtocol::running($runner);
-        $candidates = self::candidates($runner, $clis)->with('thread.runner')->get();
+        $candidates = self::candidates($runner, $clis)
+            ->when($protocol < Protocol::MANAGE_VERSION, fn (Builder $old) => $old->where('agent_runs.type', '!=', RunType::Manage->value))
+            ->with('thread.runner')->get();
         $configs = AgentConfig::query()->whereIn('bot_id', $candidates->pluck('bot_id')->unique()->values())->get()->keyBy('bot_id');
         // strands a run of which could not start: their other runs wait too (two claims never lock two runs of one
         // strand each and then wait for each other's strand)
@@ -176,16 +184,8 @@ final class ClaimRun
                 continue;
             }
 
-            // the project first (shared, read fresh): a deletion holds it and ends the runs (A489), a claim waits for
-            // it and then finds the project being deleted, never a lock the other way round
-            $project = Project::query()->sharedLock()->find($candidate->project_id);
-            if ($project === null || $project->deleting_at !== null) {
-                continue;
-            }
-
-            // the guard against an unauthorized merge holds every run of the project (spec 11.3): the repo row shared,
-            // after the project and before the run, as DetectUnauthorizedPush takes them
-            if (ProjectRepository::query()->sharedLock()->where('project_id', $project->id)->whereNotNull('guard_detected_at')->exists()) {
+            // a round of the manager has no project to lock (spec Klaus 8.2)
+            if ($candidate->project_id !== null && self::projectHolds($candidate->project_id)) {
                 continue;
             }
 
@@ -207,6 +207,20 @@ final class ClaimRun
     }
 
     /**
+     * Whether the project of a run holds it, locked in the order of the claim: the project first (shared, read fresh):
+     * a deletion holds it and ends the runs (A489), a claim waits for it and then finds the project being deleted, never
+     * a lock the other way round; then the guard against an unauthorized merge holds every run of the project (spec
+     * 11.3): the repo row shared, after the project and before the run, as DetectUnauthorizedPush takes them.
+     */
+    private static function projectHolds(string $projectId): bool
+    {
+        $project = Project::query()->sharedLock()->find($projectId);
+
+        return $project === null || $project->deleting_at !== null
+            || ProjectRepository::query()->sharedLock()->where('project_id', $project->id)->whereNotNull('guard_detected_at')->exists();
+    }
+
+    /**
      * The waiting runs this runner could take, in the order of the queue and without a lock: what it can never take is
      * left out in SQL (A488), so a queue full of runs for other runners never hides the ones for this one. Left out are
      * runs of a project being deleted, of an agent that is off or whose pool leaves this runner out, of a CLI the runner
@@ -224,7 +238,8 @@ final class ClaimRun
             ->whereIn('agent_runs.status', [RunStatus::Queued->value, RunStatus::Waiting->value])
             ->whereIn('agent_runs.cli', $clis)
             ->where(fn (Builder $due) => $due->whereNull('agent_runs.retry_at')->orWhere('agent_runs.retry_at', '<=', now()))
-            ->join('projects', 'projects.id', '=', 'agent_runs.project_id')->whereNull('projects.deleting_at')
+            // a round of the manager has no project (spec Klaus 8.2): the left join leaves `deleting_at` null for it
+            ->leftJoin('projects', 'projects.id', '=', 'agent_runs.project_id')->whereNull('projects.deleting_at')
             ->whereNotExists(fn ($guard) => $guard->selectRaw('1')->from('project_repositories')
                 ->whereColumn('project_repositories.project_id', 'agent_runs.project_id')->whereNotNull('project_repositories.guard_detected_at'))
             ->join('agent_configs', 'agent_configs.bot_id', '=', 'agent_runs.bot_id')->where('agent_configs.enabled', true)
@@ -308,16 +323,20 @@ final class ClaimRun
      * the project (spec 8.4), the variables of the project for them (only this answer carries their values) and the
      * prompts built from their layers (spec 7.3, RunPrompts).
      *
+     * A round of the manager has no project, item, strand or `git`; it reads the repos of `repositories` instead (the
+     * form says `Protocol::MANAGE_VERSION`).
+     *
      * @param  array{repo_url: string, token: string, expires_at: string}|null  $git
+     * @param  list<array<string, mixed>>|null  $repositories  only for a round
      * @return array<string, mixed>
      */
-    private static function payload(AgentRun $run, string $token, ?array $git): array
+    private static function payload(AgentRun $run, string $token, ?array $git, ?array $repositories = null): array
     {
         $item = $run->workItem;
         $thread = $run->type === RunType::Review ? null : $run->thread;
         $bot = $run->bot;
         $host = parse_url((string) config('app.url'), PHP_URL_HOST);
-        $settings = AgentProjectSettings::of($run->project_id);
+        $settings = $run->project_id === null ? null : AgentProjectSettings::of($run->project_id);
         $servers = self::mcpServers($run);
         $variables = self::variables($run);
 
@@ -333,24 +352,25 @@ final class ClaimRun
             'timeout_minutes' => $run->type->timeoutMinutes($run->light),
             'deadline_at' => $run->deadline()?->toJSON(),
             'lease_expires_at' => $run->lease_expires_at?->toJSON(),
-            'project' => ['id' => $run->project->id, 'identifier' => $run->project->identifier],
+            'project' => $run->project === null ? null : ['id' => $run->project->id, 'identifier' => $run->project->identifier],
             'item' => $item === null ? null : ['id' => $item->id, 'key' => $item->key, 'title' => $item->title],
             'thread' => $thread === null ? null : [
                 'id' => $thread->id, 'branch' => $thread->branch, 'base_branch' => $thread->base_branch,
                 'worktree' => $thread->worktree,
                 // work for CI or a review of its PR may start a new session (WEBU-109, spec Agenten 6.5): the runner then runs without `--resume`
-                'session_id' => $run->wokeBy('pull_request', 'ci', 'review') && $settings->fresh_correction_session ? null : $thread->session_id,
+                'session_id' => $run->wokeBy('pull_request', 'ci', 'review') && $settings?->fresh_correction_session ? null : $thread->session_id,
             ],
             'head_sha' => $run->head_sha,
-            'setup_command' => $settings->setup_command,
-            'stop_command' => $settings->stop_command,
-            'teardown_command' => $settings->teardown_command,
+            'setup_command' => $settings?->setup_command,
+            'stop_command' => $settings?->stop_command,
+            'teardown_command' => $settings?->teardown_command,
             'commit_identity' => ['name' => $bot->name, 'email' => $bot->handle.'@users.noreply.'.(is_string($host) ? $host : 'localhost')],
             ...RunPrompts::for($run, array_column($servers, 'name'), array_column($variables, 'name')),
             'werkbuch' => ['mcp_url' => url('/mcp'), 'server_name' => Protocol::MCP_SERVER, 'token' => $token],
             'git' => $git,
             'mcp_servers' => $servers,
             'variables' => $variables,
+            ...($repositories === null ? [] : ['repositories' => $repositories]),
         ];
     }
 

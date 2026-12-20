@@ -70,6 +70,7 @@ const fresh = runner('r_fresh', 'fresh', { online: false, last_seen_at: null, cl
 const config = (bot_id: string, changes: Partial<AgentConfig> = {}): AgentConfig => ({
   bot_id,
   enabled: false,
+  role: 'developer',
   runner_ids: [],
   cli: 'claude',
   model: 'sonnet',
@@ -239,7 +240,7 @@ describe('BotAgent', () => {
     await user.click(save());
 
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toEqual({ enabled: true, runner_ids: ['r_box', 'r_studio'], cli: 'claude', model: 'sonnet', models: { review: 'haiku' }, effort: null, efforts: {}, instructions: null });
+    expect(puts()[0]!.body).toEqual({ enabled: true, role: 'developer', runner_ids: ['r_box', 'r_studio'], cli: 'claude', model: 'sonnet', models: { review: 'haiku' }, effort: null, efforts: {}, instructions: null });
     await waitFor(() => expect(toastNamed('Kira: Agent gespeichert')).toBeTruthy());
     expect(toastNamed('Kira: Agent gespeichert')!.description).toBeUndefined();
   });
@@ -283,7 +284,7 @@ describe('BotAgent', () => {
     await user.click(screen.getByRole('button', { name: 'Codex' }));
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]!.body).toEqual({ enabled: false, runner_ids: ['r_studio'], cli: 'codex', model: 'gpt-5-codex', models: {}, effort: null, efforts: {}, instructions: null });
+    expect(puts()[0]!.body).toEqual({ enabled: false, role: 'developer', runner_ids: ['r_studio'], cli: 'codex', model: 'gpt-5-codex', models: {}, effort: null, efforts: {}, instructions: null });
     await waitFor(() => expect(screen.queryByText('Modelle angepasst')).toBeNull());
   });
 
@@ -447,6 +448,28 @@ describe('BotAgent', () => {
     await user.click(save());
     await waitFor(() => expect(puts()).toHaveLength(2));
     expect(puts()[1]!.body).toMatchObject({ cli: 'codex', effort: null, efforts: {} });
+  });
+
+  it('makes the bot the manager, leads to its settings and shows a second manager refused at the role (WEBU-253)', async () => {
+    const user = userEvent.setup();
+    renderAgent();
+
+    const role = await screen.findByRole('group', { name: 'Rolle' });
+    expect(screen.getByText('Kira arbeitet an zugewiesenen Tickets.')).toBeTruthy();
+    await user.click(within(role).getByRole('button', { name: 'Manager' }));
+    expect(screen.getByText(/Kira macht im Abstand der Organisation eine Runde/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Abstand und Projekt für Bugs' }).getAttribute('href')).toBe('/settings/general');
+    await user.click(save());
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body).toMatchObject({ role: 'manager', model: 'sonnet' });
+
+    api!.restore();
+    api = mockApi({ 'PUT /api/v1/bots/u_kira/agent': () => problem(422, 'validation_failed', { errors: { role: ['Otto ist schon der Manager; eine Organisation hat höchstens einen.'] } }) });
+    await user.click(within(role).getByRole('button', { name: 'Entwickler' }));
+    await user.click(within(role).getByRole('button', { name: 'Manager' }));
+    await user.click(within(role).getByRole('button', { name: 'Entwickler' }));
+    await user.click(save());
+    expect(await screen.findByText('Otto ist schon der Manager; eine Organisation hat höchstens einen.')).toBeTruthy();
   });
 
   it('saves the description of the bot, empty as none, and shows a refusal at it (WEBU-114)', async () => {

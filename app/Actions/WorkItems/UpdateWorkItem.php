@@ -23,6 +23,7 @@ use App\Support\ItemInput;
 use App\Support\ItemLock;
 use App\Support\ItemReferences;
 use App\Support\ItemValues;
+use App\Support\ManagerRounds;
 use App\Support\Mentions;
 use App\Support\RichTextRules;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,9 @@ final class UpdateWorkItem
     /** What the token of a run may change of an item (spec Agenten 5.2): description, values, state (RunTokenGuard::checkMove), assignee and parent, with a comment it may also write alone (WEBU-195). */
     public const AGENT_KEYS = ['description', 'description_json', 'base_description_version', 'values', 'state_id', 'resolution_id', 'assignee_id', 'parent_id', 'comment', 'comment_json'];
 
+    /** What the token of a round of the manager may change (spec Klaus 8.3): assign, move (never to a closed state), defer, with a comment. */
+    public const ROUND_KEYS = ['state_id', 'assignee_id', 'deferred_until', 'comment', 'comment_json'];
+
     /** The keys of the body (the OpenAPI document names them, K15); others are passed over. */
     public const FIELDS = ['title', 'description', 'description_json', 'base_description_version', 'priority', 'label_ids', 'start_date', 'due_date', 'deferred_until', 'assignee_id', 'parent_id', 'values', 'rank', 'state_id', 'resolution_id', 'comment', 'comment_json'];
 
@@ -64,7 +68,7 @@ final class UpdateWorkItem
     public function handle(Actor $actor, WorkItem $item, array $input): WorkItem
     {
         // an agent writes the description and values, moves, assigns and sets the parent (spec Agenten 5.2); the rest stays a person's
-        $forbidden = array_diff(array_keys($input), self::AGENT_KEYS);
+        $forbidden = array_diff(array_keys($input), RunTokenGuard::isRound($actor) ? self::ROUND_KEYS : self::AGENT_KEYS);
         if ($forbidden !== []) {
             // the detail names only fields of the body; a key that is none (`id` of an item sent back whole) has the general one
             RunTokenGuard::refuse($actor, array_diff($forbidden, self::FIELDS) === [] ? $forbidden : []);
@@ -239,6 +243,8 @@ final class UpdateWorkItem
         $previous = $locked->assignee_id;
         if ($assignee && $fields['assignee_id'] !== null && RunTokenGuard::wakesAgents($actor) && app(BotIds::class)->isBot($fields['assignee_id'])) {
             RunTokenGuard::checkHeld($locked);
+            ManagerRounds::brake($actor, [$locked->id]); // assigning wakes the bot: a nudge of a round (spec Klaus 8.3)
+            ManagerRounds::limit($actor, $locked->project_id, $fields['assignee_id'], $locked->id);
         }
         if ($assignee) {
             $locked->assignee_id = $fields['assignee_id'];

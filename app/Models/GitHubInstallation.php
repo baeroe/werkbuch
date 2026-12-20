@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domain\GitHub\RepoPermissions;
+use App\GitHub\Manifest;
 use Carbon\CarbonImmutable;
 use Database\Factories\GitHubInstallationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -58,6 +60,16 @@ final class GitHubInstallation extends Model
     public function grantsWorkflows(): bool
     {
         return ($this->permissions['workflows'] ?? null) === 'write';
+    }
+
+    /**
+     * The permissions of the manifest the owner has not accepted for it (WEBU-256), null until werkbuch read them.
+     *
+     * @return array<string, string>|null
+     */
+    public function missingPermissions(): ?array
+    {
+        return $this->permissions === null ? null : RepoPermissions::missing(Manifest::PERMISSIONS, $this->permissions);
     }
 
     /** Whether it can give tokens: installed and not suspended. */

@@ -19,6 +19,21 @@ final class RepoPermissions
     /** What a token adds to change workflow files, only with an installation that has it. */
     public const WORKFLOWS = ['workflows' => 'write'];
 
+    /** The levels of a permission at GitHub, the higher grants the lower. */
+    private const LEVELS = ['read' => 1, 'write' => 2, 'admin' => 3];
+
+    /**
+     * The permissions of `$wanted` an installation has not accepted (none, or a lower level), in the order of `$wanted`.
+     *
+     * @param  array<string, string>  $wanted
+     * @param  array<string, string>  $granted
+     * @return array<string, string>
+     */
+    public static function missing(array $wanted, array $granted): array
+    {
+        return array_filter($wanted, fn (string $level, string $name) => (self::LEVELS[$granted[$name] ?? ''] ?? 0) < (self::LEVELS[$level] ?? 0), ARRAY_FILTER_USE_BOTH);
+    }
+
     /**
      * @param  bool  $light  whether the run has no place to write (`agent_runs.light`): it only reads
      * @param  bool  $workflows  whether the installation has `workflows: write`

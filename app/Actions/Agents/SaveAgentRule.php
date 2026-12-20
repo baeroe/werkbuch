@@ -42,7 +42,7 @@ final class SaveAgentRule
     public function handle(Actor $actor, string $kind, array $input): array
     {
         Authorize::check($actor, 'manageAgentRules', Organization::class);
-        $type = RunType::tryFrom($kind) ?? throw Problem::notFound();
+        $type = in_array($kind, RunType::VALUES, true) ? RunType::from($kind) : throw Problem::notFound();
 
         $valid = Validator::make($input, [
             'body' => ['present', 'nullable', 'string', 'max:'.self::BODY_MAX],

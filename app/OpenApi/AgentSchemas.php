@@ -8,6 +8,7 @@ use App\Actions\Agents\SetProjectVariables;
 use App\Actions\Runners\UpdateRunner;
 use App\Domain\Agents\AgentCli;
 use App\Domain\Agents\AgentModel;
+use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\Brakes;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
@@ -314,10 +315,11 @@ final class AgentSchemas
     {
         return self::object('The configuration as a whole; every error comes in one 422.', [
             'enabled' => ['type' => 'boolean', 'description' => 'Whether the bot works as an agent; on needs an active bot with a responsible person, not the default bot.'],
+            'role' => ['type' => 'string', 'enum' => AgentRole::VALUES, 'description' => 'One `manager` at most.'],
             'runner_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'The runner pool: active runners; empty: all.'],
             'cli' => ['type' => 'string', 'enum' => AgentCli::VALUES],
             'model' => [...self::models(), 'description' => 'The default model, one of the CLI.'],
-            'models' => ['type' => ['object', 'array'], 'maxItems' => 0, 'propertyNames' => ['enum' => RunType::VALUES], 'additionalProperties' => self::models(), 'description' => 'A model per kind of run; a kind left out takes `model`. An empty map may come as `[]`.'],
+            'models' => ['type' => ['object', 'array'], 'maxItems' => 0, 'propertyNames' => ['enum' => RunType::VALUES], 'additionalProperties' => [...self::models(), 'description' => 'As `model`.'], 'description' => 'A model per kind of run; a kind left out takes `model`. An empty map may come as `[]`.'],
             'effort' => ['type' => ['string', 'null'], 'enum' => [...AgentCli::Claude->efforts(), null], 'description' => 'Effort of `claude`; `null`: the CLI\'s. Left out it stays.'],
             'efforts' => ['$ref' => '#/components/schemas/Efforts'],
             'instructions' => ['type' => ['string', 'null'], 'maxLength' => SaveAgentRule::BODY_MAX, 'description' => 'Markdown; empty: none. Left out it stays.'],
@@ -408,7 +410,7 @@ final class AgentSchemas
             'steps_complete' => ['type' => 'boolean', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'bots' => ['type' => 'array', 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
             'updated_at' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'Part of the answer; sent back, ignored.'],
-        ], array_values(array_diff(SaveProjectAgents::FIELDS, ['efforts', 'fresh_correction_session', 'merge_up_to_date', 'merge_dependabot', 'ticket_base_ci'])));
+        ], array_values(array_diff(SaveProjectAgents::FIELDS, ['efforts', 'fresh_correction_session', 'merge_up_to_date', 'merge_dependabot', 'ticket_base_ci', 'manager_backlog', 'manager_max_waiting'])));
     }
 
     /**
@@ -469,12 +471,12 @@ final class AgentSchemas
                 'redeemed_at' => $nullTime,
             ],
             'AgentRunResource' => [
-                'type' => ['type' => 'string', 'enum' => RunType::VALUES],
-                'causes' => ['type' => 'array', 'description' => 'Why it was woken, in the order they came: `assigned`, `pull_request` (`reason` `ci`, `review`, `conflict` and others, `pr_number`, `head_sha`), `unblocked`, `comment` (`comment_ids`), `epic`, `unfinished`, `retry` (`run_id` of the run started again). Empty for a review.',
+                'type' => ['type' => 'string', 'enum' => RunType::ALL],
+                'causes' => ['type' => 'array', 'description' => 'Why it was woken, in the order they came: `assigned`, `pull_request` (`reason` `ci`, `review`, `conflict` and others, `pr_number`, `head_sha`), `unblocked`, `comment` (`comment_ids`), `epic`, `unfinished`, `retry` (`run_id` of the run started again), `round` (a round of the manager). Empty for a review.',
                     'items' => ['type' => 'object', 'required' => ['kind'], 'properties' => ['kind' => ['type' => 'string', 'enum' => AgentRun::CAUSES]], 'additionalProperties' => true]],
                 'light' => ['type' => 'boolean', 'description' => 'Runs without a place to write: its own pot of places on the runner, no setup or stop command, a throwaway checkout, a reading git token.'],
                 'status' => ['type' => 'string', 'enum' => RunStatus::VALUES],
-                'waiting_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentRun::WAITING_REASONS, null], 'description' => '`agent_off`: the agent is switched off; `no_cli`: no runner of the pool has the CLI; `runner_offline`: the runner of its strand is offline (30 minutes, then another takes over); `usage_limit`: the runner it waits for reached its usage limit of the Claude subscription; `retry`: it failed with a transient error and runs again at `retry_at`.'],
+                'waiting_reason' => ['type' => ['string', 'null'], 'enum' => [...AgentRun::WAITING_REASONS, null], 'description' => '`agent_off`: the agent is switched off; `merge_guard`: the guard against an unauthorized merge holds its project; `no_cli`: no runner of the pool has the CLI; `runner_offline`: the runner of its strand is offline (30 minutes, then another takes over); `usage_limit`: the runner it waits for reached its usage limit of the Claude subscription; `retry`: it failed with a transient error and runs again at `retry_at`; `github_unavailable`: GitHub gave no token and it runs again at `retry_at`.'],
                 'retries' => ['type' => 'integer', 'description' => 'How often it went back into the queue after a transient error (rate limit, overload, 5xx, no connection), at most 3.'],
                 'retry_at' => [...$nullTime, 'description' => 'When a waiting run may start again at the earliest (`retry`, `github_unavailable`).'],
                 'cli' => ['type' => 'string', 'enum' => AgentCli::VALUES],

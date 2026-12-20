@@ -5,6 +5,7 @@ use App\Jobs\PruneNotificationsJob;
 use App\Jobs\PruneRunEventsJob;
 use App\Jobs\PruneUnownedAttachmentsJob;
 use App\Jobs\PruneWebhookDeliveriesJob;
+use App\Jobs\QueueManagerRoundJob;
 use App\Jobs\ReapLostRunsJob;
 use App\Jobs\RunDailyAutomationsJob;
 use App\Jobs\SendDueRemindersJob;
@@ -50,6 +51,8 @@ Schedule::job(new PruneWebhookDeliveriesJob)->hourly()->withoutOverlapping(60);
 Schedule::job(new ReapLostRunsJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new SweepAgentThreadsJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new PruneRunEventsJob)->hourly()->withoutOverlapping(60);
+// the round of the manager (WEBU-254): queued when its interval has passed and none waits or runs
+Schedule::job(new QueueManagerRoundJob)->everyMinute()->withoutOverlapping(5);
 
 // forget old webhook deliveries of GitHub (WEBU-24)
 Schedule::job(new PruneGitHubDeliveriesJob)->hourly()->withoutOverlapping(60);

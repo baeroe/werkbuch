@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Support;
+
+use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\RunPrompt;
+use App\Domain\Agents\RunStatus;
+use App\Domain\Agents\RunType;
+use App\Domain\GitHub\CiState;
+use App\Domain\Workflow\StateCategory;
+use App\Models\AgentProjectSettings;
+use App\Models\AgentRun;
+use App\Models\AgentThread;
+use App\Models\Organization;
+use App\Models\Question;
+use App\Models\User;
+use App\Models\WorkItem;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
+
+/**
+ * The situation of a round of the manager (spec Klaus 8.4) as data for its job: paused strands with their reason,
+ * runs that failed since the last round, open strands with red or running CI, silent strands, the backlog of the
+ * projects whose backlog it keeps (without the items an open question or blocker holds), its open questions and the
+ * answers to them since the last round. Each part at most `LIMIT` lines, newest first; the rest it reads over MCP.
+ * Titles go in as quoted data.
+ */
+final class ManagerSituation
+{
+    /** The lines of one part. */
+    public const LIMIT = 30;
+
+    /** An open strand without a run for this long is silent. */
+    public const SILENT_MINUTES = 60;
+
+    /** The parts of the situation: heading → lines. */
+    public static function for(AgentRun $round, string $locale): string
+    {
+        $t = fn (string $en, string $de) => $locale === 'de' ? $de : $en;
+        $since = self::lastRound($round);
+        $bot = $round->bot_id;
+        $parts = [
+            $t('Paused strands (key · agent · reason · since)', 'Pausierte Stränge (Key · Agent · Grund · seit)') => self::paused(),
+            $t('Failed runs since the last round (run · key · kind · status · error)', 'Gescheiterte Aufträge seit der letzten Runde (Auftrag · Key · Art · Status · Fehler)') => self::failed($since),
+            $t('Open strands with red or running CI (key · agent · pull request · CI)', 'Offene Stränge mit roter oder laufender CI (Key · Agent · Pull Request · CI)') => self::checks(),
+            $t('Silent strands, no run for '.self::SILENT_MINUTES.' minutes (key · agent · last run ended)', 'Stille Stränge, seit '.self::SILENT_MINUTES.' Minuten ohne Auftrag (Key · Agent · letzter Auftrag endete)') => self::silent(),
+            $t('Backlog of the projects you keep (key · priority · title)', 'Backlog der Projekte, die du pflegst (Key · Priorität · Titel)') => self::backlog(),
+            $t('Your open questions (key · to · question)', 'Deine offenen Rückfragen (Key · an · Frage)') => self::questions($bot),
+            $t('Answers to your questions since the last round (key · question · option · note)', 'Antworten auf deine Rückfragen seit der letzten Runde (Key · Frage · Option · Notiz)') => self::answers($bot, $since),
+        ];
+
+        $out = '';
+        foreach ($parts as $heading => $lines) {
+            $out .= "{$heading}:\n\n".RunPrompt::quote($lines === [] ? $t('none', 'keine') : implode("\n", $lines))."\n\n";
+        }
+
+        return $out;
+    }
+
+    /** When the round before this one was queued; a day ago for the first. */
+    private static function lastRound(AgentRun $round): CarbonImmutable
+    {
+        $last = AgentRun::query()->where('type', RunType::Manage->value)->where('id', '<', $round->id)->orderByDesc('id')->value('created_at');
+
+        return $last === null ? CarbonImmutable::now()->subDay() : CarbonImmutable::parse($last);
+    }
+
+    /** @return list<string> */
+    private static function paused(): array
+    {
+        $threads = AgentThread::query()->where('status', AgentThread::PAUSED)->whereNotNull('work_item_id')
+            ->orderByDesc('paused_at')->orderByDesc('id')->limit(self::LIMIT)->get();
+        [$keys, $names] = self::keysAndNames($threads->pluck('work_item_id')->values()->all(), $threads->pluck('bot_id')->values()->all());
+
+        return array_values($threads->map(fn (AgentThread $thread) => implode(' · ', [$keys[$thread->work_item_id] ?? '?', $names[$thread->bot_id] ?? '?',
+            $thread->pause_reason.($thread->pause_reason === PauseThread::REASON && $thread->pause_kind !== null ? ' ('.implode(', ', array_filter([$thread->pause_kind, $thread->pause_cause])).')' : ''), $thread->paused_at?->toJSON() ?? '-']))->all());
+    }
+
+    /** @return list<string> */
+    private static function failed(CarbonImmutable $since): array
+    {
+        return array_values(AgentRun::query()->with('workItem')->whereIn('status', [RunStatus::Failed->value, RunStatus::TimedOut->value, RunStatus::Lost->value])
+            ->where('finished_at', '>=', $since)->where('type', '!=', RunType::Manage->value)
+            ->orderByDesc('id')->limit(self::LIMIT)->get()
+            ->map(fn (AgentRun $run) => implode(' · ', [$run->id, $run->workItem->key ?? '-', $run->type->value, $run->status->value, $run->error ?? '-']))
+            ->all());
+    }
+
+    /** @return list<string> */
+    private static function checks(): array
+    {
+        $found = [];
+        $threads = AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('work_item_id')->whereNotNull('pr_number')->orderBy('id')->get();
+        foreach ($threads as $thread) {
+            $link = AgentFlow::linkOf($thread);
+            $ci = $link === null ? null : AgentFlow::ci($link);
+            if (in_array($ci, [CiState::FAILURE, CiState::PENDING], true) && count($found) < self::LIMIT) {
+                $found[] = [$thread, $ci === CiState::FAILURE ? 'red' : 'running'];
+            }
+        }
+        [$keys, $names] = self::keysAndNames(array_map(fn (array $one) => $one[0]->work_item_id, $found), array_map(fn (array $one) => $one[0]->bot_id, $found));
+
+        return array_map(fn (array $one) => implode(' · ', [$keys[$one[0]->work_item_id] ?? '?', $names[$one[0]->bot_id] ?? '?', "#{$one[0]->pr_number}", $one[1]]), $found);
+    }
+
+    /** @return list<string> */
+    private static function silent(): array
+    {
+        $busy = AgentRun::query()->select('thread_id')->whereNotNull('thread_id')
+            ->whereIn('status', [RunStatus::Queued->value, RunStatus::Waiting->value, RunStatus::Running->value, RunStatus::Canceling->value]);
+        $quiet = CarbonImmutable::now()->subMinutes(self::SILENT_MINUTES);
+        $found = [];
+        $threads = AgentThread::query()->where('status', AgentThread::OPEN)->whereNotIn('id', $busy)->whereNotNull('work_item_id')->orderBy('id')->get();
+        foreach ($threads as $thread) {
+            $ended = AgentRun::query()->where('thread_id', $thread->id)->max('finished_at');
+            if ($ended !== null && CarbonImmutable::parse($ended)->lessThan($quiet) && count($found) < self::LIMIT) {
+                $found[] = [$thread, CarbonImmutable::parse($ended)->toJSON()];
+            }
+        }
+        [$keys, $names] = self::keysAndNames(array_map(fn (array $one) => $one[0]->work_item_id, $found), array_map(fn (array $one) => $one[0]->bot_id, $found));
+
+        return array_map(fn (array $one) => implode(' · ', [$keys[$one[0]->work_item_id] ?? '?', $names[$one[0]->bot_id] ?? '?', $one[1]]), $found);
+    }
+
+    /**
+     * Open items on a state of the category `backlog` that are not deferred (spec Klaus 8.5), of the projects whose
+     * backlog the manager keeps, by priority; one with an open question or an open blocker waits for it and is left out
+     * until it is answered or closed (WEBU-260).
+     *
+     * @return list<string>
+     */
+    private static function backlog(): array
+    {
+        $today = CarbonImmutable::now(Organization::current()->timezone)->toDateString();
+
+        return array_values(WorkItem::query()->with('project')
+            ->whereIn('project_id', AgentProjectSettings::query()->select('project_id')->where('manager_backlog', true))
+            ->whereHas('project', fn (Builder $project) => $project->whereNull('archived_at'))
+            ->whereHas('state', fn (Builder $state) => $state->where('category', StateCategory::Backlog->value))
+            ->whereNull('archived_at')->whereNull('closed_at')
+            ->whereNotIn('id', Question::query()->select('work_item_id')->where('state', Question::OPEN))
+            ->tap(fn (Builder $open) => $open->where(new Expression('0'), '=', WorkItem::blocks($open, false)))
+            ->where(fn (Builder $due) => $due->whereNull('deferred_until')->orWhere('deferred_until', '<=', $today))
+            ->orderByRaw("field(priority, 'urgent', 'high', 'medium', 'low', 'none')")->orderBy('id')->limit(self::LIMIT)->get()
+            ->map(fn (WorkItem $item) => implode(' · ', [$item->key, $item->priority->value, self::line($item->title)]))
+            ->all());
+    }
+
+    /** @return list<string> */
+    private static function questions(string $bot): array
+    {
+        $questions = Question::query()->where('asked_by', $bot)->where('state', Question::OPEN)->orderBy('id')->limit(self::LIMIT)->get();
+        [$keys, $names] = self::keysAndNames($questions->pluck('work_item_id')->values()->all(), $questions->pluck('addressee_id')->values()->all());
+
+        return array_values($questions->map(fn (Question $question) => implode(' · ', [$keys[$question->work_item_id] ?? '?', $names[$question->addressee_id] ?? '?', self::line($question->summary)]))
+            ->all());
+    }
+
+    /** @return list<string> */
+    private static function answers(string $bot, CarbonImmutable $since): array
+    {
+        $questions = Question::query()->where('asked_by', $bot)->where('state', Question::ANSWERED)->where('answered_at', '>=', $since)
+            ->orderBy('id')->limit(self::LIMIT)->get();
+        [$keys] = self::keysAndNames($questions->pluck('work_item_id')->values()->all(), []);
+
+        return array_values($questions->map(fn (Question $question) => implode(' · ', [
+            $keys[$question->work_item_id] ?? '?', self::line($question->summary),
+            self::chosen($question),
+            self::line($question->note ?? '-'),
+        ]))
+            ->all());
+    }
+
+    /** The label of the chosen option, with the action werkbuch did for it (WEBU-258). */
+    private static function chosen(Question $question): string
+    {
+        $option = $question->chosenOption();
+
+        return $option === null ? '-' : $option['label'].(isset($option['action']) ? " (`{$option['action']}`)" : '');
+    }
+
+    /**
+     * The keys of items and the names of accounts by ID.
+     *
+     * @param  array<mixed>  $items
+     * @param  array<mixed>  $users
+     * @return array{array<string, string>, array<string, string>}
+     */
+    private static function keysAndNames(array $items, array $users): array
+    {
+        $keys = WorkItem::query()->with('project')->whereIn('id', array_unique($items))->get()->mapWithKeys(fn (WorkItem $item) => [$item->id => $item->key])->all();
+
+        return [$keys, User::query()->whereIn('id', array_unique($users))->pluck('name', 'id')->all()];
+    }
+
+    private static function line(string $text): string
+    {
+        return str_replace(["\n", "\r"], ' ', $text);
+    }
+}

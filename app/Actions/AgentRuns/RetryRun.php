@@ -16,6 +16,7 @@ use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\ItemLock;
+use App\Support\ManagerRounds;
 use App\Support\RunQueue;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -26,9 +27,10 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * strand held for a person (`needs_person`) it first undoes what the failure or the cancel changed: the strand goes on,
  * the item is the bot's again and goes to „In Review“ for a review, to „In Arbeit“ for work. A run that succeeded or
  * has not ended is 409 `run_not_retryable`; a bot that is no agent any more 409 `agent_off`; any bot, switched on or not,
- * 409 `agent_needs_person` at a held ticket (RunTokenGuard::checkHeld, WEBU-191). A run that waits for the
+ * 409 `agent_needs_person` at a held ticket (RunTokenGuard::checkHeld, WEBU-191), but the round of the manager where
+ * it held for a passing or a GitHub reason (WEBU-257). A run that waits for the
  * retry of a transient error (`retry`, WEBU-96) waits no longer: it goes into the queue now. Locks the item, the run,
- * the runs of the strand, then the strand (A592).
+ * the runs of the strand, then the strand (A592). A round of the manager at its brake is 409 `manager_brake` (ManagerRounds).
  */
 final class RetryRun
 {
@@ -45,6 +47,7 @@ final class RetryRun
             $item = $run->work_item_id === null ? null : WorkItem::query()->find($run->work_item_id);
             if ($item !== null) {
                 ItemLock::take($item);
+                ManagerRounds::brake($actor, [$item->id]);
             }
             $locked = AgentRun::query()->lockForUpdate()->find($run->id) ?? throw Problem::notFound();
 
@@ -58,7 +61,7 @@ final class RetryRun
                 throw Problem::conflict('run_not_retryable');
             }
             if ($item !== null && ! $actor->user->isPerson()) {
-                RunTokenGuard::checkHeld($item); // a held ticket only a person starts again, any bot is refused (WEBU-191)
+                RunTokenGuard::checkHeld($item, $actor); // a held ticket only a person starts again, and the manager what it may lift (WEBU-191, WEBU-257)
             }
 
             $retry = EnqueueRun::run($actor, $locked->bot, $locked->project, $locked->workItem, $locked->type->value, $locked->thread, [
@@ -77,7 +80,7 @@ final class RetryRun
     }
 
     /** A strand held for a person goes on, its item back to the bot and to the step of the kind of the run. */
-    private static function restore(AgentThread $thread, WorkItem $item, RunType $type): void
+    public static function restore(AgentThread $thread, WorkItem $item, RunType $type): void
     {
         [, $strand] = AgentFlow::lockStrand($thread);
         if ($strand->status !== AgentThread::PAUSED || $strand->pause_reason !== PauseThread::REASON) {

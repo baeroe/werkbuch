@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/baeroe/werkbuch/runner/internal/paths"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
@@ -137,16 +138,7 @@ func (c *Collector) Collect(ctx context.Context, fresh bool) protocol.Equipment 
 	return eq
 }
 
-func (c *Collector) claudeDir() string {
-	if c.ClaudeDir != "" {
-		return c.ClaudeDir
-	}
-	if v := os.Getenv("CLAUDE_CONFIG_DIR"); v != "" {
-		return v
-	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".claude")
-}
+func (c *Collector) claudeDir() string { return paths.ClaudeDir(c.ClaudeDir) }
 
 func skills(dir string) []string {
 	entries, err := os.ReadDir(dir)

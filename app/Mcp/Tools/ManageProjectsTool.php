@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Actions\Favorites\ToggleFavorite;
+use App\Actions\GitHub\RerunFailedJobs;
 use App\Actions\Projects\AddMember;
 use App\Actions\Projects\ArchiveProject;
 use App\Actions\Projects\AssignWorkflow;
@@ -114,6 +115,15 @@ final class ManageProjectsTool extends WriteTool
                 parameters: $project,
                 required: ['project'],
                 twin: 'POST projects/{project}/redistribute-ranks',
+            ),
+            new McpAction(
+                name: 'rerun-failed-jobs',
+                summary: 'Starts the failed jobs of a finished CI run of the repo again (who may change items).',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => RerunFailedJobs::run($actor, self::project($args), $args->reference('workflow_run'))]),
+                parameters: [...$project, 'workflow_run' => ToolSchema::reference('workflowRun')],
+                required: ['project', 'workflow_run'],
+                twin: 'POST projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs',
+                path: ['workflowRun' => 'workflow_run'],
             ),
             new McpAction(
                 name: 'join',

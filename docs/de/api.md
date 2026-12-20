@@ -140,7 +140,7 @@ Ohne `sort` behält jede Liste ihre eigene Ordnung (der Standard in der Tabelle)
 | `GET /skills` | – | `name`, `created_at` | `name` | – |
 | `GET /skills/{skill}/versions` | – | – | neueste zuerst | – |
 | `GET /skill-proposals` | `status` (`open`, `approved`, `rejected`, `replaced`) | `created_at` | `-created_at` (neueste zuerst) | – |
-| `GET /runs` | `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status` (`queued`, `waiting`, `running`, `canceling`, `succeeded`, `failed`, `canceled`, `timed_out`, `lost`), `type` (`work`, `review`) | `created_at` | `-created_at` (neueste zuerst) | – |
+| `GET /runs` | `work_item_id`, `runner_id`, `bot_id`, `project_id`, `status` (`queued`, `waiting`, `running`, `canceling`, `succeeded`, `failed`, `canceled`, `timed_out`, `lost`), `type` (`work`, `review`, `manage`) | `created_at` | `-created_at` (neueste zuerst) | – |
 | `GET /runs/{run}/events` | `after` (die ULID einer Zeile: nur die Zeilen danach) | – | wie sie kamen | – |
 <!-- lists:end -->
 
@@ -228,7 +228,7 @@ curl -g -H "Authorization: Bearer $TOKEN" \
 
 ### Was auf dich wartet
 
-`GET /todo` nennt, wo du gerade der Engpass bist: die offenen Rückfragen an dich (`question`), dann deine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus seinem Kommentar als Markdown in `reason` und wie gespeichert in `reason_json`), je die älteste zuerst. Ein Token nur zum Lesen darf das lesen; ein Bot bekommt eine leere Liste.
+`GET /todo` nennt, wo du gerade der Engpass bist: die offenen Rückfragen an dich (`question`), dann deine offenen Items, die ein eigener Agent zurückgegeben hat (`returned`, mit dem Grund aus seinem Kommentar als Markdown in `reason` und wie gespeichert in `reason_json`; keine, solange die Organisation einen [Manager](/de/bots#der-manager) hat, der sie zuerst bekommt), je die älteste zuerst. Ein Token nur zum Lesen darf das lesen; ein Bot bekommt eine leere Liste.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" https://werkbuch.example.com/api/v1/todo
@@ -271,6 +271,8 @@ curl -X POST https://werkbuch.example.com/api/v1/questions/01ma5swf57y4qq3k5h5yr
   -H "Content-Type: application/json" \
   -d '{"option_id": "yes"}'
 ```
+
+Eine Option mit `action` (`close` schließt das Item, `retry` startet seinen angehaltenen Strang eines Agenten neu) führt werkbuch in deinem Namen und mit deinen Rechten aus, bevor die Antwort an den Fragenden geht. Ihr `refusal` sagt, wann du sie nicht wählen darfst (`question_action_forbidden`: du darfst das Item nicht ändern); scheitert die Aktion, wird die Antwort mit ihrem Problem abgelehnt, und die Rückfrage bleibt offen.
 
 ### Ein Item anlegen
 

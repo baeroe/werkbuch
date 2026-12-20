@@ -41,6 +41,10 @@ export interface Organization {
   /** First day of the week for filters like "this week": 0 = Sunday, 1 = Monday. */
   week_start: 0 | 1;
   logo_url: string | null;
+  /** Minutes between two rounds of the manager (WEBU-253). */
+  manager_interval: number;
+  /** The project the manager files bugs of werkbuch itself in; null: none. */
+  werkbuch_project_id: string | null;
 }
 
 export type OrgRole = 'admin' | 'member';
@@ -307,7 +311,8 @@ export interface Question {
   summary: string;
   background: string | null;
   background_json: RichText | null;
-  options: { id: string; label: string }[];
+  /** An option with an `action` does it with the reader's rights when picked (WEBU-258); `refusal`: why the reader may not pick it. */
+  options: { id: string; label: string; action?: 'close' | 'retry'; refusal?: string | null }[];
   input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string } | null;
   state: 'open' | 'answered' | 'withdrawn';
   option_id: string | null;
@@ -339,6 +344,19 @@ export interface AgentActivity {
   running: { run: AgentRun; item: { id: string; key: string; title: string } | null }[];
   waiting: number;
   strands: { item: { id: string; key: string; title: string }; pr_number: number | null; waits: 'answer' | 'ci' | 'merge' }[];
+  /** Only for the manager, read by someone who sees its rounds (WEBU-261): its round or the next one and what rounds did today. */
+  manager: AgentManagerActivity | null;
+}
+
+/** The round of the manager waiting or running, else when the next one comes, and today's nudges, bugs and handed-out items. */
+export interface AgentManagerActivity {
+  round: AgentRun | null;
+  next_at: string | null;
+  /** As the brake counts them: an item nudged twice counts twice. */
+  nudges: number;
+  nudged: { id: string; key: string; title: string }[];
+  created: { id: string; key: string; title: string }[];
+  assigned: { id: string; key: string; title: string }[];
 }
 
 /**
@@ -1108,8 +1126,14 @@ export interface WebhookSaved {
 /** The CLIs an agent runs with (spec 7.7). */
 export type AgentCli = 'claude' | 'codex';
 
-/** The kinds of run (spec 6.4). */
+/** The role of an agent (WEBU-253): developers work on tickets, the one manager keeps them going. */
+export type AgentRole = 'developer' | 'manager';
+
+/** The kinds of run with their own working rules, models and effort (spec 6.4). */
 export type RunType = 'work' | 'review';
+
+/** Every kind of run: also the round of the manager (spec Klaus 8.2), which has no project and no item. */
+export type AgentRunType = RunType | 'manage';
 
 export type RunStatus = 'queued' | 'waiting' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled' | 'timed_out' | 'lost';
 
@@ -1171,6 +1195,8 @@ export interface RunnerPairing {
 export interface AgentConfig {
   bot_id: string;
   enabled: boolean;
+  /** At most one bot of the organization is the manager (WEBU-253); it always wakes agents. */
+  role: AgentRole;
   /** The runner pool; empty is every runner of the organization. */
   runner_ids: string[];
   cli: AgentCli;
@@ -1242,6 +1268,10 @@ export interface ProjectAgents {
   merge_dependabot: boolean;
   /** Whether red CI on the newest commit of the base branch becomes a bug ticket (WEBU-221). */
   ticket_base_ci: boolean;
+  /** Whether the manager keeps the backlog of the project (WEBU-253). */
+  manager_backlog: boolean;
+  /** At most this many assigned items not yet started per developer bot (WEBU-253). */
+  manager_max_waiting: number;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;
@@ -1272,7 +1302,7 @@ export interface RunCause {
 
 export interface AgentRun {
   id: string;
-  type: RunType;
+  type: AgentRunType;
   /** Why it was woken, in the order the causes came; empty for a review. */
   causes?: RunCause[];
   /** Runs without a place to write (spec Agenten 6.3). */
@@ -1292,7 +1322,8 @@ export interface AgentRun {
   runner_online: boolean;
   /** The last contact of its runner; `null` without a runner or before its first. */
   runner_last_seen_at?: string | null;
-  project_id: string;
+  /** null only for a round of the manager */
+  project_id: string | null;
   work_item_id: string | null;
   thread_id?: string | null;
   head_sha?: string | null;
@@ -1425,6 +1456,8 @@ export interface GitHubInstallation {
   repository_selection: string;
   suspended_at: string | null;
   removed_at: string | null;
+  /** The permissions of the manifest the owner has not accepted for it yet; `null` until werkbuch read them. */
+  missing_permissions: Record<string, string> | null;
 }
 
 export interface GitHubRepository {

@@ -52,6 +52,8 @@ export const organization: Organization = {
   timezone: 'Europe/Berlin',
   week_start: 1,
   logo_url: null,
+  manager_interval: 15,
+  werkbuch_project_id: null,
 };
 
 export function person(id: string, name: string, handle: string, org_role: User['org_role'] = 'member'): User {

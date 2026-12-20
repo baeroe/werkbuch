@@ -3,10 +3,13 @@
 namespace App\Access;
 
 use App\Actions\Agents\PauseThread;
+use App\Domain\Agents\Hold;
+use App\Domain\Agents\RunType;
 use App\Domain\Workflow\AgentStates;
 use App\Domain\Workflow\AgentStep;
 use App\Domain\Workflow\StateCategory;
 use App\Exceptions\Problem;
+use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Attachment;
 use App\Models\Comment;
@@ -14,12 +17,14 @@ use App\Models\Page;
 use App\Models\Project;
 use App\Models\Question;
 use App\Models\Template;
+use App\Models\User;
 use App\Models\View;
 use App\Models\Workflow;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
+use App\Support\ManagerRounds;
 
 /**
  * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
@@ -29,7 +34,7 @@ use App\Support\Actor;
  * run; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
  * automations, templates, views, deleting pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
  * allow-list of abilities per subject); the actions whose ability allows more than a run token may do call `refuse`
- * themselves.
+ * themselves. The token of a round of the manager has its own list (`MANAGE`, spec Klaus 8.3).
  */
 final class RunTokenGuard
 {
@@ -48,10 +53,38 @@ final class RunTokenGuard
         'uploadInline' => [Attachment::class],
     ];
 
+    /**
+     * The same for the token of a round of the manager (spec Klaus 8.3, „without a question“): read, create items,
+     * comment, ask and withdraw, change items only by `UpdateWorkItem::ROUND_KEYS` (assign, move but never to a closed
+     * state, defer), relations, start a run again (`steer`, but never cancel) and run failed CI jobs again. No wiki,
+     * no settings; merging, closing, tags and deleting stay a question to a person.
+     */
+    public const MANAGE = [
+        'view' => '*',
+        'viewAny' => [View::class, Template::class, Project::class, Page::class],
+        'viewMembers' => [Project::class],
+        'viewSkills' => [Project::class],
+        'update' => [WorkItem::class, Comment::class],
+        'create' => [Comment::class, WorkItem::class, Question::class],
+        'withdraw' => [Question::class],
+        'react' => [Comment::class],
+        'uploadInline' => [Attachment::class],
+        'steer' => [AgentRun::class],
+        'rerunCi' => [Project::class],
+    ];
+
     /** Whether the actor acts through the token of a run. */
     public static function isRunToken(Actor $actor): bool
     {
         return $actor->token?->agent_run_id !== null;
+    }
+
+    /** Whether the actor acts through the token of a round of the manager (spec Klaus 8.2). */
+    public static function isRound(Actor $actor): bool
+    {
+        $run = $actor->token?->agent_run_id;
+
+        return $run !== null && AgentRun::query()->whereKey($run)->value('type') === RunType::Manage;
     }
 
     /**
@@ -88,7 +121,7 @@ final class RunTokenGuard
             return true;
         }
 
-        $allowed = self::ALLOWED[$ability] ?? [];
+        $allowed = (self::isRound($actor) ? self::MANAGE : self::ALLOWED)[$ability] ?? [];
         $subject = $arguments[0] ?? null;
         $class = is_object($subject) ? $subject::class : $subject;
 
@@ -121,6 +154,14 @@ final class RunTokenGuard
             return;
         }
 
+        // the manager closes and cancels nothing: that is a question to a person (spec Klaus 8.3); a move may wake the agent, a nudge
+        if (self::isRound($actor)) {
+            if ($to->category->isClosed()) {
+                self::refuse($actor);
+            }
+            ManagerRounds::brake($actor, [$item->id]);
+        }
+
         $allowed = AgentStates::allowed($steps, $workflow->initial_state_id, $workflow->agentExtraStates());
         if (! in_array($to->id, $allowed, true)) {
             throw Problem::conflict('agent_state_not_allowed', [], __('problem.detail.agent_state_not_allowed', [
@@ -150,15 +191,23 @@ final class RunTokenGuard
     /**
      * Stopped means stopped (spec Agenten 4.4): an item whose strand holds for a person (`needs_person`) is 409
      * `agent_needs_person`. The caller decides for whom: an actor that wakes agents neither gives it to an agent nor
-     * moves it to `ready`, `working` or `review`; only a person starts it again (RetryRun, WEBU-191).
+     * moves it to `ready`, `working` or `review`; only a person starts it again (RetryRun, WEBU-191). Only the round of
+     * the manager that starts it again (`$restarts`: RetryRun, ResumeThread) passes, where it held for a cause the
+     * manager may lift (Hold::restartable) and the item is still with the bot or its responsible person (spec Klaus 8.3).
      *
      * @throws Problem
      */
-    public static function checkHeld(WorkItem $item): void
+    public static function checkHeld(WorkItem $item, ?Actor $restarts = null): void
     {
         $thread = AgentThread::query()->where('work_item_id', $item->id)->orderByDesc('id')->first();
-        if ($thread !== null && $thread->status === AgentThread::PAUSED && $thread->pause_reason === PauseThread::REASON) {
-            throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
+        if ($thread === null || $thread->status !== AgentThread::PAUSED || $thread->pause_reason !== PauseThread::REASON) {
+            return;
         }
+        if ($restarts !== null && self::isRound($restarts) && Hold::tryFrom((string) $thread->pause_cause)?->restartable() === true
+            && in_array($item->assignee_id, [$thread->bot_id, User::query()->whereKey($thread->bot_id)->value('owner_id')], true)) {
+            return;
+        }
+
+        throw Problem::conflict('agent_needs_person', [], __('problem.detail.agent_needs_person', ['key' => $item->key]));
     }
 }

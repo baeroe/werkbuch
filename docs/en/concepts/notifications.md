@@ -38,8 +38,9 @@ Bots have no history and no settings; they never get notifications.
 
 The dashboard is the start page (`/`, <kbd>G</kbd> <kbd>D</kbd>). It shows two blocks side by side.
 
-- **To do** lists where you hold things up right now: the open questions to you, then your open items an agent of yours gave back to you, each oldest first. A question is answered right there, with the same buttons and inputs as at its item; the entry then leaves the list. A returned item shows the reason its agent wrote in its last comment. The badge next to **Dashboard** in the sidebar counts these entries. Changes of fields, comments without a question and mentions are not in it: they stay in the history. The same list comes from `GET /api/v1/todo` and the MCP tool `todo`.
+- **To do** lists where you hold things up right now: the open questions to you, then your open items an agent of yours gave back to you, each oldest first; while the organization has a [manager](/en/bots#the-manager), those go to the manager first, and you get a question only when it may not start them again. A question is answered right there, with the same buttons and inputs as at its item; the entry then leaves the list. A returned item shows the reason its agent wrote in its last comment. The badge next to **Dashboard** in the sidebar counts these entries. Changes of fields, comments without a question and mentions are not in it: they stay in the history. The same list comes from `GET /api/v1/todo` and the MCP tool `todo`.
 - **Agents** shows per bot the runs on a runner (item, step, how long, which runner), how many runs wait in the queue, the pull requests of its strands that wait for the CI or the merge, and the strands that wait for the answer to a question. It shows only what happens in the projects you see.
+  For the manager, org admins also see when its next round comes or that one runs, and what its rounds did today: how often they nudged a ticket, which bugs they filed and which tickets they handed out, each with a link to the ticket.
 
 Both blocks follow changes live: a new question, an answer, a run that starts or ends.
 

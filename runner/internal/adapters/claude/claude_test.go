@@ -1,7 +1,9 @@
 package claude
 
 import (
+	"encoding/json"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,6 +55,14 @@ func TestArgs(t *testing.T) {
 	}
 	if light[slices.Index(light, "--disallowedTools")+1] != "Bash,Write,Edit,MultiEdit,NotebookEdit" {
 		t.Fatalf("%v", light)
+	}
+	round := job(protocol.Manage, nil)
+	round.Run.Light = true
+	if a := Args(round); a[slices.Index(a, "--allowedTools")+1] != "Read(./**),mcp__werkbuch-run__*,Bash" || a[slices.Index(a, "--disallowedTools")+1] != "Write,Edit,MultiEdit,NotebookEdit" {
+		t.Fatalf("a round has a shell and nothing that writes: %v", a)
+	}
+	if slices.Contains(light, "--settings") {
+		t.Fatalf("only a round has a sandbox: %v", light)
 	}
 	if i := slices.Index(light, "--setting-sources"); i < 0 || light[i+1] != "user" {
 		t.Fatalf("a light run reads no settings of the repository: %v", light)
@@ -202,5 +212,39 @@ func TestServersOfTheOrganizationThatDoNotConnect(t *testing.T) {
 	}
 	if !slices.Equal(texts, want) {
 		t.Fatalf("%q", texts)
+	}
+}
+
+func TestTheShellOfARoundRunsInTheSandbox(t *testing.T) {
+	round := job(protocol.Manage, nil)
+	round.Run.Light, round.Private = true, "/p"
+	a := Args(round)
+	i := slices.Index(a, "--settings")
+	if i < 0 {
+		t.Fatalf("a round without a sandbox: %v", a)
+	}
+	var s struct {
+		Sandbox struct {
+			Enabled, FailIfUnavailable, AllowUnsandboxedCommands bool
+			Filesystem                                           struct{ DenyRead, AllowRead, DenyWrite []string }
+			Network                                              struct{ AllowedDomains []string }
+		}
+	}
+	if err := json.Unmarshal([]byte(a[i+1]), &s); err != nil {
+		t.Fatal(err)
+	}
+	b := s.Sandbox
+	home, _ := os.UserHomeDir()
+	if !b.Enabled || !b.FailIfUnavailable || b.AllowUnsandboxedCommands {
+		t.Fatalf("the sandbox is required and has no way out: %+v", b)
+	}
+	if !slices.Contains(b.Filesystem.DenyRead, home) || !slices.Contains(b.Filesystem.DenyRead, strings.TrimRight(os.TempDir(), "/")) {
+		t.Fatalf("the home and temporary folder are hidden: %v", b.Filesystem.DenyRead)
+	}
+	if !slices.Equal(b.Filesystem.AllowRead, []string{"/w", "/p"}) || !slices.Equal(b.Filesystem.DenyWrite, []string{"/w"}) {
+		t.Fatalf("it reads its checkouts and private folder and writes no checkout: %+v", b.Filesystem)
+	}
+	if b.Network.AllowedDomains == nil || len(b.Network.AllowedDomains) > 0 {
+		t.Fatalf("no host: %+v", b.Network)
 	}
 }

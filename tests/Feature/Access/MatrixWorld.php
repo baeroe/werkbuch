@@ -5,10 +5,12 @@ namespace Tests\Feature\Access;
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
 use App\Actions\GitHub\DisconnectGitHub;
+use App\GitHub\Manifest;
 use App\Models\AgentConfig;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\GitHubApp;
+use App\Models\GitHubInstallation;
 use App\Models\Organization;
 use App\Models\Page;
 use App\Models\PersonalAccessToken;
@@ -26,6 +28,7 @@ use App\Support\RunTokens;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use LogicException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\Support\FakeGitHub;
 
@@ -253,5 +256,21 @@ final class MatrixWorld
         }
 
         return ProjectRepository::query()->where('project_id', $this->project($column)->id)->first() ?? FakeGitHub::link($this->project($column));
+    }
+
+    /**
+     * The repo of the project of the column with a failed job 7001 (its log) in the finished workflow run 9001, the
+     * installation with `actions: write` (WEBU-256).
+     */
+    public function ci(string $column): ProjectRepository
+    {
+        $link = $this->github($column) ?? throw new LogicException('A column has a project.');
+        $fake = $this->fakeGitHub ?? throw new LogicException('The world has no false GitHub.');
+        $fake->jobs[7_001] = FakeGitHub::jobJson(7_001, 9_001);
+        $fake->jobLogs[7_001] = "FAILED Tests\\Feature\\WikiTest\n";
+        $fake->runs[9_001] = FakeGitHub::runJson(9_001);
+        GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
+
+        return $link;
     }
 }

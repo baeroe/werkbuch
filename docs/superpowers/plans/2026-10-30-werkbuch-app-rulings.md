@@ -1045,3 +1045,26 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Gibt ein Formular nach dem Speichern den gespeicherten Text zurück, ersetzt er den Block nicht: `showsDoc` vergleicht mit dem Editor so, wie er sich meldet, ohne halbe Blöcke.
   Alternative: das Speichern sperren wie bei laufenden Uploads (`useUploadsPending`); das hätte jedes Formular einzeln gebraucht und hilft beim Speichern ohne Knopf nicht.
   Falls falsch: ein Zähler halber Blöcke neben `UploadCounter`, den die Formulare zum Sperren lesen; verlässt jemand den Editor mit einem halben Block, geht der Block heute verloren.
+- **WEBU-254 · Runden nur ab Protokoll 4, die anderen Aufträge auf Protokoll 3** (2026-12-19):
+  Eine Runde (`manage`) bekommt nur ein Runner, der `X-Werkbuch-Protocol` ab `Protocol::MANAGE_VERSION` (4) sendet; `Protocol::VERSION` bleibt 3, ältere Runner holen weiter Arbeit und Review.
+  So arbeitet der heutige Go-Runner weiter, bis WEBU-255 ihn auf 4 hebt, und keine Runde landet bei einem Runner, der weder `repositories` noch eine Runde ohne Repo kennt.
+  Alternative: `Protocol::VERSION` auf 4 heben; dann bekäme jeder Runner bis zum Update gar keinen Auftrag mehr, und `RunnerProtocolPinTest` verlangte den Go-Runner im selben PR.
+  Falls falsch: `MANAGE_VERSION` entfällt, sobald `VERSION` 4 ist; die Bedingung in `ClaimRun::take` geht mit.
+- **WEBU-254.2 · Die Bremse zählt Events der Runden** (2026-12-19):
+  Ein Anstoß ist ein `agent_run.queued` am Ticket (`meta.item_id`), das das Token einer Runde einreihte (Neustart, Fortsetzen) oder das eine Änderung der Runde weckte (Zuweisung, Statuswechsel; `agent_runs.trigger_event_id` zeigt auf ein Event mit `meta.run_id` der Runde), dazu `github.ci_rerun` einer Runde mit `meta.item_ids`.
+  Gezählt wird ab Mitternacht der Zeitzone der Organisation (`ManagerRounds::nudges`); ein Kommentar einer Runde weckt keinen Agenten (`FollowEvent::manager` verlangt ein Token ohne Auftrag) und ist darum keiner.
+  Alternative: ein Zähler je Ticket und Tag in einer eigenen Tabelle; der müsste neben den Events gepflegt werden, das Dashboard (WEBU-261) läse dann zwei Quellen.
+  Falls falsch: eine Tabelle `manager_nudges`, die `RetryRun`, `ResumeThread` und `RerunFailedJobs` in ihrer Transaktion schreiben.
+- **WEBU-257 · Der Manager startet angehaltene Stränge nur über „Erneut starten“ und „Weitermachen“** (2026-12-19):
+  Die Runde hebt `needs_person` nur in `RetryRun` und `ResumeThread` auf (`RunTokenGuard::checkHeld($item, $actor)`); Zuweisen und Statuswechsel bleiben für sie 409 `agent_needs_person`.
+  So bleibt `WakeAgent` unverändert, und kein Weg setzt für den Manager die Bremsen des Strangs auf null wie das Zuweisen durch eine Person.
+  Alternative: das Zuweisen an den Bot und das Verschieben auf `ready` freigeben; dann müsste die Tür (`WakeAgent::strand`, `WokeBy`) den Manager von anderen Agenten unterscheiden.
+  Falls falsch: ein `WokeBy::Manager`, den `FollowEvent::manager` setzt, und in `WakeAgent::strand` ein gehaltener Strang, der für ihn mit `Hold::restartable` aufgeht, ohne die Bremsen zurückzusetzen.
+- **WEBU-257.2 · „Vorübergehend“ heißt verloren oder zuletzt vorübergehend gescheitert** (2026-12-19):
+  `FinishRun` speichert das `error_kind` des letzten Versuchs in `agent_runs.error_kind` (intern, nicht in der API); `HandleRunResult::failed` hält mit `transient`, wenn der Auftrag `lost` ist oder `failed` mit `error_kind` `transient`, sonst mit `failed`.
+  Alternative: `retries` ≥ `Protocol::MAX_RETRIES` als Zeichen nehmen; das hielt einen vierten Versuch, der aus einem echten Grund scheiterte, für vorübergehend (Befund im Review von PR #292).
+  Falls falsch: `error_kind` wandert in `result` und ins OpenAPI-Dokument, wenn Personen ihn am Auftrag sehen sollen.
+- **WEBU-260 · Die Lage lässt wartende Backlog-Items weg, statt eine zweite Rückfrage abzulehnen** (2026-12-20):
+  Ein Item im Backlog mit offener Rückfrage oder offenem Blocker steht nicht in der Lage; die Grenze `manager_max_waiting` zählt offene Items des Bots auf `backlog` und `unstarted`, geprüft beim Zuweisen und Anlegen durch die Runde.
+  Alternative: `AskQuestion` lehnt eine zweite offene Rückfrage der Runde am selben Item ab; das hätte auch berechtigte zweite Fragen am selben Ticket gesperrt (etwa zu einem angehaltenen Strang), und ohne Zeile in der Lage fragt Klaus ohnehin nicht neu.
+  Falls falsch: fragt Klaus trotzdem doppelt, lehnt `AskQuestion` für `RunTokenGuard::isRound` eine zweite offene Rückfrage desselben Fragenden am Item mit 409 ab.

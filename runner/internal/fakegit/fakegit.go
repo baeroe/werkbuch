@@ -18,7 +18,8 @@ import (
 
 // Request is what the remote saw.
 type Request struct {
-	Push    bool // a request of git-receive-pack
+	Push    bool   // a request of git-receive-pack
+	Path    string // the path of the request, `/<name>.git/…`
 	Token   string
 	Allowed bool
 	At      time.Time
@@ -53,7 +54,7 @@ func New(root string) (*Server, error) {
 		until, known := s.tokens[token]
 		allowed := ok && user == "x-access-token" && known && time.Now().Before(until)
 		if ok {
-			s.requests = append(s.requests, Request{Push: push, Token: token, Allowed: allowed, At: time.Now()})
+			s.requests = append(s.requests, Request{Push: push, Path: r.URL.Path, Token: token, Allowed: allowed, At: time.Now()})
 		}
 		s.mu.Unlock()
 		if !allowed {
@@ -118,6 +119,28 @@ func (s *Server) Head(name, branch string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// Commit adds a commit with a file to main of a repository and returns it.
+func (s *Server) Commit(name, file string) (string, error) {
+	work, err := os.MkdirTemp("", "fakegit-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(work)
+	bare := filepath.Join(s.Root, name+".git")
+	if err := git("clone", "--quiet", bare, work); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(work, file), []byte(file+"\n"), 0o644); err != nil {
+		return "", err
+	}
+	for _, args := range [][]string{{"-C", work, "add", "."}, {"-C", work, "commit", "--quiet", "-m", file}, {"-C", work, "push", "--quiet", "origin", "main"}} {
+		if err := git(args...); err != nil {
+			return "", err
+		}
+	}
+	return s.Head(name, "main"), nil
 }
 
 func git(args ...string) error {

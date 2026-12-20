@@ -16,6 +16,7 @@
 #   mcpleak   prints its whole MCP config; the server `crm` fails to connect, `ticket` is one of the machine
 #   awaitrenew  waits until the runner renewed the git token (its file changes), then FAKE_PUSH_DELAY seconds
 #   usegh     runs the gh at $FAKE_GH by its path (gh reads the token of the run from GH_CONFIG_DIR)
+#   readcheckouts  reads, writes and fetches in each folder of its working folder as a round would; FAKE_ROUND gets what worked
 #   steer     waits for a further message on standard input before its result (a steered run, WEBU-95)
 #   steerlate  reads a further message before its result but takes it after: a second turn with its own result
 # With --input-format stream-json (a steered code run) the prompt is the first line of standard input; every message
@@ -24,7 +25,7 @@
 # FAKE_GHDIR the files of GH_CONFIG_DIR, FAKE_LINES the number of text lines (default 3), FAKE_START the start
 # folder of the first local MCP server, its files and the working folder of the CLI.
 case "$1" in
---version) echo "2.1.330 (Claude Code)"; exit 0 ;;
+--version) echo "2.1.332 (Claude Code)"; exit 0 ;;
 auth) echo '{"loggedIn": true, "authMethod": "claude.ai"}'; exit 0 ;;
 mcp)
 	# as Codex (`mcp list --json`): a server of the machine named like one of the organization (`ticket`)
@@ -137,6 +138,19 @@ case "$prompt" in
 esac
 case "$prompt" in
 *usegh*) "$FAKE_GH" pr view >/dev/null 2>&1 ;;
+esac
+case "$prompt" in
+*readcheckouts*)
+	for d in */; do
+		{
+			echo "dir $d $(git -C "$d" log -1 --format=%H 2>&1)"
+			(echo x > "$d/README.md") 2>/dev/null && echo "wrote $d"
+			(echo x > "$d/new.txt") 2>/dev/null && echo "created in $d"
+			git -C "$d" fetch --quiet origin >/dev/null 2>&1 && echo "fetched $d"
+		} >> "$FAKE_ROUND"
+	done
+	(echo x > new.txt) 2>/dev/null && echo "created in the folder" >> "$FAKE_ROUND"
+	;;
 esac
 case "$prompt" in
 *steerlate*)

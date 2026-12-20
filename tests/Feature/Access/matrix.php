@@ -81,12 +81,15 @@ use App\Actions\GitHub\CompleteManifest;
 use App\Actions\GitHub\ConfirmMergeGuard;
 use App\Actions\GitHub\DetectUnauthorizedPush;
 use App\Actions\GitHub\DisconnectGitHub;
+use App\Actions\GitHub\GetCiJobLog;
 use App\Actions\GitHub\GetGitHub;
 use App\Actions\GitHub\GetProjectRepository;
 use App\Actions\GitHub\HandleGitHubDelivery;
 use App\Actions\GitHub\LinkRepository;
+use App\Actions\GitHub\ListCiJobHistory;
 use App\Actions\GitHub\PruneGitHubDeliveries;
 use App\Actions\GitHub\ReceiveGitHubDelivery;
+use App\Actions\GitHub\RerunFailedJobs;
 use App\Actions\GitHub\ReturnFromInstallation;
 use App\Actions\GitHub\StartManifest;
 use App\Actions\GitHub\SyncGitHub;
@@ -102,6 +105,7 @@ use App\Actions\Links\PostLinkback;
 use App\Actions\Links\SyncChecks;
 use App\Actions\Links\SyncPullRequest;
 use App\Actions\Links\TrackDependabotPullRequest;
+use App\Actions\Manager\QueueManagerRound;
 use App\Actions\McpServers\DeleteMcpServer;
 use App\Actions\McpServers\GetMcpServer;
 use App\Actions\McpServers\ListMcpServers;
@@ -1975,6 +1979,27 @@ return [
         'hidden' => ['outsider_private'],
         'event' => EventType::ProjectMergeGuardConfirmed,
     ],
+    // the CI of the repo of a project (WEBU-256): who sees the project reads a job, who may change its items starts failed
+    // jobs again, never an agent through its run (WEBU-254 opens it for the round of the manager)
+    'GetCiJobLog' => [
+        'action' => GetCiJobLog::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => GetCiJobLog::run($a, $w->ci($column)->project, '7001'),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'ListCiJobHistory' => [
+        'action' => ListCiJobHistory::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListCiJobHistory::run($a, $w->ci($column)->project, '7001'),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'RerunFailedJobs' => [
+        'action' => RerunFailedJobs::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => RerunFailedJobs::run($a, $w->ci($column)->project, '9001'),
+        'allowed' => $itemWriters,
+        'hidden' => ['outsider_private'],
+        'event' => EventType::GitHubCiRerun,
+    ],
     // the working rules of the agents and the agent settings of a project (WEBU-26, spec 7.3, 10.3, 10.5)
     'ListAgentRules' => [
         'action' => ListAgentRules::class,
@@ -2142,6 +2167,11 @@ return [
     'SweepAgentThreads' => [
         'action' => SweepAgentThreads::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => SweepAgentThreads::run($a),
+        'system' => true,
+    ],
+    'QueueManagerRound' => [
+        'action' => QueueManagerRound::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => QueueManagerRound::run($a),
         'system' => true,
     ],
     'ResumeAfterGuard' => [

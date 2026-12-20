@@ -273,6 +273,8 @@ function AppRow({ app, installed }: { app: GitHubApp; installed: boolean }) {
 
 function InstallationRow({ installation }: { installation: GitHubInstallation }) {
   const Icon = installation.account_type === 'Organization' ? Building2 : UserIcon;
+  // what the manifest asks for that the owner has not accepted yet (WEBU-256): GitHub refuses werkbuch the tokens for it
+  const missing = permissionTexts(installation.missing_permissions ?? {});
   return (
     <Row>
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
@@ -288,6 +290,9 @@ function InstallationRow({ installation }: { installation: GitHubInstallation })
         <Badge tone="danger" icon={ShieldAlert}>
           {t('settings.github.installation.suspended')}
         </Badge>
+      ) : null}
+      {!installation.removed_at && missing.length > 0 ? (
+        <p className="w-full max-w-[65ch] text-sm text-pretty text-danger">{t('settings.github.installation.missing', { permissions: missing.join(', ') })}</p>
       ) : null}
     </Row>
   );

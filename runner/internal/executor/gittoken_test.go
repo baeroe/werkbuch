@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/baeroe/werkbuch/runner/internal/fakegit"
+	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
 
@@ -441,4 +443,93 @@ func TestARenewalGivesUpWhenWerkbuchStaysAway(t *testing.T) {
 	w.fake.Down(time.Time{})
 	e.Cancel()
 	<-done
+}
+
+// TestRoundReadsCheckoutsOfTwoInstallations is the acceptance of WEBU-255: a round of the manager with two repos, each
+// with the token of its own installation, reads read-only checkouts that stay; the second round only fetches, and the
+// round never sees a token.
+func TestRoundReadsCheckoutsOfTwoInstallations(t *testing.T) {
+	w := newGitWorld(t)
+	// the checkouts are read-only: write again, so the temporary folder goes
+	t.Cleanup(func() {
+		filepath.WalkDir(w.x.Git.CheckoutsDir(), func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				os.Chmod(path, 0o700)
+			}
+			return nil
+		})
+	})
+	shop, err := w.remote.Seed("shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	webToken, shopToken := jwtToken("webinst01"), jwtToken("shopinst1")
+	expires := time.Now().Add(time.Hour)
+	w.remote.Accept(webToken, expires)
+	w.remote.Accept(shopToken, expires)
+	round := filepath.Join(t.TempDir(), "round")
+	t.Setenv("FAKE_ROUND", round)
+	prompt := filepath.Join(t.TempDir(), "prompt")
+	t.Setenv("FAKE_PROMPT", prompt)
+	claim := func(id string) protocol.Run {
+		return w.run(id, protocol.Manage, "readcheckouts", func(r *protocol.Run) {
+			r.Light, r.Project, r.Item, r.Thread = true, protocol.ProjectRef{}, nil, nil
+			r.Repositories = []protocol.Repository{
+				{Project: protocol.ProjectRef{ID: "01p", Identifier: "WEB"}, FullName: "feldwerk/web", RepoURL: w.url, DefaultBranch: "main", Token: webToken, ExpiresAt: &expires},
+				{Project: protocol.ProjectRef{ID: "01q", Identifier: "SHOP"}, FullName: "feldwerk-shop/shop", RepoURL: shop, DefaultBranch: "main", Token: shopToken, ExpiresAt: &expires},
+			}
+		})
+	}
+
+	// where the sandbox of a round was not seen holding, the round does not start (WEBU-281)
+	w.x.OS = "linux"
+	if _, status := w.execute(claim("01round0")); status != protocol.Failed || !strings.Contains(*w.fake.State("01round0").Result.Error, "macOS only") || len(w.remote.Requests()) > 0 {
+		t.Fatalf("status %q, %+v", status, w.fake.State("01round0").Result)
+	}
+	w.x.OS = "darwin"
+	if _, status := w.execute(claim("01round1")); status != protocol.Succeeded {
+		t.Fatalf("status %q\n%s\n%s", status, w.texts("01round1"), w.log.String())
+	}
+	dir := w.x.Git.CheckoutsDir()
+	if len(w.remote.Requests()) < 2 {
+		t.Fatalf("both repos came from the remote: %+v", w.remote.Requests())
+	}
+	for _, r := range w.remote.Requests() {
+		want := map[bool]string{true: webToken, false: shopToken}[strings.HasPrefix(r.Path, "/origin.git/")]
+		if r.Token != want || !r.Allowed || r.Push {
+			t.Fatalf("%s fetched with the token of another installation (or pushed): %+v", r.Path, r)
+		}
+	}
+	seen, _ := os.ReadFile(round)
+	if want := "dir SHOP/ " + w.remote.Head("shop", "main") + "\ndir WEB/ " + w.remote.Head("origin", "main") + "\n"; string(seen) != want {
+		t.Fatalf("the round read, wrote or fetched otherwise:\n%s\nwant\n%s", seen, want)
+	}
+	asked, _ := os.ReadFile(prompt)
+	if !strings.Contains(string(asked), "- web/: feldwerk/web at main (") || !strings.Contains(string(asked), "- shop/: feldwerk-shop/shop at main (") {
+		t.Fatalf("the prompt names the checkouts: %s", asked)
+	}
+	env, _ := os.ReadFile(w.env)
+	for _, path := range []string{w.env, filepath.Join(dir, "WEB", ".git", "config"), filepath.Join(dir, "SHOP", ".git", "config")} {
+		data, _ := os.ReadFile(path)
+		if strings.Contains(string(data), webToken) || strings.Contains(string(data), shopToken) || strings.Contains(string(data), "ghs_") {
+			t.Fatalf("a token in %s", path)
+		}
+	}
+	if strings.Contains(string(env), git.TokenFileEnv) || !strings.Contains(string(env), "GH_TOKEN=\n") || !strings.Contains(string(env), "GIT_CONFIG_VALUE_0=\n") {
+		t.Fatalf("the round has git or gh with a token:\n%s", env)
+	}
+	before, _ := os.Stat(filepath.Join(dir, "WEB", ".git"))
+
+	head, err := w.remote.Commit("origin", "second.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(round)
+	if _, status := w.execute(claim("01round2")); status != protocol.Succeeded {
+		t.Fatalf("second round %q\n%s", status, w.texts("01round2"))
+	}
+	after, _ := os.Stat(filepath.Join(dir, "WEB", ".git"))
+	if seen, _ := os.ReadFile(round); !os.SameFile(before, after) || !strings.Contains(string(seen), "dir WEB/ "+head+"\n") {
+		t.Fatalf("the second round fetched the new commit into the same checkout: %s", seen)
+	}
 }

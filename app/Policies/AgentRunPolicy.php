@@ -17,7 +17,10 @@ final class AgentRunPolicy
 {
     public function view(User $user, AgentRun $run): Response
     {
-        return Visibility::roleIn($user, $run->project) !== null ? Response::allow() : Response::denyAsNotFound();
+        // a round of the manager has no project: it is the org admins' (spec Klaus 8.6)
+        $seen = $run->project === null ? Visibility::can($user, Permission::OrgManage) : Visibility::roleIn($user, $run->project) !== null;
+
+        return $seen ? Response::allow() : Response::denyAsNotFound();
     }
 
     public function steer(User $user, AgentRun $run): Response

@@ -10,7 +10,7 @@
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';
-import { api, artisanEval, createE2eProject, createE2eRunnerRow, createItem, login, PEOPLE, pngBytes, pressMod, redeemRunnerCode, removeE2eProject, removeE2eRunner, removeE2eWebhook, runId, tr, uploadViaApi, variant } from './helpers';
+import { api, artisanEval, createE2eManager, createE2eProject, createE2eRunnerRow, createItem, login, PEOPLE, pngBytes, pressMod, redeemRunnerCode, removeE2eProject, removeE2eRunner, removeE2eWebhook, runId, tr, uploadViaApi, variant } from './helpers';
 
 /** What a path needs from the data of the run (A11Y ids, resolved over the API by the spec). */
 export type A11yIds = {
@@ -152,6 +152,9 @@ async function removeA11yQuestion(page: Page): Promise<void> {
 /** The runner and the question of the dashboard state (WEBU-249), revoked and withdrawn in its clean-up. */
 let dashboardRunner: string | null = null;
 let dashboardQuestion: string | null = null;
+/** The manager of the dashboard state (WEBU-261) and the bug its round filed in WEB, taken away in its clean-up. */
+let dashboardManager: Awaited<ReturnType<typeof createE2eManager>> | null = null;
+let dashboardBug: string | null = null;
 
 /** The question Lene asked Mara at an open item of WEB (Lene can make no project of her own); withdrawn in the clean-up. */
 let lenesQuestion: string | null = null;
@@ -485,6 +488,35 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       if (dashboardQuestion !== null) expect([200, 409]).toContain((await api(page, 'POST', `/api/v1/questions/${dashboardQuestion}/withdraw`)).status());
       dashboardRunner = null;
       dashboardQuestion = null;
+    },
+  },
+  // the dashboard with the manager (WEBU-261): its round waits for a runner and filed a bug in WEB, a link of its day
+  {
+    name: 'dashboard with the manager',
+    page: 'Dashboard/Index',
+    path: () => '/',
+    state: async (page) => {
+      dashboardManager = await createE2eManager(page);
+      const member = await api(page, 'POST', '/api/v1/projects/WEB/members', { user_id: dashboardManager.id, role: 'member' });
+      expect(member.status(), await member.text()).toBe(201);
+      const round = await dashboardManager.queueRound();
+      const filed = await round.post('/api/v1/work-items', { data: { project_id: 'WEB', title: `E2E ${variant()} ${runId()} Checkout fails` } });
+      expect(filed.status(), await filed.text()).toBe(201);
+      dashboardBug = ((await filed.json()) as { data: { key: string } }).data.key;
+      await round.dispose();
+      await page.goto('/');
+      const agents = page.getByRole('region', { name: en('dashboard.agents.title') });
+      await expect(agents.getByText(en('dashboard.agents.manager.round_waiting'))).toBeVisible();
+      await expect(agents.getByRole('link', { name: dashboardBug, exact: true })).toBeVisible();
+    },
+    cleanup: async (page) => {
+      if (dashboardBug !== null) expect([200, 204, 404]).toContain((await api(page, 'DELETE', `/api/v1/work-items/${dashboardBug}`)).status());
+      if (dashboardManager !== null) {
+        await api(page, 'DELETE', `/api/v1/projects/WEB/members/${dashboardManager.id}`);
+        await dashboardManager.cleanup();
+      }
+      dashboardBug = null;
+      dashboardManager = null;
     },
   },
   {
@@ -1269,6 +1301,17 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
     },
   },
   {
+    name: 'bot agent as the manager',
+    page: 'Settings/Organization',
+    path: () => '/settings/bots',
+    // the role Manager chosen, not saved: its hint and the link to the settings of the round (WEBU-253)
+    state: async (page) => {
+      await press(page, page.getByRole('link', { name: new RegExp(`${en('settings.bots.agent.for', { name: DEMO_AGENT })}$`) }));
+      await press(page, page.getByRole('group', { name: en('settings.bot_agent.role.label') }).getByRole('button', { name: en('settings.bot_agent.role.manager') }));
+      await expect(page.getByRole('link', { name: en('settings.bot_agent.role.settings_link') })).toBeVisible();
+    },
+  },
+  {
     name: 'bot projects dialog',
     page: 'Settings/Organization',
     path: () => '/settings/bots',
@@ -1327,7 +1370,7 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
 /** The name of the default bot of the demo (the state "bot agent of a bot that cannot be an agent"). */
 const DEFAULT_BOT = 'Automation';
 
-/** The agent of the demo (the state "bot projects dialog"). */
+/** The agent of the demo (the states "bot projects dialog" and "bot agent as the manager"). */
 const DEMO_AGENT = 'Kira';
 
 /** What `connectGitHub` made, for `disconnectGitHub`. */
@@ -1348,7 +1391,8 @@ async function connectGitHub(page: Page, release = ''): Promise<string> {
         "$erik = App\\Models\\User::query()->where('email', 'e2e@example.com')->firstOrFail();",
         `$org = App\\Models\\GitHubApp::factory()->account('${login}')->create(['created_by' => $erik->id]);`,
         `$own = App\\Models\\GitHubApp::factory()->account('${login}-me', 'User')->create(['created_by' => $erik->id]);`,
-        `$installation = App\\Models\\GitHubInstallation::factory()->create(['github_app_id' => $org->id, 'account_login' => '${login}', 'suspended_at' => now()]);`,
+        // without `actions: write`: the row says what the owner has not accepted yet (WEBU-256)
+        `$installation = App\\Models\\GitHubInstallation::factory()->create(['github_app_id' => $org->id, 'account_login' => '${login}', 'suspended_at' => now(), 'permissions' => ['contents' => 'write', 'actions' => 'read', 'metadata' => 'read']]);`,
         `$site = App\\Models\\GitHubRepository::factory()->create(['installation_id' => $installation->id, 'full_name' => '${repo}-site']);`,
         `App\\Models\\GitHubRepository::factory()->create(['installation_id' => $installation->id, 'full_name' => '${repo}-docs', 'private' => false]);`,
         `App\\Models\\ProjectRepository::query()->create(['project_id' => '${project.id}', 'repository_id' => $site->id, 'base_branch' => 'main', 'protected' => false, 'guard_detected_at' => now(), 'guard_sha' => 'a41c9e7d00ff11', 'guard_branch' => 'main', ${release}]);`,

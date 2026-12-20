@@ -23,7 +23,7 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * Queues a run of an agent (spec 7.5): of a project always, of an item mostly (a review of a PR without one has none),
+ * Queues a run of an agent (spec 7.5): of a project always but a round of the manager (spec Klaus 8.2), of an item mostly (a review of a PR without one has none),
  * at a strand when the flow names one. The model is chosen now (spec 7.7, RunModels: a model label of the item or its
  * epic, the project for the kind, the agent for the kind, its default) and keeps where it came from. A run that no runner of the pool can
  * take with its CLI waits (`waiting`, `no_cli`) and starts once one reports it. The callers decide that a run is due
@@ -44,12 +44,15 @@ final class EnqueueRun
      *
      * @throws Problem 409 `agent_off` for a bot without an agent configuration
      */
-    public function handle(Actor $actor, User $bot, Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = [], array $causes = [], bool $light = false, RunFlow $flow = new RunFlow): AgentRun
+    public function handle(Actor $actor, User $bot, ?Project $project, ?WorkItem $item, string $type, ?AgentThread $thread, array $context = [], array $causes = [], bool $light = false, RunFlow $flow = new RunFlow): AgentRun
     {
         $kind = RunType::tryFrom($type) ?? throw new InvalidArgumentException("Unknown kind of run [{$type}].");
 
-        if ($item !== null && $item->project_id !== $project->id) {
+        if ($item !== null && $item->project_id !== $project?->id) {
             throw new InvalidArgumentException('The item of a run belongs to its project.');
+        }
+        if (($project === null) !== ($kind === RunType::Manage)) {
+            throw new InvalidArgumentException('Only a round of the manager has no project.');
         }
 
         return DB::transaction(function () use ($actor, $bot, $project, $item, $kind, $thread, $context, $causes, $light, $flow): AgentRun {
@@ -63,8 +66,8 @@ final class EnqueueRun
             $trigger = $context['trigger_event_id'] ?? null;
             $repository = $context['repository_github_id'] ?? null;
             $number = $context['pr_number'] ?? null;
-            $model = RunModels::for($config, $kind, $project->id, $item);
-            $effort = RunModels::effort($config, $kind, $project->id, $item);
+            $model = RunModels::for($config, $kind, $project?->id, $item);
+            $effort = RunModels::effort($config, $kind, $project?->id, $item);
             // the head of the PR when a run that changes code was queued: its end tells a push from none (A606)
             if ($thread !== null && $kind === RunType::Work && ! $light) {
                 $flow = $flow->withStartHead($thread->head_sha);
@@ -82,7 +85,7 @@ final class EnqueueRun
                 'model_label_id' => $model['label_id'],
                 'effort' => $effort['effort'],
                 'effort_source' => $effort['source'],
-                'project_id' => $project->id,
+                'project_id' => $project?->id,
                 'work_item_id' => $item?->id,
                 'thread_id' => $thread?->id,
                 'head_sha' => is_string($headSha) ? $headSha : null,

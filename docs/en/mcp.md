@@ -193,7 +193,7 @@ The projects the account sees, one project, its members and your favorites. `get
 
 ### `manage-projects`
 
-Projects, their members and your favorites. The admins of a project change it. (Needs `write`.)
+Projects, their members and your favorites. The admins of a project change it; who may change its items starts failed CI jobs of its repo again. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -204,6 +204,7 @@ Projects, their members and your favorites. The admins of a project change it. (
 | `delete` | Deletes a project at once for everybody; its data goes in the background. | `project` | `DELETE /projects/{project}` |
 | `set-workflow` | Switches the workflow; every state in use needs a state in `mapping`, else 422 with `states`. | `project`, `input` | `PUT /projects/{project}/workflow` |
 | `redistribute-ranks` | Gives the items new short ranks in their order; answers `{redistributed}`. | `project` | `POST /projects/{project}/redistribute-ranks` |
+| `rerun-failed-jobs` | Starts the failed jobs of a finished CI run of the repo again (who may change items). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
 | `join` | Joins a project as a member. | `project` | `POST /projects/{project}/join` |
 | `add-member` | Adds an account with a role. | `project`, `input` | `POST /projects/{project}/members` |
 | `update-member` | Changes the role of a member. | `project`, `user`, `input` | `PATCH /projects/{project}/members/{user}` |
@@ -306,7 +307,7 @@ The questions at an item, open, answered and withdrawn, oldest first; the backgr
 
 ### `manage-questions`
 
-Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text`, `textarea` or `secret`). The answer to a `secret` (a question without options) sets the project variable the question names (`input.variable`) and is never stored in the question; only who may change the variables of the project answers it. The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. (Needs `write`.)
+Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text`, `textarea` or `secret`). An option may carry an action, `close` (close the item) or `retry` (start its held strand of an agent again, also past a brake): werkbuch does it in the name and with the rights of whoever picks the option, and only who may change the item may pick it (`refusal`); when the action fails, the question stays open. The answer to a `secret` (a question without options) sets the project variable the question names (`input.variable`) and is never stored in the question; only who may change the variables of the project answers it. The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -316,7 +317,7 @@ Asks a person at an item and answers or withdraws a question. A question offers 
 
 ### `todo`
 
-What waits for the account of the token: the open questions to it (`question`, with the question as `questions` gives it), then its open items an agent of its own gave back (`returned`, with the reason werkbuch commented), each oldest first. A bot has an empty list. Answer a question with `manage-questions:answer`. (Needs `read`.)
+What waits for the account of the token: the open questions to it (`question`, with the question as `questions` gives it), then its open items an agent of its own gave back (`returned`, with the reason werkbuch commented; none while there is a manager), each oldest first. A bot has an empty list. Answer a question with `manage-questions:answer`. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -452,7 +453,7 @@ Writes webhooks; org admins only. `create` and `rotate-secret` answer the secret
 
 ### `agents`
 
-Reads runners and the agent configuration of bots (org admins), the runs of agents with their logs (who sees the project), the GitHub app, the repo, the MCP servers, the names of the variables and the agent settings of a project, the MCP servers of the organization (org admins) and the working rules of the agents. (Needs `read`.)
+Reads runners and the agent configuration of bots (org admins), the runs of agents with their logs (who sees the project), the GitHub app, the repo, the CI jobs of its repo with the end of their log and their history at the branch, the MCP servers, the names of the variables and the agent settings of a project, the MCP servers of the organization (org admins) and the working rules of the agents. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -467,6 +468,8 @@ Reads runners and the agent configuration of bots (org admins), the runs of agen
 | `list-project-variables` | The names of the variables of a project; never a value. | `project` | `GET /projects/{project}/variables` |
 | `get-github` | The GitHub apps (one per account), installations and repos with their project; never a key. | – | `GET /github` |
 | `get-repository` | The repo of a project with base branch, ruleset hint and merge guard; `data` null without one. | `project` | `GET /projects/{project}/repository` |
+| `ci-job-log` | A CI job of the repo of a project (`job`: its ID at GitHub, the one of its check run) with its failed steps and the end of its log. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/log` |
+| `ci-job-history` | A CI job in the newest runs of its workflow at its branch, every attempt a row: red and green at one commit is a flaky test. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/history` |
 | `list-rules` | The working rules of the organization per kind of run, each with the contract of the kind. | – | `GET /agent-rules` |
 | `get-project-agents` | The agent settings of a project: review agent, text for agents, models, brakes, switches. | `project` | `GET /projects/{project}/agents` |
 
@@ -480,7 +483,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 | `revoke-runner` | Revokes a runner; its runs end canceled. Answers {canceled}. | `runner` | `DELETE /runners/{runner}` |
 | `cancel-run` | Cancels a run; one on a runner ends once the runner stopped it. | `run` | `POST /runs/{run}/cancel` |
 | `retry-run` | Starts a run that ended without success again; answers the new run. | `run` | `POST /runs/{run}/retry` |
-| `resume-thread` | Resumes a strand paused by a GitHub disconnect; the brakes keep counting. Answers `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
+| `resume-thread` | Resumes a strand paused by a GitHub disconnect, in a round of the manager also one held for a reason it may lift; the brakes keep counting. Answers `{run, braked}`. | `item` | `POST /work-items/{item}/agent/resume` |
 | `save-config` | Sets the agent configuration of a bot as a whole. | `bot`, `input` | `PUT /bots/{user}/agent` |
 | `sync-github` | Reads the installations of the GitHub apps and their repos from GitHub again (org admins). | – | `POST /github/sync` |
 | `set-repository` | Gives a project its repo (one the app reaches, one project per repo) and base branch, or none; project admins. | `project`, `input` | `PUT /projects/{project}/repository` |

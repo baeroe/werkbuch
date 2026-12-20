@@ -24,6 +24,7 @@ final class AgentConfigResource extends JsonResource
         return [
             'bot_id' => $config->bot_id,
             'enabled' => $config->enabled,
+            'role' => $config->role->value,
             'runner_ids' => $config->runner_ids,
             'cli' => $config->cli->value,
             'model' => $config->model,

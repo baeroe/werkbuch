@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -29,12 +30,14 @@ import (
 	_ "github.com/baeroe/werkbuch/runner/internal/adapters/claude"
 	_ "github.com/baeroe/werkbuch/runner/internal/adapters/codex"
 	"github.com/baeroe/werkbuch/runner/internal/client"
+	"github.com/baeroe/werkbuch/runner/internal/clis"
 	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/hooks"
 	"github.com/baeroe/werkbuch/runner/internal/mcpconfig"
 	"github.com/baeroe/werkbuch/runner/internal/procs"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/redact"
+	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
 
 // RunTokenEnv carries the run token to Codex, which reads its MCP token from the environment.
@@ -69,6 +72,8 @@ type Executor struct {
 	Retry time.Duration
 	// LookPath finds the binary of a CLI (tests point it at a fake).
 	LookPath func(string) (string, error)
+	// OS is the system the runner runs on (runtime.GOOS unless a test says otherwise).
+	OS string
 	// RenewBefore is how long before its expiry the git token of a run is renewed (WEBU-31: 10 min).
 	RenewBefore time.Duration
 	// RenewRetry is the first pause after a failed renewal (5 s, doubling up to a minute).
@@ -118,6 +123,9 @@ func (x *Executor) setDefaults() {
 	}
 	if x.LookPath == nil {
 		x.LookPath = exec.LookPath
+	}
+	if x.OS == "" {
+		x.OS = runtime.GOOS
 	}
 	if x.Log == nil {
 		x.Log = slog.New(redact.Handler{Next: slog.NewTextHandler(io.Discard, nil)})
@@ -210,8 +218,12 @@ func (x *Executor) repo(run protocol.Run) string {
 	return ""
 }
 
-// spec says where a run works: the strand's worktree (its name or ID), else a folder of the run.
+// spec says where a run works: the strand's worktree (its name or ID), else a folder of the run; a round of the
+// manager works in the checkouts (one round at a time).
 func (x *Executor) spec(run protocol.Run) git.Spec {
+	if run.Type == protocol.Manage {
+		return git.Spec{Name: git.Checkouts}
+	}
 	spec := git.Spec{Repo: x.repo(run), Name: "run-" + run.ID}
 	// the teardown is written to the meta of a worktree at every run and read when it goes: a light run in a strand's
 	// worktree must keep it; only the throwaway folder of a light run (no setup ran there) has none
@@ -326,6 +338,13 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	if err != nil {
 		return failed(run.CLI + " is not installed on the runner"), ""
 	}
+	if run.Type == protocol.Manage {
+		// a round whose shell would run without the sandbox it was seen holding in does not start (WEBU-281)
+		out, _ := sysexec.Run(ctx, binary, "--version")
+		if problem := adapters.RoundProblem(run.CLI, clis.Version(string(out)), x.OS); problem != "" {
+			return failed("no round of the manager on this runner: " + problem), ""
+		}
+	}
 
 	spec := x.spec(run)
 	name, err := git.Name(spec.Name)
@@ -367,7 +386,13 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 		defer r.start(floor)()
 	}
 
-	ws, err := x.Git.Prepare(ctx, spec)
+	var ws *git.Workspace
+	head := ""
+	if run.Type == protocol.Manage {
+		ws, head, err = x.checkouts(ctx, run, s)
+	} else {
+		ws, err = x.Git.Prepare(ctx, spec)
+	}
 	if ctx.Err() != nil {
 		if ws != nil && (ws.Temporary || spec.Name == "run-"+run.ID) {
 			x.Git.Remove(context.WithoutCancel(ctx), ws.Dir, x.Teardown)
@@ -478,11 +503,12 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	if run.Light {
 		job.Private = files.Dir
-		if head, err := x.prepareContext(ctx, files, ws, run.Type, spec.Base); err != nil {
-			return failed("context: " + err.Error()), ""
-		} else if head != "" {
-			job.Run.Prompt = head + job.Run.Prompt
+		if head == "" {
+			if head, err = x.prepareContext(ctx, files, ws, run.Type, spec.Base); err != nil {
+				return failed("context: " + err.Error()), ""
+			}
 		}
+		job.Run.Prompt = head + job.Run.Prompt
 	}
 	// a code run of a CLI that takes messages while it runs is steered by comments (WEBU-95)
 	steerer, steered := adapter.(adapters.Steering)
@@ -700,6 +726,47 @@ func (x *Executor) execute(l *lease, e *Execution, s *sender, tok *gitToken, log
 	}
 	x.complete(context.WithoutCancel(ctx), &res, run, ws, outcome)
 	return res, ""
+}
+
+// checkouts brings the checkouts of a round up to date with the token of each repo, each in a private folder of its
+// own that goes right after (spec Klaus 8.2: the round never sees a token), and returns the head of the prompt that
+// names them. A repo that fails is a line of the log; the round reads the others.
+func (x *Executor) checkouts(ctx context.Context, run protocol.Run, s *sender) (*git.Workspace, string, error) {
+	var list []git.Checkout
+	for _, repo := range run.Repositories {
+		c := git.Checkout{Name: repo.Project.Identifier, Repo: repo.RepoURL, Branch: repo.DefaultBranch}
+		if repo.Token != "" {
+			secret, err := mcpconfig.Folder()
+			if err != nil {
+				return nil, "", err
+			}
+			defer secret.Remove()
+			c.Auth = git.NewTokenFile(secret.Dir, repo.RepoURL)
+			if err := c.Auth.Write(repo.Token); err != nil {
+				c.Hold = fmt.Errorf("git token: %w", err)
+			}
+		}
+		list = append(list, c)
+	}
+	ws, problems, err := x.Git.Checkouts(ctx, list)
+	for _, p := range problems {
+		s.add(protocol.Event{Kind: protocol.KindError, Text: adapters.Cut(redact.String("checkout "+p.Error()), protocol.EventTextMax), At: time.Now().UTC()})
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	lines := ""
+	for _, c := range x.Git.ListCheckouts(ctx) {
+		for _, repo := range run.Repositories {
+			if repo.Project.Identifier == c.Name {
+				lines += "- " + c.Name + "/: " + repo.FullName + " at " + repo.DefaultBranch + " (" + c.Head + ")\n"
+			}
+		}
+	}
+	if lines == "" {
+		return ws, "", nil
+	}
+	return ws, "Your working folder holds a read-only checkout of the default branch of each of these projects (read, search and `git log` there; nothing in it can be written, pushed or fetched):\n" + lines + "\n", nil
 }
 
 // prepareContext writes what a light run would ask git for into its private folder (it has no shell, A493) and returns
