@@ -288,3 +288,7 @@ Nur für Projekte im Release-Modus `tags`. Im Modus `branches` bleibt das Releas
 - Wie die Lage von Klaus aufgebaut und gekürzt wird, solange sie die Punkte aus 8.4 enthält.
 - Rulings je Ticket für Entscheidungen mit echter Alternative, Architektur-Dateien (`agents.md`, `notifications-live.md`, `rich-text.md`, `frontend.md` und eine neue für Rückfragen) und die Doku in `docs/{en,de}` im selben PR.
 - Eintrag „Änderungen vom 2026-12-18“ in der Haupt-Spec mit Verweis hierher.
+
+## Änderungen vom 2026-12-20
+
+- Abschnitt 9, `pull_request` (WEBU-265, Ruling WEBU-265): Das Vorbereitungs-Ticket ist kein Kind des Release-Tickets (das ist kein Epic), sondern blockiert es per `blocks`. Daraus liest werkbuch das Merkmal, das den Strang vom automatischen Merge ausnimmt.
