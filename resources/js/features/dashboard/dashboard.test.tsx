@@ -1,7 +1,7 @@
 /*
  * The dashboard (WEBU-249) against a fake REST API: „Zu tun“ with a question answered in place (the entry leaves, the
- * focus goes to the heading) and an item given back with its reason, the agents per bot, both empty, a failed „Zu tun“
- * and the reload of the agents on live messages.
+ * focus goes to the heading) and an item given back with its reason, the agents per bot, the manager's round and its
+ * day, both empty, a failed „Zu tun“ and the reload of the agents on live messages.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -74,8 +74,9 @@ const kira: AgentActivity = {
     { item: { id: 'wi_web_53', key: 'WEB-53', title: 'Impressum' }, pr_number: 55, waits: 'merge' },
     { item: { id: 'wi_web_54', key: 'WEB-54', title: 'Sitemap' }, pr_number: null, waits: 'answer' },
   ],
+  manager: null,
 };
-const quiet: AgentActivity = { bot: { id: 'u_otto', name: 'Otto' }, running: [], waiting: 0, strands: [{ item: { id: 'wi_ops_1', key: 'OPS-1', title: 'Backup' }, pr_number: 9, waits: 'ci' }] };
+const quiet: AgentActivity = { bot: { id: 'u_otto', name: 'Otto' }, running: [], waiting: 0, strands: [{ item: { id: 'wi_ops_1', key: 'OPS-1', title: 'Backup' }, pr_number: 9, waits: 'ci' }], manager: null };
 
 function renderWith(agents: AgentActivity[], routes: Record<string, MockRoute>) {
   api = mockApi({ 'GET /api/v1/users': () => ({ body: list([mara, ida, lene]) }), ...routes });
@@ -151,6 +152,38 @@ describe('DashboardScreen', () => {
     expect(within(block).getByText('2 Aufträge in der Warteschlange')).toBeTruthy();
     expect(within(block).getByText('Otto')).toBeTruthy();
     expect(within(block).getAllByText(/Warteschlange/)).toHaveLength(1);
+  });
+
+  it('shows the manager its round or the next one and what rounds did today, with links to the items', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-28T09:00:00Z') });
+    const day = { nudges: 2, nudged: [{ id: 'wi_web_42', key: 'WEB-42', title: 'Startseite' }], created: [{ id: 'wi_web_60', key: 'WEB-60', title: 'Login wirft 500' }], assigned: [] };
+    const klaus: AgentActivity = { bot: { id: 'u_klaus', name: 'Klaus' }, running: [], waiting: 0, strands: [], manager: { round: null, next_at: '2026-10-28T09:15:00Z', ...day } };
+    const { rerender } = renderWith([klaus], { 'GET /api/v1/todo': () => ({ body: { data: [] } }) });
+
+    const block = screen.getByRole('region', { name: 'Agenten' });
+    expect(within(block).getByText(/^nächste Runde heute \d\d:15$/)).toBeTruthy();
+    const line = within(block).getByText(/^heute:/);
+    expect(line.textContent).toBe('heute: 2 angestoßen (WEB-42), 1 Bug (WEB-60), 0 Tickets verteilt');
+    const bug = within(line).getByRole('link', { name: 'WEB-60' });
+    expect(bug.getAttribute('href')).toBe('/items/WEB-60');
+    expect(bug.getAttribute('title')).toBe('Login wirft 500');
+
+    const round = { ...run, id: 'run_round', type: 'manage', causes: [], started_at: '2026-10-28T08:57:00Z' } as AgentRun;
+    const client = new QueryClient();
+    const again = (manager: AgentActivity['manager']) =>
+      rerender(
+        <QueryClientProvider client={client}>
+          <DashboardScreen agents={[{ ...klaus, manager }]} />
+        </QueryClientProvider>,
+      );
+    again({ ...klaus.manager!, round, next_at: null });
+    expect(within(block).getByText('Runde läuft · 3 Min. · mac-studio')).toBeTruthy();
+    again({ ...klaus.manager!, round: { ...round, status: 'queued', runner_name: null, started_at: null }, next_at: null });
+    expect(within(block).getByText('Runde wartet auf einen Runner')).toBeTruthy();
+    // neither a round nor a next one: only the day stands
+    again({ ...klaus.manager!, next_at: null });
+    expect(within(block).queryByText(/Runde/)).toBeNull();
+    expect(within(block).getByText(/^heute:/)).toBeTruthy();
   });
 
   it('reloads the agents once per burst of runs, items and answers, never for a log line or a comment', async () => {

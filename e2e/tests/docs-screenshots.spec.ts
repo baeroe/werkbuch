@@ -43,7 +43,7 @@ const DEMO = {
     mcpLocal: 'Analytics',
     skillNotes: { description: 'Wenn du die Release-Notizen eines Projekts schreibst.', body: '# Release-Notizen\n\n1. Neueste Version oben.\n2. Je Punkt ein Satz, was sich für Kundinnen ändert.', proposed: '# Release-Notizen\n\n1. Neueste Version oben, mit Datum.\n2. Je Punkt ein Satz, was sich für Kundinnen ändert.\n3. Den Key des Items in Klammern.', reason: 'Ich habe die Notizen für WEB zweimal von Hand mit Datum und Key gebaut.' },
     skillCheck: 'Bevor du eine Migration anlegst, die Daten ändert.',
-    dashboard: { ask: 'Release 0.4 heute Abend ausrollen?', yes: 'Freigeben', later: 'Später', domain: 'Unter welcher Domain läuft die Staging-Umgebung?', reason: 'Die CI ist zweimal rot geblieben. Bitte schau dir den Test `checkout` an.' },
+    dashboard: { ask: 'Release 0.4 heute Abend ausrollen?', yes: 'Freigeben', later: 'Später', domain: 'Unter welcher Domain läuft die Staging-Umgebung?', reason: 'Die CI ist zweimal rot geblieben. Bitte schau dir den Test `checkout` an.', bug: 'Checkout zeigt einen leeren Warenkorb' },
     skillNew: { description: 'Bevor du einen Pull Request öffnest.', body: '# Checkliste\n\n- Tests grün\n- Diff gelesen', reason: 'Zweimal kam ein Pull Request mit Debug-Resten.' },
   },
   en: {
@@ -58,7 +58,7 @@ const DEMO = {
     mcpLocal: 'Analytics',
     skillNotes: { description: 'When you write the release notes of a project.', body: '# Release notes\n\n1. Newest version first.\n2. One sentence per point on what changes for customers.', proposed: '# Release notes\n\n1. Newest version first, with the date.\n2. One sentence per point on what changes for customers.\n3. The key of the item in brackets.', reason: 'I built the notes for WEB twice by hand with date and key.' },
     skillCheck: 'Before you add a migration that changes data.',
-    dashboard: { ask: 'Roll out release 0.4 tonight?', yes: 'Approve', later: 'Later', domain: 'Which domain does the staging environment run on?', reason: 'The CI stayed red twice. Please look at the test `checkout`.' },
+    dashboard: { ask: 'Roll out release 0.4 tonight?', yes: 'Approve', later: 'Later', domain: 'Which domain does the staging environment run on?', reason: 'The CI stayed red twice. Please look at the test `checkout`.', bug: 'Checkout shows an empty cart' },
     skillNew: { description: 'Before you open a pull request.', body: '# Checklist\n\n- Tests green\n- Diff read', reason: 'Twice a pull request came with debug leftovers.' },
   },
 } satisfies Record<DocsLocale, Record<string, string | Record<string, string>>>;
@@ -76,7 +76,9 @@ type Shot = {
  * What the dashboard shows (WEBU-249), which the demo has not: two questions to Mara (one of Theo with buttons, one of
  * Kira with an input, whose strand waits for the answer), an item Kira gave back to her with its reason, two runs of Kira on a runner since a while
  * before NOW (in UTC: the columns keep no offset), two waiting runs and a strand whose pull request waits for the CI (WEB gets the steps of the agents for
- * it). Once per language: the second theme finds the first question and adds nothing.
+ * it). Klaus is the manager (WEBU-261): his last round ended a moment before NOW, and today it nudged WEB-42, filed a
+ * bug in WEB and handed WEB-47 to Theo (with the token of the round, as a round does). Once per language: the second
+ * theme finds the first question and adds nothing.
  */
 function demoDashboard(locale: DocsLocale): void {
   const json = JSON.stringify({ now: NOW, ...DEMO[locale].dashboard }).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -103,6 +105,16 @@ function demoDashboard(locale: DocsLocale): void {
       "$ci = $item('WEB-52'); $ci->forceFill(['assignee_id' => $kira->id, 'state_id' => $started->last()->id])->save();",
       "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $ci->id, 'pr_number' => 54, 'head_sha' => str_repeat('a', 40)]);",
       "App\\Models\\AgentThread::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $item('WEB-45')->id, 'status' => 'paused', 'pause_reason' => App\\Actions\\Agents\\AwaitAnswer::REASON]);",
+      "$klaus = App\\Models\\User::factory()->bot($mara)->create(['name' => 'Klaus', 'handle' => 'klaus']);",
+      "App\\Models\\AgentConfig::factory()->create(['bot_id' => $klaus->id, 'role' => 'manager', 'enabled' => false]);",
+      "app(App\\Access\\RoleAssignments::class)->setProjectRole($klaus, $item('WEB-42')->project, App\\Access\\ProjectRole::Member);",
+      "$round = App\\Models\\AgentRun::factory()->create(['type' => 'manage', 'bot_id' => $klaus->id, 'project_id' => null, 'work_item_id' => null, 'status' => 'succeeded', 'started_at' => $at->subMinutes(6), 'finished_at' => $at->subMinutes(2)]);",
+      "$round->forceFill(['created_at' => $at->subMinutes(6)])->save(); App\\Support\\RunTokens::issue($round);",
+      "$by = new App\\Support\\Actor($klaus, App\\Support\\Actor::VIA_API, token: App\\Models\\PersonalAccessToken::query()->where('agent_run_id', $round->id)->sole());",
+      "$again = App\\Models\\AgentRun::factory()->create(['bot_id' => $kira->id, 'work_item_id' => $item('WEB-42')->id, 'project_id' => $item('WEB-42')->project_id, 'status' => 'succeeded', 'finished_at' => $at->subMinutes(3)]);",
+      "Illuminate\\Support\\Facades\\DB::transaction(fn () => App\\Events\\EventRecorder::record(App\\Events\\EventType::AgentRunQueued, $by, $again, $again->project, [], ['item_id' => $again->work_item_id]));",
+      "App\\Actions\\WorkItems\\CreateWorkItem::run($by, ['project_id' => $item('WEB-42')->project_id, 'title' => $p['bug']]);",
+      "App\\Actions\\WorkItems\\UpdateWorkItem::run($by, $item('WEB-47'), ['assignee_id' => $u('theo')->id]);",
       '}',
       "echo 'ok', PHP_EOL;",
     ].join('\n'),
@@ -426,7 +438,7 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    // the dashboard of Mara (WEBU-249): two questions and an item given back, Kira at work (`demoDashboard`)
+    // the dashboard of Mara (WEBU-249): two questions and an item given back, Kira at work, Klaus between rounds (`demoDashboard`)
     name: 'dashboard',
     dark: true,
     open: async (page, locale) => {

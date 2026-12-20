@@ -5,6 +5,7 @@ use App\Actions\Automations\SaveAutomation;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\AddReaction;
 use App\Actions\Labels\SaveLabel;
+use App\Actions\Manager\QueueManagerRound;
 use App\Actions\Pages\CreatePage;
 use App\Actions\Pages\DeletePage;
 use App\Actions\Pages\MovePage;
@@ -23,6 +24,7 @@ use App\Actions\WorkItems\RedistributeRanks;
 use App\Actions\WorkItems\SetSubscription;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\AgentRole;
 use App\Events\EventType;
 use App\Events\Outbox;
 use App\Live\LiveConsumer;
@@ -37,11 +39,13 @@ use App\Models\View;
 use App\Models\WorkItem;
 use App\Notifications\NotificationConsumer;
 use App\Search\SearchConsumer;
+use App\Support\Actor;
 use App\Webhooks\WebhookConsumer;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Tests\Support\AgentWorld;
 
 /*
  * The consumer `live` (Task 10, phase plan 8 "Live"): it tells the channels that something changed, with IDs only
@@ -385,6 +389,23 @@ $toPeople = fn (array $sent, string $eventId) => array_values(array_map(
     fn (array $message) => array_map(fn (string $channel) => substr($channel, strlen('presence-user.')), $message['channels']),
     array_filter($sent, fn (array $message) => $message['payload']['event_id'] === $eventId && str_starts_with($message['channels'][0], 'presence-user.')),
 ));
+
+it('tells who sees the rounds of the manager about a round on their own channel, nobody else (WEBU-261)', function () use ($world, $toPeople) {
+    $w = $world();
+    $erik = User::factory()->admin()->create(['name' => 'Erik']);
+    User::factory()->admin()->create(['disabled_at' => now()]);
+    AgentWorld::agent([$w['web']], ['role' => AgentRole::Manager], 'Klaus');
+
+    QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
+
+    $event = eventsOf(EventType::AgentRunQueued)->sole();
+    $heard = array_merge(...$toPeople($this->live->sent(), $event->id));
+    $expected = [$w['tom']->id, $erik->id];
+    sort($heard);
+    sort($expected);
+    // Mara is a member only: the rounds are not hers to see
+    expect($event->project_id)->toBeNull()->and($heard)->toBe($expected)->and($this->live->sent())->toHaveCount(1);
+});
 
 it('tells everyone who sees a new public project on their own channel', function () use ($world, $message) {
     $w = $world();
