@@ -38,8 +38,8 @@ func TestArgsAndPrompt(t *testing.T) {
 	round := strings.Join(Args(adapters.Job{Run: r, TokenEnv: "T", Dir: "/w", Private: "/p"}), " ")
 	home, _ := os.UserHomeDir()
 	profile := `permissions.werkbuch-round={filesystem={"/"="read",` + toml(home) + `="none",` + toml(strings.TrimRight(os.TempDir(), "/")) + `="none"`
-	if !strings.Contains(round, "--sandbox read-only") || !strings.Contains(round, profile) || !strings.Contains(round, `"/w"="read","/p"="read"}} -c default_permissions="werkbuch-round"`) {
-		t.Fatalf("a round hides the home and temporary folder but its checkouts and private folder: %v", round)
+	if strings.Contains(round, "--sandbox") || !strings.Contains(round, profile) || !strings.Contains(round, `"/w"="read","/p"="read"}} -c default_permissions="werkbuch-round"`) {
+		t.Fatalf("a round hides the home and temporary folder but its checkouts and private folder, in the profile alone: %v", round)
 	}
 	r.Type = "comment"
 	// the field decides, not the kind (WEBU-115): the same comment without `light` writes

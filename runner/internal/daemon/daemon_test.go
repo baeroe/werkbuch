@@ -85,7 +85,7 @@ func TestPollsReportsAndRuns(t *testing.T) {
 
 	eventually(t, "two claims without work", func() bool { return len(fake.Paths()) >= 2 })
 	rep, _ := fake.LastReport()
-	if len(rep.CLIs) != 2 || rep.CLIs[0].CLI != "claude" || !rep.CLIs[0].Installed || !rep.CLIs[0].LoggedIn || *rep.CLIs[0].Version != "2.1.330" {
+	if len(rep.CLIs) != 2 || rep.CLIs[0].CLI != "claude" || !rep.CLIs[0].Installed || !rep.CLIs[0].LoggedIn || *rep.CLIs[0].Version != "2.1.332" {
 		t.Fatalf("report %+v", rep)
 	}
 	fake.Queue(run("01a", "answer"))

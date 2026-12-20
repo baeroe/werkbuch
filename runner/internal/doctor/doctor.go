@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/baeroe/werkbuch/runner/internal/adapters"
 	"github.com/baeroe/werkbuch/runner/internal/client"
 	"github.com/baeroe/werkbuch/runner/internal/clis"
 	"github.com/baeroe/werkbuch/runner/internal/config"
@@ -23,6 +23,7 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/keyring"
 	"github.com/baeroe/werkbuch/runner/internal/load"
 	"github.com/baeroe/werkbuch/runner/internal/paths"
+	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/socket"
 	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
@@ -96,7 +97,8 @@ func Checks(ctx context.Context, env Env) []Check {
 	}
 
 	ready := 0
-	for _, c := range (&clis.Detector{Run: env.Run}).All(ctx, true) {
+	found := (&clis.Detector{Run: env.Run}).All(ctx, true)
+	for _, c := range found {
 		switch {
 		case !c.Installed:
 			add(c.CLI, Warn, "not installed (runs of agents with "+c.CLI+" wait for another runner)")
@@ -136,7 +138,7 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("checkouts", OK, fmt.Sprintf("%d for the rounds of the manager in %s: %s", len(list), repos.CheckoutsDir(), strings.Join(parts, ", ")))
 	}
 
-	level, detail := sandbox(runtime.GOOS, exec.LookPath, paths.ClaudeDir(env.ClaudeDir))
+	level, detail := sandbox(runtime.GOOS, found, paths.ClaudeDir(env.ClaudeDir))
 	add("sandbox", level, detail)
 
 	eq := (&equipment.Collector{Run: env.Run, Host: cfg.Host(), ClaudeDir: env.ClaudeDir}).Collect(ctx, true)
@@ -158,20 +160,21 @@ func Checks(ctx context.Context, env Env) []Check {
 	return out
 }
 
-// sandbox says whether the shell of a round of the manager can run in the sandbox of its CLI (WEBU-281): Claude Code
-// needs bubblewrap and socat on Linux and refuses to start without them; sandbox settings of the runner's user add to
-// those of a round (`excludedCommands` even run outside it).
-func sandbox(goos string, lookPath func(string) (string, error), claudeDir string) (string, string) {
-	if goos == "linux" {
-		var missing []string
-		for _, tool := range []string{"bwrap", "socat"} {
-			if _, err := lookPath(tool); err != nil {
-				missing = append(missing, tool)
-			}
+// sandbox says whether the shell of a round of the manager runs in the sandbox of each installed CLI (WEBU-281): where
+// it was not seen holding the runner starts no round; sandbox settings of the runner's user add to those of a round
+// (`excludedCommands` even run outside it).
+func sandbox(goos string, found []protocol.CLI, claudeDir string) (string, string) {
+	var problems []string
+	for _, c := range found {
+		if !c.Installed {
+			continue
 		}
-		if len(missing) > 0 {
-			return Warn, "the rounds of the manager with Claude Code do not start without " + strings.Join(missing, " and ") + ": install bubblewrap and socat"
+		if p := adapters.RoundProblem(c.CLI, deref(c.Version), goos); p != "" {
+			problems = append(problems, p)
 		}
+	}
+	if len(problems) > 0 {
+		return Warn, "no round of the manager starts here: " + strings.Join(problems, "; ")
 	}
 	var settings struct {
 		Sandbox json.RawMessage `json:"sandbox"`

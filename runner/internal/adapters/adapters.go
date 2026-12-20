@@ -79,6 +79,53 @@ func Hidden() []string {
 	return Paths(home, os.TempDir())
 }
 
+// RoundFloor is the oldest version of each CLI whose sandbox of a round was seen holding (WEBU-281, on macOS: Claude
+// Code with `claude -p`, Codex with `codex exec`); an older one might pass over the settings without a word.
+var RoundFloor = map[string]string{"claude": "2.1.332", "codex": "0.179.0"}
+
+// RoundProblem says why a round of the manager may not start with this CLI of this version on this system ("" when it
+// may): its shell would run without the sandbox it was seen holding in. Linux waits for that check (WEBU-283).
+func RoundProblem(cli, version, goos string) string {
+	floor, ok := RoundFloor[cli]
+	switch {
+	case !ok:
+		return "the runner knows no sandbox of " + cli + " for a round"
+	case goos != "darwin":
+		return "the sandbox of a round is checked on macOS only, not yet on " + goos
+	case version == "":
+		return "the version of " + cli + " is unknown, a round needs " + floor + " or newer"
+	case older(version, floor):
+		return cli + " " + version + " is older than " + floor + ", the first whose sandbox of a round was checked: update it"
+	}
+	return ""
+}
+
+// older compares the numbers of two versions part by part; a part that is no number counts as 0.
+func older(version, than string) bool {
+	a, b := strings.Split(version, "."), strings.Split(than, ".")
+	for i := range b {
+		x, y := 0, number(b[i])
+		if i < len(a) {
+			x = number(a[i])
+		}
+		if x != y {
+			return x < y
+		}
+	}
+	return false
+}
+
+func number(part string) int {
+	n := 0
+	for _, r := range part {
+		if r < '0' || r > '9' {
+			break
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
+}
+
 // WriteTools are what a light run never gets.
 var WriteTools = []string{"Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"}
 

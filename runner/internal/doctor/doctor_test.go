@@ -14,6 +14,7 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/config"
 	"github.com/baeroe/werkbuch/runner/internal/fakewerkbuch"
 	"github.com/baeroe/werkbuch/runner/internal/keyring"
+	"github.com/baeroe/werkbuch/runner/internal/protocol"
 )
 
 func find(checks []Check, name string) Check {
@@ -94,24 +95,21 @@ func TestChecksNameTheCheckoutsOfTheRounds(t *testing.T) {
 
 func TestSandboxOfTheRounds(t *testing.T) {
 	dir := t.TempDir()
-	found := func(string) (string, error) { return "/usr/bin/x", nil }
-	none := func(tool string) (string, error) {
-		if tool == "socat" {
-			return "", errors.New("not found")
-		}
-		return "/usr/bin/bwrap", nil
+	cli := func(name, version string) protocol.CLI {
+		return protocol.CLI{CLI: name, Installed: true, Version: &version}
 	}
-	if level, _ := sandbox("darwin", none, dir); level != OK {
-		t.Fatal("macOS brings its sandbox")
-	}
-	if level, detail := sandbox("linux", none, dir); level != Warn || !strings.Contains(detail, "without socat") {
+	checked := []protocol.CLI{cli("claude", "2.1.332"), cli("codex", "0.180.1"), {CLI: "codex"}}
+	if level, detail := sandbox("darwin", checked, dir); level != OK {
 		t.Fatalf("%s %s", level, detail)
 	}
-	if level, _ := sandbox("linux", found, dir); level != OK {
-		t.Fatal("bubblewrap and socat are there")
+	if level, detail := sandbox("linux", checked, dir); level != Warn || !strings.Contains(detail, "no round of the manager starts here") || !strings.Contains(detail, "macOS only") {
+		t.Fatalf("%s %s", level, detail)
+	}
+	if level, detail := sandbox("darwin", []protocol.CLI{cli("claude", "2.1.331")}, dir); level != Warn || !strings.Contains(detail, "claude 2.1.331 is older than 2.1.332") {
+		t.Fatalf("%s %s", level, detail)
 	}
 	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"sandbox":{"excludedCommands":["docker *"]}}`), 0o600)
-	if level, detail := sandbox("darwin", found, dir); level != Warn || !strings.Contains(detail, "widen") {
+	if level, detail := sandbox("darwin", checked, dir); level != Warn || !strings.Contains(detail, "widen") {
 		t.Fatalf("%s %s", level, detail)
 	}
 }

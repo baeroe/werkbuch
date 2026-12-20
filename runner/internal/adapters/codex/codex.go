@@ -2,7 +2,7 @@
 // <session>`, the server `werkbuch-run` through `-c mcp_servers.werkbuch-run.*` with the token in an environment
 // variable (never an argument), in addition to the machine's servers (spec 8.1). Codex has no flag for a system prompt:
 // the contract goes in front of the prompt (A494). Runs that change code bypass approvals and sandbox, light runs run in
-// the read-only sandbox (A493), a round of the manager also in a profile that hides the home and temporary folder (WEBU-281).
+// the read-only sandbox (A493), a round of the manager in a profile that hides the home and temporary folder instead (WEBU-281).
 package codex
 
 import (
@@ -32,10 +32,14 @@ func Args(job adapters.Job) []string {
 	if job.Run.Light {
 		// read-only, and the working folder untrusted: Codex then ignores `.codex/` of the checked-out pull request
 		// (project config, hooks, exec policies, A493)
-		args = append(append(args, "--sandbox", "read-only"), untrusted(job)...)
+		// a round takes the profile alone: next to `--sandbox read-only` `codex exec` keeps the read-only sandbox, which
+		// reads everything (checked with Codex 0.179.0)
 		if job.Run.Type == protocol.Manage {
 			args = append(args, "-c", "permissions."+roundProfile+"="+Sandbox(job), "-c", "default_permissions="+toml(roundProfile))
+		} else {
+			args = append(args, "--sandbox", "read-only")
 		}
+		args = append(args, untrusted(job)...)
 	} else {
 		args = append(args, "--dangerously-bypass-approvals-and-sandbox")
 	}
@@ -71,9 +75,9 @@ func untrusted(job adapters.Job) []string {
 // machine with the same name.
 const roundProfile = "werkbuch-round"
 
-// Sandbox is the profile of a round's shell (adapters.Hidden; checked on macOS with `codex sandbox` of Codex 0.179.0,
-// which also takes it next to `--sandbox read-only`): it reads everything but the hidden folders, of those its
-// checkouts and private folder, writes nothing and has no network.
+// Sandbox is the profile of a round's shell (adapters.Hidden; checked on macOS with `codex exec` of Codex 0.179.0, also
+// against a `sandbox_mode` of the machine): it reads everything but the hidden folders, of those its checkouts and
+// private folder, writes nothing and has no network.
 func Sandbox(job adapters.Job) string {
 	entries := []string{toml("/") + `="read"`}
 	for _, d := range adapters.Hidden() {
