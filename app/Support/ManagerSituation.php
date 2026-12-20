@@ -17,12 +17,14 @@ use App\Models\User;
 use App\Models\WorkItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 
 /**
  * The situation of a round of the manager (spec Klaus 8.4) as data for its job: paused strands with their reason,
  * runs that failed since the last round, open strands with red or running CI, silent strands, the backlog of the
- * projects whose backlog it keeps, its open questions and the answers to them since the last round. Each part at most
- * `LIMIT` lines, newest first; the rest it reads over MCP. Titles go in as quoted data.
+ * projects whose backlog it keeps (without the items an open question or blocker holds), its open questions and the
+ * answers to them since the last round. Each part at most `LIMIT` lines, newest first; the rest it reads over MCP.
+ * Titles go in as quoted data.
  */
 final class ManagerSituation
 {
@@ -123,7 +125,8 @@ final class ManagerSituation
 
     /**
      * Open items on a state of the category `backlog` that are not deferred (spec Klaus 8.5), of the projects whose
-     * backlog the manager keeps, by priority.
+     * backlog the manager keeps, by priority; one with an open question or an open blocker waits for it and is left out
+     * until it is answered or closed (WEBU-260).
      *
      * @return list<string>
      */
@@ -136,6 +139,8 @@ final class ManagerSituation
             ->whereHas('project', fn (Builder $project) => $project->whereNull('archived_at'))
             ->whereHas('state', fn (Builder $state) => $state->where('category', StateCategory::Backlog->value))
             ->whereNull('archived_at')->whereNull('closed_at')
+            ->whereNotIn('id', Question::query()->select('work_item_id')->where('state', Question::OPEN))
+            ->tap(fn (Builder $open) => $open->where(new Expression('0'), '=', WorkItem::blocks($open, false)))
             ->where(fn (Builder $due) => $due->whereNull('deferred_until')->orWhere('deferred_until', '<=', $today))
             ->orderByRaw("field(priority, 'urgent', 'high', 'medium', 'low', 'none')")->orderBy('id')->limit(self::LIMIT)->get()
             ->map(fn (WorkItem $item) => implode(' · ', [$item->key, $item->priority->value, self::line($item->title)]))

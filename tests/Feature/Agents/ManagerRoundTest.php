@@ -118,7 +118,9 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
     WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => 1, 'name' => 'tests', 'status' => 'completed', 'conclusion' => 'failure', 'head_sha' => $link->head_sha]);
     $silent = $strand([]);
     AgentWorld::run($this->bob, WorkItem::query()->findOrFail($silent->work_item_id), 'task', ['thread_id' => $silent->id, 'status' => RunStatus::Succeeded, 'finished_at' => now()->subHours(2)]);
-    Question::factory()->create(['work_item_id' => $backlog->id, 'asked_by' => $this->klaus->id, 'summary' => 'Ist das noch nötig?']);
+    // a backlog ticket with an open question waits for the answer: not in the backlog (WEBU-260)
+    $asked = WorkItem::factory()->create(['project_id' => $this->project->id, 'title' => 'Gefragt', 'state_id' => $this->states['Backlog']]);
+    Question::factory()->create(['work_item_id' => $asked->id, 'asked_by' => $this->klaus->id, 'summary' => 'Ist das noch nötig?']);
     Question::factory()->create(['work_item_id' => $backlog->id, 'asked_by' => $this->klaus->id, 'summary' => 'Schließen?', 'options' => [['id' => 'yes', 'label' => 'Ja', 'action' => 'close'], ['id' => 'no', 'label' => 'Nein']], 'state' => Question::ANSWERED, 'option_id' => 'yes', 'note' => 'ja, weg damit', 'answered_at' => now()]);
 
     $round = $queue();
@@ -147,7 +149,8 @@ it('hands a round only to a runner of protocol 4, with the repos it reads and th
         ->toContain(WorkItem::query()->findOrFail($disconnected->work_item_id)->key.' · Bob · '.DisconnectGitHub::REASON.' · ')
         ->toContain(WorkItem::query()->findOrFail($red->work_item_id)->key.' · Bob · #41 · red')
         ->toContain(WorkItem::query()->findOrFail($silent->work_item_id)->key.' · Bob · ')
-        ->toContain("{$backlog->key} · ".User::query()->findOrFail(Question::query()->where('summary', 'Ist das noch nötig?')->value('addressee_id'))->name.' · Ist das noch nötig?')
+        ->not->toContain('Gefragt')
+        ->toContain("{$asked->key} · ".User::query()->findOrFail(Question::query()->where('summary', 'Ist das noch nötig?')->value('addressee_id'))->name.' · Ist das noch nötig?')
         ->toContain("{$backlog->key} · Schließen? · Ja (`close`) · ja, weg damit")
         ->toContain(RunPrompts::DATA);
 });

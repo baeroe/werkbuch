@@ -6,6 +6,7 @@ use App\Access\RunTokenGuard;
 use App\Domain\Agents\Brakes;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\GitHub\InstallationTokens;
@@ -16,6 +17,7 @@ use App\Models\AgentThread;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\ProjectRepository;
+use App\Models\User;
 use App\Models\WorkItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -171,6 +173,33 @@ final class ManagerRounds
 
                 throw Problem::conflict('manager_brake', [], __('problem.detail.manager_brake', ['key' => $key, 'max' => Brakes::MANAGER_NUDGES]));
             }
+        }
+    }
+
+    /**
+     * The limit of waiting items (spec Klaus 8.5): a round that gives a bot an item while the bot already waits with
+     * `manager_max_waiting` items of the project not yet begun (assigned, open, on a state of the category `backlog` or
+     * `unstarted`; the item itself not counted) is refused with 409 `manager_max_waiting`, and the item stays in the
+     * backlog until the next round. People, other tokens and an assignment to a person pass.
+     *
+     * @throws Problem
+     */
+    public static function limit(Actor $actor, string $projectId, ?string $assigneeId, ?string $itemId = null): void
+    {
+        if ($assigneeId === null || ! RunTokenGuard::isRound($actor) || ! app(BotIds::class)->isBot($assigneeId)) {
+            return;
+        }
+
+        $max = AgentProjectSettings::of($projectId)->manager_max_waiting;
+        $waiting = WorkItem::query()->where('project_id', $projectId)->where('assignee_id', $assigneeId)
+            ->when($itemId !== null, fn (Builder $other) => $other->whereKeyNot($itemId))
+            ->whereNull('closed_at')->whereNull('archived_at')
+            ->whereHas('state', fn (Builder $state) => $state->whereIn('category', [StateCategory::Backlog->value, StateCategory::Unstarted->value]))
+            ->count();
+        if ($waiting >= $max) {
+            throw Problem::conflict('manager_max_waiting', [], __('problem.detail.manager_max_waiting', [
+                'name' => User::query()->whereKey($assigneeId)->value('name'), 'count' => $waiting, 'max' => $max,
+            ]));
         }
     }
 }

@@ -98,6 +98,7 @@ Your situation names paused strands, failed runs, red or running CI, silent stra
 
 - 403: your token cannot do that (merge, close, cancel, title, description, settings, delete). That becomes a question to the responsible person.
 - 409 `manager_brake`: you nudged the ticket three times today. Ask the responsible person a question with your diagnosis.
+- 409 `manager_max_waiting`: the developer bot already waits with as many tickets not yet begun as the project allows. Leave the ticket in the backlog; the next round hands it out.
 - 409 `agent_needs_person`: the strand holds for a person, and you may not lift it (cause, assignee or way, see "Pauses").
 - 409 `run_not_retryable`: the run succeeded or has not ended.
 - 409 `thread_not_resumable`, `no_repository`, `merge_guard_open`: no strand holds for a person or waits for GitHub, a strand waiting for GitHub no longer lies with the bot, the project has no repo or another one, or the guard holds the project.
@@ -114,12 +115,12 @@ If the person may not change the ticket, the option carries `question_action_for
 
 ## Distribute the backlog
 
-The backlog of a project is its open tickets on a state of the category `backlog` that are not deferred. You keep it only in projects with `manager_backlog`; your situation names these tickets. After your round each one lands in exactly one place:
+The backlog of a project is its open tickets on a state of the category `backlog` that are not deferred. You keep it only in projects with `manager_backlog`; your situation names these tickets, without the ones an open question or an open blocker holds. After your round each one lands in exactly one place:
 
-- **with the developer bot of the project** when it can be implemented: assign it (`assignee_id`) and set it to the state of `ready`. By priority, and per bot at most `manager_max_waiting` assigned tickets not yet begun (category `unstarted`); the rest stays until the next round.
-- **with the lead of the project** when only a human can do it, say an acceptance on the running system or work on machines and accounts.
-- **as a question** (`manage-questions` `ask`) to the lead when it is unclear or code and ticket contradict each other. While it is open you do not touch the ticket.
-- **deferred** (`deferred_until`) with a comment on the reason when it counts only from a date on. If it hangs on another ticket, link it as "blocked by" (`manage-relations`, the other one `blocks` this one); werkbuch then wakes with `unblocked`.
+- **with the developer bot of the project** when it can be implemented: assign it (`assignee_id`) and set it to the state of `ready`. By priority, and per bot at most `manager_max_waiting` assigned tickets not yet begun (category `backlog` or `unstarted`). werkbuch counts them and refuses the next one with 409 `manager_max_waiting`; the rest stays until the next round.
+- **with the lead of the project** when only a human can do it, say an acceptance on the running system or work on machines and accounts: assign it to the lead and set it to the state of `ready`, so it leaves the backlog.
+- **as a question** (`manage-questions` `ask`) to the lead when it is unclear or code and ticket contradict each other. While it is open you do not touch the ticket; your situation leaves it out of the backlog until it is answered.
+- **deferred** (`deferred_until`) with a comment on the reason when it counts only from a date on. If it hangs on another ticket, link it as "blocked by" (`manage-relations`, the other one `blocks` this one); Your situation leaves it out until the blocker is closed; if you gave it to the bot, werkbuch wakes it with `unblocked`.
 - **as a question "close?"** when it is done or outdated, with the evidence (the pull request, the ticket) and the options [Close] (action `close`) [Keep].
 
 ## Write bugs
