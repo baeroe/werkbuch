@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\Questions\AskQuestion;
 use App\Actions\Releases\PublishRelease;
@@ -124,6 +125,21 @@ it('merges the green release PR only with the approval, then tags the merge and 
     // the preparation is in the release it made, next to Login, and no next ticket opened for it
     expect($related($ticket))->toEqualCanonicalizing([$this->login->id, $item->id])
         ->and(ProjectRepository::query()->sole()->release_open_item_id)->toBeNull();
+});
+
+it('leaves the waiting release PR alone in the sweep of quiet strands, and the approval merges it later', function () use ($prepared, $approve) {
+    $head = $prepared($this);
+    $system = Actor::system(User::defaultBot(), 'agents');
+
+    foreach ([1, 2] as $round) {
+        $this->travel(SweepAgentThreads::QUIET_MINUTES + 1)->minutes();
+        expect(SweepAgentThreads::run($system))->toBe(0);
+    }
+
+    expect(AgentThread::query()->latest('id')->firstOrFail()->only(['status', 'nudged_sha']))->toBe(['status' => AgentThread::OPEN, 'nudged_sha' => null]);
+    $approve($this);
+    expect($this->github->merges)->toBe([['number' => 14, 'sha' => $head, 'method' => 'squash']])
+        ->and($this->github->createdTags)->toBe([['tag' => 'v0.5.0', 'sha' => $this->github->mergeSha]]);
 });
 
 it('releases nothing when tickets landed on the base since the head of the PR: Kira updates it', function () use ($prepared, $approve, $claim) {
