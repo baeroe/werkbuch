@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/baeroe/werkbuch/runner/internal/paths"
 	"github.com/baeroe/werkbuch/runner/internal/protocol"
 	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
@@ -174,13 +175,4 @@ func (r *Reader) token(ctx context.Context) (string, error) {
 	return c.OAuth.AccessToken, nil
 }
 
-func (r *Reader) claudeDir() string {
-	if r.ClaudeDir != "" {
-		return r.ClaudeDir
-	}
-	if v := os.Getenv("CLAUDE_CONFIG_DIR"); v != "" {
-		return v
-	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".claude")
-}
+func (r *Reader) claudeDir() string { return paths.ClaudeDir(r.ClaudeDir) }

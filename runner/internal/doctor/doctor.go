@@ -1,14 +1,17 @@
 // Package doctor checks what a runner needs (spec 8.5, 8.7, 8.8): config, token in the keychain, the instance and the
-// token, git, the CLIs (installed, version, signed in), the data folder, the checkouts of the rounds, the daemon, and the equipment of the machine
+// token, git, the CLIs (installed, version, signed in), the data folder, the checkouts of the rounds and the sandbox of their shell, the daemon, and the equipment of the machine
 // with a warning for another way to werkbuch (an MCP server reaching the instance past the run token).
 package doctor
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -19,6 +22,7 @@ import (
 	"github.com/baeroe/werkbuch/runner/internal/git"
 	"github.com/baeroe/werkbuch/runner/internal/keyring"
 	"github.com/baeroe/werkbuch/runner/internal/load"
+	"github.com/baeroe/werkbuch/runner/internal/paths"
 	"github.com/baeroe/werkbuch/runner/internal/socket"
 	"github.com/baeroe/werkbuch/runner/internal/sysexec"
 )
@@ -132,6 +136,9 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("checkouts", OK, fmt.Sprintf("%d for the rounds of the manager in %s: %s", len(list), repos.CheckoutsDir(), strings.Join(parts, ", ")))
 	}
 
+	level, detail := sandbox(runtime.GOOS, exec.LookPath, paths.ClaudeDir(env.ClaudeDir))
+	add("sandbox", level, detail)
+
 	eq := (&equipment.Collector{Run: env.Run, Host: cfg.Host(), ClaudeDir: env.ClaudeDir}).Collect(ctx, true)
 	add("equipment", OK, fmt.Sprintf("MCP servers: %s; skills: %d; plugins: %s", list(eq.MCPServers), len(eq.Skills), list(eq.Plugins)))
 	for _, s := range eq.WerkbuchAccess {
@@ -149,6 +156,31 @@ func Checks(ctx context.Context, env Env) []Check {
 		add("daemon", OK, fmt.Sprintf("runs since %s, %d runs now", st.Started.Format(time.RFC3339), st.Running))
 	}
 	return out
+}
+
+// sandbox says whether the shell of a round of the manager can run in the sandbox of its CLI (WEBU-281): Claude Code
+// needs bubblewrap and socat on Linux and refuses to start without them; sandbox settings of the runner's user add to
+// those of a round (`excludedCommands` even run outside it).
+func sandbox(goos string, lookPath func(string) (string, error), claudeDir string) (string, string) {
+	if goos == "linux" {
+		var missing []string
+		for _, tool := range []string{"bwrap", "socat"} {
+			if _, err := lookPath(tool); err != nil {
+				missing = append(missing, tool)
+			}
+		}
+		if len(missing) > 0 {
+			return Warn, "the rounds of the manager with Claude Code do not start without " + strings.Join(missing, " and ") + ": install bubblewrap and socat"
+		}
+	}
+	var settings struct {
+		Sandbox json.RawMessage `json:"sandbox"`
+	}
+	file := filepath.Join(claudeDir, "settings.json")
+	if raw, err := os.ReadFile(file); err == nil && json.Unmarshal(raw, &settings) == nil && settings.Sandbox != nil {
+		return Warn, file + " has sandbox settings: they widen the sandbox of the rounds of the manager, remove them for the runner's user"
+	}
+	return OK, "the shell of a round of the manager runs in the sandbox of its CLI"
 }
 
 func firstOf(s, otherwise string) string {

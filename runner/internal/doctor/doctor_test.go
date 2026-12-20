@@ -91,3 +91,27 @@ func TestChecksNameTheCheckoutsOfTheRounds(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+func TestSandboxOfTheRounds(t *testing.T) {
+	dir := t.TempDir()
+	found := func(string) (string, error) { return "/usr/bin/x", nil }
+	none := func(tool string) (string, error) {
+		if tool == "socat" {
+			return "", errors.New("not found")
+		}
+		return "/usr/bin/bwrap", nil
+	}
+	if level, _ := sandbox("darwin", none, dir); level != OK {
+		t.Fatal("macOS brings its sandbox")
+	}
+	if level, detail := sandbox("linux", none, dir); level != Warn || !strings.Contains(detail, "without socat") {
+		t.Fatalf("%s %s", level, detail)
+	}
+	if level, _ := sandbox("linux", found, dir); level != OK {
+		t.Fatal("bubblewrap and socat are there")
+	}
+	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"sandbox":{"excludedCommands":["docker *"]}}`), 0o600)
+	if level, detail := sandbox("darwin", found, dir); level != Warn || !strings.Contains(detail, "widen") {
+		t.Fatalf("%s %s", level, detail)
+	}
+}

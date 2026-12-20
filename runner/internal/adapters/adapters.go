@@ -5,6 +5,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -43,20 +44,39 @@ type Job struct {
 // The servers of the organization come whole, writing tools too: their key limits them (spec MCP-Server 6).
 func ReadRules(private string, servers []string) []string {
 	rules := []string{"Read(./**)"}
-	if private != "" {
-		dirs := []string{private}
-		if resolved, err := filepath.EvalSymlinks(private); err == nil && resolved != private {
-			dirs = append(dirs, resolved)
-		}
-		for _, d := range dirs {
-			rules = append(rules, "Read(/"+strings.TrimRight(d, "/")+"/**)")
-		}
+	for _, d := range Paths(private) {
+		rules = append(rules, "Read(/"+d+"/**)")
 	}
 	rules = append(rules, "mcp__werkbuch-run__*")
 	for _, name := range servers {
 		rules = append(rules, "mcp__"+name+"__*")
 	}
 	return rules
+}
+
+// Paths are the folders each as given and with symlinks resolved (`/var` is `/private/var` on macOS), without a
+// trailing slash; an empty one is left out.
+func Paths(dirs ...string) []string {
+	var out []string
+	for _, d := range dirs {
+		if d = strings.TrimRight(d, "/"); d == "" {
+			continue
+		}
+		out = append(out, d)
+		if resolved, err := filepath.EvalSymlinks(d); err == nil && resolved != d {
+			out = append(out, resolved)
+		}
+	}
+	return out
+}
+
+// Hidden are the folders the shell of a round of the manager may not read (spec Klaus 8.2, WEBU-281): the home folder
+// (logins of gh and git, keychains, the runner's config and data) and the temporary folder (the private folders of
+// other runs with their tokens). Of them it reads only its checkouts and its own private folder (Paths of Dir and
+// Private); it writes nothing and reaches no host. The CLI itself, outside that sandbox, still reaches the model and werkbuch.
+func Hidden() []string {
+	home, _ := os.UserHomeDir()
+	return Paths(home, os.TempDir())
 }
 
 // WriteTools are what a light run never gets.

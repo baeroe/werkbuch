@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -30,6 +31,17 @@ func TestArgsAndPrompt(t *testing.T) {
 	if !strings.Contains(joined, `projects."/w".trust_level="untrusted"`) {
 		t.Fatalf("the working folder stays untrusted: %v", args)
 	}
+	if strings.Contains(joined, "permissions") {
+		t.Fatalf("only a round has the profile: %v", args)
+	}
+	r.Type = protocol.Manage
+	round := strings.Join(Args(adapters.Job{Run: r, TokenEnv: "T", Dir: "/w", Private: "/p"}), " ")
+	home, _ := os.UserHomeDir()
+	profile := `permissions.werkbuch-round={filesystem={"/"="read",` + toml(home) + `="none",` + toml(strings.TrimRight(os.TempDir(), "/")) + `="none"`
+	if !strings.Contains(round, "--sandbox read-only") || !strings.Contains(round, profile) || !strings.Contains(round, `"/w"="read","/p"="read"}} -c default_permissions="werkbuch-round"`) {
+		t.Fatalf("a round hides the home and temporary folder but its checkouts and private folder: %v", round)
+	}
+	r.Type = "comment"
 	// the field decides, not the kind (WEBU-115): the same comment without `light` writes
 	r.Light = false
 	if task := strings.Join(Args(adapters.Job{Run: r, TokenEnv: "T", Dir: "/w"}), " "); !strings.Contains(task, "dangerously-bypass") || strings.Contains(task, "read-only") || strings.Contains(task, "untrusted") {
