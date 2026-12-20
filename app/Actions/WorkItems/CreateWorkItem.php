@@ -26,6 +26,7 @@ use App\Support\CatalogLock;
 use App\Support\ItemInput;
 use App\Support\ItemReferences;
 use App\Support\ItemValues;
+use App\Support\ManagerRounds;
 use App\Support\Mentions;
 use App\Support\ProjectLock;
 use App\Support\TemplateAttachments;
@@ -162,6 +163,7 @@ final class CreateWorkItem
 
             $fields = ItemInput::create($input, $project, $actor->user, $refused);
             ItemInput::assertTwoLevels($fields['type'], $fields['parent']);
+            ManagerRounds::limit($actor, $project->id, $fields['assignee_id']);
 
             $workflow = Workflow::query()->with(['states', 'transitions'])->findOrFail($project->workflow_id);
             $initial = $workflow->states->firstOrFail(fn (WorkflowState $state) => $state->id === $workflow->initial_state_id);

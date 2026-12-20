@@ -1064,3 +1064,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   `FinishRun` speichert das `error_kind` des letzten Versuchs in `agent_runs.error_kind` (intern, nicht in der API); `HandleRunResult::failed` hält mit `transient`, wenn der Auftrag `lost` ist oder `failed` mit `error_kind` `transient`, sonst mit `failed`.
   Alternative: `retries` ≥ `Protocol::MAX_RETRIES` als Zeichen nehmen; das hielt einen vierten Versuch, der aus einem echten Grund scheiterte, für vorübergehend (Befund im Review von PR #292).
   Falls falsch: `error_kind` wandert in `result` und ins OpenAPI-Dokument, wenn Personen ihn am Auftrag sehen sollen.
+- **WEBU-260 · Die Lage lässt wartende Backlog-Items weg, statt eine zweite Rückfrage abzulehnen** (2026-12-20):
+  Ein Item im Backlog mit offener Rückfrage oder offenem Blocker steht nicht in der Lage; die Grenze `manager_max_waiting` zählt offene Items des Bots auf `backlog` und `unstarted`, geprüft beim Zuweisen und Anlegen durch die Runde.
+  Alternative: `AskQuestion` lehnt eine zweite offene Rückfrage der Runde am selben Item ab; das hätte auch berechtigte zweite Fragen am selben Ticket gesperrt (etwa zu einem angehaltenen Strang), und ohne Zeile in der Lage fragt Klaus ohnehin nicht neu.
+  Falls falsch: fragt Klaus trotzdem doppelt, lehnt `AskQuestion` für `RunTokenGuard::isRound` eine zweite offene Rückfrage desselben Fragenden am Item mit 409 ab.

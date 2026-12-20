@@ -244,6 +244,7 @@ final class UpdateWorkItem
         if ($assignee && $fields['assignee_id'] !== null && RunTokenGuard::wakesAgents($actor) && app(BotIds::class)->isBot($fields['assignee_id'])) {
             RunTokenGuard::checkHeld($locked);
             ManagerRounds::brake($actor, [$locked->id]); // assigning wakes the bot: a nudge of a round (spec Klaus 8.3)
+            ManagerRounds::limit($actor, $locked->project_id, $fields['assignee_id'], $locked->id);
         }
         if ($assignee) {
             $locked->assignee_id = $fields['assignee_id'];
