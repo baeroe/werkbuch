@@ -138,6 +138,28 @@ it('merges nothing on red CI, gives the item to the lead and merges a new head o
         ->and($item(7)->state_id)->toBe($this->states['Done']);
 });
 
+it('waits at cancelled CI, as at CI that runs, and merges once the job started again is green (WEBU-287)', function () use ($bump, $pr, $item) {
+    $head = $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    $check = fn (string $conclusion, int $id) => FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($head, 'completed', $conclusion, $id))->assertStatus(202);
+    $check('cancelled', 3_000_001);
+
+    expect($this->github->merges)->toBe([])
+        ->and($item(7)->assignee_id)->toBeNull()
+        ->and(DependabotPullRequest::query()->sole()->only(['status', 'held_reason']))->toBe(['status' => 'open', 'held_reason' => null]);
+
+    // green at werkbuch, cancelled at GitHub when it looks before the merge: it waits
+    $this->github->checkRuns[$head] = [FakeGitHub::checkRun($head, 'completed', 'cancelled', 3_000_003)['check_run']];
+    $check('success', 3_000_002);
+    expect($this->github->merges)->toBe([])
+        ->and(MergeDependabotPullRequests::run(Actor::automation('pr_link'), 700_000_001))->toBe('waiting')
+        ->and(DependabotPullRequest::query()->sole()->held_reason)->toBeNull();
+
+    $this->github->checkRuns[$head] = [];
+    $check('success', 3_000_004);
+    expect($this->github->merges)->toBe([['number' => 7, 'sha' => $head, 'method' => 'squash']]);
+});
+
 it('gives a PR that conflicts with its base to the lead', function () use ($bump, $pr, $ci, $item, $said) {
     $bump($this, 7, 'patch');
     $pr($this, 'opened', 7);

@@ -57,6 +57,7 @@ const CI: Record<WorkItemLink['ci'], { label: TranslationKey; tone: 'neutral' | 
   pending: { label: 'items.prs.ci.pending', tone: 'accent' },
   success: { label: 'items.prs.ci.success', tone: 'neutral' },
   failure: { label: 'items.prs.ci.failure', tone: 'danger' },
+  cancelled: { label: 'items.prs.ci.cancelled', tone: 'quiet' },
 };
 
 function PullRequestRow({ pr, botId }: { pr: WorkItemLink; botId: string | null }) {

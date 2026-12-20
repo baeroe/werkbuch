@@ -674,11 +674,12 @@ describe('pull requests', () => {
       pr({ id: 'lk_5', number: 190, state: 'closed' }),
       pr({ id: 'lk_6', number: 191, ci: 'success' }),
       pr({ id: 'lk_7', number: 192, ci: 'none' }),
+      pr({ id: 'lk_8', number: 193, ci: 'cancelled', checks: [check('tests', 'completed', 'cancelled')] }),
     ];
     renderItem();
     const list = await screen.findByRole('list', { name: 'Pull Requests von WEB-51' });
     const rows = within(list).getAllByRole('listitem').filter((row) => row.parentElement === list);
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     expect(within(rows[0]).getByRole('link', { name: /Fix the banner \(WEB-51\)/ }).getAttribute('href')).toBe('https://github.com/feldwerk/website/pull/211');
     expect(within(rows[0]).getByText('CI läuft')).toBeTruthy();
     expect(within(rows[0]).getByText('Review: Approve')).toBeTruthy();
@@ -699,6 +700,7 @@ describe('pull requests', () => {
     expect(within(rows[4]).getByText('Geschlossen')).toBeTruthy();
     expect(within(rows[5]).getByText('CI grün')).toBeTruthy();
     expect(within(rows[6]).getByText('Keine Checks')).toBeTruthy();
+    expect(within(rows[7]).getByText('CI abgebrochen')).toBeTruthy();
   });
 
   it('links the CI to the checks, shows the progress and links every check with a url', async () => {

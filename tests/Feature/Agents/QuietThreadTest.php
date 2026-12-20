@@ -137,6 +137,8 @@ it('leaves strands alone that hold, wait, move or are not werkbuch\'s turn', fun
     'paused' => [fn (Closure $quiet) => $quiet('success', ['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person'])],
     'a draft' => [fn (Closure $quiet) => $quiet('success', ['pr_draft' => true])],
     'CI still running' => [fn (Closure $quiet) => $quiet(null)],
+    // someone stopped it for a reason (WEBU-287): neither nudged nor held as stuck
+    'CI cancelled' => [fn (Closure $quiet) => $quiet('cancelled')],
     'a reported commit on its way' => [fn (Closure $quiet) => $quiet('success', ['pushed_sha' => str_repeat('b', 40), 'pushed_at' => now()->addMinutes(SweepAgentThreads::QUIET_MINUTES)])],
     'a merge of the head decided' => [fn (Closure $quiet) => $quiet('success', ['merge_sha' => str_repeat('a', 40)])],
     'the item not on review' => [function (Closure $quiet) {

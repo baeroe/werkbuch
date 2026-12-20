@@ -30,7 +30,7 @@ use Illuminate\Database\Query\Expression;
 
 /**
  * The situation of a round of the manager (spec Klaus 8.4) as data for its job: paused strands with their reason,
- * runs that failed since the last round, open strands with red or running CI, silent strands, the backlog of the
+ * runs that failed since the last round, open strands with red, running or cancelled CI, silent strands, the backlog of the
  * projects whose backlog it keeps (without the items an open question or blocker holds), its open questions and the
  * answers to them since the last round, and the open release tickets (WEBU-266). Each part at most `LIMIT` lines, newest first; the rest it reads over MCP.
  * Titles go in as quoted data.
@@ -39,6 +39,9 @@ final class ManagerSituation
 {
     /** The lines of one part. */
     public const LIMIT = 30;
+
+    /** The CI states of open strands the situation names, as it names them. */
+    private const CI = [CiState::FAILURE => 'red', CiState::PENDING => 'running', CiState::CANCELLED => 'cancelled'];
 
     /** An open strand without a run for this long is silent. */
     public const SILENT_MINUTES = 60;
@@ -52,7 +55,7 @@ final class ManagerSituation
         $parts = [
             $t('Paused strands (key · agent · reason · since)', 'Pausierte Stränge (Key · Agent · Grund · seit)') => self::paused(),
             $t('Failed runs since the last round (run · key · kind · status · error)', 'Gescheiterte Aufträge seit der letzten Runde (Auftrag · Key · Art · Status · Fehler)') => self::failed($since),
-            $t('Open strands with red or running CI (key · agent · pull request · CI)', 'Offene Stränge mit roter oder laufender CI (Key · Agent · Pull Request · CI)') => self::checks(),
+            $t('Open strands with red, running or cancelled CI (key · agent · pull request · CI)', 'Offene Stränge mit roter, laufender oder abgebrochener CI (Key · Agent · Pull Request · CI)') => self::checks(),
             $t('Silent strands, no run for '.self::SILENT_MINUTES.' minutes (key · agent · last run ended)', 'Stille Stränge, seit '.self::SILENT_MINUTES.' Minuten ohne Auftrag (Key · Agent · letzter Auftrag endete)') => self::silent(),
             $t('Backlog of the projects you keep (key · priority · title)', 'Backlog der Projekte, die du pflegst (Key · Priorität · Titel)') => self::backlog(),
             $t('Your open questions (key · to · question)', 'Deine offenen Rückfragen (Key · an · Frage)') => self::questions($bot),
@@ -104,9 +107,9 @@ final class ManagerSituation
         $threads = AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('work_item_id')->whereNotNull('pr_number')->orderBy('id')->get();
         foreach ($threads as $thread) {
             $link = AgentFlow::linkOf($thread);
-            $ci = $link === null ? null : AgentFlow::ci($link);
-            if (in_array($ci, [CiState::FAILURE, CiState::PENDING], true) && count($found) < self::LIMIT) {
-                $found[] = [$thread, $ci === CiState::FAILURE ? 'red' : 'running'];
+            $said = $link === null ? null : self::CI[AgentFlow::ci($link)] ?? null;
+            if ($said !== null && count($found) < self::LIMIT) {
+                $found[] = [$thread, $said];
             }
         }
         [$keys, $names] = self::keysAndNames(array_map(fn (array $one) => $one[0]->work_item_id, $found), array_map(fn (array $one) => $one[0]->bot_id, $found));

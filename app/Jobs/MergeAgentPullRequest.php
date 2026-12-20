@@ -61,8 +61,8 @@ final class MergeAgentPullRequest implements ShouldQueue
 
         if ($outcome === 'pending') {
             $this->release(self::PENDING_DELAY);
-        } elseif ($outcome === 'ci_pending' || $outcome === 'ci_failure') {
-            $this->attempts() >= $this->tries ? GiveUpOnThread::run($actor, $this->threadId, $outcome === 'ci_pending' ? 'ci' : 'ci_failure', $this->sha) : $this->release(self::CI_DELAY);
+        } elseif (in_array($outcome, ['ci_pending', 'ci_failure', 'ci_cancelled'], true)) {
+            $this->attempts() >= $this->tries ? GiveUpOnThread::run($actor, $this->threadId, $outcome === 'ci_pending' ? 'ci' : $outcome, $this->sha) : $this->release(self::CI_DELAY);
         }
     }
 }
