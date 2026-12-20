@@ -156,7 +156,7 @@ final class ContentSchemas
         return [
             'type' => 'object',
             'properties' => [
-                'id' => ['type' => 'string', 'pattern' => substr(AskQuestion::OPTION_ID, 1, -1), 'description' => 'What the answer names; unique in the question.'],
+                'id' => ['type' => 'string', 'pattern' => substr(AskQuestion::OPTION_ID, 1, -1), 'description' => 'What the answer names; unique in the question. In a release question (an option or the input with `release`) `later` puts it off: another release question at the item is 409 `question_release_later` for '.AskQuestion::LATER_HOURS.' hours after that answer, unless a `relates` relation came to the item since.'],
                 'label' => ['type' => 'string', 'minLength' => 1, 'maxLength' => AskQuestion::LABEL_MAX],
                 'action' => [
                     'type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? AskQuestion::ACTIONS : [...AskQuestion::ACTIONS, null],

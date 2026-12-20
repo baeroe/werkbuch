@@ -3,18 +3,27 @@
 namespace App\Support;
 
 use App\Actions\Agents\PauseThread;
+use App\Actions\Questions\AskQuestion;
 use App\Domain\Agents\RunPrompt;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\GitHub\CiState;
+use App\Domain\Releases\ReleaseMode;
+use App\Domain\Releases\TagPatterns;
 use App\Domain\Workflow\StateCategory;
+use App\GitHub\GitHubApi;
+use App\GitHub\GitHubUnavailable;
+use App\GitHub\InstallationTokens;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Organization;
+use App\Models\ProjectRepository;
 use App\Models\Question;
+use App\Models\RelationType;
 use App\Models\User;
 use App\Models\WorkItem;
+use App\Models\WorkItemRelation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Expression;
@@ -23,7 +32,7 @@ use Illuminate\Database\Query\Expression;
  * The situation of a round of the manager (spec Klaus 8.4) as data for its job: paused strands with their reason,
  * runs that failed since the last round, open strands with red or running CI, silent strands, the backlog of the
  * projects whose backlog it keeps (without the items an open question or blocker holds), its open questions and the
- * answers to them since the last round. Each part at most `LIMIT` lines, newest first; the rest it reads over MCP.
+ * answers to them since the last round, and the open release tickets (WEBU-266). Each part at most `LIMIT` lines, newest first; the rest it reads over MCP.
  * Titles go in as quoted data.
  */
 final class ManagerSituation
@@ -48,6 +57,7 @@ final class ManagerSituation
             $t('Backlog of the projects you keep (key · priority · title)', 'Backlog der Projekte, die du pflegst (Key · Priorität · Titel)') => self::backlog(),
             $t('Your open questions (key · to · question)', 'Deine offenen Rückfragen (Key · an · Frage)') => self::questions($bot),
             $t('Answers to your questions since the last round (key · question · option · note)', 'Antworten auf deine Rückfragen seit der letzten Runde (Key · Frage · Option · Notiz)') => self::answers($bot, $since),
+            $t('Release tickets of the projects that release by tag (key · title · preparation · tag patterns · last release · base branch)', 'Release-Tickets der Projekte, die per Tag releasen (Key · Titel · Vorbereitung · Tag-Muster · letztes Release · Basis-Branch)') => self::releases($t),
         ];
 
         $out = '';
@@ -170,6 +180,97 @@ final class ManagerSituation
             self::line($question->note ?? '-'),
         ]))
             ->all());
+    }
+
+    /**
+     * The open release tickets of the projects in the release mode `tags` (spec Klaus 8.4, Zu tun 9): the setting, the
+     * last release, the tickets related to it, the commits on the base branch since the last release (asked from GitHub
+     * now, as the checkouts are), the items that block it (the release PR of `pull_request`) with state, CI and review,
+     * every open question at it (also one of werkbuch) with the tickets related since, and until when „Später“ holds.
+     *
+     * @param  callable(string, string): string  $t
+     * @return list<string>
+     */
+    private static function releases(callable $t): array
+    {
+        $tickets = WorkItem::query()->with('project')->whereIn('id', ProjectRepository::query()->select('release_open_item_id')->where('release_mode', ReleaseMode::Tags->value))
+            ->whereNull('closed_at')->whereNull('archived_at')
+            ->whereHas('project', fn (Builder $project) => $project->whereNull('archived_at')->whereNull('deleting_at'))->orderBy('id')->limit(self::LIMIT)->get();
+
+        $lines = [];
+        foreach ($tickets as $ticket) {
+            array_push($lines, ...self::release($ticket, ProjectRepository::query()->with('repository.installation.app')->where('project_id', $ticket->project_id)->firstOrFail(), $t));
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  callable(string, string): string  $t
+     * @return list<string>
+     */
+    private static function release(WorkItem $ticket, ProjectRepository $link, callable $t): array
+    {
+        $last = $link->released_name ?? ($link->released_sha === null ? '-' : substr($link->released_sha, 0, 7));
+        $lines = [implode(' · ', [$ticket->key, self::line($ticket->title), $link->release_prepare, implode(', ', $link->release_tag_patterns ?? TagPatterns::DEFAULT), $last, $link->base_branch])];
+
+        $relates = RelationType::query()->where('built_in', 'relates')->value('id');
+        $joined = WorkItemRelation::query()->where('type_id', $relates)->where(fn ($query) => $query->where('source_id', $ticket->id)->orWhere('target_id', $ticket->id))->get()
+            ->mapWithKeys(fn (WorkItemRelation $relation) => [($relation->source_id === $ticket->id ? $relation->target_id : $relation->source_id) => $relation->created_at]);
+        $items = WorkItem::query()->with(['project', 'state'])->whereIn('id', $joined->keys())->orderBy('number')->limit(self::LIMIT)->get();
+        $lines[] = '  '.$t('Tickets (key · state · title):', 'Tickets (Key · Status · Titel):');
+        array_push($lines, ...($items->isEmpty() ? ['  - '.$t('none', 'keine')] : $items->map(fn (WorkItem $item) => "  - {$item->key} · {$item->state->name} · ".self::line($item->title))->values()->all()));
+
+        $lines[] = '  '.$t("Commits on {$link->base_branch} since {$last}, newest first:", "Commits auf {$link->base_branch} seit {$last}, neueste zuerst:");
+        array_push($lines, ...self::commits($link, $t));
+
+        $lines[] = '  '.$t('Blocked by (key · state · pull request · CI · review):', 'Blockiert von (Key · Status · Pull Request · CI · Review):');
+        $blockers = AgentFlow::blockersOf($ticket->id)->with(['project', 'state'])->orderBy('number')->get();
+        array_push($lines, ...($blockers->isEmpty() ? ['  - '.$t('none', 'keins')] : $blockers->map(fn (WorkItem $item) => '  - '.self::prepared($item))->values()->all()));
+
+        $questions = Question::query()->where('work_item_id', $ticket->id)->where('state', Question::OPEN)->orderBy('id')->get();
+        $names = User::query()->whereIn('id', [...$questions->pluck('asked_by')->filter(), ...$questions->pluck('addressee_id')])->pluck('name', 'id');
+        foreach ($questions as $question) {
+            $since = $joined->filter(fn ($at) => $at > $question->created_at)->keys()->all();
+            $new = WorkItem::query()->with('project')->whereIn('id', $since)->orderBy('number')->get()->map(fn (WorkItem $item) => $item->key)->implode(', ');
+            $lines[] = '  '.$t('Open question', 'Offene Rückfrage').' · '.($question->asked_by === null ? 'werkbuch' : $names[$question->asked_by] ?? '?').' → '.($names[$question->addressee_id] ?? '?').' · '
+                .self::line($question->summary).' · '.$t('tickets since: ', 'Tickets seither: ').($new === '' ? '-' : $new);
+        }
+
+        $until = AskQuestion::laterUntil($ticket);
+        if ($until !== null) {
+            $lines[] = '  '.$t("Put off („later“): no release question before {$until->toJSON()}, unless a ticket joins.", "Später gewählt: keine Release-Rückfrage vor {$until->toJSON()}, außer ein Ticket kommt dazu.");
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The commits on the base branch since the last release, newest first, the first line of each.
+     *
+     * @param  callable(string, string): string  $t
+     * @return list<string>
+     */
+    private static function commits(ProjectRepository $link, callable $t): array
+    {
+        try {
+            $commits = $link->released_sha === null ? [] : GitHubApi::compare(InstallationTokens::forLink($link, ManagerRounds::READ)['token'], $link->repository->full_name, $link->released_sha, $link->base_branch);
+        } catch (GitHubUnavailable $e) {
+            return ['  - '.$t('GitHub did not answer: ', 'GitHub antwortete nicht: ').$e->getMessage()];
+        }
+        $lines = array_map(fn (array $commit) => '  - '.substr($commit['sha'], 0, 7).' '.self::line(explode("\n", $commit['message'], 2)[0]), array_slice(array_reverse($commits), 0, self::LIMIT));
+        $more = count($commits) - self::LIMIT;
+
+        return $lines === [] ? ['  - '.$t('none', 'keine')] : [...$lines, ...($more > 0 ? ['  - '.$t("… {$more} more", "… {$more} weitere")] : [])];
+    }
+
+    /** A blocker of a release ticket: its state and the PR of its last strand with CI and review as the link shows them. */
+    private static function prepared(WorkItem $item): string
+    {
+        $thread = AgentThread::query()->where('work_item_id', $item->id)->whereNotNull('pr_number')->orderByDesc('id')->first();
+        $link = $thread === null ? null : AgentFlow::linkOf($thread);
+
+        return implode(' · ', [$item->key, $item->state->name, $thread === null ? '-' : "#{$thread->pr_number}", $link?->ci() ?? '-', $link->review ?? '-']);
     }
 
     /** The label of the chosen option, with the action werkbuch did for it (WEBU-258). */
