@@ -180,7 +180,9 @@ final class ManagerRounds
      * The limit of waiting items (spec Klaus 8.5): a round that gives a bot an item while the bot already waits with
      * `manager_max_waiting` items of the project not yet begun (assigned, open, on a state of the category `backlog` or
      * `unstarted`; the item itself not counted) is refused with 409 `manager_max_waiting`, and the item stays in the
-     * backlog until the next round. People, other tokens and an assignment to a person pass.
+     * backlog until the next round. People, other tokens and an assignment to a person pass. It locks the row of the bot
+     * before it counts (after the item: nothing locks a person or bot before an item), so two assignments of a round to
+     * the same bot at once wait for each other and the second one counts the first.
      *
      * @throws Problem
      */
@@ -190,6 +192,7 @@ final class ManagerRounds
             return;
         }
 
+        User::query()->whereKey($assigneeId)->lockForUpdate()->first();
         $max = AgentProjectSettings::of($projectId)->manager_max_waiting;
         $waiting = WorkItem::query()->where('project_id', $projectId)->where('assignee_id', $assigneeId)
             ->when($itemId !== null, fn (Builder $other) => $other->whereKeyNot($itemId))

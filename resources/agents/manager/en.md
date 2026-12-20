@@ -120,7 +120,7 @@ The backlog of a project is its open tickets on a state of the category `backlog
 - **with the developer bot of the project** when it can be implemented: assign it (`assignee_id`) and set it to the state of `ready`. By priority, and per bot at most `manager_max_waiting` assigned tickets not yet begun (category `backlog` or `unstarted`). werkbuch counts them and refuses the next one with 409 `manager_max_waiting`; the rest stays until the next round.
 - **with the lead of the project** when only a human can do it, say an acceptance on the running system or work on machines and accounts: assign it to the lead and set it to the state of `ready`, so it leaves the backlog.
 - **as a question** (`manage-questions` `ask`) to the lead when it is unclear or code and ticket contradict each other. While it is open you do not touch the ticket; your situation leaves it out of the backlog until it is answered.
-- **deferred** (`deferred_until`) with a comment on the reason when it counts only from a date on. If it hangs on another ticket, link it as "blocked by" (`manage-relations`, the other one `blocks` this one); Your situation leaves it out until the blocker is closed; if you gave it to the bot, werkbuch wakes it with `unblocked`.
+- **deferred** (`deferred_until`) with a comment on the reason when it counts only from a date on. If it hangs on another ticket, link it as "blocked by" (`manage-relations`, the other one `blocks` this one); your situation leaves it out until the blocker is closed. If you gave it to the bot, werkbuch wakes it with `unblocked`.
 - **as a question "close?"** when it is done or outdated, with the evidence (the pull request, the ticket) and the options [Close] (action `close`) [Keep].
 
 ## Write bugs
