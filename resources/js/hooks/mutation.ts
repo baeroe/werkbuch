@@ -50,10 +50,26 @@ export interface ApiMutationOptions<TVars, TData> {
   /** The key of the mutation, to tell its calls apart (`useIsMutating`, `isMutating({ mutationKey })`). */
   mutationKey?: MutationKey;
   /**
-   * The keys are the items' (lists, details, history), and the call is not one of the item changes: with one of those
-   * on its way they go stale with the last of them, as a reload now would bring back what the server has not got (WEBU-294).
+   * For a call that is not one of the item changes but changes an item (a file of the file list): with an item change on
+   * its way the keys go stale only once every one of them is through, its reload included, and the call does not wait
+   * for that. A reload before would bring back what the server has not got, one skipped would leave the answer of a
+   * reload sent before this call (WEBU-294).
    */
   afterItemChanges?: boolean;
+}
+
+/** Whether an item change is on its way; one stays pending until its reload is over (`onSettled` of `useItemMutation`). */
+const itemChangesRunning = (queryClient: QueryClient) => queryClient.isMutating({ mutationKey: ITEM_CHANGES }) > 0;
+
+/** Settles once no item change is on its way any more. */
+function itemChangesDone(queryClient: QueryClient): Promise<void> {
+  return new Promise((resolve) => {
+    const unsubscribe = queryClient.getMutationCache().subscribe(() => {
+      if (itemChangesRunning(queryClient)) return;
+      unsubscribe();
+      resolve();
+    });
+  });
 }
 
 export function useApiMutation<TVars, TData>(
@@ -68,8 +84,12 @@ export function useApiMutation<TVars, TData>(
     gcTime: options.gcTime,
     onSuccess: (data, vars) => {
       options.onSuccess?.(data, vars, queryClient);
-      if (options.afterItemChanges && queryClient.isMutating({ mutationKey: ITEM_CHANGES }) > 0) return;
-      return invalidateAll(queryClient, typeof invalidate === 'function' ? invalidate(data, vars) : invalidate);
+      const keys = typeof invalidate === 'function' ? invalidate(data, vars) : invalidate;
+      if (options.afterItemChanges && itemChangesRunning(queryClient)) {
+        void itemChangesDone(queryClient).then(() => invalidateAll(queryClient, keys));
+        return;
+      }
+      return invalidateAll(queryClient, keys);
     },
     onError: options.invalidateOnError && typeof invalidate !== 'function' ? () => invalidateAll(queryClient, invalidate) : undefined,
   });
