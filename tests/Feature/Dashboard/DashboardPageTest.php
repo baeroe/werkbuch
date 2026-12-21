@@ -8,12 +8,16 @@ use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\Pause;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Workflow\AgentStep;
+use App\Events\EventRecorder;
+use App\Events\EventType;
 use App\Models\AgentThread;
+use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Support\Actor;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\AgentWorld;
 
@@ -105,6 +109,11 @@ it('shows org admins the round of the manager or the next one and what rounds di
 
     // a nudge (a run started again), a bug and two items handed out (the agents sleep here: no assignment wakes Kira)
     $as()->postJson("/api/v1/runs/{$failed->id}/retry")->assertCreated();
+    // a second nudge: failed CI jobs run again for the head of two tickets (RerunFailedJobs names them in `item_ids`)
+    $red = WorkItem::factory()->for($web)->create();
+    $alsoRed = WorkItem::factory()->for($web)->create();
+    $token = PersonalAccessToken::query()->where('agent_run_id', $round->id)->latest('id')->firstOrFail();
+    DB::transaction(fn () => EventRecorder::record(EventType::GitHubCiRerun, new Actor($klaus, Actor::VIA_API, token: $token), $web, $web, [], ['item_ids' => [$red->id, $alsoRed->id]]));
     $bug = WorkItem::query()->findOrFail($as()->postJson('/api/v1/work-items', ['project_id' => $web->id, 'title' => 'Login wirft 500'])->assertCreated()->json('data.id'));
     $handed = WorkItem::factory()->for($web)->create();
     $as()->patchJson("/api/v1/work-items/{$handed->id}", ['assignee_id' => $mara->id])->assertOk();
@@ -129,8 +138,8 @@ it('shows org admins the round of the manager or the next one and what rounds di
         ->where('agents.1.running', [])
         ->where('agents.1.manager.round.id', $round->id)
         ->where('agents.1.manager.next_at', null)
-        ->where('agents.1.manager.nudges', 1)
-        ->where('agents.1.manager.nudged', [$short($failing)])
+        ->where('agents.1.manager.nudges', 2)
+        ->where('agents.1.manager.nudged', [$short($failing), $short($red), $short($alsoRed)])
         ->where('agents.1.manager.created', [$short($bug)])
         ->where('agents.1.manager.assigned', [$short($handed), $short($other)]));
 
