@@ -75,7 +75,8 @@ it('names the open release ticket with its tickets, the commits since the last r
         '  Open question · werkbuch → Mara · Das Release ist gescheitert. · tickets since: -',
     ])));
 
-    // „Später“ answered: the round says until when no release question goes
+    // „Später“ answered a second after Export joined: the round says until when no release question goes
+    $this->travel(1)->seconds();
     $at = now()->startOfSecond();
     Question::query()->where('asked_by', $this->klaus->id)->update(['state' => Question::ANSWERED, 'option_id' => 'later', 'answered_at' => $at]);
     expect($releasesOf($round))->toEndWith('  Put off („later“): no release question before '.$at->addDay()->toJSON().", unless a ticket joins.\n```");
@@ -92,6 +93,14 @@ it('says when GitHub does not answer, shortens long lists, and leaves out closed
     }
     expect($releasesOf($round))->toContain('  - '.substr($last, 0, 7).' chore: step '.ManagerSituation::LIMIT."\n")->toContain("  - … 1 more\n")
         ->not->toContain('feat: login');
+
+    // more tickets than the limit: the lowest numbers, then how many more (WEBU-288)
+    $relates = RelationType::query()->where('built_in', 'relates')->value('id');
+    $joined = WorkItem::factory()->for($this->project)->count(ManagerSituation::LIMIT + 1)->create(['title' => 'Joined']);
+    $joined->each(fn (WorkItem $item) => AddRelation::run(actor($this->mara), $item, ['type_id' => $relates, 'target_id' => $this->ticket->id]));
+    expect(str($releasesOf($round))->between("  Tickets (key · state · title):\n", '  Commits on')->toString())
+        ->toStartWith("  - {$this->login->key} · ")->toContain("  - {$joined[ManagerSituation::LIMIT - 2]->key} · ")->not->toContain("{$joined[ManagerSituation::LIMIT - 1]->key} · ")
+        ->toEndWith("  - … 2 more\n");
 
     ProjectRepository::query()->update(['release_mode' => 'branches', 'release_branch' => 'live']);
     expect($releasesOf($round))->toBe(RunPrompt::quote('none'));
