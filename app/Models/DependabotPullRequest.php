@@ -12,7 +12,8 @@ use Illuminate\Support\Carbon;
  * A Dependabot PR werkbuch took as an item of a project (WEBU-215): `open` while werkbuch may merge it, `merged` or
  * `closed` after. Handed to a person, it notes why (`held_reason`) and, for a reason of one head only (red CI, a
  * conflict, GitHub refused), that head (`held_sha`); a new head lets werkbuch look again. Without `held_sha` (a major
- * update, no update type) it stays with the person.
+ * update, no update type) it stays with the person. In the merge queue of its repo and base (WEBU-295) it notes the
+ * commit of the base werkbuch made in it (`base_merge_sha`) and since when it waits for the agents (`merge_queued_at`).
  *
  * @property string $id
  * @property string $project_id
@@ -22,11 +23,13 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property string|null $held_reason
  * @property string|null $held_sha
+ * @property string|null $base_merge_sha
+ * @property Carbon|null $merge_queued_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read WorkItem $item
  */
-#[Fillable(['project_id', 'work_item_id', 'repository_github_id', 'number', 'status', 'held_reason', 'held_sha'])]
+#[Fillable(['project_id', 'work_item_id', 'repository_github_id', 'number', 'status', 'held_reason', 'held_sha', 'base_merge_sha', 'merge_queued_at'])]
 final class DependabotPullRequest extends Model
 {
     use HasUlids;
@@ -39,7 +42,7 @@ final class DependabotPullRequest extends Model
 
     protected function casts(): array
     {
-        return ['repository_github_id' => 'integer', 'number' => 'integer'];
+        return ['repository_github_id' => 'integer', 'number' => 'integer', 'merge_queued_at' => 'datetime'];
     }
 
     /** Whether werkbuch leaves the PR at this head to the person it handed it to. */
