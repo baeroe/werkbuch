@@ -23,6 +23,7 @@ use App\Actions\AgentRuns\RecordRunEvents;
 use App\Actions\AgentRuns\RenewGitToken;
 use App\Actions\AgentRuns\RetryRun;
 use App\Actions\Agents\AdvanceEpic;
+use App\Actions\Agents\AdvanceMergeQueue;
 use App\Actions\Agents\ApproveAndMerge;
 use App\Actions\Agents\AwaitAnswer;
 use App\Actions\Agents\CheckThreadMergeability;
@@ -2153,6 +2154,11 @@ return [
     'AdvanceEpic' => [
         'action' => AdvanceEpic::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => AdvanceEpic::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::OPEN, 'per_child' => true])->id),
+        'system' => true,
+    ],
+    'AdvanceMergeQueue' => [
+        'action' => AdvanceMergeQueue::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => AdvanceMergeQueue::run($a, AgentThread::factory()->create(['bot_id' => $w->account('run_token')->id, 'work_item_id' => $w->item('project_admin')->id, 'status' => AgentThread::OPEN])),
         'system' => true,
     ],
     'EnsureEpicBranch' => [

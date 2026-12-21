@@ -2,8 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Actions\Agents\AdvanceMergeQueue;
 use App\Actions\Agents\GiveUpOnThread;
 use App\Actions\Agents\MergeThread;
+use App\Models\AgentThread;
 use App\Models\User;
 use App\Support\Actor;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +18,8 @@ use Illuminate\Support\Facades\Log;
  * GitHub still computes whether the PR merges it comes back after `PENDING_DELAY` seconds, while GitHub still runs or has
  * red a CI werkbuch has green after `CI_DELAY` (WEBU-184, WEBU-190); GitHub without an answer is tried again with the backoff; after the
  * last attempt werkbuch gives up on that head (GiveUpOnThread, for the CI with its own comment). Every attempt that does
- * not merge is logged with its reason. One merge of a strand at a time.
+ * not merge is logged with its reason. One merge of a strand at a time. An attempt after which the strand is no longer at
+ * the turn of its merge queue (merged, held, a conflict, given up) lets the next one come (AdvanceMergeQueue, WEBU-225).
  */
 final class MergeAgentPullRequest implements ShouldQueue
 {
@@ -48,7 +51,9 @@ final class MergeAgentPullRequest implements ShouldQueue
     /** Every attempt failed: the decision goes and the strand holds for a person with a comment (A601, spec Agenten 7.3). */
     public function failed(): void
     {
-        GiveUpOnThread::run(Actor::system(User::defaultBot(), 'agents'), $this->threadId, 'merge', $this->sha);
+        $actor = Actor::system(User::defaultBot(), 'agents');
+        GiveUpOnThread::run($actor, $this->threadId, 'merge', $this->sha);
+        $this->advance($actor);
     }
 
     public function handle(): void
@@ -61,8 +66,22 @@ final class MergeAgentPullRequest implements ShouldQueue
 
         if ($outcome === 'pending') {
             $this->release(self::PENDING_DELAY);
+        } elseif (in_array($outcome, ['ci_pending', 'ci_failure', 'ci_cancelled'], true) && $this->attempts() < $this->tries) {
+            $this->release(self::CI_DELAY);
         } elseif (in_array($outcome, ['ci_pending', 'ci_failure', 'ci_cancelled'], true)) {
-            $this->attempts() >= $this->tries ? GiveUpOnThread::run($actor, $this->threadId, $outcome === 'ci_pending' ? 'ci' : $outcome, $this->sha) : $this->release(self::CI_DELAY);
+            GiveUpOnThread::run($actor, $this->threadId, $outcome === 'ci_pending' ? 'ci' : $outcome, $this->sha);
+            $this->advance($actor);
+        } elseif (! in_array($outcome, ['updated', 'queued', 'guarded'], true)) {
+            $this->advance($actor);
+        }
+    }
+
+    /** The strand is no longer at the turn of its merge queue: the next one comes (WEBU-225). */
+    private function advance(Actor $actor): void
+    {
+        $thread = AgentThread::query()->find($this->threadId);
+        if ($thread !== null) {
+            AdvanceMergeQueue::run($actor, $thread);
         }
     }
 }

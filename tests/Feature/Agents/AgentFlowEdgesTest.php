@@ -278,6 +278,24 @@ it('pauses a strand at the brake of conflicts and runs one conflict of a commit'
     expect(WakeAgent::pullRequest($this->system, $strand(), 'conflict', __('agents.findings.conflict'), 'sha3')?->waiting_reason)->toBe('agent_off');
 });
 
+it('counts a conflict at a base that moved on from one, and holds an agent failing at the same base (WEBU-225)', function () use ($strand) {
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'max_conflicts' => 1]);
+    $thread = $strand();
+    $conflict = fn (string $head, string $base) => WakeAgent::pullRequest($this->system, $thread, 'conflict', __('agents.findings.conflict'), $head, $base);
+
+    // the base moves on twice: each conflict is new, the brake of one holds none
+    foreach ([['sha1', 'base1'], ['sha2', 'base2']] as [$head, $base]) {
+        $run = $conflict($head, $base);
+        expect($run)->not->toBeNull()->and($run->causes[0]['base_sha'])->toBe($base)
+            ->and($thread->fresh()->only(['conflicts', 'conflict_base_sha']))->toBe(['conflicts' => 1, 'conflict_base_sha' => $base]);
+        $run->forceFill(['status' => RunStatus::Succeeded])->save();
+    }
+
+    // the push of the agent still conflicts with the same base: that is the brake
+    expect($conflict('sha3', 'base2'))->toBeNull()
+        ->and($thread->fresh()->only(['status', 'pause_reason', 'conflicts']))->toBe(['status' => 'paused', 'pause_reason' => 'needs_person', 'conflicts' => 1]);
+});
+
 it('pauses the strand of another bot and starts afresh', function () use ($strand) {
     $otto = AgentWorld::agent([$this->project], [], 'Otto');
     $item = WorkItem::factory()->for($this->project)->create(['assignee_id' => $this->kira->id]);
