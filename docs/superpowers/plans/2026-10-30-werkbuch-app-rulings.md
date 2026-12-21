@@ -914,7 +914,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Jetzt lädt ein abgeschlossenes `check_suite` jeder App, wenn am Head ein Check-Run oder Workflow-Lauf wartet, und der Sweep fragt bei jedem wartenden Check mit der Pause aus WEBU-185.
   Der Sweep fragt nur einen Tag nach `head_seen_at`; vorher galt der Tag ab dem letzten Laden, das jedes Laden erneuerte, ein Check, der nie endet, wurde so alle 15 Minuten ohne Ende gefragt.
   Alternative: nur die Suite derselben App zählen (Name der App am Check-Run); eine fremde Suite lädt dann nicht, aber das spart höchstens eine Abfrage je Suite und braucht einen Vergleich von Namen, die GitHub je Ereignis verschieden liefert (`slug` an der Suite, `name` am Check-Run).
-  Grenze: ein Head, dessen Checks werkbuch nie geladen hat (`checks_loaded_sha` ungleich `head_sha`), fragt der Sweep nicht nach (WEBU-210).
+  Grenze: ein Head, dessen Checks werkbuch nie geladen hat (`checks_loaded_sha` ungleich `head_sha`), fragte der Sweep nicht nach; das hebt WEBU-210 auf.
   Falls falsch: im Sweep wieder auf `kind` `workflow` und `status` einschränken und den Check-Run nur über `check_suite` nachladen.
 
 - **WEBU-211 · Nur aktuelle PRs mergen: werkbuch holt die Basis per `POST /merges` und trägt das Approve weiter** (2026-12-11):
@@ -1086,6 +1086,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   „Neue Tickets“ heißt eine `relates`-Relation am Item, die nach der Antwort entstand; so hängt der Abgleich jedes neue Ticket an.
   Alternative: eine Aktion `later` an der Option; ausdrücklicher, aber sie bräuchte Rechte, Ausführung und Anzeige wie die anderen Aktionen, ohne etwas zu tun.
   Falls falsch: `later` in `AskQuestion::ACTIONS` aufnehmen und `laterUntil` auf die Aktion statt auf die ID lesen lassen.
+
 - **WEBU-239 · Das Review bleibt ohne Abhängigkeiten und stellt, was an ihnen hängt, als Frage** (2026-12-21):
   Ein Review ist ein leichter Lauf (A493, A825): Wegwerf-Checkout, kein Setup, keine Shell, Lesen nur im Checkout; `vendor/` und `node_modules` fehlen also, und das bleibt so.
   Eine Installation führte Paket-Skripte aus dem Stand des Pull Requests aus, den das Review gerade prüft, und die Werkzeuge stehen meist nur im Setup des Projekts (bei werkbuch in DDEV), das einen Schreibplatz braucht.
@@ -1093,3 +1094,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Eine Frage, deren Antwort kritisch oder wichtig sein kann, verlangt Änderungen: nach einem `approve` kommt niemand mehr vorbei, und der Autor hat die Abhängigkeiten im Worktree und beantwortet sie mit dem Zitat am Ticket.
   Alternative: Abhängigkeiten ohne Skripte installieren (`composer install --no-scripts`, `pnpm install --ignore-scripts`) oder einen eigenen Review-Setup-Befehl je Projekt; der Runner kennt die Werkzeuge eines Projekts nicht, und jedes Review würde langsamer.
   Falls falsch: ein Befehl je Projekt, den der Runner vor einem Review im Wegwerf-Checkout ausführt; der Absatz „Was du nicht siehst“ fällt dann weg.
+
+- **WEBU-210 · Der Sweep fragt wartende Checks auch an Heads nach, die werkbuch nie geladen hat** (2026-12-21):
+  Hat werkbuch die Checks eines Heads nie selbst geladen, zählt für die Pause aus WEBU-185 `head_seen_at` als letztes Laden: die erste Nachfrage kommt nach `SETTLE_MINUTES`, danach wächst die Pause wie bisher, einen Tag lang nach `head_seen_at`.
+  Das gilt für jeden offenen PR mit wartendem Check, auch für PRs von Personen ohne Review: sonst zeigt ihr Item nach einer verlorenen Zustellung für immer „CI läuft“, und der Zweig für Heads ohne Checks fragt sie heute schon nach.
+  Kosten: ein Head, dessen CI 30 Minuten läuft und dessen Ende per Webhook kommt, wird bis dahin viermal geladen (nach 2, 4, 8 und 16 Minuten, je drei Anfragen); ein Head ohne wartenden Check nie.
+  Alternative: nur PRs von Agenten und solche, die werkbuch reviewt; das spart das API-Limit der App für PRs, an denen werkbuch nur anzeigt, und braucht dafür die Bedingung aus `HandleGitHubDelivery::pullRequest` ein zweites Mal im SQL des Sweeps.
+  Falls falsch: in `SweepAgentThreads` den Zweig `$waiting` auf Verknüpfungen mit `thread_id` oder Projekte mit Review der PRs von Personen einschränken.
