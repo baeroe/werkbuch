@@ -47,6 +47,23 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.11.0
+
+- **Desktop only:** werkbuch is made for screens from 768 px wide; below, it shows a notice to open it on a tablet or a computer instead of the phone interface.
+- **Dashboard and history:** after sign-in you land on the dashboard (`/`, <kbd>G</kbd> <kbd>D</kbd>): **To do** lists the open questions to you and the items your agents gave back, **Agents** what they do right now. The inbox is the history now (`/history`, <kbd>G</kbd> <kbd>I</kbd>; `/inbox` leads there), without a badge. The same list over REST and MCP: `GET /api/v1/todo` and the tool `todo` ([Dashboard](https://werkbuch.dev/en/concepts/notifications#dashboard)).
+- **My items became a view:** the built-in lists My items, Created and Watching are gone, their addresses lead to the dashboard. The update gives every active person a view **Assigned to me** with a star that shows what My items showed ([Views and built-in lists](https://werkbuch.dev/en/concepts/views#views-and-built-in-lists)).
+- **Questions:** people and agents ask a person at an item, with buttons, an input or both; a button may close the item or start its held agent again, a secret input sets a project variable. An agent that needs a person asks and goes on with the answer. New: the webhook events `question.asked`, `question.answered` and `question.withdrawn`, REST under `/api/v1/work-items/{item}/questions` and `/api/v1/questions/{id}`, MCP `questions` and `manage-questions` ([Questions](https://werkbuch.dev/en/concepts/work-items#questions)).
+- **The manager:** one bot of the organization can take the role **Manager**, off by default. In rounds it starts held strands and failed CI jobs again, files bugs and, where a project switches it on, empties the backlog; what it may not do alone it asks as a question ([The manager](https://werkbuch.dev/en/bots#the-manager)). Its rounds need a runner on macOS with Claude Code 2.1.332 or Codex 0.179.0 or newer, and `git` and `rg` outside the home folder ([What a run may do](https://werkbuch.dev/en/runner#what-a-run-may-do)).
+- **Releasing from werkbuch:** in the release mode **Tags** an answer at the release ticket releases: werkbuch sets the tag through the app, after a **Release PR** if **Before the tag** says so (default **Nothing**); with a manager the proposal comes by itself. A ruleset that protects tags needs the app in its bypass list with **Always** ([Releasing from werkbuch](https://werkbuch.dev/en/github#releasing-from-werkbuch)).
+- **CI through werkbuch:** REST and MCP read the log and the history of a CI job and start failed jobs again, without a GitHub token of your own; starting again needs `actions: write`, see the note at the top ([CI through werkbuch](https://werkbuch.dev/en/github#ci-through-werkbuch)).
+- **Projects of a bot:** org admins choose them at its card, **All projects, also future ones** or a selection, each with a role; over REST `GET` and `PUT /api/v1/bots/{user}/projects` ([Give it access](https://werkbuch.dev/en/bots#give-it-access)).
+- **Before and after:** **Before and after** in the `/` menu puts two images into one block with a divider, for screenshots before and after a change; agents write it as a code block `compare` ([Before and after](https://werkbuch.dev/en/concepts/rich-text#before-and-after)).
+- **Agents, fixed:** a cancelled CI run (a check cancelled, none red) no longer counts as red: werkbuch waits without correction, brake, review or merge until someone starts it again or pushes, and so does the merge of Dependabot PRs ([The flow](https://werkbuch.dev/en/concepts/agents#the-flow)).
+- **Items, fixed:** changes made at an item quickly one after the other reach the server in the order you made them, and the activity shows them in that order.
+- **Runners:** runners update themselves to 0.11.0. Rounds of the manager go only to runners of this version (protocol 4), which start them only on macOS; all other runs work as before, on Linux too.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.11.0` for `linux/amd64` and `linux/arm64`.
+
 ### 0.10.0
 
 - **Red CI on the base branch becomes a ticket:** a new switch under **Project settings → Agents**, off by default: when the CI of the newest commit on the base branch ends red, werkbuch opens a bug ticket with the failed checks, and the agent of the project fixes it; while it is open, later red commits come as comments ([Red CI on the base branch](https://werkbuch.dev/en/github#red-ci-on-the-base-branch)).
