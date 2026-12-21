@@ -315,6 +315,8 @@ Ohne `blocked` im Workflow, ohne Repo und bei `light` ändern sich die Sätze pa
 
 **Teil Review:** nur lesen, unabhängig, frische Session, `Verdict: approve|changes` in der ersten Zeile, dann die Befunde. Neu: *Was nur eine Person prüfen kann, hält das Approve nicht auf, wenn es dafür ein Ticket an diese Person gibt (verknüpft). Fehlt das Ticket, ist genau das der Befund.* Grund: WEBU-97 kam über die heutige Regel nicht hinaus.
 
+> **Änderungen vom 2026-12-21 (WEBU-239):** Das Review bleibt ohne installierte Abhängigkeiten (kein Setup, keine Shell). Sein Teil im Basisvertrag sagt das und verlangt für einen Befund, der am Code eines Pakets hängt, eine Frage mit Paket, Version und Stelle statt `Critical` oder `Important`; kann die Antwort kritisch oder wichtig sein, lautet das Urteil `changes`, und der Autor antwortet mit dem Zitat am Ticket *(Claude)*. Ruling WEBU-239.
+
 ### 9.3 Beschreibung des Bots *(Rafael)*
 
 - Feld `instructions` an `agent_configs`, Markdown, höchstens so lang wie eine Arbeitsregel (`SaveAgentRule::BODY_MAX`), darf leer sein.
