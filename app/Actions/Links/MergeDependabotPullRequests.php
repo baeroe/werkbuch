@@ -2,6 +2,7 @@
 
 namespace App\Actions\Links;
 
+use App\Actions\Agents\AdvanceMergeQueue;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Comments\AddComment;
 use App\Actions\GitHub\HandleGitHubDelivery;
@@ -15,6 +16,7 @@ use App\Exceptions\Problem;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
+use App\Jobs\MergeDependabotPullRequestsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\DependabotPullRequest;
 use App\Models\GitHubMerge;
@@ -26,6 +28,7 @@ use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\ItemLock;
 use App\Support\OwnMerges;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -37,13 +40,16 @@ use RuntimeException;
  * It waits for green CI on its head (AgentFlow::ci). Its commits must name only patch and minor updates (DependabotUpdates);
  * a major one or none hands it to the lead of the project for good. Red CI, a conflict or a merge GitHub refuses hand it over for that head only.
  * A PR behind its base gets the base merged into its branch first, with `[dependabot skip]` so that Dependabot still rebases it,
- * and waits for the CI of that commit (`updated`): only one PR of the repo at a time runs CI on the new base.
+ * and waits for the CI of that commit (`updated`, noted as `base_merge_sha`): only one PR of the repo at a time runs CI on the new base.
+ * The agents of the repo share that queue (WEBU-295): while one of their strands into the same base is at the turn or
+ * waits for it (AdvanceMergeQueue::turn), the PR waits (`queued`, `merge_queued_at`) and the strand is decided again; a
+ * PR whose commit of the base still stands holds the turn for the agents (`holder`).
  * Then GitHub's own CI of the head decides (LoadChecks) and the merge goes at that head with the merge method of the project,
  * noted as werkbuch's own (OwnMerges, so the guard stays quiet); the item goes to the step `merged` and the next PR comes.
  * GitHub's own word of a PR whose delivery got lost (closed, or at another head) goes the way of that delivery, and a PR that
  * is no longer werkbuch's under the locks makes room: no lost delivery stops the queue.
  * Answers why it stopped: `off`, `guarded`, `idle` (no PR to merge), `waiting` (CI), `pending` (GitHub computes),
- * `updated` or `moved` (the CI of a new head decides). No HTTP under a lock.
+ * `queued` (an agent goes first), `updated` or `moved` (the CI of a new head decides). No HTTP under a lock.
  */
 final class MergeDependabotPullRequests
 {
@@ -74,6 +80,8 @@ final class MergeDependabotPullRequests
             if (! in_array($outcome, ['merged', 'held', 'closed', 'skipped'], true)) {
                 return $outcome;
             }
+            // a strand waiting for the turn comes first (WEBU-295)
+            self::agentFirst($actor, $link, $repositoryGithubId);
         }
 
         return 'idle';
@@ -90,14 +98,69 @@ final class MergeDependabotPullRequests
             ->where('status', DependabotPullRequest::OPEN)->orderBy('number')->get();
 
         foreach ($rows as $row) {
-            $pr = WorkItemLink::query()->with('checks', 'workItem.state')->where('work_item_id', $row->work_item_id)
-                ->where('repository_github_id', $repositoryGithubId)->where('number', $row->number)->where('state', WorkItemLink::OPEN)->first();
-            if ($pr !== null && $pr->workItem->archived_at === null && ! $pr->workItem->state->category->isClosed() && ! $row->heldAt($pr->head_sha)) {
+            $pr = self::linkOf($row)->first();
+            if ($pr !== null && self::takes($row, $pr)) {
                 return [$row, $pr];
             }
         }
 
         return null;
+    }
+
+    /**
+     * The number of the Dependabot PR at the turn of the merge queue of this repo and base (WEBU-295): werkbuch brought
+     * the base into it and no other head came since (TrackDependabotPullRequest), its CI at that commit not red or
+     * cancelled; null without one.
+     */
+    public static function holder(?int $repositoryGithubId, ?string $base): ?int
+    {
+        $rows = DependabotPullRequest::query()->where('repository_github_id', $repositoryGithubId)->where('status', DependabotPullRequest::OPEN)
+            ->whereNotNull('base_merge_sha')->orderBy('number')->get();
+        foreach ($rows as $row) {
+            $pr = self::linkOf($row)->where('base_branch', $base)->first();
+            if ($pr !== null && self::takes($row, $pr) && ($pr->head_sha !== $row->base_merge_sha || ! in_array(AgentFlow::ci($pr), [CiState::FAILURE, CiState::CANCELLED], true))
+                && AgentProjectSettings::of($row->project_id)->merge_dependabot) {
+                return $row->number;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The Dependabot PRs of the repo that waited for the agents look again (WEBU-295): the mark goes, so one that went to a
+     * person, was closed or is off meanwhile is woken once; one that must still wait marks itself again.
+     */
+    public static function goOn(int $repositoryGithubId): bool
+    {
+        $waited = DependabotPullRequest::query()->where('repository_github_id', $repositoryGithubId)->whereNotNull('merge_queued_at')->update(['merge_queued_at' => null]) > 0;
+        if ($waited) {
+            MergeDependabotPullRequestsJob::dispatch($repositoryGithubId);
+        }
+
+        return $waited;
+    }
+
+    /** A strand of the repo and base that waits for the turn is decided again (AdvanceMergeQueue::turn); one at the turn stays. */
+    private static function agentFirst(Actor $actor, ProjectRepository $link, int $repositoryGithubId): void
+    {
+        $agent = AdvanceMergeQueue::turn($link->project_id, $repositoryGithubId, $link->base_branch);
+        if ($agent !== null) {
+            AdvanceMergeQueue::run($actor, $agent);
+        }
+    }
+
+    /** @return Builder<WorkItemLink> the open link of the PR of the row */
+    private static function linkOf(DependabotPullRequest $row): Builder
+    {
+        return WorkItemLink::query()->with('checks', 'workItem.state')->where('work_item_id', $row->work_item_id)
+            ->where('repository_github_id', $row->repository_github_id)->where('number', $row->number)->where('state', WorkItemLink::OPEN);
+    }
+
+    /** Whether werkbuch takes the PR at its head: its item open and not archived, not left to a person there. */
+    private static function takes(DependabotPullRequest $row, WorkItemLink $pr): bool
+    {
+        return $pr->workItem->archived_at === null && ! $pr->workItem->state->category->isClosed() && ! $row->heldAt($pr->head_sha);
     }
 
     /**
@@ -133,6 +196,16 @@ final class MergeDependabotPullRequests
             return self::hold($row, $pr, 'conflict', $sha);
         }
 
+        // one PR of a repo and base at a time, the agents first (WEBU-295): a strand at the turn or waiting for it goes on
+        if ($row->base_merge_sha !== $sha && AdvanceMergeQueue::turn($link->project_id, $pr->repository_github_id, $link->base_branch) !== null) {
+            // noted first: a queue that empties meanwhile finds it waiting
+            DependabotPullRequest::query()->whereKey($row->id)->whereNull('merge_queued_at')->update(['merge_queued_at' => now()]);
+            self::agentFirst($actor, $link, $pr->repository_github_id);
+
+            return 'queued';
+        }
+        DependabotPullRequest::query()->where('repository_github_id', $pr->repository_github_id)->whereNotNull('merge_queued_at')->update(['merge_queued_at' => null]);
+
         // behind its base: the base comes into the branch and its CI decides; Dependabot rebases over a commit with the skip mark
         try {
             $updated = GitHubApi::mergeInto($token(), $repository, $pr->head_branch, $link->base_branch, $own);
@@ -144,6 +217,8 @@ final class MergeDependabotPullRequests
             return self::hold($row, $pr, $e->status === 409 ? 'conflict' : 'refused', $sha);
         }
         if ($updated !== null) {
+            DependabotPullRequest::query()->whereKey($row->id)->update(['base_merge_sha' => $updated['sha']]);
+
             return 'updated';
         }
 

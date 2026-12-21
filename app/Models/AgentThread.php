@@ -34,6 +34,8 @@ use Illuminate\Support\Str;
  * @property string|null $review_sha
  * @property string|null $review_verdict
  * @property string|null $merge_sha
+ * @property Carbon|null $merge_queued_at since when the strand waits in the merge queue of its repo and base (WEBU-225)
+ * @property string|null $base_merge_sha the commit werkbuch made bringing the base in at its turn (WEBU-225)
  * @property Carbon|null $awaiting_pr_since
  * @property Carbon|null $ready_requested_at
  * @property list<PendingCause>|null $pending_causes
@@ -48,6 +50,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $paused_at when PauseThread held it, with `needs_person` only
  * @property int $corrections
  * @property int $conflicts
+ * @property string|null $conflict_base_sha the base the last conflict met (WEBU-225)
  * @property bool $per_child
  * @property string|null $parent_thread_id
  * @property Carbon|null $created_at
@@ -56,7 +59,7 @@ use Illuminate\Support\Str;
  *
  * @phpstan-import-type PendingCause from RunFlow
  */
-#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'ci_reruns', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'pause_cause', 'paused_at', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
+#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'merge_queued_at', 'base_merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'ci_reruns', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'pause_cause', 'paused_at', 'corrections', 'conflicts', 'conflict_base_sha', 'per_child', 'parent_thread_id'])]
 final class AgentThread extends Model
 {
     /** @use HasFactory<AgentThreadFactory> */
@@ -74,7 +77,7 @@ final class AgentThread extends Model
 
     protected function casts(): array
     {
-        return ['repository_github_id' => 'integer', 'pr_number' => 'integer', 'pr_draft' => 'boolean', 'awaiting_pr_since' => 'datetime', 'ready_requested_at' => 'datetime', 'pending_causes' => 'array', 'ci_reruns' => 'array', 'pushed_at' => 'datetime', 'paused_at' => 'datetime', 'corrections' => 'integer', 'conflicts' => 'integer', 'per_child' => 'boolean'];
+        return ['repository_github_id' => 'integer', 'pr_number' => 'integer', 'pr_draft' => 'boolean', 'merge_queued_at' => 'datetime', 'awaiting_pr_since' => 'datetime', 'ready_requested_at' => 'datetime', 'pending_causes' => 'array', 'ci_reruns' => 'array', 'pushed_at' => 'datetime', 'paused_at' => 'datetime', 'corrections' => 'integer', 'conflicts' => 'integer', 'per_child' => 'boolean'];
     }
 
     /** Whether the failed CI jobs the agent had started again at this commit are not through yet (WEBU-238). */

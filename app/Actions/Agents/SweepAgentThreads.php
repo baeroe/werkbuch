@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Releases\PublishRelease;
 use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
@@ -10,6 +11,7 @@ use App\Domain\GitHub\CiState;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\LoadPullRequestChecks;
 use App\Models\AgentThread;
+use App\Models\DependabotPullRequest;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\WorkItem;
@@ -25,8 +27,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work gets its PR or gets ready (AdvanceEpic, WEBU-71); a strand whose run ended two minutes ago with commits but without a PR never got one
  * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose checks still
- * waited when GitHub was last asked (A608, WEBU-209), with a pause that grows with the wait (WEBU-185); a strand on `review` that
- * stayed quiet is nudged once per head, then held for a person (`quiet`, WEBU-222), and so is a PR without a strand whose CI finished (`quietPullRequest`, WEBU-223). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
+ * waited when GitHub was last asked, or ever since the head came when it never was (A608, WEBU-209, WEBU-210), with a pause that grows with the wait (WEBU-185); a merge queue nobody is
+ * at the turn of lets its next strand come (AdvanceMergeQueue, WEBU-225), and a Dependabot PR that waited for the strands goes on once none is left (WEBU-295); a strand on `review` that
+ * stayed quiet (not one waiting approved in a merge queue) is nudged once per head, then held for a person (`quiet`, WEBU-222), and so is a PR without a strand whose CI finished (`quietPullRequest`, WEBU-223). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
  * many it handled.
  */
 final class SweepAgentThreads
@@ -83,12 +86,13 @@ final class SweepAgentThreads
             $count++;
         }
 
-        // a check that waited when GitHub was asked: no delivery says when a workflow run or a commit status ends (A608), and the
-        // one of a check run may get lost (WEBU-209); asked again after as long as the head had waited then, two minutes at least
-        // and WAIT_MINUTES at most (WEBU-185), for a day after the head came
-        $waiting = WorkItemLink::query()->selectRaw('repository_github_id, head_sha, min(checks_loaded_at) as loaded')->where('state', WorkItemLink::OPEN)->where('draft', false)
-            ->whereColumn('checks_loaded_sha', 'head_sha')->where('head_seen_at', '>=', now()->subDay())
-            ->whereRaw('timestampdiff(second, checks_loaded_at, ?) >= least(greatest(timestampdiff(second, coalesce(head_seen_at, checks_loaded_at), checks_loaded_at), ?), ?)',
+        // a check that waits: no delivery says when a workflow run or a commit status ends (A608), and the one of a check run
+        // may get lost (WEBU-209); asked again after as long as the head had waited when GitHub was last asked, two minutes at
+        // least and WAIT_MINUTES at most (WEBU-185), for a day after the head came; a head never asked counts as asked when it came (WEBU-210)
+        $loaded = 'if(checks_loaded_sha = head_sha, checks_loaded_at, head_seen_at)';
+        $waiting = WorkItemLink::query()->selectRaw("repository_github_id, head_sha, min({$loaded}) as loaded")->where('state', WorkItemLink::OPEN)->where('draft', false)
+            ->where('head_seen_at', '>=', now()->subDay())
+            ->whereRaw("timestampdiff(second, {$loaded}, ?) >= least(greatest(timestampdiff(second, head_seen_at, {$loaded}), ?), ?)",
                 [now(), AgentFlow::SETTLE_MINUTES * 60, self::WAIT_MINUTES * 60])
             ->whereExists(fn ($checks) => $checks->selectRaw('1')->from('work_item_link_checks')->whereColumn('work_item_link_checks.work_item_link_id', 'work_item_links.id')
                 ->whereColumn('work_item_link_checks.head_sha', 'work_item_links.head_sha')->where('work_item_link_checks.status', '!=', 'completed'))
@@ -98,10 +102,29 @@ final class SweepAgentThreads
             $count++;
         }
 
+        // a merge queue whose strand at the turn left it without a word (a red CI, a person took it): the next one comes (WEBU-225)
+        foreach (AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('merge_queued_at')
+            ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
+            ->orderBy('merge_queued_at')->orderBy('id')->limit(200)->get()->unique(fn (AgentThread $thread) => $thread->repository_github_id.' '.$thread->base_branch) as $thread) {
+            $count += AdvanceMergeQueue::run($actor, $thread) === null ? 0 : 1;
+        }
+
+        // a Dependabot PR that waited for the agents of its repo: once no strand is at the turn or waits for it, its queue goes on (WEBU-295)
+        foreach (DependabotPullRequest::query()->whereNotNull('merge_queued_at')
+            ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
+            ->orderBy('merge_queued_at')->orderBy('id')->limit(200)->get()->unique('repository_github_id') as $row) {
+            $link = ProjectRepository::query()->where('project_id', $row->project_id)->first();
+            if ($link !== null && AdvanceMergeQueue::turn($row->project_id, $row->repository_github_id, $link->base_branch) === null) {
+                $count += MergeDependabotPullRequests::goOn($row->repository_github_id) ? 1 : 0;
+            }
+        }
+
         // a strand on `review` that stayed quiet: no run waits or runs, nothing of it moved, though werkbuch may be at its turn (WEBU-222)
         $quiet = now()->subMinutes(self::QUIET_MINUTES);
         foreach (AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('pr_number')->whereNotNull('head_sha')->where('updated_at', '<=', $quiet)
             ->where('pr_draft', false)->whereNull('pushed_sha')->where(fn ($undecided) => $undecided->whereNull('merge_sha')->orWhereColumn('merge_sha', '!=', 'head_sha'))
+            // an approved strand in a merge queue waits for its turn (WEBU-225)
+            ->where(fn ($unqueued) => $unqueued->whereNull('merge_queued_at')->orWhereNull('review_sha')->orWhereColumn('review_sha', '!=', 'head_sha')->orWhere('review_verdict', '!=', 'approve'))
             ->whereIn('project_id', Project::query()->whereNull('deleting_at')->select('id'))
             ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
             ->whereExists(fn ($item) => $item->selectRaw('1')->from('work_items')->whereColumn('work_items.id', 'agent_threads.work_item_id')

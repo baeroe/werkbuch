@@ -914,7 +914,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Jetzt lädt ein abgeschlossenes `check_suite` jeder App, wenn am Head ein Check-Run oder Workflow-Lauf wartet, und der Sweep fragt bei jedem wartenden Check mit der Pause aus WEBU-185.
   Der Sweep fragt nur einen Tag nach `head_seen_at`; vorher galt der Tag ab dem letzten Laden, das jedes Laden erneuerte, ein Check, der nie endet, wurde so alle 15 Minuten ohne Ende gefragt.
   Alternative: nur die Suite derselben App zählen (Name der App am Check-Run); eine fremde Suite lädt dann nicht, aber das spart höchstens eine Abfrage je Suite und braucht einen Vergleich von Namen, die GitHub je Ereignis verschieden liefert (`slug` an der Suite, `name` am Check-Run).
-  Grenze: ein Head, dessen Checks werkbuch nie geladen hat (`checks_loaded_sha` ungleich `head_sha`), fragt der Sweep nicht nach (WEBU-210).
+  Grenze: ein Head, dessen Checks werkbuch nie geladen hat (`checks_loaded_sha` ungleich `head_sha`), fragte der Sweep nicht nach; das hebt WEBU-210 auf.
   Falls falsch: im Sweep wieder auf `kind` `workflow` und `status` einschränken und den Check-Run nur über `check_suite` nachladen.
 
 - **WEBU-211 · Nur aktuelle PRs mergen: werkbuch holt die Basis per `POST /merges` und trägt das Approve weiter** (2026-12-11):
@@ -1086,6 +1086,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   „Neue Tickets“ heißt eine `relates`-Relation am Item, die nach der Antwort entstand; so hängt der Abgleich jedes neue Ticket an.
   Alternative: eine Aktion `later` an der Option; ausdrücklicher, aber sie bräuchte Rechte, Ausführung und Anzeige wie die anderen Aktionen, ohne etwas zu tun.
   Falls falsch: `later` in `AskQuestion::ACTIONS` aufnehmen und `laterUntil` auf die Aktion statt auf die ID lesen lassen.
+
 - **WEBU-239 · Das Review bleibt ohne Abhängigkeiten und stellt, was an ihnen hängt, als Frage** (2026-12-21):
   Ein Review ist ein leichter Lauf (A493, A825): Wegwerf-Checkout, kein Setup, keine Shell, Lesen nur im Checkout; `vendor/` und `node_modules` fehlen also, und das bleibt so.
   Eine Installation führte Paket-Skripte aus dem Stand des Pull Requests aus, den das Review gerade prüft, und die Werkzeuge stehen meist nur im Setup des Projekts (bei werkbuch in DDEV), das einen Schreibplatz braucht.
@@ -1093,6 +1094,38 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Eine Frage, deren Antwort kritisch oder wichtig sein kann, verlangt Änderungen: nach einem `approve` kommt niemand mehr vorbei, und der Autor hat die Abhängigkeiten im Worktree und beantwortet sie mit dem Zitat am Ticket.
   Alternative: Abhängigkeiten ohne Skripte installieren (`composer install --no-scripts`, `pnpm install --ignore-scripts`) oder einen eigenen Review-Setup-Befehl je Projekt; der Runner kennt die Werkzeuge eines Projekts nicht, und jedes Review würde langsamer.
   Falls falsch: ein Befehl je Projekt, den der Runner vor einem Review im Wegwerf-Checkout ausführt; der Absatz „Was du nicht siehst“ fällt dann weg.
+
+- **WEBU-210 · Der Sweep fragt wartende Checks auch an Heads nach, die werkbuch nie geladen hat** (2026-12-21):
+  Hat werkbuch die Checks eines Heads nie selbst geladen, zählt für die Pause aus WEBU-185 `head_seen_at` als letztes Laden: die erste Nachfrage kommt nach `SETTLE_MINUTES`, danach wächst die Pause wie bisher, einen Tag lang nach `head_seen_at`.
+  Das gilt für jeden offenen PR mit wartendem Check, auch für PRs von Personen ohne Review: sonst zeigt ihr Item nach einer verlorenen Zustellung für immer „CI läuft“, und der Zweig für Heads ohne Checks fragt sie heute schon nach.
+  Kosten: ein Head, dessen CI 30 Minuten läuft und dessen Ende per Webhook kommt, wird bis dahin viermal geladen (nach 2, 4, 8 und 16 Minuten, je drei Anfragen); ein Head ohne wartenden Check nie.
+  Alternative: nur PRs von Agenten und solche, die werkbuch reviewt; das spart das API-Limit der App für PRs, an denen werkbuch nur anzeigt, und braucht dafür die Bedingung aus `HandleGitHubDelivery::pullRequest` ein zweites Mal im SQL des Sweeps.
+  Falls falsch: in `SweepAgentThreads` den Zweig `$waiting` auf Verknüpfungen mit `thread_id` oder Projekte mit Review der PRs von Personen einschränken.
+- **WEBU-225 · Merge-Schlange je Repo und Basis aus Spalten am Strang, Konflikte zählen je Stand der Basis** (2026-12-21):
+  Mit „Nur aktuelle PRs mergen“ holt nur der Strang an der Reihe die Basis und mergt; an der Reihe ist, wessen Commit der Basis (`base_merge_sha`) noch steht, sonst der älteste wartende mit Approve (`merge_queued_at`).
+  Alternative: eine Tabelle der Schlange mit Platz und Status; sie müsste bei jedem Ausscheiden (rote CI, Konflikt, Person nimmt das Item, Pause) gepflegt werden, die Spalten lesen den Zustand des Strangs, den es schon gibt.
+  Ein wartender Strang verliert `merge_sha`, behält seinen Platz und wird neu entschieden (`ApproveAndMerge`), wenn er drankommt; was dann nicht mehr passt, scheidet aus, und der nächste kommt.
+  Alternative: `merge_sha` stehen lassen und den Job direkt wieder einstellen; dann sähe kein Weg mehr, ob ein Job unterwegs ist, und der Sweep stellte jede Minute einen weiteren ein.
+  Weiter geht es nach jedem Ende des Merge-Jobs und jede Minute im Sweep: wer an der Reihe ist und ohne Merge-Job ausscheidet (rote CI an seinem Commit, Pause), sagt es niemandem, der Sweep merkt es binnen einer Minute.
+  Alternative: an jeder Stelle, die einen Strang aus der Reihe nimmt, die Schlange weiterschieben; das sind ein Dutzend Stellen, und eine vergessene hielte die Schlange an.
+  Reihenfolge nach der ersten Freigabe, nicht nach der Nummer des PRs: wer zuerst fertig war, kommt zuerst dran; ein Strang, der ausscheidet und wiederkommt, stellt sich hinten an.
+  Konflikte: `conflicts` zählt nur Konflikte am selben Stand der Basis (`base.sha` der PR-Antwort, gemerkt in `conflict_base_sha`); einer an einem neuen Stand zählt wieder als erster, auch ohne die Einstellung.
+  Ein Agent, der den Konflikt nicht löst, pusht einen Head, der mit derselben Basis wieder kollidiert, und läuft so weiter in die Bremse; eine Basis, die weiterzog, ist ein neuer Konflikt, für den der Agent nichts kann.
+  Alternative: Konflikte beim Hineinholen der Basis gar nicht zählen; dann bremste nichts einen Agenten, der genau diesen Konflikt nicht löst.
+  Wird die Einstellung mit wartenden Strängen ausgeschaltet, löst der nächste Sweep die Schlange auf und entscheidet jeden wartenden Strang neu; sie mergen ohne Schlange wie vor WEBU-211.
+  Der Release-PR (WEBU-265) überspringt die Schlange und hält nie die Reihe: ihn mergt nur die Freigabe einer Person, `PublishRelease` ruft `MergeThread` direkt und kennt kein Warten in der Schlange.
+  Alternative: auch der Release-PR stellt sich an; dann scheiterte die Freigabe, solange ein anderer PR an der Reihe ist, und ein Release-PR mit der Basis, dessen Freigabe aufgab, hielte die Schlange an. Der Preis: während einer Freigabe können zwei PRs zugleich die Basis bekommen.
+  Grenze: `ahead` und `mergeInto` sind je Repo und Basis nicht atomar; das hält, weil Merge-Jobs auf `default` laufen und Compose dafür einen Worker hat, mehrere Worker bräuchten eine Sperre je Repo und Basis.
+  Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten liefen am selben Repo nebeneinander; WEBU-295 legt sie zusammen.
+  Falls falsch: `AdvanceMergeQueue::ahead` in `MergeThread` streichen (der Rest bleibt wirkungslos) und in `WakeAgent::enqueue` `conflicts` wieder ohne `conflict_base_sha` zählen.
+- **WEBU-295 · Eine Merge-Schlange für Agenten und Dependabot, die Agenten gehen vor** (2026-12-21):
+  Mit „Nur aktuelle PRs mergen“ holt je Repo und Basis nur einer die Basis, ein Strang oder ein Dependabot-PR; ein Dependabot-PR hält die Reihe, solange sein Commit der Basis (`dependabot_pull_requests.base_merge_sha`) steht, wie ein Strang.
+  Ohne einen an der Reihe gehen die Stränge vor: ein Dependabot-PR wartet, solange ein Strang mit Approve in der Schlange steht, und kommt dran, wenn sie leer ist.
+  Alternative: nach Wartezeit abwechseln; dann bräuchten Dependabot-PRs einen Platz in derselben Reihenfolge, und ob ein Dependabot-PR grün und hinter der Basis ist, weiß werkbuch erst nach zwei Anfragen an GitHub.
+  Der Preis: viele Agenten am selben Repo lassen Dependabot warten, bis ihre Schlange leer ist; Dependabot-PRs sind Pflege und eilen nicht.
+  Weiter geht es wie in WEBU-225 an den Stellen, die es schon gibt: nach dem Ende eines Merge-Jobs und jede Minute im Sweep (`merge_queued_at` an der Zeile), dazu nach jedem Merge eines Dependabot-PRs für den wartenden Strang.
+  Grenze: wie in WEBU-225 sind der Blick auf die Reihe und `mergeInto` nicht atomar; ein Strang, der genau während des Hineinholens bei Dependabot freigegeben wird, kann die Basis zugleich bekommen.
+  Falls falsch: in `MergeDependabotPullRequests::one` den Block vor `mergeInto` und in `AdvanceMergeQueue` den Aufruf von `holder` streichen; die Spalten bleiben wirkungslos.
 - **WEBU-238 · Agenten starten rote CI-Jobs über werkbuch neu, ein GitHub-Token mit `actions: write` bekommen sie nicht** (2026-12-21):
   Ein Code-Auftrag darf `rerun-failed-jobs` für Läufe am Branch seines Strangs; werkbuch startet sie mit seinem eigenen Token, einen laufenden Lauf merkt es sich am Strang und startet ihn nach der fertigen Check-Suite.
   `workflow_dispatch` bleibt einer Person: Der Agent stellt eine Rückfrage.
