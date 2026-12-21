@@ -143,11 +143,12 @@ final class WakeAgent
 
     /**
      * The cause `pull_request` at a strand (spec Agenten 4.1, 2): CI red, findings of the review, a conflict, people, a
-     * merge GitHub refused, the guard lifted; the findings stand in the prompt besides the ticket (spec Agenten 9.4).
+     * merge GitHub refused, the guard lifted; the findings stand in the prompt besides the ticket (spec Agenten 9.4). A
+     * conflict names the commit of the base GitHub compared with (`base_sha`, WEBU-225), when it said.
      */
-    public static function pullRequest(Actor $actor, AgentThread $thread, string $reason, ?string $findings, ?string $head = null): ?AgentRun
+    public static function pullRequest(Actor $actor, AgentThread $thread, string $reason, ?string $findings, ?string $head = null, ?string $base = null): ?AgentRun
     {
-        return self::atStrand($actor, $thread, ['kind' => 'pull_request', 'reason' => $reason, 'pr_number' => $thread->pr_number, 'head_sha' => $head],
+        return self::atStrand($actor, $thread, ['kind' => 'pull_request', 'reason' => $reason, 'pr_number' => $thread->pr_number, 'head_sha' => $head, ...($base === null ? [] : ['base_sha' => $base])],
             array_filter(['head_sha' => $head, 'source' => $reason, 'findings' => $findings], fn ($value) => $value !== null));
     }
 
@@ -280,9 +281,12 @@ final class WakeAgent
             return null;
         }
 
+        // a conflict at another base than the last one is no failed round of the agent: the base moved on, it counts from one (WEBU-225)
+        $base = $reason === 'conflict' && is_string($cause['base_sha'] ?? null) ? $cause['base_sha'] : null;
+        $conflicts = $thread !== null && ($base === null || $base === $thread->conflict_base_sha) ? $thread->conflicts : 0;
         if ($counts) {
             $settings = AgentProjectSettings::of($thread->project_id);
-            if (! Brakes::allows($reason ?? 'comments', $thread->corrections, $thread->conflicts, $settings->max_corrections, $settings->max_conflicts)) {
+            if (! Brakes::allows($reason ?? 'comments', $thread->corrections, $conflicts, $settings->max_corrections, $settings->max_conflicts)) {
                 $findings = is_string($context['findings'] ?? null) ? "\n\n".$context['findings'] : '';
                 PauseThread::run($actor, $thread, Pause::Person, __('agents.comment.brake', [], AgentFlow::locale()).$findings, cause: Hold::Brake);
 
@@ -300,8 +304,8 @@ final class WakeAgent
                     CancelRun::stop($actor, $review);
                 }
             }
-            $field = $reason === 'conflict' ? 'conflicts' : 'corrections';
-            $thread->forceFill([$field => $thread->{$field} + 1, 'merge_sha' => null, 'review_sha' => null, 'review_verdict' => null])->save();
+            $counted = $reason === 'conflict' ? ['conflicts' => $conflicts + 1, 'conflict_base_sha' => $base ?? $thread->conflict_base_sha] : ['corrections' => $thread->corrections + 1];
+            $thread->forceFill([...$counted, 'merge_sha' => null, 'review_sha' => null, 'review_verdict' => null])->save();
         }
 
         return $run;

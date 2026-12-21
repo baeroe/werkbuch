@@ -1101,3 +1101,20 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Kosten: ein Head, dessen CI 30 Minuten läuft und dessen Ende per Webhook kommt, wird bis dahin viermal geladen (nach 2, 4, 8 und 16 Minuten, je drei Anfragen); ein Head ohne wartenden Check nie.
   Alternative: nur PRs von Agenten und solche, die werkbuch reviewt; das spart das API-Limit der App für PRs, an denen werkbuch nur anzeigt, und braucht dafür die Bedingung aus `HandleGitHubDelivery::pullRequest` ein zweites Mal im SQL des Sweeps.
   Falls falsch: in `SweepAgentThreads` den Zweig `$waiting` auf Verknüpfungen mit `thread_id` oder Projekte mit Review der PRs von Personen einschränken.
+- **WEBU-225 · Merge-Schlange je Repo und Basis aus Spalten am Strang, Konflikte zählen je Stand der Basis** (2026-12-21):
+  Mit „Nur aktuelle PRs mergen“ holt nur der Strang an der Reihe die Basis und mergt; an der Reihe ist, wessen Commit der Basis (`base_merge_sha`) noch steht, sonst der älteste wartende mit Approve (`merge_queued_at`).
+  Alternative: eine Tabelle der Schlange mit Platz und Status; sie müsste bei jedem Ausscheiden (rote CI, Konflikt, Person nimmt das Item, Pause) gepflegt werden, die Spalten lesen den Zustand des Strangs, den es schon gibt.
+  Ein wartender Strang verliert `merge_sha`, behält seinen Platz und wird neu entschieden (`ApproveAndMerge`), wenn er drankommt; was dann nicht mehr passt, scheidet aus, und der nächste kommt.
+  Alternative: `merge_sha` stehen lassen und den Job direkt wieder einstellen; dann sähe kein Weg mehr, ob ein Job unterwegs ist, und der Sweep stellte jede Minute einen weiteren ein.
+  Weiter geht es nach jedem Ende des Merge-Jobs und jede Minute im Sweep: wer an der Reihe ist und ohne Merge-Job ausscheidet (rote CI an seinem Commit, Pause), sagt es niemandem, der Sweep merkt es binnen einer Minute.
+  Alternative: an jeder Stelle, die einen Strang aus der Reihe nimmt, die Schlange weiterschieben; das sind ein Dutzend Stellen, und eine vergessene hielte die Schlange an.
+  Reihenfolge nach der ersten Freigabe, nicht nach der Nummer des PRs: wer zuerst fertig war, kommt zuerst dran; ein Strang, der ausscheidet und wiederkommt, stellt sich hinten an.
+  Konflikte: `conflicts` zählt nur Konflikte am selben Stand der Basis (`base.sha` der PR-Antwort, gemerkt in `conflict_base_sha`); einer an einem neuen Stand zählt wieder als erster, auch ohne die Einstellung.
+  Ein Agent, der den Konflikt nicht löst, pusht einen Head, der mit derselben Basis wieder kollidiert, und läuft so weiter in die Bremse; eine Basis, die weiterzog, ist ein neuer Konflikt, für den der Agent nichts kann.
+  Alternative: Konflikte beim Hineinholen der Basis gar nicht zählen; dann bremste nichts einen Agenten, der genau diesen Konflikt nicht löst.
+  Wird die Einstellung mit wartenden Strängen ausgeschaltet, löst der nächste Sweep die Schlange auf und entscheidet jeden wartenden Strang neu; sie mergen ohne Schlange wie vor WEBU-211.
+  Der Release-PR (WEBU-265) überspringt die Schlange und hält nie die Reihe: ihn mergt nur die Freigabe einer Person, `PublishRelease` ruft `MergeThread` direkt und kennt kein Warten in der Schlange.
+  Alternative: auch der Release-PR stellt sich an; dann scheiterte die Freigabe, solange ein anderer PR an der Reihe ist, und ein Release-PR mit der Basis, dessen Freigabe aufgab, hielte die Schlange an. Der Preis: während einer Freigabe können zwei PRs zugleich die Basis bekommen.
+  Grenze: `ahead` und `mergeInto` sind je Repo und Basis nicht atomar; das hält, weil Merge-Jobs auf `default` laufen und Compose dafür einen Worker hat, mehrere Worker bräuchten eine Sperre je Repo und Basis.
+  Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten laufen am selben Repo nebeneinander, es kann also je Basis zwei PRs zugleich geben (WEBU-295).
+  Falls falsch: `AdvanceMergeQueue::ahead` in `MergeThread` streichen (der Rest bleibt wirkungslos) und in `WakeAgent::enqueue` `conflicts` wieder ohne `conflict_base_sha` zählen.

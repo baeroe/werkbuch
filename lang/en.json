@@ -17,6 +17,7 @@
     "agents.comment.gave_up.ci_failure": "werkbuch did not merge the pull request :pr: after several attempts GitHub still reports the CI of commit :sha red (a check failed there), although werkbuch received it green. Look at the checks on GitHub. Once they are green, assign the item to the bot again and werkbuch merges.",
     "agents.comment.gave_up.merge": "werkbuch could not merge the pull request :pr: GitHub refused or did not answer (the reason is in the log of the instance). Look at it on GitHub, or assign the item to the bot again to have it go on.",
     "agents.comment.gave_up.ready": "werkbuch could not mark the pull request :pr ready for review: GitHub refused or did not answer (the reason is in the log of the instance). Mark it ready on GitHub, or assign the item to the bot again: werkbuch then marks it ready, also without a new commit.",
+    "agents.comment.merge_queued": "The pull request waits in the merge queue of `:base` behind :pr: werkbuch brings `:base` into one pull request at a time and merges it. This one comes next once :pr is merged or drops out.",
     "agents.comment.merge_refused": "GitHub refused the merge (:status). A ruleset may ask for an approval; merge it yourself or adjust the ruleset.",
     "agents.comment.needs_person": "I stopped here and need a person: my last two sessions ended without it being clear how this ticket goes on. Look at it and assign me again, or comment here, to go on.",
     "agents.comment.no_answer": "I have no answer to that.",
