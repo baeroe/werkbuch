@@ -235,13 +235,13 @@ final class MergeThread
      * Another PR of the repo and base is at its turn (WEBU-225): the decision goes, the strand keeps its place in the
      * queue (or takes the last one) and the item says behind which PR it waits, once per place.
      */
-    private static function queued(AgentThread $thread, string $sha, AgentThread $ahead, string $base): string
+    private static function queued(AgentThread $thread, string $sha, int $ahead, string $base): string
     {
         $lined = AgentThread::query()->whereKey($thread->id)->where('merge_sha', $sha)->whereNull('merge_queued_at')->update(['merge_queued_at' => now()]) === 1;
         self::forget($thread, $sha);
         if ($lined) {
             AgentFlow::comment(User::query()->findOrFail($thread->bot_id), WorkItem::query()->findOrFail($thread->work_item_id),
-                __('agents.comment.merge_queued', ['base' => $base, 'pr' => '#'.$ahead->pr_number], AgentFlow::locale()));
+                __('agents.comment.merge_queued', ['base' => $base, 'pr' => '#'.$ahead], AgentFlow::locale()));
         }
 
         return 'queued';
