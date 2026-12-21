@@ -159,6 +159,46 @@ it('lets the waiting Dependabot PR go on in the sweep once the strand at the tur
         ->and(DependabotPullRequest::query()->sole()->merge_queued_at)->toBeNull();
 });
 
+it('lets the waiting strand get the base once the Dependabot PR at the turn moves to another head or gets a red CI there', function (string $leaves) use ($approved, $dependabotPr, $dependabotCi, $updated) {
+    $dependabotPr($this, 'opened');
+    $dependabotCi($this, 'success');
+    $approved($this);
+    expect($updated($this))->toBe([7]);
+
+    if ($leaves === 'rebase') {
+        // Dependabot rebases over the commit werkbuch made: #7 is no longer at the turn, the sweep lets #12 come
+        $this->github->commit('Bump pkg-7 (rebased)', 'dependabot/npm_and_yarn/pkg-7', [$this->github->branches['main']]);
+        $dependabotPr($this, 'synchronize');
+        expect(DependabotPullRequest::query()->sole()->base_merge_sha)->toBeNull();
+        SweepAgentThreads::run(Actor::system(User::defaultBot(), 'test'));
+    } else {
+        // red CI at the commit werkbuch made: #7 goes to the lead, #12 comes at once
+        $dependabotPr($this, 'synchronize');
+        $dependabotCi($this, 'failure');
+        expect(DependabotPullRequest::query()->sole()->held_reason)->toBe('ci');
+    }
+
+    expect($updated($this))->toBe([7, 12]);
+})->with(['rebase', 'red CI']);
+
+it('lets a waiting Dependabot PR that went to the lead meanwhile out of the queue for good', function () use ($approved, $agentCi, $dependabotPr, $dependabotCi, $updated) {
+    $dependabotPr($this, 'opened');
+    $approved($this);
+    $dependabotCi($this, 'success');
+    expect(DependabotPullRequest::query()->sole()->merge_queued_at)->not->toBeNull();
+
+    // Dependabot pushes a head whose CI is red: #7 goes to the lead while it waits
+    $this->github->commit("Bump pkg-7 from 2.0.0 to 2.1.1\n\n---\nupdated-dependencies:\n- dependency-name: pkg-7\n  update-type: version-update:semver-patch\n...\n", 'dependabot/npm_and_yarn/pkg-7', [$this->from]);
+    $dependabotPr($this, 'synchronize');
+    $dependabotCi($this, 'failure');
+
+    // #12 merges: the queue of the strands empties, #7 is looked at once and stays with the lead; the sweep wakes it no more
+    $agentCi($this, 'success');
+    expect(DependabotPullRequest::query()->sole()->only(['held_reason', 'merge_queued_at']))->toBe(['held_reason' => 'ci', 'merge_queued_at' => null])
+        ->and(SweepAgentThreads::run(Actor::system(User::defaultBot(), 'test')))->toBe(0)
+        ->and($updated($this))->toBe([12]);
+});
+
 it('keeps no shared queue when the project merges PRs behind their base', function () use ($approved, $dependabotPr, $dependabotCi, $updated, $merged) {
     $this->settings->forceFill(['merge_up_to_date' => false])->save();
     $dependabotPr($this, 'opened');

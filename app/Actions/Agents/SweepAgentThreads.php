@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Releases\PublishRelease;
 use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
@@ -9,7 +10,6 @@ use App\Domain\Agents\RunStatus;
 use App\Domain\GitHub\CiState;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\LoadPullRequestChecks;
-use App\Jobs\MergeDependabotPullRequestsJob;
 use App\Models\AgentThread;
 use App\Models\DependabotPullRequest;
 use App\Models\Project;
@@ -110,12 +110,12 @@ final class SweepAgentThreads
         }
 
         // a Dependabot PR that waited for the agents of its repo: once no strand is at the turn or waits for it, its queue goes on (WEBU-295)
-        foreach (DependabotPullRequest::query()->where('status', DependabotPullRequest::OPEN)->whereNotNull('merge_queued_at')
+        foreach (DependabotPullRequest::query()->whereNotNull('merge_queued_at')
+            ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
             ->orderBy('merge_queued_at')->orderBy('id')->limit(200)->get()->unique('repository_github_id') as $row) {
             $link = ProjectRepository::query()->where('project_id', $row->project_id)->first();
             if ($link !== null && AdvanceMergeQueue::turn($row->project_id, $row->repository_github_id, $link->base_branch) === null) {
-                MergeDependabotPullRequestsJob::dispatch($row->repository_github_id);
-                $count++;
+                $count += MergeDependabotPullRequests::goOn($row->repository_github_id) ? 1 : 0;
             }
         }
 

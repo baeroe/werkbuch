@@ -5,10 +5,8 @@ namespace App\Actions\Agents;
 use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Releases\PublishRelease;
 use App\Domain\GitHub\CiState;
-use App\Jobs\MergeDependabotPullRequestsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
-use App\Models\DependabotPullRequest;
 use App\Models\WorkItem;
 use App\Support\Actor;
 use App\Support\AgentFlow;
@@ -65,9 +63,7 @@ final class AdvanceMergeQueue
         }
 
         // no strand left for the turn: the Dependabot PRs that waited for them go on
-        if (DependabotPullRequest::query()->where('repository_github_id', $thread->repository_github_id)->where('status', DependabotPullRequest::OPEN)->whereNotNull('merge_queued_at')->exists()) {
-            MergeDependabotPullRequestsJob::dispatch((int) $thread->repository_github_id);
-        }
+        MergeDependabotPullRequests::goOn((int) $thread->repository_github_id);
 
         return null;
     }

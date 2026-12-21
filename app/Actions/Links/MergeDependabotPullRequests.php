@@ -16,6 +16,7 @@ use App\Exceptions\Problem;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
+use App\Jobs\MergeDependabotPullRequestsJob;
 use App\Models\AgentProjectSettings;
 use App\Models\DependabotPullRequest;
 use App\Models\GitHubMerge;
@@ -124,6 +125,20 @@ final class MergeDependabotPullRequests
         }
 
         return null;
+    }
+
+    /**
+     * The Dependabot PRs of the repo that waited for the agents look again (WEBU-295): the mark goes, so one that went to a
+     * person, was closed or is off meanwhile is woken once; one that must still wait marks itself again.
+     */
+    public static function goOn(int $repositoryGithubId): bool
+    {
+        $waited = DependabotPullRequest::query()->where('repository_github_id', $repositoryGithubId)->whereNotNull('merge_queued_at')->update(['merge_queued_at' => null]) > 0;
+        if ($waited) {
+            MergeDependabotPullRequestsJob::dispatch($repositoryGithubId);
+        }
+
+        return $waited;
     }
 
     /** A strand of the repo and base that waits for the turn is decided again (AdvanceMergeQueue::turn); one at the turn stays. */
