@@ -971,6 +971,34 @@ it('finds the end of a check run whose delivery got lost, with no suite either, 
         ->and(WorkItemLink::query()->sole()->ci())->toBe('success')->and($heads('review'))->toBe([$a]);
 });
 
+it('finds the end of a check run whose delivery got lost at a head werkbuch never loaded, and asks nothing for a head whose checks ended (WEBU-210)', function () use ($listed) {
+    // a PR of a person without review: werkbuch loads none of its heads, the check runs come only as deliveries
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'review_person_prs' => false]);
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    [$a, $b] = [str_repeat('a', 40), str_repeat('b', 40)];
+    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('opened', 41, ['body' => "Fixes WEBU-{$item->number}", 'head' => ['ref' => 'feature-41', 'sha' => $a]]))->assertStatus(202);
+    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('opened', 42, ['body' => "Refs WEBU-{$item->number}", 'head' => ['ref' => 'feature-42', 'sha' => $b]]))->assertStatus(202);
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'queued'))->assertStatus(202);
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($b, 'completed', 'success', 3_000_002))->assertStatus(202);
+    expect($this->github->checkRunCalls)->toBe([])->and(WorkItemLink::query()->where('number', 41)->sole()->ci())->toBe('pending');
+
+    // the check run passed on GitHub, its `completed` got lost: the sweep asks after the pause, only for the head that waits
+    $this->github->checkRuns[$a] = [$listed($a, 'completed', 'success', 3_000_001, 'tests')];
+    $this->travel(1)->minutes();
+    expect(SweepAgentThreads::run($this->system))->toBe(0);
+    $this->travel(1)->minutes();
+    expect(SweepAgentThreads::run($this->system))->toBe(1)
+        ->and($this->github->checkRunCalls)->toBe([$a])
+        ->and(WorkItemLink::query()->where('number', 41)->sole()->ci())->toBe('success');
+
+    // nothing waits any more: no more questions to GitHub
+    foreach (range(1, SweepAgentThreads::WAIT_MINUTES + 1) as $minute) {
+        $this->travel(1)->minutes();
+        SweepAgentThreads::run($this->system);
+    }
+    expect($this->github->checkRunCalls)->toBe([$a]);
+});
+
 it('reviews the same head again when the item comes back to review after findings without a new commit', function () use ($claim, $finish, $assign, $pr, $ci, $heads) {
     $this->kira->forceFill(['owner_id' => $this->mara->id])->save();
     $property = Property::factory()->create(['key' => 'resolution_proof', 'field_type' => 'rich_text', 'label' => 'Proof']);
