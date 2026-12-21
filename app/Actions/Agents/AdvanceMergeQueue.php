@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\Releases\PublishRelease;
 use App\Domain\GitHub\CiState;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentThread;
@@ -18,6 +19,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * code, its CI not red there. Without one it is the strand waiting longest (`merge_queued_at`) that is still approved at
  * its head, else whoever comes. Advancing decides the merge of the first waiting strand again (ApproveAndMerge); one
  * that cannot merge any more leaves the queue and the next one comes. Switched off, the queue dissolves at the next advance.
+ * The release PR (WEBU-265, PublishRelease::holds) is outside the queue: its approval merges it, and it never holds a turn.
  */
 final class AdvanceMergeQueue
 {
@@ -61,7 +63,8 @@ final class AdvanceMergeQueue
     /** The strand at the turn in the queue of this one, null when it is its own. */
     public static function ahead(AgentThread $thread): ?AgentThread
     {
-        if (self::holds($thread)) {
+        // the release PR merges when a person approves the release (WEBU-265), not at a turn
+        if (self::holds($thread) || PublishRelease::holds($thread)) {
             return null;
         }
 
@@ -74,7 +77,7 @@ final class AdvanceMergeQueue
     /** Whether a strand is at its turn: the commit of the base werkbuch made still stands and nothing took it out. */
     private static function holds(AgentThread $thread): bool
     {
-        if ($thread->status !== AgentThread::OPEN || $thread->base_merge_sha === null || AgentFlow::coding($thread)
+        if ($thread->status !== AgentThread::OPEN || $thread->base_merge_sha === null || AgentFlow::coding($thread) || PublishRelease::holds($thread)
             || ! AgentFlow::onReview($thread, WorkItem::query()->findOrFail($thread->work_item_id))) {
             return false;
         }
