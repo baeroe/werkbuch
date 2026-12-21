@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Releases\PublishRelease;
 use App\Domain\Agents\Hold;
 use App\Domain\Agents\Pause;
@@ -10,6 +11,7 @@ use App\Domain\GitHub\CiState;
 use App\Domain\Workflow\StateCategory;
 use App\Jobs\LoadPullRequestChecks;
 use App\Models\AgentThread;
+use App\Models\DependabotPullRequest;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\WorkItem;
@@ -26,7 +28,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose checks still
  * waited when GitHub was last asked, or ever since the head came when it never was (A608, WEBU-209, WEBU-210), with a pause that grows with the wait (WEBU-185); a merge queue nobody is
- * at the turn of lets its next strand come (AdvanceMergeQueue, WEBU-225); a strand on `review` that
+ * at the turn of lets its next strand come (AdvanceMergeQueue, WEBU-225), and a Dependabot PR that waited for the strands goes on once none is left (WEBU-295); a strand on `review` that
  * stayed quiet (not one waiting approved in a merge queue) is nudged once per head, then held for a person (`quiet`, WEBU-222), and so is a PR without a strand whose CI finished (`quietPullRequest`, WEBU-223). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
  * many it handled.
  */
@@ -105,6 +107,16 @@ final class SweepAgentThreads
             ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
             ->orderBy('merge_queued_at')->orderBy('id')->limit(200)->get()->unique(fn (AgentThread $thread) => $thread->repository_github_id.' '.$thread->base_branch) as $thread) {
             $count += AdvanceMergeQueue::run($actor, $thread) === null ? 0 : 1;
+        }
+
+        // a Dependabot PR that waited for the agents of its repo: once no strand is at the turn or waits for it, its queue goes on (WEBU-295)
+        foreach (DependabotPullRequest::query()->whereNotNull('merge_queued_at')
+            ->whereNotIn('project_id', ProjectRepository::query()->whereNotNull('guard_detected_at')->select('project_id'))
+            ->orderBy('merge_queued_at')->orderBy('id')->limit(200)->get()->unique('repository_github_id') as $row) {
+            $link = ProjectRepository::query()->where('project_id', $row->project_id)->first();
+            if ($link !== null && AdvanceMergeQueue::turn($row->project_id, $row->repository_github_id, $link->base_branch) === null) {
+                $count += MergeDependabotPullRequests::goOn($row->repository_github_id) ? 1 : 0;
+            }
         }
 
         // a strand on `review` that stayed quiet: no run waits or runs, nothing of it moved, though werkbuch may be at its turn (WEBU-222)
