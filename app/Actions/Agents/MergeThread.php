@@ -34,7 +34,8 @@ use RuntimeException;
  * guard) and its commit after. Then the strand is merged (CompleteThread) and the branch goes. A merge GitHub refuses
  * otherwise (a ruleset that wants an approval) pauses the strand for a person (spec Agenten 7.3). A project that merges
  * only PRs up to date with their base (WEBU-211) has the base merged into the branch first: a merge commit waits for its CI
- * (`updated`) with the approve carried on to it, a conflict is a `conflict` run, none to merge goes on as before. The PR of a child of an epic opened into
+ * (`updated`) with the approve carried on to it, a conflict is a `conflict` run, none to merge goes on as before; only the
+ * strand at the turn of the merge queue of its repo and base does so, the others wait (`queued`, AdvanceMergeQueue, WEBU-225). The PR of a child of an epic opened into
  * another base than the branch of the epic goes there before it merges (WEBU-71). When the answer to a merge got lost, the
  * next attempt finds the PR merged at that head and finishes (A600). Right before the merge, under the locks of item and
  * strand, the item must still stand on `review` with the bot of an open strand (Agenten 7.1), an epic without an open
@@ -99,7 +100,7 @@ final class MergeThread
         }
 
         if (($pr['mergeable_state'] ?? null) === 'dirty') {
-            return self::conflict($actor, $thread, $sha);
+            return self::conflict($actor, $thread, $sha, $pr);
         }
 
         // the CI of the head as GitHub has it now, not only what reached werkbuch (A591): not green, no merge
@@ -124,6 +125,11 @@ final class MergeThread
             if (! DB::transaction(fn () => self::stands($thread, $sha), 3)) {
                 return self::held($thread, $sha);
             }
+            // one PR of a repo and base at a time (WEBU-225): the others wait for their turn, their decision kept in line
+            $ahead = AdvanceMergeQueue::ahead($thread);
+            if ($ahead !== null) {
+                return self::queued($thread, $sha, $ahead, $base);
+            }
             try {
                 $updated = GitHubApi::mergeInto($token, $repository, (string) $thread->branch, $base);
             } catch (GitHubUnavailable $e) {
@@ -134,7 +140,7 @@ final class MergeThread
                     return self::refused($actor, $thread, $sha, $e, __('agents.comment.base_merge_refused', ['pr' => '#'.$thread->pr_number, 'base' => $base, 'status' => (string) $e->status], AgentFlow::locale()));
                 }
 
-                return self::conflict($actor, $thread, $sha);
+                return self::conflict($actor, $thread, $sha, $pr);
             }
             if ($updated !== null) {
                 return self::updated($thread, $sha, $updated, $base);
@@ -194,7 +200,8 @@ final class MergeThread
         DB::transaction(function () use ($thread, $sha, $merge, $updated): void {
             $locked = AgentThread::query()->lockForUpdate()->findOrFail($thread->id);
             $approved = $merge['parent'] === $sha && $locked->review_sha === $sha && $locked->review_verdict === 'approve';
-            $locked->forceFill(['merge_sha' => $locked->merge_sha === $sha ? null : $locked->merge_sha, 'review_sha' => $approved ? $updated : $locked->review_sha])->save();
+            $locked->forceFill(['merge_sha' => $locked->merge_sha === $sha ? null : $locked->merge_sha, 'review_sha' => $approved ? $updated : $locked->review_sha,
+                'base_merge_sha' => $updated, 'merge_queued_at' => null])->save();
         }, 3);
 
         AgentFlow::comment(User::query()->findOrFail($thread->bot_id), WorkItem::query()->findOrFail($thread->work_item_id),
@@ -224,13 +231,46 @@ final class MergeThread
         return 'held';
     }
 
-    /** The PR conflicts with its base: the decision goes and a `conflict` run comes (before CI and review). */
-    private static function conflict(Actor $actor, AgentThread $thread, string $sha): string
+    /**
+     * Another PR of the repo and base is at its turn (WEBU-225): the decision goes, the strand keeps its place in the
+     * queue (or takes the last one) and the item says behind which PR it waits, once per place.
+     */
+    private static function queued(AgentThread $thread, string $sha, AgentThread $ahead, string $base): string
+    {
+        $lined = AgentThread::query()->whereKey($thread->id)->where('merge_sha', $sha)->whereNull('merge_queued_at')->update(['merge_queued_at' => now()]) === 1;
+        self::forget($thread, $sha);
+        if ($lined) {
+            AgentFlow::comment(User::query()->findOrFail($thread->bot_id), WorkItem::query()->findOrFail($thread->work_item_id),
+                __('agents.comment.merge_queued', ['base' => $base, 'pr' => '#'.$ahead->pr_number], AgentFlow::locale()));
+        }
+
+        return 'queued';
+    }
+
+    /**
+     * The PR conflicts with its base: the decision goes and a `conflict` run comes (before CI and review), with the base
+     * GitHub compared it to (WEBU-225: a conflict at a new base counts anew).
+     *
+     * @param  array<string, mixed>  $pr
+     */
+    private static function conflict(Actor $actor, AgentThread $thread, string $sha, array $pr): string
     {
         self::forget($thread, $sha);
-        WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $sha);
+        WakeAgent::pullRequest($actor, $thread, 'conflict', __('agents.findings.conflict', [], AgentFlow::locale()), $sha, self::baseSha($pr));
 
         return 'conflict';
+    }
+
+    /**
+     * The commit of the base GitHub compared a PR with, when it says.
+     *
+     * @param  array<string, mixed>  $pr
+     */
+    public static function baseSha(array $pr): ?string
+    {
+        $sha = is_array($pr['base'] ?? null) ? ($pr['base']['sha'] ?? null) : null;
+
+        return is_string($sha) ? $sha : null;
     }
 
     /** The decision of a head commit is void: a new one may come. */
