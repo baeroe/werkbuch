@@ -32,7 +32,8 @@ use Illuminate\Database\Query\Expression;
  * The situation of a round of the manager (spec Klaus 8.4) as data for its job: paused strands with their reason,
  * runs that failed since the last round, open strands with red, running or cancelled CI, silent strands, the backlog of the
  * projects whose backlog it keeps (without the items an open question or blocker holds), its open questions and the
- * answers to them since the last round, and the open release tickets (WEBU-266). Each part at most `LIMIT` lines, newest first; the rest it reads over MCP.
+ * answers to them since the last round, and the open release tickets (WEBU-266). Each part at most `LIMIT` lines, newest first; the release
+ * part at most `LIMIT` release tickets, each with at most `LIMIT` tickets and `LIMIT` commits and a line „… n more“ for the rest. The rest it reads over MCP.
  * Titles go in as quoted data.
  */
 final class ManagerSituation
@@ -220,9 +221,10 @@ final class ManagerSituation
         $relates = RelationType::query()->where('built_in', 'relates')->value('id');
         $joined = WorkItemRelation::query()->where('type_id', $relates)->where(fn ($query) => $query->where('source_id', $ticket->id)->orWhere('target_id', $ticket->id))->get()
             ->mapWithKeys(fn (WorkItemRelation $relation) => [($relation->source_id === $ticket->id ? $relation->target_id : $relation->source_id) => $relation->created_at]);
-        $items = WorkItem::query()->with(['project', 'state'])->whereIn('id', $joined->keys())->orderBy('number')->limit(self::LIMIT)->get();
+        $related = WorkItem::query()->whereIn('id', $joined->keys());
+        $items = (clone $related)->with(['project', 'state'])->orderBy('number')->limit(self::LIMIT)->get();
         $lines[] = '  '.$t('Tickets (key · state · title):', 'Tickets (Key · Status · Titel):');
-        array_push($lines, ...($items->isEmpty() ? ['  - '.$t('none', 'keine')] : $items->map(fn (WorkItem $item) => "  - {$item->key} · {$item->state->name} · ".self::line($item->title))->values()->all()));
+        array_push($lines, ...($items->isEmpty() ? ['  - '.$t('none', 'keine')] : [...$items->map(fn (WorkItem $item) => "  - {$item->key} · {$item->state->name} · ".self::line($item->title))->values()->all(), ...self::more($related->count(), $t)]));
 
         $lines[] = '  '.$t("Commits on {$link->base_branch} since {$last}, newest first:", "Commits auf {$link->base_branch} seit {$last}, neueste zuerst:");
         array_push($lines, ...self::commits($link, $t));
@@ -234,7 +236,9 @@ final class ManagerSituation
         $questions = Question::query()->where('work_item_id', $ticket->id)->where('state', Question::OPEN)->orderBy('id')->get();
         $names = User::query()->whereIn('id', [...$questions->pluck('asked_by')->filter(), ...$questions->pluck('addressee_id')])->pluck('name', 'id');
         foreach ($questions as $question) {
-            $since = $joined->filter(fn ($at) => $at > $question->created_at)->keys()->all();
+            // a relation keeps whole seconds, the question microseconds: a ticket of the same second counts as since (WEBU-288)
+            $asked = $question->created_at?->copy()->startOfSecond();
+            $since = $joined->filter(fn ($at) => $at >= $asked)->keys()->all();
             $new = WorkItem::query()->with('project')->whereIn('id', $since)->orderBy('number')->get()->map(fn (WorkItem $item) => $item->key)->implode(', ');
             $lines[] = '  '.$t('Open question', 'Offene Rückfrage').' · '.($question->asked_by === null ? 'werkbuch' : $names[$question->asked_by] ?? '?').' → '.($names[$question->addressee_id] ?? '?').' · '
                 .self::line($question->summary).' · '.$t('tickets since: ', 'Tickets seither: ').($new === '' ? '-' : $new);
@@ -262,9 +266,21 @@ final class ManagerSituation
             return ['  - '.$t('GitHub did not answer: ', 'GitHub antwortete nicht: ').$e->getMessage()];
         }
         $lines = array_map(fn (array $commit) => '  - '.substr($commit['sha'], 0, 7).' '.self::line(explode("\n", $commit['message'], 2)[0]), array_slice(array_reverse($commits), 0, self::LIMIT));
-        $more = count($commits) - self::LIMIT;
 
-        return $lines === [] ? ['  - '.$t('none', 'keine')] : [...$lines, ...($more > 0 ? ['  - '.$t("… {$more} more", "… {$more} weitere")] : [])];
+        return $lines === [] ? ['  - '.$t('none', 'keine')] : [...$lines, ...self::more(count($commits), $t)];
+    }
+
+    /**
+     * The line „… n more“ of a list of `$total` shortened to `LIMIT`, none when nothing is left out.
+     *
+     * @param  callable(string, string): string  $t
+     * @return list<string>
+     */
+    private static function more(int $total, callable $t): array
+    {
+        $more = $total - self::LIMIT;
+
+        return $more > 0 ? ['  - '.$t("… {$more} more", "… {$more} weitere")] : [];
     }
 
     /** A blocker of a release ticket: its state and the PR of its last strand with CI and review as the link shows them. */

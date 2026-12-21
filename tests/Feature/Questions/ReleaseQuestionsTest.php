@@ -197,6 +197,8 @@ it('asks without „Erneut versuchen“ when the tag is no release any more, who
 });
 
 it('refuses a release question for a day after „Später“, sooner only once a ticket joins the release (WEBU-266)', function () use ($ask) {
+    // Login joined the release a second before the answer
+    $this->travel(1)->seconds();
     $this->actingAs($this->mara)->postJson("/api/v1/questions/{$ask($this)->id}/answer", ['option_id' => 'later'])->assertOk();
     $body = ['addressee_id' => $this->mara->id, 'summary' => 'v0.5.0: Login', 'options' => [['id' => 'release', 'label' => 'Release v0.5.0', 'action' => 'release', 'tag' => 'v0.5.0'], ['id' => 'later', 'label' => 'Später']]];
     $this->actingAs($this->lene);
@@ -210,10 +212,9 @@ it('refuses a release question for a day after „Später“, sooner only once a
     $this->travel(1)->minutes();
     $again = $this->postJson("/api/v1/work-items/{$this->ticket->key}/questions", $body)->assertCreated()->json('data.id');
 
-    // „Später“ again, then a ticket joins the release: Klaus may ask at once
+    // „Später“ again, then a ticket joins the release in the same second (time stands still): Klaus may ask at once (WEBU-288)
     $this->actingAs($this->mara)->postJson("/api/v1/questions/{$again}/answer", ['option_id' => 'later'])->assertOk();
     $this->actingAs($this->lene)->postJson("/api/v1/work-items/{$this->ticket->key}/questions", $body)->assertConflict();
-    $this->travel(1)->seconds();
     $export = WorkItem::factory()->for($this->project)->create(['title' => 'Export']);
     $this->github->commit("fix: export ({$export->key})");
     FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('b', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
