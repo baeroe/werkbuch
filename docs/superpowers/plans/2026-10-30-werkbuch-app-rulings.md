@@ -1087,6 +1087,14 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: eine Aktion `later` an der Option; ausdrücklicher, aber sie bräuchte Rechte, Ausführung und Anzeige wie die anderen Aktionen, ohne etwas zu tun.
   Falls falsch: `later` in `AskQuestion::ACTIONS` aufnehmen und `laterUntil` auf die Aktion statt auf die ID lesen lassen.
 
+- **WEBU-239 · Das Review bleibt ohne Abhängigkeiten und stellt, was an ihnen hängt, als Frage** (2026-12-21):
+  Ein Review ist ein leichter Lauf (A493, A825): Wegwerf-Checkout, kein Setup, keine Shell, Lesen nur im Checkout; `vendor/` und `node_modules` fehlen also, und das bleibt so.
+  Eine Installation führte Paket-Skripte aus dem Stand des Pull Requests aus, den das Review gerade prüft, und die Werkzeuge stehen meist nur im Setup des Projekts (bei werkbuch in DDEV), das einen Schreibplatz braucht.
+  Der Vertrag des Reviews sagt darum, was fehlt, und verlangt zuerst, was der Checkout belegt (ein Test des Verhaltens, das Review startet nur bei grünen Checks; Lockfile; Kommentare), dann eine Frage mit Paket, Version und Stelle statt `Critical` oder `Important`.
+  Eine Frage, deren Antwort kritisch oder wichtig sein kann, verlangt Änderungen: nach einem `approve` kommt niemand mehr vorbei, und der Autor hat die Abhängigkeiten im Worktree und beantwortet sie mit dem Zitat am Ticket.
+  Alternative: Abhängigkeiten ohne Skripte installieren (`composer install --no-scripts`, `pnpm install --ignore-scripts`) oder einen eigenen Review-Setup-Befehl je Projekt; der Runner kennt die Werkzeuge eines Projekts nicht, und jedes Review würde langsamer.
+  Falls falsch: ein Befehl je Projekt, den der Runner vor einem Review im Wegwerf-Checkout ausführt; der Absatz „Was du nicht siehst“ fällt dann weg.
+
 - **WEBU-210 · Der Sweep fragt wartende Checks auch an Heads nach, die werkbuch nie geladen hat** (2026-12-21):
   Hat werkbuch die Checks eines Heads nie selbst geladen, zählt für die Pause aus WEBU-185 `head_seen_at` als letztes Laden: die erste Nachfrage kommt nach `SETTLE_MINUTES`, danach wächst die Pause wie bisher, einen Tag lang nach `head_seen_at`.
   Das gilt für jeden offenen PR mit wartendem Check, auch für PRs von Personen ohne Review: sonst zeigt ihr Item nach einer verlorenen Zustellung für immer „CI läuft“, und der Zweig für Heads ohne Checks fragt sie heute schon nach.
