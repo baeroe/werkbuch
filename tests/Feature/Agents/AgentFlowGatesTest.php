@@ -362,6 +362,32 @@ it('cancels the reviews of a PR of a person that is merged or closed, and only o
         ->and($claim($this)['id'])->toBe($reviews[59]->id);
 });
 
+it('starts no review of a PR of a person again once it is merged, and cancels one that waits for it instead of handing it out (WEBU-213)', function () use ($claim, $ci) {
+    $reviewer = AgentWorld::agent([$this->project], [], 'Rita');
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'review_bot_id' => $reviewer->id]);
+    $reviews = [];
+    foreach ([61 => 'a', 62 => 'b'] as $number => $digit) {
+        $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+        FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('opened', $number, ['body' => "Fixes {$item->key}", 'head' => ['ref' => "fix/{$number}", 'sha' => str_repeat($digit, 40)]]))->assertStatus(202);
+        $ci($this, str_repeat($digit, 40), 'success', 3_000_000 + $number);
+        $reviews[$number] = AgentRun::query()->where('pr_number', $number)->sole();
+    }
+
+    // #61 is merged: its review cancels, and „Erneut starten“ says why instead of queueing it again
+    FakeGitHub::deliver($this, 'pull_request', FakeGitHub::pullRequest('closed', 61, [
+        'body' => 'Fixes', 'head' => ['ref' => 'fix/61', 'sha' => $reviews[61]->head_sha], 'state' => 'closed', 'merged' => true,
+        'merged_at' => '2026-11-24T09:10:00Z', 'closed_at' => '2026-11-24T09:10:00Z', 'updated_at' => '2026-11-24T09:10:00Z',
+    ]))->assertStatus(202);
+    $this->actingAs($this->mara)->postJson("/api/v1/runs/{$reviews[61]->id}/retry")->assertConflict()->assertJsonPath('reason', 'run_pull_request_closed')
+        ->assertJsonPath('detail', __('problem.reason.run_pull_request_closed'));
+    expect(AgentRun::query()->where('pr_number', 61)->sole()->status)->toBe(RunStatus::Canceled);
+
+    // #62 closed while its delivery has not cancelled the review yet: the runner gets no review of it
+    WorkItemLink::query()->where('number', 62)->update(['state' => WorkItemLink::CLOSED]);
+    expect($claim($this))->toBeNull()
+        ->and($reviews[62]->fresh()->status)->toBe(RunStatus::Canceled);
+});
+
 it('posts the verdict of a review once, also when the answer of GitHub got lost', function () {
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'repository_github_id' => 700_000_001, 'pr_number' => 12]);
     $run = AgentRun::factory()->step('review')->create([

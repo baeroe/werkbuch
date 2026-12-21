@@ -297,6 +297,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Aufrufer: Bremse in `WakeAgent::pullRequest`, `HandleRunResult::failed` (`agents.comment.failed`; ohne Strang nur der Kommentar) und `::unfinished`, `GiveUpOnThread` (Merge- und Ready-Job scheitern, A601), `MergeThread::refused`, `SweepAgentThreads::noPush`, `ReadyEpic` (`no_pr`), `CancelRun::handle` (`stopped`), `WakeAgent` (`left`).
   `CompleteThread(closed)` (PR ohne Merge geschlossen): `blocked` mit Kommentar.
   `RetryRun` sperrt Item → Auftrag, reiht mit Anlass `retry` und den Anlässen des alten ein und löst `needs_person` (`restore`: offen, `AgentFlow::assign` an den Bot, `move` auf `review` bzw. `working`, als `Actor::agent`).
+  Ein Review eines PRs, der im Projekt nicht mehr offen ist (`AgentRun::reviewsClosedPr`, über `WorkItemLink::openIn`), lehnt `RetryRun` mit 409 `run_pull_request_closed` ab, und `ClaimRun` bricht es ab, statt es zu vergeben (WEBU-213).
   Browser: `runParts.canRetry`.
   Tests: `tests/Feature/Agents/FailureTest.php`, `PauseReasonsMigrationTest.php`.
 - **Vorübergehende Fehler** (WEBU-96, A812): `claude.Classify`/`codex.Classify` im Runner (Fixtures echter Läufe in `runner/internal/adapters/*/testdata`), `protocol.Result.ErrorKind`/`RetryAfter`;

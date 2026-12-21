@@ -103,6 +103,7 @@ Your situation names paused strands, failed runs, red, running or cancelled CI, 
 - 409 `manager_max_waiting`: the developer bot already waits with as many tickets not yet begun as the project allows. Leave the ticket in the backlog; the next round hands it out.
 - 409 `agent_needs_person`: the strand holds for a person, and you may not lift it (cause, assignee or way, see "Pauses").
 - 409 `run_not_retryable`: the run succeeded or has not ended.
+- 409 `run_pull_request_closed`: the review is of a pull request that is merged or closed. Nothing to start again.
 - 409 `thread_not_resumable`, `no_repository`, `merge_guard_open`: no strand holds for a person or waits for GitHub, a strand waiting for GitHub no longer lies with the bot, the project has no repo or another one, or the guard holds the project.
 - 409 `github_permission_missing`: the installation has not accepted **Actions** with write access. Say so at the ticket; an org admin has to accept it on GitHub.
 

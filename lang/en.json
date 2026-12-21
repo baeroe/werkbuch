@@ -2192,6 +2192,7 @@
     "problem.reason.run_canceling": "This run is being canceled.",
     "problem.reason.run_finished": "The run has ended already.",
     "problem.reason.run_not_retryable": "Only a run that ended without success can be started again.",
+    "problem.reason.run_pull_request_closed": "The pull request is merged or closed: a review checks only an open one.",
     "problem.reason.run_replaced": "This attempt of the run is no longer the runner's.",
     "problem.reason.search_unavailable": "The search is not available right now. Try again in a moment.",
     "problem.reason.server_error": "Something went wrong on the server.",
