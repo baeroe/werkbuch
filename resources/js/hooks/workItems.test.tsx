@@ -1,13 +1,15 @@
-import { hashKey, QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query';
+import { hashKey, QueryClient, QueryClientProvider, useQuery, type QueryKey } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Page } from '@/api/client';
 import { currentToasts, resetToasts, runToastAction } from '@/components/ui/toast';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
-import { list, makeWorkItem, ops12, standard, types, web30, web47, web47History, web47Relations, web48, webStateGroups } from '@/test/fixtures';
+import { list, makeAttachment, makeWorkItem, ops12, standard, types, web30, web47, web47History, web47Relations, web48, webStateGroups } from '@/test/fixtures';
 import type { ListWorkItemsArgs } from '@/api/workItems';
+import { FakeXhr, installFakeXhr, restoreFakeXhr } from '@/test/xhr';
 import type { Filter, WorkItem, WorkItemDetail } from '@/types';
+import { useDeleteAttachment, useUploadAttachment } from './attachments';
 import { qk } from './keys';
 import { useAddRelation, useRemoveRelation } from './relations';
 import {
@@ -440,6 +442,94 @@ describe('optimistic changes', () => {
 
     await act(async () => held.release());
     await waitFor(() => expect(activity()).toBe(true));
+  });
+
+  // the upload or the deletion of a file ends while a field change is on its way (WEBU-294)
+  const kept = makeAttachment({ id: 'att_1', kind: 'file', owner: { type: 'work_item', id: web47.id } });
+  const added = makeAttachment({ id: 'att_2', kind: 'file', owner: { type: 'work_item', id: web47.id } });
+  const ACTIVITY = qk.activity.list({ item: 'WEB-47', pages: 'all' });
+  /** The field change waits for its answer (`release`), the deletion gets its own at once; the upload answers by XHR. */
+  const fileWorld = () => {
+    queryClient.setQueryData(qk.workItems.detail('WEB-47'), detail(web47, { attachments: [kept] }));
+    queryClient.setQueryData(ACTIVITY, page());
+    const held = holdFetch({ data: web47 });
+    const hold = globalThis.fetch;
+    globalThis.fetch = (input, init) => (init?.method === 'DELETE' ? Promise.resolve(new Response(null, { status: 204 })) : hold(input, init));
+    const hooks = () => ({ title: useUpdateWorkItem(), upload: useUploadAttachment(), remove: useDeleteAttachment() });
+    const end = async (kind: 'upload' | 'deletion', current: ReturnType<typeof hooks>) => {
+      if (kind === 'deletion') return act(() => current.remove.mutateAsync('att_1'));
+      let call!: Promise<unknown>;
+      act(() => {
+        call = current.upload.mutateAsync({ project_id: 'p_web', file: new File(['x'], 'x.pdf'), owner: { type: 'work_item', id: web47.id }, kind: 'file' });
+      });
+      await waitFor(() => expect(FakeXhr.last?.sent).not.toBeNull());
+      FakeXhr.last.answer(201, { data: added });
+      await act(() => call);
+    };
+    return { held, hooks, end };
+  };
+
+  it.each(['upload', 'deletion'] as const)('keeps a field change on its way when the %s of a file ends, and shows the files right', async (kind) => {
+    installFakeXhr();
+    try {
+      const { held, hooks, end } = fileWorld();
+      queryClient.setQueryData(qk.workItems.detail('WEB-48'), detail(web48));
+      const { result } = renderHook(hooks, { wrapper });
+      const stale = () => [qk.workItems.detail('WEB-47'), ACTIVITY].map((key) => queryClient.getQueryState(key)?.isInvalidated);
+
+      act(() => result.current.title.mutate({ id: 'WEB-47', patch: { title: 'Formular sendet einmal' } }));
+      await waitFor(() => expect(held.pending()).toBe(1));
+      await end(kind, result.current);
+
+      // a reload now would bring back the title the server has not got yet; the file list shows the file as it is
+      expect(stale()).toEqual([false, false]);
+      expect(detailOf('WEB-47').item.title).toBe('Formular sendet einmal');
+      expect(detailOf('WEB-47').attachments).toEqual(kind === 'upload' ? [kept, added] : []);
+      expect(detailOf('WEB-48').attachments).toEqual([]);
+
+      // the field change's answer loads the item and its history again, with the file
+      await act(async () => held.release());
+      await waitFor(() => expect(stale()).toEqual([true, true]));
+    } finally {
+      restoreFakeXhr();
+    }
+  });
+
+  it.each(['upload', 'deletion'] as const)('loads the item again when the %s of a file ends during the reload of a field change', async (kind) => {
+    installFakeXhr();
+    try {
+      const { held, hooks, end } = fileWorld();
+      // the reloads on screen wait until a test answers them, with what the server had when they went out
+      const reloads = new Map<string, (() => void)[]>();
+      const reload = (key: QueryKey) => () =>
+        new Promise<unknown>((resolve) => {
+          const then = queryClient.getQueryData(key);
+          reloads.set(hashKey(key), [...(reloads.get(hashKey(key)) ?? []), () => resolve(then)]);
+        });
+      const loads = () => [qk.workItems.detail('WEB-47'), ACTIVITY].map((key) => reloads.get(hashKey(key))?.length ?? 0);
+      const { result } = renderHook(
+        () => {
+          useQuery({ queryKey: qk.workItems.detail('WEB-47'), queryFn: reload(qk.workItems.detail('WEB-47')), staleTime: Infinity });
+          useQuery({ queryKey: ACTIVITY, queryFn: reload(ACTIVITY), staleTime: Infinity });
+          return hooks();
+        },
+        { wrapper },
+      );
+
+      act(() => result.current.title.mutate({ id: 'WEB-47', patch: { title: 'Formular sendet einmal' } }));
+      await waitFor(() => expect(held.pending()).toBe(1));
+      await act(async () => held.release());
+      // the field change has its answer and loads again: these reloads went out before the file was done
+      await waitFor(() => expect(loads()).toEqual([1, 1]));
+      await end(kind, result.current);
+      expect(detailOf('WEB-47').attachments).toEqual(kind === 'upload' ? [kept, added] : []);
+
+      await act(async () => [...reloads.values()].flat().forEach((answer) => answer()));
+      // their answers know nothing of the file: the item and its history load once more
+      await waitFor(() => expect(loads()).toEqual([2, 2]));
+    } finally {
+      restoreFakeXhr();
+    }
   });
 });
 
