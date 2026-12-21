@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Releases\PublishRelease;
 use App\Domain\GitHub\CiState;
 use App\Models\AgentProjectSettings;
@@ -20,6 +21,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * its head, else whoever comes. Advancing decides the merge of the first waiting strand again (ApproveAndMerge); one
  * that cannot merge any more leaves the queue and the next one comes. Switched off, the queue dissolves at the next advance.
  * The release PR (WEBU-265, PublishRelease::holds) is outside the queue: its approval merges it, and it never holds a turn.
+ * The Dependabot PRs of the repo share the queue (WEBU-295): one werkbuch brought the base into holds the turn while that
+ * commit stands (MergeDependabotPullRequests::holder), and they wait while a strand is at the turn or waits for it (`turn`);
+ * a queue that empties without a strand to decide lets the waiting Dependabot PRs of its repo go on.
  */
 final class AdvanceMergeQueue
 {
@@ -42,7 +46,8 @@ final class AdvanceMergeQueue
 
             return $decided;
         }
-        if (self::members($thread)->get()->contains(fn (AgentThread $other) => self::holds($other))) {
+        if (self::members($thread->repository_github_id, $thread->base_branch)->get()->contains(fn (AgentThread $other) => self::holds($other))
+            || MergeDependabotPullRequests::holder($thread->repository_github_id, $thread->base_branch) !== null) {
             return null;
         }
 
@@ -57,21 +62,41 @@ final class AdvanceMergeQueue
             AgentThread::query()->whereKey($next->id)->whereNull('merge_sha')->update(['merge_queued_at' => null]);
         }
 
+        // no strand left for the turn: the Dependabot PRs that waited for them go on
+        MergeDependabotPullRequests::goOn((int) $thread->repository_github_id);
+
         return null;
     }
 
-    /** The strand at the turn in the queue of this one, null when it is its own. */
-    public static function ahead(AgentThread $thread): ?AgentThread
+    /** The number of the PR at the turn in the queue of this strand, a strand's or Dependabot's; null when it is its own. */
+    public static function ahead(AgentThread $thread): ?int
     {
         // the release PR merges when a person approves the release (WEBU-265), not at a turn
         if (self::holds($thread) || PublishRelease::holds($thread)) {
             return null;
         }
 
-        $holder = self::members($thread)->whereKeyNot($thread->id)->get()->first(fn (AgentThread $other) => self::holds($other));
-        $first = $holder ?? self::waiting($thread)->whereNotNull('review_sha')->whereColumn('review_sha', 'head_sha')->where('review_verdict', 'approve')->first();
+        $holder = self::members($thread->repository_github_id, $thread->base_branch)->whereKeyNot($thread->id)->get()->first(fn (AgentThread $other) => self::holds($other));
+        if ($holder !== null) {
+            return $holder->pr_number;
+        }
+        $dependabot = MergeDependabotPullRequests::holder($thread->repository_github_id, $thread->base_branch);
+        $first = $dependabot === null ? self::approved($thread->repository_github_id, $thread->base_branch)->first() : null;
 
-        return $first === null || $first->id === $thread->id ? null : $first;
+        return $dependabot ?? ($first === null || $first->id === $thread->id ? null : $first->pr_number);
+    }
+
+    /**
+     * The strand a Dependabot PR of this repo and base waits for (WEBU-295): the one at the turn, else the approved one
+     * waiting longest; null when there is none or the project merges PRs that are behind.
+     */
+    public static function turn(string $projectId, int $repositoryGithubId, string $base): ?AgentThread
+    {
+        if (! AgentProjectSettings::of($projectId)->merge_up_to_date) {
+            return null;
+        }
+
+        return self::members($repositoryGithubId, $base)->get()->first(fn (AgentThread $thread) => self::holds($thread)) ?? self::approved($repositoryGithubId, $base)->first();
     }
 
     /** Whether a strand is at its turn: the commit of the base werkbuch made still stands and nothing took it out. */
@@ -86,16 +111,23 @@ final class AdvanceMergeQueue
         return $link === null || $link->head_sha !== $thread->base_merge_sha || ! in_array(AgentFlow::ci($link), [CiState::FAILURE, CiState::CANCELLED], true);
     }
 
-    /** @return Builder<AgentThread> the open strands with a PR into the same base of the same repo */
-    private static function members(AgentThread $thread): Builder
+    /** @return Builder<AgentThread> the open strands with a PR into this base of this repo */
+    private static function members(?int $repositoryGithubId, ?string $base): Builder
     {
         return AgentThread::query()->where('status', AgentThread::OPEN)->whereNotNull('pr_number')
-            ->where('repository_github_id', $thread->repository_github_id)->where('base_branch', $thread->base_branch);
+            ->where('repository_github_id', $repositoryGithubId)->where('base_branch', $base);
     }
 
-    /** @return Builder<AgentThread> the waiting strands of the queue, longest first */
+    /** @return Builder<AgentThread> the waiting strands of the queue of this strand, longest first */
     private static function waiting(AgentThread $thread): Builder
     {
-        return self::members($thread)->whereNotNull('merge_queued_at')->orderBy('merge_queued_at')->orderBy('id');
+        return self::members($thread->repository_github_id, $thread->base_branch)->whereNotNull('merge_queued_at')->orderBy('merge_queued_at')->orderBy('id');
+    }
+
+    /** @return Builder<AgentThread> the waiting strands still approved at their head, longest first */
+    private static function approved(?int $repositoryGithubId, ?string $base): Builder
+    {
+        return self::members($repositoryGithubId, $base)->whereNotNull('merge_queued_at')->whereNotNull('review_sha')->whereColumn('review_sha', 'head_sha')
+            ->where('review_verdict', 'approve')->orderBy('merge_queued_at')->orderBy('id');
     }
 }
