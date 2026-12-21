@@ -87,8 +87,10 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
   const projectOptions = [
     { value: NO_PROJECT, label: t('settings.org.general.werkbuch_project_none') },
     ...visible,
-    // the saved project may be archived, or one the account does not see: it is set all the same
-    ...(saved !== null && !visible.some((option) => option.value === saved) ? [{ value: saved, label: t('settings.org.general.werkbuch_project_hidden') }] : []),
+    // the saved project may be archived, or one the account does not see: it is set all the same; only the loaded list can tell
+    ...(saved !== null && !visible.some((option) => option.value === saved)
+      ? [{ value: saved, label: projects.isPending ? t('common.loading') : t('settings.org.general.werkbuch_project_hidden') }]
+      : []),
   ];
 
   const nameError = attempted && name.trim() === '' ? t('settings.org.general.name_required') : fieldMessage(update.error, 'name');

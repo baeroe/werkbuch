@@ -359,6 +359,24 @@ describe('General', () => {
     expect(await screen.findByRole('button', { name: 'Projekt für Bugs an werkbuch: Ein archiviertes Projekt oder eins, das du nicht siehst' })).toBeTruthy();
   });
 
+  it('says nothing about a hidden project for bugs while the projects load (WEBU-280)', async () => {
+    let answer: () => void = () => {};
+    renderSettings('general', { 'GET /api/v1/organization': () => ({ body: { data: { ...organization, werkbuch_project_id: 'p_web' } } }) });
+    // hold the list of projects until the test lets it go
+    const fetching = globalThis.fetch;
+    globalThis.fetch = (input, init) =>
+      String(input).includes('/api/v1/projects') ? new Promise<Response>((resolve) => (answer = () => resolve(fetching(input, init)))) : fetching(input, init);
+
+    const field = await screen.findByRole('combobox', { name: /Projekt für Bugs an werkbuch/ });
+    // the shared props name no project yet: the organisation the page asks for does
+    await waitFor(() => expect(field.textContent).toContain('Lädt …'));
+    expect(screen.queryByText('Ein archiviertes Projekt oder eins, das du nicht siehst')).toBeNull();
+
+    act(() => answer());
+    await waitFor(() => expect(field.textContent).toContain('WEB · Website-Relaunch'));
+    expect(screen.queryByText('Ein archiviertes Projekt oder eins, das du nicht siehst')).toBeNull();
+  });
+
   it('changes language and time zone', async () => {
     const user = userEvent.setup();
     renderSettings('general', { 'PATCH /api/v1/organization': (body) => ({ body: { data: { ...organization, ...(body as object) } } }) });
