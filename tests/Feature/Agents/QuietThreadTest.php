@@ -136,7 +136,13 @@ it('leaves strands alone that hold, wait, move or are not werkbuch\'s turn', fun
 })->with([
     'paused' => [fn (Closure $quiet) => $quiet('success', ['status' => AgentThread::PAUSED, 'pause_reason' => 'needs_person'])],
     'a draft' => [fn (Closure $quiet) => $quiet('success', ['pr_draft' => true])],
-    'CI still running' => [fn (Closure $quiet) => $quiet(null)],
+    // a day after its head came, so the sweep asks GitHub no more (WEBU-209, WEBU-210) and would count only a nudge
+    'CI still running' => [function (Closure $quiet) {
+        $thread = $quiet(null);
+        WorkItemLink::query()->update(['head_seen_at' => now()->subDay()]);
+
+        return $thread;
+    }],
     // someone stopped it for a reason (WEBU-287): neither nudged nor held as stuck
     'CI cancelled' => [fn (Closure $quiet) => $quiet('cancelled')],
     'a reported commit on its way' => [fn (Closure $quiet) => $quiet('success', ['pushed_sha' => str_repeat('b', 40), 'pushed_at' => now()->addMinutes(SweepAgentThreads::QUIET_MINUTES)])],
