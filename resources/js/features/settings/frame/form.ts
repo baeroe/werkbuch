@@ -90,14 +90,15 @@ export interface FieldErrorState {
 /** The field errors of one form. `form` is the element that holds the fields, for the focus. */
 export function useFieldErrors(form: RefObject<HTMLElement | null>): FieldErrorState {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const show = useCallback(
-    (next: Record<string, string>) => {
-      setErrors(next);
-      // after the fields have drawn their error
-      setTimeout(() => focusFirstInvalid(form.current), 0);
-    },
-    [form],
-  );
+  const [shown, setShown] = useState(0);
+  const show = useCallback((next: Record<string, string>) => {
+    setErrors(next);
+    setShown((count) => count + 1);
+  }, []);
+  // after the fields have drawn their error: a timer may come before that commit on a busy machine (WEBU-205)
+  useEffect(() => {
+    if (shown > 0) focusFirstInvalid(form.current);
+  }, [form, shown]);
   const clear = useCallback(
     (...paths: string[]) =>
       setErrors((current) => (paths.some((path) => path in current) ? Object.fromEntries(Object.entries(current).filter(([path]) => !paths.includes(path))) : current)),
