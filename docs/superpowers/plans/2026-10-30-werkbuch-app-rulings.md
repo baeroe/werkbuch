@@ -1086,3 +1086,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   „Neue Tickets“ heißt eine `relates`-Relation am Item, die nach der Antwort entstand; so hängt der Abgleich jedes neue Ticket an.
   Alternative: eine Aktion `later` an der Option; ausdrücklicher, aber sie bräuchte Rechte, Ausführung und Anzeige wie die anderen Aktionen, ohne etwas zu tun.
   Falls falsch: `later` in `AskQuestion::ACTIONS` aufnehmen und `laterUntil` auf die Aktion statt auf die ID lesen lassen.
+- **WEBU-238 · Agenten starten rote CI-Jobs über werkbuch neu, ein GitHub-Token mit `actions: write` bekommen sie nicht** (2026-12-21):
+  Ein Code-Auftrag darf `rerun-failed-jobs` für Läufe am Branch seines Strangs; werkbuch startet sie mit seinem eigenen Token, einen laufenden Lauf merkt es sich am Strang und startet ihn nach der fertigen Check-Suite.
+  `workflow_dispatch` bleibt einer Person: Der Agent stellt eine Rückfrage.
+  Alternative: `actions: write` im Installations-Token der Aufträge (`RepoPermissions::forRun`); `gh run rerun` ginge dann direkt, aber das Token darf auch Läufe abbrechen und löschen, Workflows abschalten und jeden Workflow auf jedem Ref starten, auch Release und Docker-Push, und der Neustart vor dem Ende des Laufs bliebe Warten in der Session.
+  Falls falsch: `actions: write` in `RepoPermissions::forRun` für Code-Aufträge, `ci_reruns` und `RerunFailedJobs::queued` entfernen.

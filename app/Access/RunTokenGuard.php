@@ -30,8 +30,8 @@ use App\Support\ManagerRounds;
  * The rights of run tokens (spec Agenten 5.2, 5.3, A477, A823): an agent working through the token of its run may read,
  * create items (with a start state and an assignee), write the description and values of an item, move it within the
  * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, ask and withdraw questions, add and remove
- * relations, watch (bots watch nothing: the policy refuses), write wiki pages and read the skills of the project of its
- * run; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
+ * relations, watch (bots watch nothing: the policy refuses), write wiki pages, read the skills of the project of its
+ * run and start failed CI jobs of its own branch again; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
  * automations, templates, views, deleting pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
  * allow-list of abilities per subject); the actions whose ability allows more than a run token may do call `refuse`
  * themselves. The token of a round of the manager has its own list (`MANAGE`, spec Klaus 8.3).
@@ -51,6 +51,8 @@ final class RunTokenGuard
         'watch' => [WorkItem::class],
         'react' => [Comment::class],
         'uploadInline' => [Attachment::class],
+        // only a run that changes code, for the runs at the branch of its own strand (RerunFailedJobs, WEBU-238)
+        'rerunCi' => [Project::class],
     ];
 
     /**

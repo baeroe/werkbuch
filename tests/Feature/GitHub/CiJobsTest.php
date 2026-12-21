@@ -4,11 +4,14 @@ use App\Access\ProjectRole;
 use App\Domain\GitHub\CiJob;
 use App\Events\EventType;
 use App\GitHub\Manifest;
+use App\Models\AgentThread;
 use App\Models\GitHubInstallation;
 use App\Models\Project;
+use App\Models\ProjectRepository;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
+use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
 
 /*
@@ -151,7 +154,7 @@ it('starts the failed jobs of a finished run again and names the items of its co
     WorkItemLink::factory()->create(['work_item_id' => WorkItem::factory()->for($this->project), 'head_sha' => str_repeat('c', 40)]);
 
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertExactJson(['data' => [
-        'workflow_run_id' => 9_001, 'workflow_name' => 'CI', 'head_branch' => 'feature', 'head_sha' => $this->sha, 'run_attempt' => 2, 'item_ids' => [$item->id],
+        'workflow_run_id' => 9_001, 'workflow_name' => 'CI', 'head_branch' => 'feature', 'head_sha' => $this->sha, 'run_attempt' => 2, 'item_ids' => [$item->id], 'queued' => false,
     ]]);
 
     $event = eventsOf(EventType::GitHubCiRerun, $this->project)->sole();
@@ -193,6 +196,63 @@ it('lets only who may change items of the project start CI jobs again', function
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden()
         ->assertJsonPath('detail', __('problem.detail.ci_rerun_editors_only'));
     $this->getJson('/api/v1/projects/WEB/ci/jobs/7001/history')->assertOk();
+});
+
+/** The token of a run of an agent at a strand on the branch given (`feature` is the branch of the runs of FakeGitHub). */
+$agentRun = function (string $step = 'correction', string $branch = 'feature'): AgentThread {
+    $bot = AgentWorld::agent([test()->project]);
+    $item = WorkItem::factory()->for(test()->project)->create(['assignee_id' => $bot->id]);
+    $thread = AgentThread::factory()->create(['bot_id' => $bot->id, 'work_item_id' => $item->id, 'branch' => $branch, 'head_sha' => test()->sha, 'repository_github_id' => 700_000_001]);
+    // the token, not the session of the member of beforeEach
+    app('auth')->forgetGuards();
+    test()->withToken(AgentWorld::token(AgentWorld::run($bot, $item, $step, ['thread_id' => $thread->id])));
+
+    return $thread;
+};
+
+it('lets an agent start the failed jobs of a run at its own branch again, and queues a run that has not finished (WEBU-238)', function () use ($grant, $agentRun) {
+    $grant();
+    $thread = $agentRun();
+
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', false);
+    expect($this->github->reruns)->toBe([9_001])->and($thread->fresh()->ci_reruns)->toBe([['sha' => $this->sha, 'run' => 9_001, 'attempt' => 2]]);
+
+    // an earlier commit's wish goes, the same run is queued once
+    $thread->forceFill(['ci_reruns' => [['sha' => str_repeat('0', 40), 'run' => 8_001, 'attempt' => null], ['sha' => $this->sha, 'run' => 9_001, 'attempt' => 2]]])->save();
+    $this->github->runs[9_001]['status'] = 'in_progress';
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202);
+    expect($this->github->reruns)->toBe([9_001])
+        ->and($thread->fresh()->ci_reruns)->toBe([['sha' => $this->sha, 'run' => 9_001, 'attempt' => null]])
+        ->and(eventsOf(EventType::GitHubCiRerun, $this->project)->last()->meta)->toMatchArray(['queued' => true])->toHaveKey('run_id');
+});
+
+it('starts nothing an agent queued once its repo belongs to no project any more', function () use ($grant, $agentRun) {
+    $grant();
+    $thread = $agentRun();
+    $this->github->runs[9_001]['status'] = 'in_progress';
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
+
+    ProjectRepository::query()->delete();
+    $this->github->runs[9_001]['status'] = 'completed';
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($this->sha, 'completed', 'failure'))->assertStatus(202);
+
+    expect($this->github->reruns)->toBe([])->and($thread->fresh()->ci_reruns)->toHaveCount(1);
+});
+
+it('refuses an agent the runs of another branch and every run that changes no code', function () use ($grant, $agentRun) {
+    $grant();
+    $agentRun('correction', 'agent/WEB-9-other');
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden()
+        ->assertJsonPath('reason', 'agent_forbidden')->assertJsonPath('detail', __('problem.detail.ci_rerun_own_branch'));
+
+    // a review reads only: its token has no `write` at all; an answer to a comment writes, but changes no code
+    $agentRun('review');
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden();
+    $agentRun('comment');
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+
+    expect($this->github->reruns)->toBe([])->and(eventsOf(EventType::GitHubCiRerun))->toHaveCount(0);
 });
 
 it('names at each installation the permissions of the manifest it has not accepted', function () {

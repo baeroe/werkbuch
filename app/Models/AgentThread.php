@@ -37,6 +37,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $awaiting_pr_since
  * @property Carbon|null $ready_requested_at
  * @property list<PendingCause>|null $pending_causes
+ * @property list<array{sha: string, run: int, attempt: int|null}>|null $ci_reruns workflow runs whose failed jobs an agent had started again, `attempt` the new one, null until its run finished (WEBU-238)
  * @property string|null $pushed_sha
  * @property Carbon|null $pushed_at
  * @property string|null $nudged_sha
@@ -55,7 +56,7 @@ use Illuminate\Support\Str;
  *
  * @phpstan-import-type PendingCause from RunFlow
  */
-#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'pause_cause', 'paused_at', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
+#[Fillable(['bot_id', 'project_id', 'work_item_id', 'runner_id', 'repository_github_id', 'branch', 'base_branch', 'worktree', 'session_id', 'pr_number', 'head_sha', 'pr_draft', 'review_sha', 'review_verdict', 'merge_sha', 'awaiting_pr_since', 'ready_requested_at', 'pending_causes', 'ci_reruns', 'pushed_sha', 'pushed_at', 'nudged_sha', 'status', 'pause_reason', 'pause_kind', 'pause_cause', 'paused_at', 'corrections', 'conflicts', 'per_child', 'parent_thread_id'])]
 final class AgentThread extends Model
 {
     /** @use HasFactory<AgentThreadFactory> */
@@ -73,7 +74,13 @@ final class AgentThread extends Model
 
     protected function casts(): array
     {
-        return ['repository_github_id' => 'integer', 'pr_number' => 'integer', 'pr_draft' => 'boolean', 'awaiting_pr_since' => 'datetime', 'ready_requested_at' => 'datetime', 'pending_causes' => 'array', 'pushed_at' => 'datetime', 'paused_at' => 'datetime', 'corrections' => 'integer', 'conflicts' => 'integer', 'per_child' => 'boolean'];
+        return ['repository_github_id' => 'integer', 'pr_number' => 'integer', 'pr_draft' => 'boolean', 'awaiting_pr_since' => 'datetime', 'ready_requested_at' => 'datetime', 'pending_causes' => 'array', 'ci_reruns' => 'array', 'pushed_at' => 'datetime', 'paused_at' => 'datetime', 'corrections' => 'integer', 'conflicts' => 'integer', 'per_child' => 'boolean'];
+    }
+
+    /** Whether the failed CI jobs the agent had started again at this commit are not through yet (WEBU-238). */
+    public function rerunQueuedAt(string $sha): bool
+    {
+        return in_array($sha, array_column($this->ci_reruns ?? [], 'sha'), true);
     }
 
     /** The branch of a strand of an item: `agent/<KEY>-<slug of the title>` (spec 7.6). */

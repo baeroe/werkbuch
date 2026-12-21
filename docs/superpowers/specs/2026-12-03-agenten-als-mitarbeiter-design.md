@@ -453,3 +453,8 @@ Am echten Betrieb prüft Rafael nach dem Release (eigenes Ticket).
 ## 16. Dem Umsetzenden überlassen
 
 Namen der neuen Klassen, Spalten und Problem-Codes, Schnitt der Migrationen, Wortlaut von Vertrag und Anweisungen, wie „fremde Änderung am Epic“ erkannt wird (Events mit anderer `run_id` oder ein gemerkter Stand), genaue Texte der Oberfläche, ob ein Kind beim Bauen noch einmal geteilt wird. Entscheidungen kommen als Rulings in `docs/superpowers/plans/2026-10-30-werkbuch-app-rulings.md`.
+
+## Änderungen vom 2026-12-21
+
+- Rote CI ohne Bezug zum PR (WEBU-238): Ein Code-Auftrag startet die gescheiterten Jobs eines Laufs an seinem eigenen Branch über werkbuch neu (`rerun-failed-jobs`), nie mit einem leeren Commit. Läuft der Lauf noch, merkt sich werkbuch den Neustart am Strang und startet ihn nach der fertigen Check-Suite; bis der neue Versuch durch ist, weckt rote CI an diesem Commit den Agenten nicht *(Claude)*.
+- Ein GitHub-Token mit `actions: write` bekommen Agenten nicht, und `workflow_dispatch` startet nur eine Person: Das Token dürfte auch Läufe abbrechen und löschen und jeden Workflow auf jedem Ref starten, auch Releases *(Claude)*.
