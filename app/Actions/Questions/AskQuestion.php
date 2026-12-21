@@ -164,7 +164,7 @@ final class AskQuestion
 
     /**
      * Until when a release question at the item waits (WEBU-266): a day after its last answered release question chose
-     * `later`; null when that is not so, the day is over, or a ticket was related to the item since (the sync of release
+     * `later`; null when that is not so, the day is over, or a ticket was related to the item since, its second included, as relations keep whole seconds (the sync of release
      * tickets relates every new one). An approval that did nothing or failed is the last answer then and holds nothing.
      */
     public static function laterUntil(WorkItem $item): ?CarbonImmutable
@@ -176,7 +176,7 @@ final class AskQuestion
         }
         $until = CarbonImmutable::parse($last->answered_at)->addHours(self::LATER_HOURS);
         $grown = WorkItemRelation::query()->where('type_id', RelationType::query()->where('built_in', 'relates')->value('id'))
-            ->where(fn ($query) => $query->where('source_id', $item->id)->orWhere('target_id', $item->id))->where('created_at', '>', $last->answered_at)->exists();
+            ->where(fn ($query) => $query->where('source_id', $item->id)->orWhere('target_id', $item->id))->where('created_at', '>=', $last->answered_at)->exists();
 
         return $until->isFuture() && ! $grown ? $until : null;
     }
