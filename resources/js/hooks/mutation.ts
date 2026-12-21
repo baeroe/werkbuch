@@ -10,7 +10,8 @@
  * fails the old state comes back and an error toast names the cause (`notifyError`, Ruling R12): "Erneut versuchen"
  * only with errors worth repeating (5xx, no answer), not with a refusal (409, 422), which would be refused again. A
  * conflict that carries the stored state (409 with `current`, e.g. `description_conflict`) is left to the caller.
- * Nothing stays pending: `isPending` is false as soon as the call is over. The parent an item names (`parent`) follows
+ * Nothing stays pending: `isPending` is false as soon as the call is over. The calls go out one after the other, in the
+ * order they were made (one scope), and the lists load again after the last. The parent an item names (`parent`) follows
  * the change as the server would compute it: a new `parent_id` names its item, a changed parent its new title.
  */
 
@@ -212,11 +213,17 @@ export function invalidateItems(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([qk.workItems.all, qk.activity.all, qk.stateUsage.all].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
+/** All item changes of a tab in one scope: they reach the server, and its history, in the order they were made (WEBU-290). */
+const ITEM_SCOPE = { id: 'item-changes' };
+const ITEM_CHANGES = [ITEM_SCOPE.id];
+
 export function useItemMutation<TVars, TData>(options: ItemMutationOptions<TVars, TData>): UseMutationResult<TData, Error, TVars, Snapshot> {
   const queryClient = useQueryClient();
 
   const mutation: UseMutationResult<TData, Error, TVars, Snapshot> = useMutation<TData, Error, TVars, Snapshot>({
     mutationFn: options.mutationFn,
+    mutationKey: ITEM_CHANGES,
+    scope: ITEM_SCOPE,
     onMutate: async (vars) => {
       // a running reload must not overwrite the change with the old state
       await queryClient.cancelQueries({ queryKey: qk.workItems.all });
@@ -248,8 +255,9 @@ export function useItemMutation<TVars, TData>(options: ItemMutationOptions<TVars
       context?.snapshot.forEach(([key, data]) => queryClient.setQueryData(key, data));
       if (!options.quiet) notifyError(t(options.failureTitle), error, () => mutation.mutate(vars));
     },
-    // the history and the count per state follow every change of an item
-    onSettled: () => (options.quiet ? undefined : invalidateItems(queryClient)),
+    // the history and the count per state follow every change of an item; with a later change still on its way the
+    // reload would bring back what the server has not got yet, so the last one loads again (it counts itself here)
+    onSettled: () => (options.quiet || queryClient.isMutating({ mutationKey: ITEM_CHANGES }) > 1 ? undefined : invalidateItems(queryClient)),
   });
   return mutation;
 }
