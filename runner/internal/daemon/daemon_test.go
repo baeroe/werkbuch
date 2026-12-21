@@ -117,7 +117,7 @@ func TestUpdatesWhenNoRunIsLeft(t *testing.T) {
 	go func() { done <- d.Run(context.Background()) }()
 	eventually(t, "the run started", func() bool { return len(fake.State("01slow").Events) > 0 })
 
-	fake.Version = "2.0.0"
+	fake.SetVersion("2.0.0")
 	eventually(t, "the update is pending", func() bool { return d.Status().Update == "pending" })
 	fake.Queue(run("01next", "answer"))
 	time.Sleep(200 * time.Millisecond)
@@ -144,7 +144,7 @@ func TestFailedUpdateKeepsRunning(t *testing.T) {
 	defer fake.Close()
 	d := newDaemon(t, fake)
 	d.Updater = &fakeUpdater{fail: errors.New("checksum of the download does not match")}
-	fake.Version = "2.0.0"
+	fake.SetVersion("2.0.0")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.Run(ctx)
