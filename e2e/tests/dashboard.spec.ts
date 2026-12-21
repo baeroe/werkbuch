@@ -78,9 +78,10 @@ test('shows a run of an agent on the dashboard as soon as a runner takes it', as
 
 test('shows the next round of the manager, then its round and the bug it filed without a reload', async ({ page }) => {
   await page.goto('/');
-  const manager = await createE2eManager(page);
   const project = await createE2eProject(page, `E2E dashboard manager ${variant()} ${runId()}`);
+  let manager: Awaited<ReturnType<typeof createE2eManager>> | undefined;
   try {
+    manager = await createE2eManager(page);
     const member = await api(page, 'POST', `/api/v1/projects/${project.id}/members`, { user_id: manager.id, role: 'member' });
     expect(member.status(), await member.text()).toBe(201);
     await page.goto('/');
@@ -101,7 +102,10 @@ test('shows the next round of the manager, then its round and the bug it filed w
       await round.dispose();
     }
   } finally {
-    await manager.cleanup();
-    await removeE2eProject(page, project.identifier);
+    try {
+      await manager?.cleanup();
+    } finally {
+      await removeE2eProject(page, project.identifier);
+    }
   }
 });
