@@ -240,6 +240,21 @@ it('starts nothing an agent queued once its repo belongs to no project any more'
     expect($this->github->reruns)->toBe([])->and($thread->fresh()->ci_reruns)->toHaveCount(1);
 });
 
+it('drops what an agent queued at a commit its strand has left, without starting it (WEBU-238)', function () use ($grant, $agentRun) {
+    $grant();
+    $thread = $agentRun();
+    $this->github->runs[9_001]['status'] = 'in_progress';
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
+
+    // a new head before the run finished: the first suite of it completes once the old run is through
+    $next = str_repeat('b', 40);
+    $thread->forceFill(['head_sha' => $next])->save();
+    $this->github->runs[9_001]['status'] = 'completed';
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($next, 'completed', 'success'))->assertStatus(202);
+
+    expect($this->github->reruns)->toBe([])->and($thread->fresh()->ci_reruns)->toBeNull();
+});
+
 it('refuses an agent the runs of another branch and every run that changes no code', function () use ($grant, $agentRun) {
     $grant();
     $agentRun('correction', 'agent/WEB-9-other');

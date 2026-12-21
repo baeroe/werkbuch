@@ -104,7 +104,7 @@ final class RerunFailedJobs
     /**
      * A check suite of this commit of the repo completed: of what agents asked for at the strands whose head it is, a
      * queued run that finished starts its failed jobs again (its `attempt` noted), an attempt werkbuch started that
-     * finished leaves, one GitHub refuses leaves too (reported); the rest stays. Answers whether one left: red CI of the
+     * finished leaves, one GitHub refuses leaves too (reported), one of an earlier head leaves unasked; the rest stays. Answers whether one left: red CI of the
      * commit may then wake the agent (HandleCheckResult looks again).
      */
     public static function queued(int $repositoryGithubId, string $sha): bool
@@ -118,7 +118,8 @@ final class RerunFailedJobs
         foreach (AgentThread::query()->where('project_id', $link->project_id)->where('head_sha', $sha)->whereNotNull('ci_reruns')->orderBy('id')->get() as $thread) {
             $now = [];
             foreach ($thread->ci_reruns ?? [] as $entry) {
-                $now[$entry['run']] = self::advance($link, $entry);
+                // a commit the strand has left is no longer its CI: dropped without asking GitHub
+                $now[$entry['run']] = $entry['sha'] === $sha ? self::advance($link, $entry) : null;
                 $left = $left || $now[$entry['run']] === null;
             }
 
