@@ -89,6 +89,8 @@ final class HandleAgentPullRequest
             $locked->forceFill([
                 'pr_number' => $number, 'repository_github_id' => $repositoryId, 'head_sha' => $head['sha'], 'pr_draft' => $draft,
                 'awaiting_pr_since' => null, 'merge_sha' => $moved ? null : $locked->merge_sha,
+                // the turn in the merge queue goes with a head that is not the commit of the base werkbuch made (WEBU-225)
+                'base_merge_sha' => $moved && $locked->base_merge_sha !== $head['sha'] ? null : $locked->base_merge_sha,
                 'pushed_sha' => $moved ? null : $locked->pushed_sha, 'pushed_at' => $moved ? null : $locked->pushed_at,
             ])->save();
 
