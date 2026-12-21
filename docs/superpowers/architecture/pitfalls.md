@@ -166,6 +166,8 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
 - Playwright und Fokus: Base UI setzt den Fokus einen Animation-Frame zu spät (floating-ui `enqueueFocus`), etwa beim Öffnen eines Menüs und wenn die Pfeiltasten von unten wieder oben anfangen.
   Wer direkt nach einer Taste `document.activeElement` liest, sieht noch das alte Element und drückt am Ziel vorbei.
   Tastaturwege nur über `tabTo`/`arrowTo` aus `e2e/helpers.ts` (prüfen erst, wenn der Fokus steht), nie eine eigene Schleife aus Taste und sofortiger Fokusprüfung.
+- Fokus auf ein Feld, das erst ein `setState` zeichnet (der erste Fehler nach einer Ablehnung): im Effect nach dem Commit setzen (ein Zähler im State, wie `CreateForm`, `TypePicker`, `useFieldErrors`), nie per `requestAnimationFrame` oder `setTimeout` aus dem Callback.
+  React rendert ein Update aus einem Promise in Scheiben von 5 ms; unter Last kommt der Frame oder Timer vor dem Commit, findet kein `aria-invalid` und der Fokus bleibt, wo der Dialog ihn hingesetzt hat (WEBU-205).
 - Geteilter DDEV-Router: `ddev start`, `stop` oder `restart` irgendeines Projekts schreibt die Traefik-Konfiguration aller Projekte neu; für ein bis zwei Sekunden antwortet werkbuch dann mit 404/502 oder bricht die Verbindung ab (`net::ERR_CONNECTION_CLOSED`).
   Während `pnpm --dir e2e test` keine anderen DDEV-Projekte starten oder stoppen; ein einzelner Netzfehler in einem Lauf ist zuerst gegen `docker logs ddev-router` (`Error occurred during watcher callback`) zu prüfen.
 - Speicher der Colima-VM: Alle DDEV-Projekte teilen sich die VM (32 GB, ohne Swap).
