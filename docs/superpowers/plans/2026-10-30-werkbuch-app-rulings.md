@@ -1097,5 +1097,5 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Konflikte: `conflicts` zählt nur Konflikte am selben Stand der Basis (`base.sha` der PR-Antwort, gemerkt in `conflict_base_sha`); einer an einem neuen Stand zählt wieder als erster, auch ohne die Einstellung.
   Ein Agent, der den Konflikt nicht löst, pusht einen Head, der mit derselben Basis wieder kollidiert, und läuft so weiter in die Bremse; eine Basis, die weiterzog, ist ein neuer Konflikt, für den der Agent nichts kann.
   Alternative: Konflikte beim Hineinholen der Basis gar nicht zählen; dann bremste nichts einen Agenten, der genau diesen Konflikt nicht löst.
-  Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten laufen am selben Repo nebeneinander, es kann also je Basis zwei PRs zugleich geben.
+  Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten laufen am selben Repo nebeneinander, es kann also je Basis zwei PRs zugleich geben (WEBU-295).
   Falls falsch: `AdvanceMergeQueue::ahead` in `MergeThread` streichen (der Rest bleibt wirkungslos) und in `WakeAgent::enqueue` `conflicts` wieder ohne `conflict_base_sha` zählen.
