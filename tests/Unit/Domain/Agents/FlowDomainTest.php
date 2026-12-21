@@ -157,6 +157,15 @@ it('asks a review for its verdict, changes only at critical or important finding
         ->and(Contract::for(RunType::Review, 'de'))->toContain('`Verdict: approve`')->toContain('`Critical`, `Important`, `Minor`')->toContain('Fehlt das Ticket, ist genau das der Befund.');
 });
 
+it('tells a review its checkout has no dependencies and to ask, not to rate, what rests on them (WEBU-239)', function () {
+    expect(Contract::for(RunType::Review))->toContain('no installed dependencies (`vendor/`, `node_modules`)')
+        ->toContain('write it as a question, not as `Critical` or `Important`')
+        ->toContain('the author answers it with the quote at the ticket')
+        ->and(Contract::for(RunType::Review, 'de'))->toContain('keine installierten Abhängigkeiten (`vendor/`, `node_modules`)')
+        ->toContain('stell ihn als Frage, nicht als `Critical` oder `Important`')
+        ->and(Contract::for(RunType::Work))->not->toContain('vendor/');
+});
+
 it('names the MCP server and asks to load its schemas in every contract, review too, in both languages (A770)', function (RunType $type, array $flags) {
     expect(Contract::for($type, 'en', ...$flags))->toContain('Through the MCP server `werkbuch-run`')->toContain('load those of `werkbuch-run` first')
         ->and(Contract::for($type, 'de', ...$flags))->toContain('Über den MCP-Server `werkbuch-run`')->toContain('lade die von `werkbuch-run` zuerst');
