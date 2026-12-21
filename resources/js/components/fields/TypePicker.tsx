@@ -8,7 +8,7 @@
  * there too.
  */
 
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { ApiError } from '@/api/client';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
@@ -166,8 +166,15 @@ function TypeChangeForm({ formId, item, target, change, onDone }: TypeChangeForm
   // typed values that cannot be read (a number, an address), by key: the form does not send while there is one
   const [unreadable, setUnreadable] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState(false);
+  const [refused, setRefused] = useState(0);
   // mod+Enter sends the form from anywhere in the dialog (the focus starts on "Abbrechen" when nothing is to fill in)
   useShortcut('dialog.submit', () => form.current?.requestSubmit());
+
+  // the focus goes to the first field the server refused once it shows its error: after the commit, which a frame may
+  // come before on a busy machine (WEBU-205)
+  useEffect(() => {
+    if (refused > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
 
   if (!properties.data || !types.data) {
     return (
@@ -212,8 +219,7 @@ function TypeChangeForm({ formId, item, target, change, onDone }: TypeChangeForm
           return;
         }
         setErrors(error.errors);
-        // the focus goes to the first field the server refused, once it shows its error
-        requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+        setRefused((count) => count + 1);
       },
     });
   }

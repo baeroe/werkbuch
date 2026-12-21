@@ -150,16 +150,13 @@ describe('useDraft', () => {
 
 describe('useFieldErrors', () => {
   it('shows the errors of a 422 and puts the focus on the first marked field once they are drawn', () => {
-    vi.useFakeTimers();
     document.body.innerHTML = '<form><input id="a" aria-invalid="true"></form>';
     const form = { current: document.querySelector('form') };
     const { result } = renderHook(() => useFieldErrors(form));
+    expect(document.activeElement).toBe(document.body);
 
     act(() => result.current.show({ identifier: 'Vergeben.' }));
     expect(result.current.errors).toEqual({ identifier: 'Vergeben.' });
-    expect(document.activeElement).toBe(document.body);
-
-    act(() => void vi.advanceTimersByTime(0));
     expect(document.activeElement?.id).toBe('a');
   });
 
