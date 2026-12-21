@@ -29,7 +29,8 @@ use RuntimeException;
  * `dependabot[bot]` into the base branch of the project gets an item of the default type with the title of the PR, made
  * by the default bot (`pr_link`), once per PR (DependabotPullRequest, under the lock of the repo row); SyncPullRequest
  * then links it as a PR that closes it. A merged PR settles a merge of werkbuch whose answer got lost (OwnMerges, A600). A PR closed later notes the end: merged, or closed without a merge, which
- * cancels its item unless it is closed or archived already. Answers `taken` (a new item), `open` (taken before),
+ * cancels its item unless it is closed or archived already. A new head other than the commit of the base werkbuch made in the
+ * PR ends its turn in the merge queue (`base_merge_sha`, WEBU-295). Answers `taken` (a new item), `open` (taken before),
  * `merged`, `closed`, or null for a PR werkbuch does not take.
  */
 final class TrackDependabotPullRequest
@@ -66,6 +67,11 @@ final class TrackDependabotPullRequest
 
             return $row === null ? null : self::end($row, $merged, $label);
         }
+
+        // a new head that is not the commit of the base werkbuch made ends the turn of the PR in the merge queue (WEBU-295)
+        $head = is_array($pr['head'] ?? null) ? ($pr['head']['sha'] ?? null) : null;
+        DependabotPullRequest::query()->where('project_id', $link->project_id)->where('repository_github_id', $repositoryId)->where('number', $number)
+            ->where('base_merge_sha', '!=', is_string($head) ? $head : '')->update(['base_merge_sha' => null]);
 
         $base = is_array($pr['base'] ?? null) ? ($pr['base']['ref'] ?? null) : null;
         if ($base !== $link->base_branch || $link->project->archived_at !== null || $link->project->deleting_at !== null || ! AgentProjectSettings::of($link->project_id)->merge_dependabot) {
