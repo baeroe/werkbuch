@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Page } from '@/api/client';
 import { currentToasts, resetToasts, runToastAction } from '@/components/ui/toast';
 import { mockApi, type MockApi, type MockRoute } from '@/test/api';
-import { list, makeWorkItem, ops12, standard, types, web30, web47, web47History, web47Relations, web48, webStateGroups } from '@/test/fixtures';
+import { list, makeAttachment, makeWorkItem, ops12, standard, types, web30, web47, web47History, web47Relations, web48, webStateGroups } from '@/test/fixtures';
 import type { ListWorkItemsArgs } from '@/api/workItems';
+import { FakeXhr, installFakeXhr, restoreFakeXhr } from '@/test/xhr';
 import type { Filter, WorkItem, WorkItemDetail } from '@/types';
+import { useDeleteAttachment, useUploadAttachment } from './attachments';
 import { qk } from './keys';
 import { useAddRelation, useRemoveRelation } from './relations';
 import {
@@ -440,6 +442,50 @@ describe('optimistic changes', () => {
 
     await act(async () => held.release());
     await waitFor(() => expect(activity()).toBe(true));
+  });
+
+  // the upload or the deletion of a file ends while a field change is on its way (WEBU-294)
+  it.each(['upload', 'deletion'] as const)('keeps a field change on its way when the %s of a file ends, and shows the files right', async (kind) => {
+    installFakeXhr();
+    try {
+      const kept = makeAttachment({ id: 'att_1', kind: 'file', owner: { type: 'work_item', id: web47.id } });
+      const added = makeAttachment({ id: 'att_2', kind: 'file', owner: { type: 'work_item', id: web47.id } });
+      queryClient.setQueryData(qk.workItems.detail('WEB-47'), detail(web47, { attachments: [kept] }));
+      queryClient.setQueryData(qk.workItems.detail('WEB-48'), detail(web48));
+      queryClient.setQueryData(qk.activity.list({ item: 'WEB-47', pages: 'all' }), page());
+      const held = holdFetch({ data: web47 });
+      const hold = globalThis.fetch;
+      // the field change waits for its answer, the deletion gets its own at once
+      globalThis.fetch = (input, init) => (init?.method === 'DELETE' ? Promise.resolve(new Response(null, { status: 204 })) : hold(input, init));
+      const { result } = renderHook(() => ({ title: useUpdateWorkItem(), upload: useUploadAttachment(), remove: useDeleteAttachment() }), { wrapper });
+      const stale = () => [qk.workItems.detail('WEB-47'), qk.activity.list({ item: 'WEB-47', pages: 'all' })].map((key) => queryClient.getQueryState(key)?.isInvalidated);
+
+      act(() => result.current.title.mutate({ id: 'WEB-47', patch: { title: 'Formular sendet einmal' } }));
+      await waitFor(() => expect(held.pending()).toBe(1));
+      if (kind === 'upload') {
+        let call!: Promise<unknown>;
+        act(() => {
+          call = result.current.upload.mutateAsync({ project_id: 'p_web', file: new File(['x'], 'x.pdf'), owner: { type: 'work_item', id: web47.id }, kind: 'file' });
+        });
+        await waitFor(() => expect(FakeXhr.last?.sent).not.toBeNull());
+        FakeXhr.last.answer(201, { data: added });
+        await act(() => call);
+      } else {
+        await act(() => result.current.remove.mutateAsync('att_1'));
+      }
+
+      // a reload now would bring back the title the server has not got yet; the file list shows the file as it is
+      expect(stale()).toEqual([false, false]);
+      expect(detailOf('WEB-47').item.title).toBe('Formular sendet einmal');
+      expect(detailOf('WEB-47').attachments).toEqual(kind === 'upload' ? [kept, added] : []);
+      expect(detailOf('WEB-48').attachments).toEqual([]);
+
+      // the field change's answer loads the item and its history again, with the file
+      await act(async () => held.release());
+      await waitFor(() => expect(stale()).toEqual([true, true]));
+    } finally {
+      restoreFakeXhr();
+    }
   });
 });
 

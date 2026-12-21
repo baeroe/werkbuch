@@ -49,6 +49,11 @@ export interface ApiMutationOptions<TVars, TData> {
   invalidateOnError?: boolean;
   /** The key of the mutation, to tell its calls apart (`useIsMutating`, `isMutating({ mutationKey })`). */
   mutationKey?: MutationKey;
+  /**
+   * The keys are the items' (lists, details, history), and the call is not one of the item changes: with one of those
+   * on its way they go stale with the last of them, as a reload now would bring back what the server has not got (WEBU-294).
+   */
+  afterItemChanges?: boolean;
 }
 
 export function useApiMutation<TVars, TData>(
@@ -63,6 +68,7 @@ export function useApiMutation<TVars, TData>(
     gcTime: options.gcTime,
     onSuccess: (data, vars) => {
       options.onSuccess?.(data, vars, queryClient);
+      if (options.afterItemChanges && queryClient.isMutating({ mutationKey: ITEM_CHANGES }) > 0) return;
       return invalidateAll(queryClient, typeof invalidate === 'function' ? invalidate(data, vars) : invalidate);
     },
     onError: options.invalidateOnError && typeof invalidate !== 'function' ? () => invalidateAll(queryClient, invalidate) : undefined,
