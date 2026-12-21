@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Actions\Agents\AdvanceMergeQueue;
 use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\Questions\AskQuestion;
@@ -125,6 +126,34 @@ it('merges the green release PR only with the approval, then tags the merge and 
     // the preparation is in the release it made, next to Login, and no next ticket opened for it
     expect($related($ticket))->toEqualCanonicalizing([$this->login->id, $item->id])
         ->and(ProjectRepository::query()->sole()->release_open_item_id)->toBeNull();
+});
+
+it('merges the approved release PR past the merge queue while another PR is at its turn (WEBU-225)', function () use ($prepared, $approve) {
+    $head = $prepared($this);
+    $release = AgentThread::query()->latest('id')->firstOrFail();
+    // another PR of Kira into `main` got the base and waits for its CI: it is at the turn of the queue
+    $other = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'status' => AgentThread::OPEN,
+        'work_item_id' => WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])->id,
+        'repository_github_id' => $release->repository_github_id, 'base_branch' => 'main', 'pr_number' => 20, 'head_sha' => str_repeat('d', 40), 'base_merge_sha' => str_repeat('d', 40)]);
+
+    $approve($this);
+
+    expect($this->github->merges)->toBe([['number' => 14, 'sha' => $head, 'method' => 'squash']])
+        ->and($this->github->createdTags)->toBe([['tag' => 'v0.5.0', 'sha' => $this->github->mergeSha]])
+        ->and($release->fresh()->only(['status', 'merge_queued_at']))->toBe(['status' => AgentThread::MERGED, 'merge_queued_at' => null])
+        ->and(Question::query()->where('state', Question::OPEN)->count())->toBe(0)
+        ->and($other->fresh()->base_merge_sha)->toBe(str_repeat('d', 40));
+});
+
+it('keeps no turn of the merge queue for a release PR that waits for its approval with the base in it (WEBU-225)', function () use ($prepared) {
+    $head = $prepared($this);
+    $release = AgentThread::query()->latest('id')->firstOrFail();
+    $release->forceFill(['base_merge_sha' => $head])->save();
+    $other = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'status' => AgentThread::OPEN,
+        'work_item_id' => WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Pending'], 'assignee_id' => $this->kira->id])->id,
+        'repository_github_id' => $release->repository_github_id, 'base_branch' => 'main', 'pr_number' => 20, 'head_sha' => str_repeat('d', 40)]);
+
+    expect(AdvanceMergeQueue::ahead($other))->toBeNull();
 });
 
 it('leaves the waiting release PR alone in the sweep of quiet strands, and the approval merges it later', function () use ($prepared, $approve) {
