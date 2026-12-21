@@ -25,7 +25,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Every minute (spec 7.2): a strand without an open PR whose item a person closed or archived ends (EndClosedThread, A804); an epic on its own branch with no child at work gets its PR or gets ready (AdvanceEpic, WEBU-71); a strand whose run ended two minutes ago with commits but without a PR never got one
  * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose checks still
- * waited when GitHub was last asked (A608, WEBU-209), with a pause that grows with the wait (WEBU-185); a merge queue nobody is
+ * waited when GitHub was last asked, or ever since the head came when it never was (A608, WEBU-209, WEBU-210), with a pause that grows with the wait (WEBU-185); a merge queue nobody is
  * at the turn of lets its next strand come (AdvanceMergeQueue, WEBU-225); a strand on `review` that
  * stayed quiet (not one waiting approved in a merge queue) is nudged once per head, then held for a person (`quiet`, WEBU-222), and so is a PR without a strand whose CI finished (`quietPullRequest`, WEBU-223). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
  * many it handled.
@@ -84,12 +84,13 @@ final class SweepAgentThreads
             $count++;
         }
 
-        // a check that waited when GitHub was asked: no delivery says when a workflow run or a commit status ends (A608), and the
-        // one of a check run may get lost (WEBU-209); asked again after as long as the head had waited then, two minutes at least
-        // and WAIT_MINUTES at most (WEBU-185), for a day after the head came
-        $waiting = WorkItemLink::query()->selectRaw('repository_github_id, head_sha, min(checks_loaded_at) as loaded')->where('state', WorkItemLink::OPEN)->where('draft', false)
-            ->whereColumn('checks_loaded_sha', 'head_sha')->where('head_seen_at', '>=', now()->subDay())
-            ->whereRaw('timestampdiff(second, checks_loaded_at, ?) >= least(greatest(timestampdiff(second, coalesce(head_seen_at, checks_loaded_at), checks_loaded_at), ?), ?)',
+        // a check that waits: no delivery says when a workflow run or a commit status ends (A608), and the one of a check run
+        // may get lost (WEBU-209); asked again after as long as the head had waited when GitHub was last asked, two minutes at
+        // least and WAIT_MINUTES at most (WEBU-185), for a day after the head came; a head never asked counts as asked when it came (WEBU-210)
+        $loaded = 'if(checks_loaded_sha = head_sha, checks_loaded_at, head_seen_at)';
+        $waiting = WorkItemLink::query()->selectRaw("repository_github_id, head_sha, min({$loaded}) as loaded")->where('state', WorkItemLink::OPEN)->where('draft', false)
+            ->where('head_seen_at', '>=', now()->subDay())
+            ->whereRaw("timestampdiff(second, {$loaded}, ?) >= least(greatest(timestampdiff(second, head_seen_at, {$loaded}), ?), ?)",
                 [now(), AgentFlow::SETTLE_MINUTES * 60, self::WAIT_MINUTES * 60])
             ->whereExists(fn ($checks) => $checks->selectRaw('1')->from('work_item_link_checks')->whereColumn('work_item_link_checks.work_item_link_id', 'work_item_links.id')
                 ->whereColumn('work_item_link_checks.head_sha', 'work_item_links.head_sha')->where('work_item_link_checks.status', '!=', 'completed'))
