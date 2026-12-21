@@ -26,7 +26,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * (`unfinished`, spec Agenten 7.2), nor did a commit a run reported five minutes ago reach its PR (A610: committed, not pushed); for a PR whose head commit came two minutes ago without any check GitHub is asked for its check runs
  * (LoadPullRequestChecks, A591: only a commit GitHub has none for counts green), and again for one whose checks still
  * waited when GitHub was last asked, or ever since the head came when it never was (A608, WEBU-209, WEBU-210), with a pause that grows with the wait (WEBU-185); a strand on `review` that
- * stayed quiet is nudged once per head, then held for a person (`quiet`, WEBU-222). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
+ * stayed quiet is nudged once per head, then held for a person (`quiet`, WEBU-222), and so is a PR without a strand whose CI finished (`quietPullRequest`, WEBU-223). Looks back a day at most (a quiet strand however long), the oldest first. Answers how
  * many it handled.
  */
 final class SweepAgentThreads
@@ -119,7 +119,44 @@ final class SweepAgentThreads
             $count += self::quiet($actor, $thread);
         }
 
+        // a PR without a strand whose CI finished while no delivery reached the flow (WEBU-223): its head is looked at once as that delivery would
+        foreach (WorkItemLink::query()->with('checks')->where('state', WorkItemLink::OPEN)->where('draft', false)->whereBetween('head_seen_at', [now()->subDay(), $quiet])
+            ->where(fn ($unnudged) => $unnudged->whereNull('nudged_sha')->orWhereColumn('nudged_sha', '!=', 'head_sha'))
+            ->whereNotExists(fn ($thread) => $thread->selectRaw('1')->from('agent_threads')->whereColumn('agent_threads.repository_github_id', 'work_item_links.repository_github_id')
+                ->whereColumn('agent_threads.pr_number', 'work_item_links.number')->whereIn('agent_threads.status', [AgentThread::OPEN, AgentThread::PAUSED]))
+            // checks at the head, or GitHub had none once the head settled (AgentFlow::askedLate)
+            ->where(fn ($judged) => $judged->whereExists(fn ($checks) => $checks->selectRaw('1')->from('work_item_link_checks')->whereColumn('work_item_link_checks.work_item_link_id', 'work_item_links.id')
+                ->whereColumn('work_item_link_checks.head_sha', 'work_item_links.head_sha'))
+                ->orWhere(fn ($asked) => $asked->whereColumn('checks_loaded_sha', 'head_sha')->whereRaw('checks_loaded_at >= head_seen_at + interval '.AgentFlow::SETTLE_MINUTES.' minute')))
+            ->whereNotExists(fn ($check) => $check->selectRaw('1')->from('work_item_link_checks')->whereColumn('work_item_link_checks.work_item_link_id', 'work_item_links.id')
+                ->where(fn ($moving) => $moving->where('work_item_link_checks.updated_at', '>', $quiet)
+                    ->orWhere(fn ($waiting) => $waiting->whereColumn('work_item_link_checks.head_sha', 'work_item_links.head_sha')->where('work_item_link_checks.status', '!=', 'completed'))))
+            ->orderBy('head_seen_at')->orderBy('id')->limit(200)->get()
+            ->filter(fn (WorkItemLink $link) => in_array(AgentFlow::ci($link), [CiState::SUCCESS, CiState::FAILURE], true))
+            ->unique(fn (WorkItemLink $link) => "{$link->repository_github_id}:{$link->head_sha}") as $link) {
+            $count += self::quietPullRequest($actor, $link);
+        }
+
         return $count;
+    }
+
+    /**
+     * A PR without a strand whose CI finished and stayed quiet (WEBU-223): every open link at its head is marked, and the head
+     * goes to HandleCheckResult as the delivery of its last check would (a review of a PR of a person, once per head; the
+     * merge of the Dependabot PRs of the repo); the switches and the guard decide there. A nudge that starts something goes to the log.
+     */
+    public static function quietPullRequest(Actor $actor, WorkItemLink $link): int
+    {
+        WorkItemLink::query()->where('repository_github_id', $link->repository_github_id)->where('head_sha', $link->head_sha)->where('state', WorkItemLink::OPEN)
+            ->toBase()->update(['nudged_sha' => $link->head_sha]);
+        $outcome = HandleCheckResult::run($actor, $link->repository_github_id, $link->head_sha);
+        if (in_array($outcome, ['nothing', 'ignored'], true)) {
+            return 0;
+        }
+
+        Log::warning("PR {$link->number} ({$link->repository}): nudged at ".substr($link->head_sha, 0, 7)." ({$outcome}).");
+
+        return 1;
     }
 
     /**
