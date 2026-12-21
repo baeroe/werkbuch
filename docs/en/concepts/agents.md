@@ -179,6 +179,7 @@ Pull requests of people go through review too, if the project has a review agent
 - Without findings the app writes a GitHub review **Approve**; with findings a comment with the findings (no "Request changes", which would block the merge). The verdict also goes as a comment to the linked items.
 - A new commit cancels the review of the old one that still waits or runs; a merged or closed pull request cancels every such review. A finished review stays.
 - werkbuch never wakes an agent for their findings or conflicts and never merges them.
+- If GitHub reported the end of the CI but the review did not start, and nothing moves at the pull request for ten minutes, werkbuch looks at the head commit once on its own, as if the last check had just arrived. The same goes for a Dependabot pull request with finished CI. Each nudge that starts something has a line with the pull request, the commit and the outcome in the instance log.
 
 Which states a pull request of a person moves is under [pull requests](/en/concepts/workflows#pull-requests) of the workflows. Pull requests of Dependabot get no review; with **Merge Dependabot PRs** on, werkbuch merges patch and minor updates itself, see [Dependabot](/en/github#dependabot). With **Ticket for red CI on the base branch** on, red CI on the base branch becomes a ticket for the agent, see [Red CI on the base branch](/en/github#red-ci-on-the-base-branch).
 

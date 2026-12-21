@@ -179,6 +179,7 @@ Pull Requests von Personen gehen ebenfalls durchs Review, wenn das Projekt einen
 - Ohne Befunde schreibt die App ein GitHub-Review **Approve**, mit Befunden einen Kommentar mit den Befunden (kein „Request changes“, das den Merge sperren würde). Das Urteil geht auch als Kommentar an die verknüpften Items.
 - Ein neuer Commit bricht das Review des alten ab, das noch wartet oder läuft; ein gemergter oder geschlossener Pull Request jedes. Ein fertiges Review bleibt.
 - werkbuch weckt für ihre Befunde oder Konflikte nie einen Agenten und mergt sie nie.
+- Hat GitHub das Ende der CI gemeldet, ohne dass das Review startete, und tut sich am Pull Request zehn Minuten lang nichts, sieht werkbuch den Head-Commit einmal von selbst an, als wäre der letzte Check eben gekommen. Dasselbe gilt für einen Dependabot-Pull-Request mit fertiger CI. Jeder Anstoß, der etwas auslöst, steht mit Pull Request, Commit und Ergebnis im Log der Instanz.
 
 Welche Status ein Pull Request einer Person bewegt, steht unter [Pull Requests](/de/concepts/workflows#pull-requests) bei den Workflows. Pull Requests von Dependabot bekommen kein Review; mit **Dependabot-PRs mergen** mergt werkbuch Patch- und Minor-Updates selbst, siehe [Dependabot](/de/github#dependabot). Mit **Ticket bei roter CI auf dem Basis-Branch** wird rote CI auf dem Basis-Branch ein Ticket für den Agenten, siehe [Rote CI auf dem Basis-Branch](/de/github#rote-ci-auf-dem-basis-branch).
 

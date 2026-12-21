@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $head_seen_at
  * @property string|null $checks_loaded_sha
  * @property Carbon|null $checks_loaded_at
+ * @property string|null $nudged_sha
  * @property bool $closes
  * @property string $author
  * @property string|null $thread_id
@@ -48,7 +49,7 @@ use Illuminate\Support\Carbon;
  * @property-read WorkItem $workItem
  * @property-read Collection<int, WorkItemLinkCheck> $checks
  */
-#[Fillable(['work_item_id', 'kind', 'repository_github_id', 'repository', 'number', 'title', 'url', 'state', 'draft', 'head_branch', 'base_branch', 'head_sha', 'head_seen_at', 'checks_loaded_sha', 'checks_loaded_at', 'closes', 'author', 'thread_id', 'review', 'review_sha', 'merged_at', 'closed_at', 'pr_updated_at', 'merged_seen_at'])]
+#[Fillable(['work_item_id', 'kind', 'repository_github_id', 'repository', 'number', 'title', 'url', 'state', 'draft', 'head_branch', 'base_branch', 'head_sha', 'head_seen_at', 'checks_loaded_sha', 'checks_loaded_at', 'nudged_sha', 'closes', 'author', 'thread_id', 'review', 'review_sha', 'merged_at', 'closed_at', 'pr_updated_at', 'merged_seen_at'])]
 final class WorkItemLink extends Model
 {
     /** @use HasFactory<WorkItemLinkFactory> */
