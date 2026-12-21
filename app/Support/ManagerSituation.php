@@ -236,7 +236,9 @@ final class ManagerSituation
         $questions = Question::query()->where('work_item_id', $ticket->id)->where('state', Question::OPEN)->orderBy('id')->get();
         $names = User::query()->whereIn('id', [...$questions->pluck('asked_by')->filter(), ...$questions->pluck('addressee_id')])->pluck('name', 'id');
         foreach ($questions as $question) {
-            $since = $joined->filter(fn ($at) => $at > $question->created_at)->keys()->all();
+            // a relation keeps whole seconds, the question microseconds: a ticket of the same second counts as since (WEBU-288)
+            $asked = $question->created_at?->copy()->startOfSecond();
+            $since = $joined->filter(fn ($at) => $at >= $asked)->keys()->all();
             $new = WorkItem::query()->with('project')->whereIn('id', $since)->orderBy('number')->get()->map(fn (WorkItem $item) => $item->key)->implode(', ');
             $lines[] = '  '.$t('Open question', 'Offene Rückfrage').' · '.($question->asked_by === null ? 'werkbuch' : $names[$question->asked_by] ?? '?').' → '.($names[$question->addressee_id] ?? '?').' · '
                 .self::line($question->summary).' · '.$t('tickets since: ', 'Tickets seither: ').($new === '' ? '-' : $new);
