@@ -9,6 +9,7 @@ import { list, makeWorkItem, ops12, standard, types, web30, web47, web47History,
 import type { ListWorkItemsArgs } from '@/api/workItems';
 import type { Filter, WorkItem, WorkItemDetail } from '@/types';
 import { qk } from './keys';
+import { useAddComment } from './comments';
 import { useAddRelation, useRemoveRelation } from './relations';
 import {
   ListGoneError,
@@ -441,6 +442,39 @@ describe('optimistic changes', () => {
     await act(async () => held.release());
     await waitFor(() => expect(activity()).toBe(true));
   });
+
+  // a comment or a relation, then a field: the field waits for its answer and shows all the while (WEBU-291)
+  it.each<[string, () => { mutate: (vars: never) => void }, unknown, unknown]>([
+    ['a comment', useAddComment, { work_item_id: 'WEB-47', body: { type: 'doc', content: [] } }, { body_json: { type: 'doc', content: [] } }],
+    ['a relation', useAddRelation, { source_id: 'WEB-47', type_id: 'rt_blocks', target_id: 'OPS-12' }, { type_id: 'rt_blocks', target_id: 'OPS-12' }],
+  ])('sends a change after %s only once the server has it, without the change going back meanwhile', async (_name, useFirst, vars, firstBody) => {
+    queryClient.setQueryData(qk.workItems.detail('WEB-47'), detail(web47));
+    queryClient.setQueryData(qk.activity.list({ item: 'WEB-47', pages: 'all' }), page());
+    const held = holdFetch({ data: web47 });
+    const sent: unknown[] = [];
+    const hold = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return hold(input, init);
+    };
+    const { result } = renderHook(() => ({ first: useFirst(), title: useUpdateWorkItem() }), { wrapper });
+    const stale = () => [qk.workItems.detail('WEB-47'), qk.activity.list({ item: 'WEB-47', pages: 'all' })].map((key) => queryClient.getQueryState(key)?.isInvalidated);
+
+    act(() => result.current.first.mutate(vars as never));
+    act(() => result.current.title.mutate({ id: 'WEB-47', patch: { title: 'Formular sendet einmal' } }));
+
+    await waitFor(() => expect(detailOf('WEB-47').item.title).toBe('Formular sendet einmal'));
+    expect(sent).toEqual([firstBody]);
+
+    await act(async () => held.release());
+    await waitFor(() => expect(sent).toEqual([firstBody, { title: 'Formular sendet einmal' }]));
+    // a reload now would bring the old title back until the server has the new one
+    expect(stale()).toEqual([false, false]);
+    expect(detailOf('WEB-47').item.title).toBe('Formular sendet einmal');
+
+    await act(async () => held.release());
+    await waitFor(() => expect(stale()).toEqual([true, true]));
+  });
 });
 
 describe('changes that wait for the server', () => {
@@ -458,8 +492,8 @@ describe('changes that wait for the server', () => {
     ['useCreateWorkItem', useCreateWorkItem, { project_id: 'p_web', type_id: 't_task', title: 'Neu' }, 'POST /api/v1/work-items', () => ({ status: 201, body: { data: web47 } }), ['workItems', 'activity', 'stateUsage']],
     ['useChangeWorkItemType', useChangeWorkItemType, { id: 'WEB-47', type_id: 't_task' }, 'PUT /api/v1/work-items/WEB-47/type', () => ({ body: { data: web47 } }), ['workItems', 'activity', 'stateUsage']],
     ['useDeleteWorkItem', useDeleteWorkItem, 'WEB-47', 'DELETE /api/v1/work-items/WEB-47', () => ({}), ['workItems', 'activity', 'stateUsage']],
-    ['useAddRelation', useAddRelation, { source_id: 'WEB-47', type_id: 'rt_blocks', target_id: 'OPS-12' }, 'POST /api/v1/work-items/WEB-47/relations', () => ({ status: 201, body: { data: web47Relations[0] } }), ['workItems', 'activity']],
-    ['useRemoveRelation', useRemoveRelation, 'rel_1', 'DELETE /api/v1/relations/rel_1', () => ({}), ['workItems', 'activity']],
+    ['useAddRelation', useAddRelation, { source_id: 'WEB-47', type_id: 'rt_blocks', target_id: 'OPS-12' }, 'POST /api/v1/work-items/WEB-47/relations', () => ({ status: 201, body: { data: web47Relations[0] } }), ['workItems', 'activity', 'stateUsage']],
+    ['useRemoveRelation', useRemoveRelation, 'rel_1', 'DELETE /api/v1/relations/rel_1', () => ({}), ['workItems', 'activity', 'stateUsage']],
   ])('%s calls the API and makes stale what it changed', async (_name, useHook, vars, route, answer, stale) => {
     api = mockApi({ [route]: answer });
     Object.values(PROBES).forEach((key) => queryClient.setQueryData(key, 'cached'));

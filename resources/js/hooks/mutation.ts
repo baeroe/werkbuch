@@ -13,6 +13,9 @@
  * Nothing stays pending: `isPending` is false as soon as the call is over. The calls go out one after the other, in the
  * order they were made (one scope), and the lists load again after the last. The parent an item names (`parent`) follows
  * the change as the server would compute it: a new `parent_id` names its item, a changed parent its new title.
+ *
+ * `useScopedMutation` (comments, relations): waits for the server like `useApiMutation`, but in the scope of the item
+ * changes, so a field changed right after a comment reaches the server after it (WEBU-291).
  */
 
 import { useMutation, useQueryClient, type MutationKey, type QueryClient, type QueryKey, type UseMutationResult } from '@tanstack/react-query';
@@ -255,9 +258,30 @@ export function useItemMutation<TVars, TData>(options: ItemMutationOptions<TVars
       context?.snapshot.forEach(([key, data]) => queryClient.setQueryData(key, data));
       if (!options.quiet) notifyError(t(options.failureTitle), error, () => mutation.mutate(vars));
     },
-    // the history and the count per state follow every change of an item; with a later change still on its way the
-    // reload would bring back what the server has not got yet, so the last one loads again (it counts itself here)
-    onSettled: () => (options.quiet || queryClient.isMutating({ mutationKey: ITEM_CHANGES }) > 1 ? undefined : invalidateItems(queryClient)),
+    onSettled: () => (options.quiet ? undefined : reloadAfterLast(queryClient)),
   });
   return mutation;
+}
+
+/**
+ * The history and the count per state follow every change of an item; with a later change still on its way the reload
+ * would bring back what the server has not got yet, so the last one loads again (it counts itself here).
+ */
+function reloadAfterLast(queryClient: QueryClient): Promise<unknown> | undefined {
+  return queryClient.isMutating({ mutationKey: ITEM_CHANGES }) > 1 ? undefined : invalidateItems(queryClient);
+}
+
+/**
+ * A change of an item that waits for the server (a comment, a relation) in the scope of the item changes: it reaches the
+ * server in the order the person made it (WEBU-291). Then `keys` go stale, and the items with the last change.
+ */
+export function useScopedMutation<TVars, TData>(mutationFn: (vars: TVars) => Promise<TData>, keys: Keys = []): UseMutationResult<TData, Error, TVars> {
+  const queryClient = useQueryClient();
+  return useMutation<TData, Error, TVars>({
+    mutationFn,
+    mutationKey: ITEM_CHANGES,
+    scope: ITEM_SCOPE,
+    onSuccess: () => invalidateAll(queryClient, keys),
+    onSettled: () => reloadAfterLast(queryClient),
+  });
 }
