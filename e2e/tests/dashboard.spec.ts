@@ -86,7 +86,8 @@ test('shows the next round of the manager, then its round and the bug it filed w
     expect(member.status(), await member.text()).toBe(201);
     await page.goto('/');
     const row = page.getByRole('region', { name: label('dashboard.agents.title') }).getByRole('listitem').filter({ hasText: manager.name }).first();
-    await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.next', { when: label('items.activity.when.today', { time: '\\d\\d:\\d\\d' }) })}$`))).toBeVisible();
+    // only that the next round shows: 15 minutes after the round of createE2eManager is tomorrow after 23:45 of the organization (WEBU-296)
+    await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.next', { when: '.+' })}$`))).toBeVisible();
     await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.today')}`))).toBeVisible();
 
     const round = await manager.queueRound();
