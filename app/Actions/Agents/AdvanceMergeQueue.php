@@ -17,16 +17,30 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * the strand whose commit of the base (`base_merge_sha`) still stands: open, on `review` with its bot, no run at its
  * code, its CI not red there. Without one it is the strand waiting longest (`merge_queued_at`) that is still approved at
  * its head, else whoever comes. Advancing decides the merge of the first waiting strand again (ApproveAndMerge); one
- * that cannot merge any more leaves the queue and the next one comes.
+ * that cannot merge any more leaves the queue and the next one comes. Switched off, the queue dissolves at the next advance.
  */
 final class AdvanceMergeQueue
 {
     use AsAction;
 
-    /** Decides the merge of the next waiting strand in the queue of this strand when nobody is at the turn; answers that strand. */
+    /**
+     * Decides the merge of the next waiting strand in the queue of this strand when nobody is at the turn; answers that
+     * strand. With the setting switched off the queue dissolves: every waiting strand is decided again and merges without it.
+     */
     public function handle(Actor $actor, AgentThread $thread): ?AgentThread
     {
-        if (! AgentProjectSettings::of($thread->project_id)->merge_up_to_date || self::members($thread)->get()->contains(fn (AgentThread $other) => self::holds($other))) {
+        if (! AgentProjectSettings::of($thread->project_id)->merge_up_to_date) {
+            $decided = null;
+            foreach (self::waiting($thread)->get() as $waiting) {
+                AgentThread::query()->whereKey($waiting->id)->update(['merge_queued_at' => null]);
+                if ($waiting->merge_sha === null && ApproveAndMerge::run($actor, $waiting)) {
+                    $decided ??= $waiting;
+                }
+            }
+
+            return $decided;
+        }
+        if (self::members($thread)->get()->contains(fn (AgentThread $other) => self::holds($other))) {
             return null;
         }
 

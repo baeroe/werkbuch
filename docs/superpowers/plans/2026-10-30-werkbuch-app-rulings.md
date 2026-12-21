@@ -1097,5 +1097,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Konflikte: `conflicts` zählt nur Konflikte am selben Stand der Basis (`base.sha` der PR-Antwort, gemerkt in `conflict_base_sha`); einer an einem neuen Stand zählt wieder als erster, auch ohne die Einstellung.
   Ein Agent, der den Konflikt nicht löst, pusht einen Head, der mit derselben Basis wieder kollidiert, und läuft so weiter in die Bremse; eine Basis, die weiterzog, ist ein neuer Konflikt, für den der Agent nichts kann.
   Alternative: Konflikte beim Hineinholen der Basis gar nicht zählen; dann bremste nichts einen Agenten, der genau diesen Konflikt nicht löst.
+  Wird die Einstellung mit wartenden Strängen ausgeschaltet, löst der nächste Sweep die Schlange auf und entscheidet jeden wartenden Strang neu; sie mergen ohne Schlange wie vor WEBU-211.
+  Grenze: `ahead` und `mergeInto` sind je Repo und Basis nicht atomar; das hält, weil Merge-Jobs auf `default` laufen und Compose dafür einen Worker hat, mehrere Worker bräuchten eine Sperre je Repo und Basis.
   Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten laufen am selben Repo nebeneinander, es kann also je Basis zwei PRs zugleich geben (WEBU-295).
   Falls falsch: `AdvanceMergeQueue::ahead` in `MergeThread` streichen (der Rest bleibt wirkungslos) und in `WakeAgent::enqueue` `conflicts` wieder ohne `conflict_base_sha` zählen.

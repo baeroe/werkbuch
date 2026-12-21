@@ -161,6 +161,21 @@ it('keeps no queue when the project merges PRs behind their base', function () u
         ->and(AgentThread::query()->whereNotNull('merge_queued_at')->exists())->toBeFalse();
 });
 
+it('merges the PRs waiting in the queue without it once the project switches it off', function () use ($three, $updatedPrs, $strandOf) {
+    $three($this);
+    $heads = [14 => $strandOf(14)->head_sha, 15 => $strandOf(15)->head_sha];
+    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'merge_up_to_date' => false]);
+
+    // the next sweep dissolves the queue: #14 and #15 merge at their heads, without the base brought in
+    expect(SweepAgentThreads::run(Actor::system(User::defaultBot(), 'test')))->toBe(1)
+        ->and(array_slice($this->github->merges, 1))->toBe([
+            ['number' => 14, 'sha' => $heads[14], 'method' => 'squash'], ['number' => 15, 'sha' => $heads[15], 'method' => 'squash'],
+        ])
+        ->and($updatedPrs($this))->toBe([13])
+        ->and(AgentThread::query()->whereNotNull('merge_queued_at')->exists())->toBeFalse()
+        ->and([$strandOf(14)->status, $strandOf(15)->status])->toBe([AgentThread::MERGED, AgentThread::MERGED]);
+});
+
 it('leaves the PRs waiting in the queue alone while the one at the turn waits for its CI', function () use ($three, $updatedPrs, $strandOf, $pr) {
     $three($this);
     $updated = $this->github->branches[$strandOf(13)->branch];
