@@ -410,6 +410,37 @@ describe('optimistic changes', () => {
     expect(detailOf('WEB-47').subscribed).toBe(true);
     expect(newest()).toMatchObject({ title: 'Beobachten nicht geändert', action: { label: 'Erneut versuchen' } });
   });
+
+  it('sends two changes in the order they were made, and loads again only after the last (WEBU-290)', async () => {
+    queryClient.setQueryData(qk.workItems.detail('WEB-47'), detail(web47));
+    queryClient.setQueryData(qk.activity.list({ item: 'WEB-47', pages: 'all' }), page());
+    const held = holdFetch({ data: web47 });
+    const sent: unknown[] = [];
+    const hold = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return hold(input, init);
+    };
+    // two fields of the page, each with a hook of its own (the title and the priority)
+    const { result } = renderHook(() => ({ title: useUpdateWorkItem(), move: useTransitionWorkItem() }), { wrapper });
+    const activity = () => queryClient.getQueryState(qk.activity.list({ item: 'WEB-47', pages: 'all' }))?.isInvalidated;
+
+    act(() => result.current.title.mutate({ id: 'WEB-47', patch: { title: 'Formular sendet einmal' } }));
+    act(() => result.current.move.mutate({ id: 'WEB-47', to_state_id: 's_done' }));
+
+    // both show at once, the second goes out only once the server has the first
+    await waitFor(() => expect(detailOf('WEB-47').item).toMatchObject({ title: 'Formular sendet einmal', state_id: 's_done' }));
+    expect(sent).toEqual([{ title: 'Formular sendet einmal' }]);
+
+    await act(async () => held.release());
+    await waitFor(() => expect(sent).toEqual([{ title: 'Formular sendet einmal' }, { to_state_id: 's_done', resolution_id: null }]));
+    // a reload now would bring back the state the server has not got yet
+    expect(activity()).toBe(false);
+    expect(detailOf('WEB-47').item.state_id).toBe('s_done');
+
+    await act(async () => held.release());
+    await waitFor(() => expect(activity()).toBe(true));
+  });
 });
 
 describe('changes that wait for the server', () => {
