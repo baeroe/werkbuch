@@ -58,6 +58,8 @@ it('names the open release ticket with its tickets, the commits since the last r
     $thread = AgentThread::factory()->create(['work_item_id' => $prepare->id, 'bot_id' => $this->klaus->id, 'pr_number' => 14, 'repository_github_id' => 700_000_001]);
     $link = WorkItemLink::factory()->create(['work_item_id' => $prepare->id, 'number' => 14, 'thread_id' => $thread->id, 'review' => 'approve']);
     WorkItemLinkCheck::query()->create(['work_item_link_id' => $link->id, 'check_run_id' => 1, 'name' => 'tests', 'status' => 'completed', 'conclusion' => 'success', 'head_sha' => $link->head_sha]);
+    // Login joined a second before Klaus asks
+    $this->travel(1)->seconds();
     $this->withToken(AgentWorld::token($round))->postJson("/api/v1/work-items/{$this->ticket->id}/questions", ['addressee_id' => $this->mara->id, 'summary' => 'v0.5.0: Login',
         'options' => [['id' => 'release', 'label' => 'Release v0.5.0', 'action' => 'release', 'tag' => 'v0.5.0'], ['id' => 'later', 'label' => 'Später']]])->assertCreated();
     $this->travel(1)->minutes();
@@ -65,6 +67,7 @@ it('names the open release ticket with its tickets, the commits since the last r
     $second = $this->github->commit("fix: export ({$export->key})");
     FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('b', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
     // werkbuch asks too (a failed release): Klaus reads it as an open release question
+    $this->travel(1)->seconds();
     AskQuestion::run(Actor::automation(PublishRelease::REASON), $this->ticket, ['addressee_id' => $this->mara->id, 'summary' => 'Das Release ist gescheitert.', 'options' => [['id' => 'mine', 'label' => 'Übernehme ich']]]);
 
     $lines = $head("  - {$prepare->key} · {$prepare->state->name} · #14 · success · approve");
@@ -75,10 +78,24 @@ it('names the open release ticket with its tickets, the commits since the last r
         '  Open question · werkbuch → Mara · Das Release ist gescheitert. · tickets since: -',
     ])));
 
-    // „Später“ answered: the round says until when no release question goes
+    // „Später“ answered a second after Export joined: the round says until when no release question goes
+    $this->travel(1)->seconds();
     $at = now()->startOfSecond();
     Question::query()->where('asked_by', $this->klaus->id)->update(['state' => Question::ANSWERED, 'option_id' => 'later', 'answered_at' => $at]);
     expect($releasesOf($round))->toEndWith('  Put off („later“): no release question before '.$at->addDay()->toJSON().", unless a ticket joins.\n```");
+});
+
+it('names a ticket that joins in the second of the question as since (WEBU-288)', function () use ($queue, $releasesOf) {
+    // Klaus asks at .3 s, a push relates Export at .8 s of the same second: the relation keeps the whole second only
+    $this->travelTo(now()->addSecond()->setMicrosecond(300_000));
+    $round = $queue();
+    AskQuestion::run(actor($this->klaus), $this->ticket, ['addressee_id' => $this->mara->id, 'summary' => 'v0.5.0: Login', 'options' => [['id' => 'later', 'label' => 'Später']]]);
+    $this->travelTo(now()->setMicrosecond(800_000));
+    $export = WorkItem::factory()->for($this->project)->create(['title' => 'Export']);
+    $this->github->commit("fix: export ({$export->key})");
+    FakeGitHub::deliver($this, 'push', FakeGitHub::push(str_repeat('b', 40), 'main', 'mara-feldwerk'))->assertStatus(202);
+
+    expect($releasesOf($round))->toContain("  Open question · Klaus → Mara · v0.5.0: Login · tickets since: {$export->key}\n");
 });
 
 it('says when GitHub does not answer, shortens long lists, and leaves out closed tickets and projects without tags', function () use ($queue, $releasesOf) {
@@ -92,6 +109,14 @@ it('says when GitHub does not answer, shortens long lists, and leaves out closed
     }
     expect($releasesOf($round))->toContain('  - '.substr($last, 0, 7).' chore: step '.ManagerSituation::LIMIT."\n")->toContain("  - … 1 more\n")
         ->not->toContain('feat: login');
+
+    // more tickets than the limit: the lowest numbers, then how many more (WEBU-288)
+    $relates = RelationType::query()->where('built_in', 'relates')->value('id');
+    $joined = WorkItem::factory()->for($this->project)->count(ManagerSituation::LIMIT + 1)->create(['title' => 'Joined']);
+    $joined->each(fn (WorkItem $item) => AddRelation::run(actor($this->mara), $item, ['type_id' => $relates, 'target_id' => $this->ticket->id]));
+    expect(str($releasesOf($round))->between("  Tickets (key · state · title):\n", '  Commits on')->toString())
+        ->toStartWith("  - {$this->login->key} · ")->toContain("  - {$joined[ManagerSituation::LIMIT - 2]->key} · ")->not->toContain("{$joined[ManagerSituation::LIMIT - 1]->key} · ")
+        ->toEndWith("  - … 2 more\n");
 
     ProjectRepository::query()->update(['release_mode' => 'branches', 'release_branch' => 'live']);
     expect($releasesOf($round))->toBe(RunPrompt::quote('none'));
