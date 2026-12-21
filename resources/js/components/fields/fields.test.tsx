@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import en from '../../../../lang/en.json';
 import { currentToasts, resetToasts } from '@/components/ui/toast';
 import { useWorkItems } from '@/hooks/workItems';
@@ -805,11 +805,18 @@ describe('TypePicker and the type change', () => {
     // a required yes/no starts off, and off is what it sends (A89)
     expect(within(required).getByRole('switch', { name: 'Freigegeben' }).getAttribute('aria-checked')).toBe('false');
 
-    // mod+Enter sends from anywhere in the dialog
+    // mod+Enter sends from anywhere in the dialog; on a busy machine the next frame comes before React has drawn the
+    // refusal, here every frame does (WEBU-205)
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(performance.now());
+      return 0;
+    });
+    onTestFinished(() => frames.mockRestore());
     await user.keyboard('{Control>}{Enter}{/Control}');
     const environment = within(required).getByRole('combobox', { name: /^Umgebung/ });
     expect(await within(dialog).findByText('„Umgebung“ ist ein Pflichtfeld.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(environment));
+    frames.mockRestore();
     expect(typeCalls('wi_web_61')).toEqual([{ type_id: 't_release', values: { approved: false } }]);
 
     refuse = false;
