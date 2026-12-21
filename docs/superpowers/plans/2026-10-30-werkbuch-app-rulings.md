@@ -1116,5 +1116,13 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Der Release-PR (WEBU-265) überspringt die Schlange und hält nie die Reihe: ihn mergt nur die Freigabe einer Person, `PublishRelease` ruft `MergeThread` direkt und kennt kein Warten in der Schlange.
   Alternative: auch der Release-PR stellt sich an; dann scheiterte die Freigabe, solange ein anderer PR an der Reihe ist, und ein Release-PR mit der Basis, dessen Freigabe aufgab, hielte die Schlange an. Der Preis: während einer Freigabe können zwei PRs zugleich die Basis bekommen.
   Grenze: `ahead` und `mergeInto` sind je Repo und Basis nicht atomar; das hält, weil Merge-Jobs auf `default` laufen und Compose dafür einen Worker hat, mehrere Worker bräuchten eine Sperre je Repo und Basis.
-  Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten laufen am selben Repo nebeneinander, es kann also je Basis zwei PRs zugleich geben (WEBU-295).
+  Grenze: die Schlange der Dependabot-PRs (WEBU-215) und die der Agenten liefen am selben Repo nebeneinander; WEBU-295 legt sie zusammen.
   Falls falsch: `AdvanceMergeQueue::ahead` in `MergeThread` streichen (der Rest bleibt wirkungslos) und in `WakeAgent::enqueue` `conflicts` wieder ohne `conflict_base_sha` zählen.
+- **WEBU-295 · Eine Merge-Schlange für Agenten und Dependabot, die Agenten gehen vor** (2026-12-21):
+  Mit „Nur aktuelle PRs mergen“ holt je Repo und Basis nur einer die Basis, ein Strang oder ein Dependabot-PR; ein Dependabot-PR hält die Reihe, solange sein Commit der Basis (`dependabot_pull_requests.base_merge_sha`) steht, wie ein Strang.
+  Ohne einen an der Reihe gehen die Stränge vor: ein Dependabot-PR wartet, solange ein Strang mit Approve in der Schlange steht, und kommt dran, wenn sie leer ist.
+  Alternative: nach Wartezeit abwechseln; dann bräuchten Dependabot-PRs einen Platz in derselben Reihenfolge, und ob ein Dependabot-PR grün und hinter der Basis ist, weiß werkbuch erst nach zwei Anfragen an GitHub.
+  Der Preis: viele Agenten am selben Repo lassen Dependabot warten, bis ihre Schlange leer ist; Dependabot-PRs sind Pflege und eilen nicht.
+  Weiter geht es wie in WEBU-225 an den Stellen, die es schon gibt: nach dem Ende eines Merge-Jobs und jede Minute im Sweep (`merge_queued_at` an der Zeile), dazu nach jedem Merge eines Dependabot-PRs für den wartenden Strang.
+  Grenze: wie in WEBU-225 sind der Blick auf die Reihe und `mergeInto` nicht atomar; ein Strang, der genau während des Hineinholens bei Dependabot freigegeben wird, kann die Basis zugleich bekommen.
+  Falls falsch: in `MergeDependabotPullRequests::one` den Block vor `mergeInto` und in `AdvanceMergeQueue` den Aufruf von `holder` streichen; die Spalten bleiben wirkungslos.
