@@ -113,7 +113,15 @@ it('leaves PRs alone that are not werkbuch\'s turn, wait or move', function (Clo
         return $quiet();
     }],
     'red CI of a person' => [fn (Closure $quiet) => $quiet('failure')],
-    'CI still running' => [fn (Closure $quiet) => $quiet(null)],
+    // GitHub was asked a minute before the sweep and the check still ran: no load is due either (WEBU-210)
+    'CI still running' => [function (Closure $quiet) {
+        $link = $quiet(null);
+        test()->travel(SweepAgentThreads::QUIET_MINUTES)->minutes();
+        $link->forceFill(['checks_loaded_sha' => $link->head_sha, 'checks_loaded_at' => now()])->save();
+        test()->travel(-SweepAgentThreads::QUIET_MINUTES)->minutes();
+
+        return $link;
+    }],
     // someone stopped it for a reason (WEBU-287)
     'CI cancelled' => [fn (Closure $quiet) => $quiet('cancelled')],
     'a draft' => [fn (Closure $quiet) => $quiet('success', ['draft' => true])],
