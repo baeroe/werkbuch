@@ -2038,6 +2038,7 @@
     "problem.detail.built_in": "“:name” is built in and cannot be deleted.",
     "problem.detail.ci_no_repository": "The project has no repo.",
     "problem.detail.ci_rerun_editors_only": "Only who may change the items of the project starts its CI jobs again.",
+    "problem.detail.ci_rerun_own_branch": "An agent starts CI jobs again only at the branch of its own strand, from a run that changes code.",
     "problem.detail.ci_rerun_refused": "GitHub refused with :status. A run older than 30 days or one without failed jobs does not start again.",
     "problem.detail.comment_author_only": "Only the author may edit a comment.",
     "problem.detail.comment_delete_admins_only": "Only admins of the project delete the comments of others.",

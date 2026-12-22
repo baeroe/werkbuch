@@ -25,7 +25,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * The CI of a head commit of the repo of a project changed (spec 7.2; a `check_run`, a `check_suite`, or two minutes
  * without any check): for every open PR at that commit,
  * - of an agent (a strand at that head commit): red makes a correction with the failed checks (once per commit, the
- *   agent reads their logs, A511), green starts the review (not for a draft) and may merge (ApproveAndMerge), cancelled
+ *   agent reads their logs, A511; not while failed jobs it had started again are not through, WEBU-238), green starts the review (not for a draft) and may merge (ApproveAndMerge), cancelled
  *   does nothing until someone starts the run again or pushes (WEBU-287);
  * - of a person: green and ready starts the review of the review agent, when the project reviews PRs of persons;
  * - of Dependabot, taken as an item (WEBU-215): green or red lets the repo merge its Dependabot PRs, never a review;
@@ -133,6 +133,10 @@ final class HandleCheckResult
         }
 
         if ($ci === 'failure') {
+            // the agent had the failed jobs started again (WEBU-238): until that attempt is through, it decides
+            if ($thread->rerunQueuedAt($pr['head_sha'])) {
+                return null;
+            }
             $failed = $link->checks->where('head_sha', $pr['head_sha'])->filter(fn (WorkItemLinkCheck $check) => $check->status === 'completed' && ! in_array($check->conclusion, ['success', 'neutral', 'skipped'], true))
                 ->map(fn (WorkItemLinkCheck $check) => "- {$check->name}: {$check->conclusion}".($check->url === null ? '' : " ({$check->url})"))->implode("\n");
 

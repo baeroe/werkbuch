@@ -170,6 +170,10 @@ final class HandleGitHubDelivery
         }
 
         HandleCheckResult::run($actor, $repositoryId, $sha);
+        // a suite completed: the CI jobs agents had started again move on (WEBU-238); once one is through, red CI may wake its agent
+        if ($event === 'check_suite' && RerunFailedJobs::queued($repositoryId, $sha)) {
+            HandleCheckResult::run($actor, $repositoryId, $sha);
+        }
 
         // a suite of the base branch completed: red CI there may become a ticket (WEBU-221)
         $branch = $source['head_branch'] ?? null;
