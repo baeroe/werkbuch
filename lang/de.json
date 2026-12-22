@@ -2326,6 +2326,8 @@
     "questions.release.mine": "Übernehme ich",
     "questions.release.retry": "Erneut versuchen",
     "releases.comment.not_moved": "werkbuch konnte dieses Release-Ticket nicht von „:from“ nach „:to“ setzen: Der Workflow erlaubt es nicht. Es gilt trotzdem als released.",
+    "releases.comment.updates": "Abhängigkeiten, die werkbuch ohne Ticket aktualisiert hat:",
+    "releases.comment.updates_none": "keine",
     "releases.outdated.comment": "werkbuch hat die Freigabe nicht ausgeführt: Seit dem Kopf des Release-Pull-Requests :pr sind :keys auf `:base` gelandet. Der Pull Request geht zur Aktualisierung zurück; danach wird neu gefragt.",
     "releases.outdated.findings": "Seit dem Kopf des Release-Pull-Requests :pr sind :keys auf `:base` gelandet. Merge die Basis in deinen Branch (kein Rebase) und nimm die Tickets in die Release-Notizen auf.",
     "releases.title.next": "Nächstes Release",

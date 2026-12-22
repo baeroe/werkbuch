@@ -1131,6 +1131,15 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   „Ignorieren“ ist ein Ticket für den Entwickler-Bot: eine `ignore`-Regel für genau diese Hauptversion in `.github/dependabot.yml` und `gh pr close` am Dependabot-PR; werkbuch storniert das Item, wenn der PR zugeht.
   Alternative: werkbuch kommentiert `@dependabot ignore this major version` mit dem Token der App. Ob Dependabot Befehle einer App annimmt, ist nicht belegt (siehe WEBU-215), GitHub hat die Kommentar-Befehle am 2026-01-27 umgebaut, und am laufenden Betrieb ließ es sich ohne echten PR nicht prüfen.
   Der Preis: Ignorieren braucht einen Commit und einen Lauf des Entwickler-Bots; dafür steht die Entscheidung sichtbar im Repo und lässt sich mit einem Commit zurücknehmen, auch für einen Major in einer Gruppe.
+  Die Reihenfolge: der Bot schließt den Dependabot-PR, bevor seine `ignore`-Regel gemergt ist; bleibt sein PR liegen oder wird er abgelehnt, schlägt Dependabot dieselbe Hauptversion beim nächsten Lauf wieder vor.
   „Später“ hält werkbuch selbst: `held_updates` ist ein Fingerabdruck der Updates; ein Rebase mit denselben Versionen bleibt still, neue Versionen halten neu, und eine Antwort `later` nach `held_at` nimmt den PR aus der Lage.
   Alternative: ein Major bleibt für immer gehalten, wie vorher. Dann sähe werkbuch neue Versionen einer Gruppe nie, die Dependabot im selben PR nachschiebt.
   Falls falsch: `major` und `unknown` aus `MANAGER_REASONS` nehmen; `held_updates` bleibt wirkungslos, und ein Major wird bei jedem Rebase neu gehalten, aber nicht gemergt.
+- **WEBU-305 · Ein Dependabot-PR bekommt erst beim Halten ein Item, bis dahin hat sein Link keins** (2026-12-22):
+  Die Zeile in `dependabot_pull_requests` hält den Zustand der Schlange, Head, Branches und CI liest die Schlange aber aus dem Link (`work_item_links` mit seinen Checks); darum ist `work_item_links.work_item_id` nullable, und ein Dependabot-PR ohne Item hat einen Link ohne Item.
+  `SyncPullRequest` führt diesen Link ohne Event, Zug und Kommentar; `SyncChecks` und `LoadChecks` finden ihn nach Repo und Head wie jeden Link; `hold` legt das Item an und gibt ihm den Link (`SyncPullRequest::adopt`).
+  Alternative: Head, Branches und CI an der Zeile selbst. Dann bräuchte die Schlange eigene Checks oder eine Anfrage an GitHub je Blick, und `holder` sähe die CI am Commit der Basis nicht ohne HTTP.
+  Der Preis: jede Abfrage von Links nach Repo und Head oder Nummer kann einen Link ohne Item finden; die bestehenden filtern über Items (`openIn`, `PostLinkback`, `itemsOf`) oder lassen ihn aus (`ChecksChanged`, `RerunFailedJobs`).
+  Das Release-Ticket nennt gemergte Dependabot-PRs ohne Item in einem Kommentar des Standard-Bots (`release_tickets.updates_comment_id`), nicht in der Beschreibung, die den Personen gehört; die Lage des Managers nennt sie schon über die Commits seit dem letzten Release.
+  Falls falsch: in `TrackDependabotPullRequest::take` wieder das Item anlegen; Zeilen mit Item laufen schon heute den alten Weg, Links ohne Item bleiben wirkungslos.
+

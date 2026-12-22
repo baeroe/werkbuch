@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * A Dependabot PR werkbuch took as an item of a project (WEBU-215): `open` while werkbuch may merge it, `merged` or
- * `closed` after. Handed to a person, it notes why (`held_reason`) and, for a reason of one head only (red CI, a
+ * A Dependabot PR werkbuch took in a project (WEBU-215): `open` while werkbuch may merge it, `merged` or `closed` after.
+ * It gets an item only once werkbuch holds it (WEBU-305, `work_item_id`; one taken before has had it from the start). Handed to a person, it notes why (`held_reason`) and, for a reason of one head only (red CI, a
  * conflict, GitHub refused, since WEBU-304 also a major update or none named), that head (`held_sha`); a new head lets
  * werkbuch look again. A major update or none named notes what the commits update (`held_updates`): a new head with the
  * same updates (a rebase) is held as before, without a new word. Without `held_sha` (held before WEBU-304) it stays with
@@ -20,7 +20,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property string $project_id
- * @property string $work_item_id
+ * @property string|null $work_item_id
  * @property int $repository_github_id
  * @property int $number
  * @property string $status
@@ -32,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $merge_queued_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read WorkItem $item
+ * @property-read WorkItem|null $item
  */
 #[Fillable(['project_id', 'work_item_id', 'repository_github_id', 'number', 'status', 'held_reason', 'held_sha', 'held_at', 'held_updates', 'base_merge_sha', 'merge_queued_at'])]
 final class DependabotPullRequest extends Model

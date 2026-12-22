@@ -123,8 +123,9 @@ final class SyncPullRequest
         $numbers = array_map(fn (KeywordHit $hit) => $hit->number, $hits);
         $kinds = array_combine($numbers, array_map(fn (KeywordHit $hit) => $hit->kind, $hits));
         $named = WorkItem::query()->where('project_id', $project->id)->whereIn('number', $numbers)->pluck('id', 'number')->all();
-        // the item werkbuch made for a Dependabot PR (WEBU-215): named by no key, closed by the PR
-        $taken = DependabotPullRequest::query()->where('project_id', $project->id)->where('repository_github_id', $pr['repository_github_id'])->where('number', $pr['number'])->value('work_item_id');
+        // the item werkbuch made for a Dependabot PR (WEBU-215): named by no key, closed by the PR; none until it holds it (WEBU-305)
+        $dependabot = DependabotPullRequest::query()->where('project_id', $project->id)->where('repository_github_id', $pr['repository_github_id'])->where('number', $pr['number'])->first();
+        $taken = $dependabot?->work_item_id;
         // only links to items of this project: the repo may have belonged to another project before, whose links stay
         // as they are and never move with this one (nor show in its comment)
         $ofProject = WorkItem::query()->select('id')->where('project_id', $project->id);
@@ -135,6 +136,9 @@ final class SyncPullRequest
         $items = WorkItem::query()->whereKey(array_unique([...array_values($named), ...$linked, ...($taken === null ? [] : [$taken])]))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $links = WorkItemLink::query()->where('repository_github_id', $pr['repository_github_id'])->where('number', $pr['number'])
             ->whereIn('work_item_id', $items->modelKeys())->lockForUpdate()->get()->keyBy('work_item_id');
+        if ($dependabot !== null && $taken === null) {
+            self::itemless($pr);
+        }
         $kindOf = [];
         foreach ($named as $number => $itemId) {
             $kindOf[$itemId] = $kinds[$number];
@@ -238,6 +242,56 @@ final class SyncPullRequest
         }
 
         return $refused;
+    }
+
+    /**
+     * The link without an item of a Dependabot PR werkbuch holds no item for (WEBU-305): the PR as GitHub told it last,
+     * for the merge queue and its checks, without an event, a move or a comment. Under the lock of the repo row.
+     *
+     * @param  array{repository_github_id: int, number: int, head_sha: string, state: string, pr_updated_at: ?Carbon}  $pr
+     */
+    private static function itemless(array $pr): void
+    {
+        $fields = [...array_diff_key($pr, ['body' => true]), 'kind' => WorkItemLink::PULL_REQUEST, 'closes' => true];
+        $link = WorkItemLink::query()->whereNull('work_item_id')->where('repository_github_id', $pr['repository_github_id'])->where('number', $pr['number'])->lockForUpdate()->first();
+        if ($link === null) {
+            WorkItemLink::query()->create([...$fields, 'head_seen_at' => now(), 'merged_seen_at' => $pr['state'] === WorkItemLink::MERGED ? now() : null]);
+
+            return;
+        }
+        // an older delivery writes nothing, and merged is the end of a PR
+        if (($link->pr_updated_at !== null && $pr['pr_updated_at']?->lt($link->pr_updated_at)) || $link->state === WorkItemLink::MERGED) {
+            return;
+        }
+        if ($link->head_sha !== $pr['head_sha']) {
+            WorkItemLinkCheck::query()->where('work_item_link_id', $link->id)->delete();
+            $link->head_seen_at = now();
+        }
+        $link->fill($fields);
+        $link->merged_seen_at = $link->state === WorkItemLink::MERGED ? now() : null;
+        $link->save();
+    }
+
+    /**
+     * The link without an item of a Dependabot PR goes to the item werkbuch made for it when it held it (WEBU-305), as a
+     * new link of the PR would come: the event, the comment at the PR, and an open PR moves the item to review (a move
+     * the workflow refuses says so at the item). Under the locks of the project and the new item.
+     */
+    public static function adopt(WorkItem $item, Project $project, int $repositoryGithubId, int $number): void
+    {
+        $link = WorkItemLink::query()->whereNull('work_item_id')->where('repository_github_id', $repositoryGithubId)->where('number', $number)->lockForUpdate()->firstOrFail();
+        $link->forceFill(['work_item_id' => $item->id])->save();
+        $actor = Actor::automation(self::REASON);
+        EventRecorder::record(EventType::WorkItemLinkAdded, $actor, $item, $project, ['pull_request' => ['old' => null, 'new' => self::snapshot($link)]]);
+        if (AgentProjectSettings::of($project->id)->comment_on_pr) {
+            PostPullRequestComment::dispatch($repositoryGithubId, $number)->afterCommit();
+        }
+
+        $workflow = Workflow::query()->with(['states', 'transitions'])->findOrFail($project->workflow_id);
+        $refusal = $link->active() && $workflow->agentStepsComplete() ? self::move($actor, $item, $workflow, AgentStep::Review, $link->only(['repository_github_id', 'number'])) : null;
+        if ($refusal !== null) {
+            self::comment($refusal, $link->only(['repository', 'number', 'url']));
+        }
     }
 
     /**

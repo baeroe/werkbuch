@@ -187,13 +187,13 @@ final class ManagerSituation
         // lazy: no PR is looked up past the limit
         $found = array_values($rows->lazy()->map(fn (DependabotPullRequest $row) => [$row, MergeDependabotPullRequests::linkOf($row)->first()])
             ->filter(fn (array $one) => $one[1] !== null && $one[0]->heldAt($one[1]->head_sha))->take(self::LIMIT)->all());
-        [, $names] = self::keysAndNames([], array_map(fn (array $one) => $one[0]->item->assignee_id, $found));
+        [, $names] = self::keysAndNames([], array_map(fn (array $one) => $one[0]->item->assignee_id ?? null, $found));
 
         return array_map(function (array $one) use ($names): string {
             [$row, $pr] = $one;
             $red = array_map(fn (WorkItemLinkCheck $check) => $check->name, array_filter($pr->headChecks(), fn (WorkItemLinkCheck $check) => CiState::red($check->status, $check->conclusion)));
 
-            return implode(' · ', [$row->item->key, "{$pr->repository}#{$pr->number}", $row->held_reason, $row->held_at?->toJSON() ?? '-',
+            return implode(' · ', [$row->item->key ?? '?', "{$pr->repository}#{$pr->number}", $row->held_reason, $row->held_at?->toJSON() ?? '-',
                 $red === [] ? '-' : implode(', ', $red), $names[$row->item->assignee_id ?? ''] ?? '-']);
         }, $found);
     }
