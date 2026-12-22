@@ -19,7 +19,8 @@ func TestArgsAndPrompt(t *testing.T) {
 	r.Werkbuch.MCPURL, r.Werkbuch.Token = "https://werkbuch.example.com/mcp", "01abc|wb_secretsecretsecretsecretsecret"
 	sess := "th-1"
 	r.Thread = &protocol.Thread{ID: "t", SessionID: &sess}
-	j := adapters.Job{Run: r, Binary: "/bin/codex", Dir: "/w", TokenEnv: "WERKBUCH_RUN_TOKEN"}
+	// a dot in the path, as under `~/.local/share/werkbuch-runner`: Codex 0.179.0 splits a key of `-c` at it, quoted or not
+	j := adapters.Job{Run: r, Binary: "/bin/codex", Dir: "/h/.local/w", TokenEnv: "WERKBUCH_RUN_TOKEN"}
 	args := Args(j)
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "-m gpt-5-codex") || !strings.Contains(joined, `bearer_token_env_var="WERKBUCH_RUN_TOKEN"`) || !strings.HasSuffix(joined, "resume th-1 -") {
@@ -28,7 +29,7 @@ func TestArgsAndPrompt(t *testing.T) {
 	if !strings.Contains(joined, "--sandbox read-only") || strings.Contains(joined, "dangerously") {
 		t.Fatalf("a comment runs read-only: %v", args)
 	}
-	if !strings.Contains(joined, `projects."/w".trust_level="untrusted"`) {
+	if !slices.Contains(args, `projects={"/h/.local/w"={trust_level="untrusted"}}`) {
 		t.Fatalf("the working folder stays untrusted: %v", args)
 	}
 	if strings.Contains(joined, "permissions") {
