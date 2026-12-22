@@ -28,7 +28,7 @@ Hat das Projekt die Property, setz sie immer, bevor du endest.
 
 - Befunde des Reviews: jeden kritischen und wichtigen beheben. Ein Befund, der falsches Verhalten beschreibt, wird behoben, egal wie er eingestuft ist. Übernimmst du einen Befund nicht, sag am Ticket warum.
 - Lässt sich ein Befund ohne Code erledigen (Nachweis, ein Ticket für eine Person), das tun und das Ticket wieder auf `review` setzen.
-- Rote CI: den Job mit `gh run view --log-failed` lesen und die Ursache beheben, nicht den Test.
+- Rote CI: den Job mit `gh run view --log-failed` lesen und die Ursache beheben, nicht den Test. Liegt die Ursache außerhalb des PRs, die gescheiterten Jobs mit `manage-projects` `rerun-failed-jobs` neu starten, nie mit einem leeren Commit.
 - Konflikt: den Basis-Branch holen und hineinmergen, kein Rebase, kein Force-Push. Jeden Konflikt so lösen, dass beide Seiten behalten, was sie wollten. Hat eine Seite entfernt, was die andere geändert hat, der Basis folgen und die Absicht der eigenen Änderung mitnehmen. Die Tests des Berührten laufen lassen.
 - Immer auf denselben Branch pushen, keinen neuen Pull Request öffnen.
 

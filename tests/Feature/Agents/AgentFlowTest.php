@@ -14,10 +14,12 @@ use App\Domain\Agents\RunType;
 use App\Domain\Workflow\StateCategory;
 use App\Domain\Workflow\StateIcon;
 use App\Events\EventType;
+use App\GitHub\Manifest;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\Comment;
+use App\Models\GitHubInstallation;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\User;
@@ -151,6 +153,75 @@ it('waits at cancelled CI without a correction, and reviews once the job started
     $review = $claim($this);
     expect($review['type'])->toBe('review')->and($review['head_sha'])->toBe($a)
         ->and(AgentThread::query()->sole()->corrections)->toBe(0);
+});
+
+it('starts a red job again for the agent once its run finished, without a commit and without waking it meanwhile (WEBU-238)', function () use ($claim, $finish, $assign, $pr, $ci) {
+    GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
+    $this->github->runs[9_001] = FakeGitHub::runJson(9_001, $a, ['head_branch' => AgentThread::query()->sole()->branch, 'status' => 'in_progress']);
+
+    // one job is red while the others still run: the agent finds the cause outside its PR and asks werkbuch
+    $ci($this, $a, 'failure');
+    $correction = $claim($this);
+    $this->withToken(AgentWorld::token(AgentRun::query()->findOrFail($correction['id'])))
+        ->postJson('/api/v1/projects/WEBU/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
+    AgentWorld::sets($correction, $item, $this->states['Pending']);
+    $finish($this, $correction, ['commit' => $a, 'summary' => 'Asked werkbuch to start the red job again.']);
+
+    // the end of its session wakes it no more, a second red job neither
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'failure', 3_000_002, 'lint'))->assertStatus(202);
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
+    expect($claim($this))->toBeNull()->and($this->github->reruns)->toBe([])
+        ->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => null]]);
+
+    // the run finished: werkbuch starts its failed jobs; while GitHub has not told of every new job yet, the old red
+    // `lint` wakes nobody
+    $this->github->runs[9_001]['status'] = 'completed';
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
+    expect($this->github->reruns)->toBe([9_001])->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => 2]]);
+    $this->github->runs[9_001] = [...$this->github->runs[9_001], 'status' => 'in_progress', 'run_attempt' => 2];
+    $ci($this, $a, 'success', 3_000_003);
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'success'))->assertStatus(202);
+    expect($claim($this))->toBeNull()->and(AgentThread::query()->sole()->ci_reruns)->not->toBeNull();
+
+    // the new attempt is green and through: the review starts at the same head
+    $this->github->runs[9_001]['status'] = 'completed';
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'success', 3_000_004, 'lint'))->assertStatus(202);
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'success'))->assertStatus(202);
+    expect(AgentThread::query()->sole()->ci_reruns)->toBeNull();
+    $review = $claim($this);
+    expect($review['type'])->toBe('review')->and($review['head_sha'])->toBe($a)
+        ->and(AgentRun::query()->where('type', RunType::Review->value)->count())->toBe(1)
+        ->and(AgentThread::query()->sole()->head_sha)->toBe($a);
+});
+
+it('wakes the agent at red CI when GitHub refuses the restart it queued (WEBU-238)', function () use ($claim, $finish, $assign, $pr, $ci) {
+    GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
+    $this->github->runs[9_001] = FakeGitHub::runJson(9_001, $a, ['head_branch' => AgentThread::query()->sole()->branch, 'status' => 'in_progress']);
+    $ci($this, $a, 'failure');
+    $correction = $claim($this);
+    $this->withToken(AgentWorld::token(AgentRun::query()->findOrFail($correction['id'])))
+        ->postJson('/api/v1/projects/WEBU/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
+    AgentWorld::sets($correction, $item, $this->states['Pending']);
+    $finish($this, $correction, ['commit' => $a, 'summary' => 'Asked werkbuch to start the red job again.']);
+
+    $this->github->runs[9_001]['status'] = 'completed';
+    $this->github->refuse['/repos/*/*/actions/runs/*/rerun-failed-jobs'] = 403;
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
+    $again = $claim($this);
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($again['id'])))->toBe('correction')
+        ->and(AgentThread::query()->sole()->ci_reruns)->toBeNull();
 });
 
 it('corrects red CI when another job was cancelled: red wins (WEBU-287)', function () use ($claim, $finish, $assign, $pr, $ci) {
