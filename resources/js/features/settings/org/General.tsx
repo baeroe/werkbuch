@@ -84,11 +84,17 @@ function GeneralForm({ organization, readOnlyReason }: { organization: Organizat
   const projects = useProjects();
   const visible = (projects.data?.items ?? []).filter((project) => project.archived_at === null).map((project) => ({ value: project.id, label: `${project.identifier} · ${project.name}` }));
   const saved = organization.werkbuch_project_id;
+  // only a loaded list can tell that the saved project is archived or not seen
+  const unlisted = projects.data
+    ? t('settings.org.general.werkbuch_project_hidden')
+    : projects.isError
+      ? t('projects.load_failed')
+      : t('common.loading');
   const projectOptions = [
     { value: NO_PROJECT, label: t('settings.org.general.werkbuch_project_none') },
     ...visible,
-    // the saved project may be archived, or one the account does not see: it is set all the same
-    ...(saved !== null && !visible.some((option) => option.value === saved) ? [{ value: saved, label: t('settings.org.general.werkbuch_project_hidden') }] : []),
+    // the saved project is set all the same
+    ...(saved !== null && !visible.some((option) => option.value === saved) ? [{ value: saved, label: unlisted }] : []),
   ];
 
   const nameError = attempted && name.trim() === '' ? t('settings.org.general.name_required') : fieldMessage(update.error, 'name');
