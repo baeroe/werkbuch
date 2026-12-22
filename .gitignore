@@ -29,6 +29,7 @@ Thumbs.db
 /vendor
 /tmp-laravel
 /coverage
+/docs/.vitepress/.temp
 /docs/.vitepress/cache
 /docs/.vitepress/dist
 /e2e/.auth
