@@ -10,7 +10,9 @@ use App\Exceptions\Problem;
 use App\Models\Favorite;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** The shape of `ProjectMember` in resources/js/types.ts. */
 const MEMBER_SHAPE = ['project_id', 'user_id', 'role'];
@@ -312,4 +314,56 @@ it('joins a project through a token with write and refuses one that only reads',
     $this->withToken(apiToken($lene, ['write']))->postJson('/api/v1/projects/WEB/join')->assertCreated();
 
     expect(DB::table('project_members')->where('user_id', $lene->id)->count())->toBe(1)->and($mara->id)->not->toBe($lene->id);
+});
+
+/** Runs $then once, right after the first query $when picks: what another request commits in between. */
+$afterQuery = function (Closure $when, Closure $then): void {
+    $done = false;
+    DB::listen(function (QueryExecuted $query) use ($when, $then, &$done) {
+        if (! $done && $when($query)) {
+            $done = true;
+            $then();
+        }
+    });
+};
+
+/** What RoleAssignments::removeFromProject commits, without forgetting the RoleIndex of this request (another request did it). */
+$removeElsewhere = function (Project $project, User $user): void {
+    DB::table('project_members')->where('project_id', $project->id)->where('user_id', $user->id)->delete();
+    DB::table('model_has_roles')->where('team_id', $project->id)->where('model_id', $user->id)->delete();
+};
+
+it('lists a member removed between reading the rows and the roles as it was', function () use ($afterQuery, $removeElsewhere) {
+    [$web, $mara, $member, $viewer] = projectWithPeople();
+    $this->actingAs(User::factory()->create());
+    $afterQuery(fn (QueryExecuted $query) => str_starts_with($query->sql, 'select `project_members`.*'), fn () => $removeElsewhere($web, $member));
+
+    $this->getJson('/api/v1/projects/WEB/members')->assertOk()->assertJsonPath('meta.total', 3)
+        ->assertJsonPath('data.*.user_id', [$mara->id, $member->id, $viewer->id])
+        ->assertJsonPath('data.*.role', ['admin', 'member', 'viewer']);
+});
+
+it('leaves out a member added between reading the roles and the rows', function () use ($afterQuery) {
+    [$web, $mara, $member, $viewer] = projectWithPeople();
+    $lene = User::factory()->create();
+    $this->actingAs(User::factory()->create());
+    // the roles of the members of WEB (the roles in the organization are read the same way, for the organization)
+    $afterQuery(fn (QueryExecuted $query) => str_contains($query->sql, 'from `model_has_roles`') && in_array($web->id, $query->bindings, true), function () use ($web, $member, $lene) {
+        // what RoleAssignments::setProjectRole commits in another request: the row and the role of the member
+        DB::table('project_members')->insert(['id' => strtolower((string) Str::ulid()), 'project_id' => $web->id, 'user_id' => $lene->id, 'created_at' => now(), 'updated_at' => now()]);
+        $role = (array) DB::table('model_has_roles')->where('team_id', $web->id)->where('model_id', $member->id)->first();
+        DB::table('model_has_roles')->insert(['model_id' => $lene->id] + $role);
+    });
+
+    $this->getJson('/api/v1/projects/WEB/members')->assertOk()->assertJsonPath('meta.total', 3)
+        ->assertJsonPath('data.*.user_id', [$mara->id, $member->id, $viewer->id]);
+});
+
+it('includes no member of a project whose role went while the page was read', function () use ($afterQuery, $removeElsewhere) {
+    [$web, $mara, $member, $viewer] = projectWithPeople();
+    $this->actingAs(User::factory()->create());
+    $afterQuery(fn (QueryExecuted $query) => str_starts_with($query->sql, 'select * from `project_members` where `project_members`.`project_id` in'), fn () => $removeElsewhere($web, $member));
+
+    $this->getJson('/api/v1/projects?include=members')->assertOk()
+        ->assertJsonPath('data.0.members.*.user_id', [$mara->id, $viewer->id]);
 });

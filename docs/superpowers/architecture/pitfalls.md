@@ -176,6 +176,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
 - spatie/laravel-permission mit Teams: Rollen nur über `App\Access\RoleAssignments` zuordnen, nie `assignRole`/`syncRoles` direkt (ohne die richtige Team-ID landet die Zuordnung im falschen Team).
   `register_permission_check_method` bleibt aus (A21): `can()` am Modell fragt nicht spatie.
   Nach einem Rollen- oder Mitgliedschaftswechsel in derselben Anfrage `Visibility::forget()` rufen, sonst liest der `RoleIndex` den alten Stand (A35).
+  Wer Zeilen aus `project_members` ausgibt und die Rolle aus dem `RoleIndex` liest, liest zweimal ohne gemeinsamen Stand: dazwischen kann eine andere Anfrage ein Mitglied entfernen oder hinzufügen, dann fehlt seiner Zeile die Rolle; nur Zeilen ausgeben, die der Index kennt (`ListMembers`, `ProjectResource`, WEBU-298).
 - Der Benachrichtigungs-Konsument ist in Tests wie jeder Konsument aus: Tests, die Benachrichtigungen aus echten Actions erwarten, rufen `consumers(NotificationConsumer::class)` (mit dem Such-Konsumenten zusammen `consumers(SearchConsumer::class, NotificationConsumer::class)`).
   `phpunit.xml` setzt `MAIL_MAILER=array`, damit gilt der Kanal `mail` als aus (`MailSetup::configured()`, K9): Tests, die Mail-Zeilen erwarten, setzen vorher `config(['mail.default' => 'smtp'])` (vor `Mail::fake()`, K2).
   Dann entstehen Sammlungen, und die Sync-Queue der Tests kennt kein `delay`: `SendNotificationMailJob` liefe gleich nach dem Commit und schickte über SMTP.
