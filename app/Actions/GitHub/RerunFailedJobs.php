@@ -45,7 +45,7 @@ final class RerunFailedJobs
             throw Problem::conflict('github_permission_missing', detail: __('problem.detail.github_actions_write_missing', ['account' => $installation->account_login]));
         }
 
-        $items = fn (string $sha): array => array_values(array_unique(WorkItemLink::query()->where('repository_github_id', $link->repository->github_id)->where('head_sha', $sha)
+        $items = fn (string $sha): array => array_values(array_unique(WorkItemLink::query()->where('repository_github_id', $link->repository->github_id)->where('head_sha', $sha)->whereNotNull('work_item_id')
             ->orderBy('work_item_id')->pluck('work_item_id')->map(fn (mixed $id) => is_string($id) ? $id : '')->all()));
 
         $run = GetCiJobLog::github(function () use ($actor, $link, $id, $items): array {

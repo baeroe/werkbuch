@@ -14,12 +14,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * A PR linked to an item (spec 12): one row per item, repo and number, the PR as the last webhook told it, whether it
+ * A PR linked to an item (spec 12): one row per item, repo and number (a Dependabot PR werkbuch holds no item for has
+ * one without, WEBU-305), the PR as the last webhook told it, whether it
  * closes the item on merge, the strand when an agent opened it (WEBU-26) and the verdict of its review. Its check runs on
  * the head commit are `checks`.
  *
  * @property string $id
- * @property string $work_item_id
+ * @property string|null $work_item_id
  * @property string $kind
  * @property int $repository_github_id
  * @property string $repository
@@ -46,7 +47,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $merged_seen_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read WorkItem $workItem
+ * @property-read WorkItem|null $workItem
  * @property-read Collection<int, WorkItemLinkCheck> $checks
  */
 #[Fillable(['work_item_id', 'kind', 'repository_github_id', 'repository', 'number', 'title', 'url', 'state', 'draft', 'head_branch', 'base_branch', 'head_sha', 'head_seen_at', 'checks_loaded_sha', 'checks_loaded_at', 'nudged_sha', 'closes', 'author', 'thread_id', 'review', 'review_sha', 'merged_at', 'closed_at', 'pr_updated_at', 'merged_seen_at'])]

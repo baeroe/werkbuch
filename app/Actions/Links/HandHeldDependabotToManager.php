@@ -25,7 +25,8 @@ final class HandHeldDependabotToManager
             return;
         }
 
-        $rows = DependabotPullRequest::query()->where('status', DependabotPullRequest::OPEN)->whereIn('held_reason', DependabotPullRequest::MANAGER_REASONS)->orderBy('id')->get();
+        $rows = DependabotPullRequest::query()->where('status', DependabotPullRequest::OPEN)->whereIn('held_reason', DependabotPullRequest::MANAGER_REASONS)
+            ->whereNotNull('work_item_id')->orderBy('id')->get();
         foreach ($rows as $row) {
             // a new head is werkbuch's to look at again: the next hold hands it over
             $pr = MergeDependabotPullRequests::linkOf($row)->first();
