@@ -30,7 +30,7 @@ use Tests\Support\FakeGitHub;
  */
 
 $queue = fn () => QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
-$releasesOf = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))->after("Release tickets of the projects that release by tag (key · title · preparation · tag patterns · last release · base branch):\n\n")->trim()->toString();
+$releasesOf = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))->after("Release tickets of the projects that release by tag (key · title · preparation · tag patterns · last release · base branch):\n\n")->before("\n\nOpen skill proposals")->trim()->toString();
 
 beforeEach(function () {
     $this->github = FakeGitHub::connected();
