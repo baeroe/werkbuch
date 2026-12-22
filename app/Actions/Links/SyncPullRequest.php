@@ -273,6 +273,15 @@ final class SyncPullRequest
     }
 
     /**
+     * Removes the links without an item of repos that leave their project (deleted, repo removed or changed, app
+     * disconnected; WEBU-316): no item and no project holds them, so nothing else would (their checks go by cascade).
+     */
+    public static function forgetItemless(int ...$repositoryGithubIds): void
+    {
+        WorkItemLink::query()->whereNull('work_item_id')->whereIn('repository_github_id', $repositoryGithubIds)->delete();
+    }
+
+    /**
      * The link without an item of a Dependabot PR goes to the item werkbuch made for it when it held it (WEBU-305), as a
      * new link of the PR would come: the event, the comment at the PR, and an open PR moves the item to review (a move
      * the workflow refuses says so at the item). Under the locks of the project and the new item.

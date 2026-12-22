@@ -2,11 +2,14 @@
 
 use App\Access\ProjectRole;
 use App\Access\RoleAssignments;
+use App\Actions\GitHub\DisconnectGitHub;
+use App\Actions\GitHub\LinkRepository;
 use App\Actions\Links\HandHeldDependabotToManager;
 use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Links\SyncPullRequest;
 use App\Actions\Links\TrackDependabotPullRequest;
 use App\Actions\Manager\QueueManagerRound;
+use App\Actions\Projects\DeleteProject;
 use App\Actions\Questions\AnswerQuestion;
 use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\RunPrompt;
@@ -17,6 +20,7 @@ use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\Comment;
 use App\Models\DependabotPullRequest;
+use App\Models\GitHubApp;
 use App\Models\Project;
 use App\Models\Property;
 use App\Models\Question;
@@ -607,3 +611,31 @@ it('holds a major update for the manager with its versions and release notes, qu
     expect($held->fresh()->state_id)->toBe($this->states['Cancelled'])
         ->and($handedOver($round))->toBe(RunPrompt::quote('none'));
 });
+
+it('forgets the links without an item of the repo when the project is deleted or loses its repo (WEBU-316)', function (string $how) use ($bump, $pr, $ci, $item) {
+    $bump($this, 8, 'patch');
+    $pr($this, 'opened', 8);
+    $ci($this, 8, 'failure');
+    $bump($this, 7, 'patch');
+    $pr($this, 'opened', 7);
+    // a PR of another repo without an item stays
+    $other = WorkItemLink::factory()->create(['work_item_id' => null, 'repository_github_id' => 700_000_002, 'repository' => 'feldwerk-labs/app', 'number' => 7]);
+    expect(WorkItemLink::query()->whereNull('work_item_id')->count())->toBe(2);
+    if ($how === 'repo changed') {
+        $this->github->secondApp();
+    }
+
+    match ($how) {
+        'project deleted' => DeleteProject::run(actor($this->lead), $this->project),
+        'repo removed' => LinkRepository::run(actor($this->lead), $this->project, ['repository_id' => null]),
+        'repo changed' => LinkRepository::run(actor($this->lead), $this->project, ['repository_id' => 'feldwerk-labs/app']),
+        'app disconnected' => DisconnectGitHub::run(actor(User::factory()->admin()->create()), GitHubApp::query()->firstOrFail()),
+    };
+
+    // the open PR 7 is no link the sweep asks GitHub about any more; the held PR 8 keeps its link while its item stays
+    expect(WorkItemLink::query()->whereNull('work_item_id')->pluck('id')->all())->toBe([$other->id])
+        ->and(WorkItemLink::query()->whereNotNull('work_item_id')->count())->toBe($how === 'project deleted' ? 0 : 1);
+    if ($how !== 'project deleted') {
+        expect(WorkItemLink::query()->whereNotNull('work_item_id')->sole()->work_item_id)->toBe($item(8)->id);
+    }
+})->with(['project deleted', 'repo removed', 'repo changed', 'app disconnected']);
