@@ -21,7 +21,6 @@ use App\Models\DependabotPullRequest;
 use App\Models\GitHubApp;
 use App\Models\GitHubDelivery;
 use App\Models\ProjectRepository;
-use App\Models\WorkItem;
 use App\Models\WorkItemLink;
 use App\Support\Actor;
 use App\Support\OwnMerges;
@@ -128,10 +127,8 @@ final class HandleGitHubDelivery
             : ProjectRepository::query()->with('project')->whereHas('repository', fn ($query) => $query->where('github_id', $repositoryId))->first();
 
         // a merged or closed PR (of a person or an agent) is reviewed no more: its reviews that wait or run cancel (WEBU-212);
-        // the links of the project decide, a late close of a PR opened again since (A550) leaves them open; a former project keeps its links untouched
-        if ($link !== null && ($pr['state'] ?? null) === 'closed' && is_int($pr['number'] ?? null)
-            && WorkItemLink::query()->where('repository_github_id', $repositoryId)->where('number', $pr['number'])->where('state', WorkItemLink::OPEN)
-                ->whereIn('work_item_id', WorkItem::query()->select('id')->where('project_id', $link->project_id))->doesntExist()) {
+        // the links of the project decide (WorkItemLink::openIn)
+        if ($link !== null && ($pr['state'] ?? null) === 'closed' && is_int($pr['number'] ?? null) && ! WorkItemLink::openIn($link->project_id, $repositoryId, $pr['number'])) {
             StartReview::cancelStale($actor, $repositoryId, $pr['number'], null);
         }
 

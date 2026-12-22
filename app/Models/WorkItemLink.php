@@ -77,6 +77,16 @@ final class WorkItemLink extends Model
         return $this->state === self::OPEN;
     }
 
+    /**
+     * Whether a PR is open for a project: an item of it has the PR linked and open. A late close of a PR opened again
+     * since (A550) leaves its link open; the links of a former project of the repo count nothing (WEBU-212).
+     */
+    public static function openIn(string $projectId, int $repositoryGithubId, int $number): bool
+    {
+        return self::query()->where('repository_github_id', $repositoryGithubId)->where('number', $number)->where('state', self::OPEN)
+            ->whereIn('work_item_id', WorkItem::query()->select('id')->where('project_id', $projectId))->exists();
+    }
+
     /** Open and ready: what moves an item to review (spec 12; a draft sets nothing off). */
     public function active(): bool
     {
