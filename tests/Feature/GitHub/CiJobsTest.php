@@ -261,6 +261,10 @@ it('refuses an agent the runs of another branch and every run that changes no co
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden()
         ->assertJsonPath('reason', 'agent_forbidden')->assertJsonPath('detail', __('problem.detail.ci_rerun_own_branch'));
 
+    // the same branch name in the repo of another strand is not its branch
+    $agentRun()->forceFill(['repository_github_id' => 700_000_009])->save();
+    $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+
     // a review reads only: its token has no `write` at all; an answer to a comment writes, but changes no code
     $agentRun('review');
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertForbidden();

@@ -27,7 +27,7 @@ use Throwable;
  * that has not accepted `actions: write` is 409 `github_permission_missing` before GitHub is asked. The event
  * `github.ci_rerun` (subject the project) names the run and the items whose PR has its commit as head, so a nudge of a
  * ticket can be counted (`meta.item_ids`; a run token adds `meta.run_id` through the actor).
- * The token of a run that changes code may do it only for runs at the branch of its own strand (WEBU-238, else 403
+ * The token of a run that changes code may do it only for runs at the branch of its own strand in its repo (WEBU-238, else 403
  * `agent_forbidden`). Its strand keeps the run (`ci_reruns`, `attempt` the one werkbuch started, null while queued):
  * one that has not finished yet is queued (`queued`) and werkbuch starts its failed jobs once a check suite of the
  * commit completed (`queued()`); red CI at that commit wakes the agent no more until the attempt werkbuch started
@@ -64,7 +64,7 @@ final class RerunFailedJobs
             $token = InstallationTokens::forLink($link, self::PERMISSIONS)['token'];
             $name = $link->repository->full_name;
             $run = GitHubApi::workflowRun($token, $name, $id);
-            if ($strand !== null && ($run['head_branch'] ?? null) !== $strand->branch) {
+            if ($strand !== null && ($strand->repository_github_id !== $link->repository->github_id || ($run['head_branch'] ?? null) !== $strand->branch)) {
                 throw Problem::forbidden(__('problem.detail.ci_rerun_own_branch'), 'agent_forbidden');
             }
             if (($run['status'] ?? null) !== 'completed') {
