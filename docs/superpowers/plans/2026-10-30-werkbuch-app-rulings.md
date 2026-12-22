@@ -1131,3 +1131,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   `workflow_dispatch` bleibt einer Person: Der Agent stellt eine Rückfrage.
   Alternative: `actions: write` im Installations-Token der Aufträge (`RepoPermissions::forRun`); `gh run rerun` ginge dann direkt, aber das Token darf auch Läufe abbrechen und löschen, Workflows abschalten und jeden Workflow auf jedem Ref starten, auch Release und Docker-Push, und der Neustart vor dem Ende des Laufs bliebe Warten in der Session.
   Falls falsch: `actions: write` in `RepoPermissions::forRun` für Code-Aufträge, `ci_reruns` und `RerunFailedJobs::queued` entfernen.
+- **WEBU-310 · Run-Tokens lesen Katalog und Vorschläge über die vorhandenen Listen, Vorschläge nur mit Name** (2026-12-22):
+  `GET /skills` und `GET /skill-proposals` lassen jedes Run-Token durch; die Actions prüfen das selbst wie `ProposeSkill`, weil die Policy das Token nicht kennt.
+  Alternative: eine eigene Liste für Agenten mit Skills und offenen Vorschlägen zusammen; ein Aufruf weniger, aber ein zweiter Pfad, ein zweites Schema und eine zweite Aktion für dieselben Zeilen.
+  Ein Vorschlag erscheint einem Run-Token nur mit `id`, `skill_id`, `name`, `status` und den Zeiten, auch einem Review und der Runde des Managers.
+  Alternative: auch die Beschreibung zeigen; sie hilft, eine Dublette unter anderem Namen zu erkennen, stammt aber wie der Text von einem anderen Agenten und ist von niemandem freigegeben (Spec Skills, Änderungen vom 2026-12-08).
+  Eine Dublette unter anderem Namen fängt die Prüfung durch den Manager auf (WEBU-311), der den Vorschlag über seine Lage bekommt, nicht über ein Recht an der API.
+  Falls falsch: in `ListSkills` und `ListSkillProposals` den Zweig für Run-Tokens streichen; dann listen beide wieder nur Org-Admins.

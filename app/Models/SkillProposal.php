@@ -55,6 +55,9 @@ final class SkillProposal extends Model
     /** Set by the actions that answer one proposal, never stored: whether SkillProposalResource carries the text. */
     public bool $with_body = false;
 
+    /** Set by ListSkillProposals for a run token, never stored: SkillProposalResource carries only name, skill and status. */
+    public bool $names_only = false;
+
     /**
      * @return BelongsTo<WorkItem, $this>
      */

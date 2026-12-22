@@ -498,7 +498,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 
 ### `skills`
 
-Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags) und die Vorschläge von Agenten (Org-Admins; nie ein Agent, ihr Text ist nicht freigegeben). (Braucht `read`.)
+Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags) und die Vorschläge von Agenten (Org-Admins). Ein Agent listet in seinem Auftrag alle Skills ohne Text und die Vorschläge nur mit Name, Skill und Status, damit er nichts doppelt vorschlägt; ihr Text ist nicht freigegeben. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -508,7 +508,7 @@ Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Or
 | `version` | Eine Version eines Skills mit ihrem Text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
 | `project` | Die Skills eines Projekts mit `enabled`, ohne Text. | `project` | `GET /projects/{project}/skills` |
 | `read` | Der gültige Text eines im Projekt eingeschalteten Skills. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
-| `proposals` | Eine Seite der Vorschläge von Agenten, neueste zuerst, ohne Text. | – | `GET /skill-proposals` |
+| `proposals` | Eine Seite der Vorschläge von Agenten, neueste zuerst, ohne Text; einem Agenten nur Name, Skill und Status. | – | `GET /skill-proposals` |
 | `proposal` | Ein Vorschlag mit seinem Text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
 
 ### `manage-skills`

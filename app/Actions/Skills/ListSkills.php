@@ -3,6 +3,7 @@
 namespace App\Actions\Skills;
 
 use App\Access\Authorize;
+use App\Access\RunTokenGuard;
 use App\Exceptions\Problem;
 use App\Models\Organization;
 use App\Models\Skill;
@@ -15,7 +16,8 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
- * The skills of the organization (WEBU-166, org admins), by name, without their text.
+ * The skills of the organization (WEBU-166, org admins), by name, without their text. The token of any run lists them
+ * too, so an agent sees what exists before it proposes one (WEBU-310); their text it reads only through ReadProjectSkill.
  */
 final class ListSkills
 {
@@ -36,7 +38,9 @@ final class ListSkills
      */
     public function handle(Actor $actor, array $input): ListResult
     {
-        Authorize::check($actor, 'manageSkills', Organization::class);
+        if (! RunTokenGuard::isRunToken($actor)) {
+            Authorize::check($actor, 'manageSkills', Organization::class);
+        }
 
         [$query, $signature] = ListQuery::apply(Skill::query(), $input, self::spec());
 

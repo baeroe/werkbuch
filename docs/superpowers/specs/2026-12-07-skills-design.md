@@ -118,3 +118,9 @@ Tabellen und Namen, Problem-Codes, Namen der Tools und Aktionen, Texte der Oberf
 - Ein Run-Token liest keine offenen Vorschläge (Abschnitt 7, „Lesen“): ihr Text stammt von einem anderen Agenten und ist nicht freigegeben. Ein neuer Vorschlag ersetzt den offenen desselben Skills ohnehin (WEBU-168).
 - Auch Org-Admins können vorschlagen, ohne Auftrag; ihr neuer Skill wird bei der Freigabe in keinem Projekt eingeschaltet (WEBU-168).
 - „Im Katalog als vorgeschlagen“ ist die Liste `GET /skill-proposals`; die Oberfläche (WEBU-169) stellt sie neben die Skills.
+
+## Änderungen vom 2026-12-22
+
+- Das Token jedes Auftrags listet den Katalog der Organisation ohne Text (`GET /skills`, MCP `skills` `list`): Name, Beschreibung und ob er aktiv ist, auch Skills, die sein Projekt nicht eingeschaltet hat. Den Text liest es weiter nur für Skills seines Projekts (Abschnitt 7, WEBU-310).
+- Das Token jedes Auftrags listet die Vorschläge (`GET /skill-proposals`, MCP `skills` `proposals`), aber nur mit `id`, `skill_id`, `name`, `status` und den Zeiten; Beschreibung, Text, Anlass und Grund einer Entscheidung nicht. Einen einzelnen Vorschlag liest es weiter nicht. Das ersetzt den ersten Punkt vom 2026-12-08 (WEBU-310).
+- Die Standard-Arbeitsregel sagt, vor einem Vorschlag beide Listen zu lesen. Passt ein Skill, den das Projekt nicht eingeschaltet hat, nennt der Agent ihn am Ticket, statt vorzuschlagen: eine neue Fassung geht nur für Skills seines Projekts (WEBU-310).

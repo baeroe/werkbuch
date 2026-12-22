@@ -4,6 +4,7 @@ use App\Access\OrgRole;
 use App\Access\RoleAssignments;
 use App\Events\EventType;
 use App\Models\Project;
+use App\Models\ProjectSkill;
 use App\Models\Skill;
 use App\Models\User;
 use App\Models\WorkItem;
@@ -15,7 +16,7 @@ use Tests\Support\Mcp\McpClient;
 /*
  * The skills of the organization over REST and MCP (WEBU-166, spec Skills 4 and 8): org admins in the session and with a
  * personal token; every saved description or text is a version, restoring makes an old one the next; events name the
- * skill and its version, never its text; run tokens write nothing.
+ * skill and its version, never its text; run tokens list them without text and write nothing (WEBU-310).
  */
 
 $skill = fn (array $overrides = []) => [
@@ -137,6 +138,29 @@ it('writes with a personal token over REST and MCP', function () use ($skill) {
     $deleted = $mcp->call('manage-skills', ['action' => 'delete', 'skill' => $rest->json('data.id')]);
     expect($deleted['structuredContent'])->toBe(['done' => true])
         ->and(Skill::query()->pluck('name')->all())->toBe(['review-notes']);
+});
+
+it('lists every skill of the organization to a run token without text, the text only of one switched on in its project', function () {
+    $project = Project::factory()->create();
+    $here = Skill::factory()->create(['name' => 'release-check']);
+    ProjectSkill::query()->create(['project_id' => $project->id, 'skill_id' => $here->id]);
+    // switched off and only in another project: the run sees that it exists, never its text
+    $elsewhere = Skill::factory()->create(['name' => 'composer-update', 'description' => 'When composer audit reports a gap.', 'active' => false]);
+    ProjectSkill::query()->create(['project_id' => Project::factory()->create()->id, 'skill_id' => $elsewhere->id]);
+    $token = AgentWorld::token(AgentWorld::run(AgentWorld::agent([$project]), WorkItem::factory()->create(['project_id' => $project->id])));
+
+    $list = $this->withToken($token)->getJson('/api/v1/skills')->assertOk();
+    expect($list->json('data.*.name'))->toBe(['composer-update', 'release-check'])
+        ->and($list->json('data.0'))->toMatchArray(['id' => $elsewhere->id, 'description' => 'When composer audit reports a gap.', 'active' => false])
+        ->and($list->getContent())->not->toContain($elsewhere->body);
+    $this->withToken($token)->getJson("/api/v1/skills/{$elsewhere->id}")->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+    $this->withToken($token)->getJson("/api/v1/skills/{$elsewhere->id}/versions")->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+    $this->withToken($token)->getJson("/api/v1/projects/{$project->identifier}/skills/{$elsewhere->id}")->assertNotFound();
+    $this->withToken($token)->getJson("/api/v1/projects/{$project->identifier}/skills/{$here->id}")->assertOk()->assertJsonPath('data.body', $here->body);
+
+    $mcp = McpClient::for($this, $token)->call('skills', ['action' => 'list']);
+    expect(array_column($mcp['structuredContent']['data'], 'name'))->toBe(['composer-update', 'release-check'])
+        ->and(json_encode($mcp))->not->toContain($elsewhere->body);
 });
 
 it('refuses every call of a run token, even of an org admin bot, over REST and MCP', function () use ($skill) {

@@ -30,6 +30,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 /**
  * `skills` (WEBU-166, spec Skills 8): org admins read the skills of the organization and their versions; the admins of a
  * project which it switched on (WEBU-167); whoever sees a project, an agent in its run too, the text of one switched on there; org admins the proposals of agents (WEBU-168).
+ * An agent in its run lists the skills without text and the proposals by name (WEBU-310).
  */
 #[IsReadOnly]
 #[IsOpenWorld(false)]
@@ -39,7 +40,7 @@ final class SkillsTool extends ReadTool
 
     protected string $title = 'Skills';
 
-    protected string $description = 'Reads the skills of the organization (procedures for agents) and their versions (org admins), the skills of a project (its admins), the text of one switched on in a project (whoever sees it, an agent in its run too) and the proposals of agents (org admins).';
+    protected string $description = 'Reads the skills of the organization (procedures for agents) and their versions (org admins), the skills of a project (its admins), the text of one switched on in a project (whoever sees it, an agent in its run too) and the proposals of agents (org admins). An agent in its run lists the skills and the proposals, without text.';
 
     protected function actions(): array
     {
@@ -98,7 +99,7 @@ final class SkillsTool extends ReadTool
             ),
             new McpAction(
                 name: 'proposals',
-                summary: 'A page of the proposals of agents, newest first, without text.',
+                summary: 'A page of the proposals of agents, newest first, without text; to an agent only name, skill and status.',
                 run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::list(ListSkillProposals::run($actor, $args->query(array_keys($proposals))), SkillProposalResource::class),
                 parameters: $proposals,
                 twin: 'GET skill-proposals',
