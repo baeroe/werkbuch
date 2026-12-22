@@ -498,7 +498,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 
 ### `skills`
 
-Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run) and the proposals of agents (org admins; never an agent, their text is not approved). (Needs `read`.)
+Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run) and the proposals of agents (org admins). An agent in its run lists every skill without text and the proposals only by name, skill and status, so it proposes nothing twice; their text is not approved. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -508,7 +508,7 @@ Reads the skills of the organization, procedures for agents, and their versions 
 | `version` | One version of a skill with its text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
 | `project` | The skills of a project with `enabled`, without text. | `project` | `GET /projects/{project}/skills` |
 | `read` | The valid text of a skill switched on in a project. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
-| `proposals` | A page of the proposals of agents, newest first, without text. | – | `GET /skill-proposals` |
+| `proposals` | A page of the proposals of agents, newest first, without text; to an agent only name, skill and status. | – | `GET /skill-proposals` |
 | `proposal` | One proposal with its text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
 
 ### `manage-skills`

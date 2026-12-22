@@ -468,6 +468,7 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   Events `skill.created|updated|deleted` ohne Webhook: `meta` `name`, `version` (beim Wiederherstellen `restored_version`), `changes` nur `active` und `version`, nie Beschreibung oder Text.
   REST `skills`, `skills/{skill}` (`PATCH`: nur gesendete Schlüssel), `skills/{skill}/versions[/{skillVersion}[/restore]]`, Bindungen per ULID; der Text steht nur im einzelnen Skill und in der einzelnen Version, nie in einer Liste.
   MCP eigene Tools `skills` und `manage-skills` (nicht in `agents`, Budget von `manage-agents`); ein Run-Token kommt nicht durch die Positivliste von `RunTokenGuard` (403 `agent_forbidden`).
+  Nur `ListSkills` lässt jedes Run-Token selbst durch, ohne `manageSkills` (WEBU-310): die Liste trägt keinen Text, und ein Agent soll sehen, was es gibt, bevor er vorschlägt.
   Tests: `tests/Feature/Skills/SkillsApiTest.php`.
 - **Skills: Haken im Projekt und im Auftrag** (WEBU-167, Spec Skills 6 und 7, Ruling WEBU-167): Tabelle `project_skills` (Migration `…_2026_12_08_000200`, ULID, eindeutig je Projekt und Skill, beide Fremdschlüssel `cascadeOnDelete`), Modell `ProjectSkill`, Relation `Skill::projects()`, `Skill::ofRunsIn($projectId)` (aktiv und dort eingeschaltet, nach Name).
   Standard: kein Skill.
@@ -484,7 +485,8 @@ Ausgelagert aus `CLAUDE.md` (WEBU-93). Wer hier Beschriebenes ändert, passt den
   `ApproveSkillProposal` (Org-Admins; Sperren Katalog, Skill, Vorschlag, Projekt): unverändert bleibt der Agent Autor der Version und `approved_by` nennt die Person, mit `description` oder `body` des Admins ist der Admin Autor.
   Ein freigegebener neuer Skill ist aktiv, `created_by` der Agent und im Projekt des Auftrags eingeschaltet (`project.skill_enabled`); Events `skill.created|updated` mit `meta.proposal_id`.
   `RejectSkillProposal` (Org-Admins, `reason` Pflicht): Event `skill.proposal_rejected`, der Grund als Kommentar des Admins (`comment.skill_proposal_rejected`) am Ticket, außer es ist weg oder archiviert.
-  Ein Vorschlag, der nicht mehr offen ist, ist 409 `skill_proposal_closed`; `ListSkillProposals` und `GetSkillProposal` nur Org-Admins, nie ein Run-Token (der Text ist nicht freigegeben).
+  Ein Vorschlag, der nicht mehr offen ist, ist 409 `skill_proposal_closed`; `GetSkillProposal` nur Org-Admins, nie ein Run-Token (der Text ist nicht freigegeben).
+  `ListSkillProposals` gibt jedem Run-Token nur `id`, `skill_id`, `name`, `status` und die Zeiten (`SkillProposal::$names_only`, `mergeUnless` in `SkillProposalResource`, WEBU-310), nie Beschreibung, Text, Anlass oder Grund.
   REST `SkillProposalsController` `skill-proposals[/{skillProposal}[/approve|/reject]]`, Freigabe antwortet 200 mit dem Skill; MCP `skills:proposals|proposal`, `manage-skills:propose|approve|reject`.
   Der Basisvertrag der Arbeit nennt das Vorschlagen im Absatz „aside“, die Standard-Arbeitsregel `resources/agents/rules/*/work.md` sagt, wann.
   Test `tests/Feature/Skills/SkillProposalsTest.php`.
