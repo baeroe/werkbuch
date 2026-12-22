@@ -100,6 +100,7 @@ use App\Actions\Labels\DeleteLabel;
 use App\Actions\Labels\GetLabel;
 use App\Actions\Labels\ListLabels;
 use App\Actions\Labels\SaveLabel;
+use App\Actions\Links\HandHeldDependabotToManager;
 use App\Actions\Links\LoadChecks;
 use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Links\PostLinkback;
@@ -2262,6 +2263,12 @@ return [
 
             return MergeDependabotPullRequests::run($a, 700_000_001);
         },
+        'system' => true,
+    ],
+    // the migration of WEBU-303: without a manager the held Dependabot PRs stay where they are
+    'HandHeldDependabotToManager' => [
+        'action' => HandHeldDependabotToManager::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => HandHeldDependabotToManager::run($a),
         'system' => true,
     ],
     // the work of OpenBaseCiTicketJob: red CI at the head of the base branch becomes a ticket (WEBU-221)
