@@ -1186,20 +1186,21 @@ describe('questions at the item (WEBU-247)', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-item-title]')));
   });
 
-  it('offers no question at a closed item, neither in the menu nor in the palette', async () => {
+  it('offers neither a question nor a deferral at a closed item, in the menu as in the palette', async () => {
     const user = userEvent.setup();
     items = items.map((entry) => (entry.id === web47.id ? { ...entry, state_id: 'std_done' } : entry));
     renderWith(<ItemPage itemKey="WEB-47" />);
     await heading();
 
-    // the palette knows the item is closed once its workflow has loaded, as for an open one in the test below
-    const command = () => listCommands().find((entry) => entry.id === 'item.ask');
-    await waitFor(() => expect(command()).toBeTruthy());
-    await waitFor(() => expect(listCommands().find((entry) => entry.id === 'item.defer')?.when?.()).toBe(true));
-    expect(command()!.when?.()).toBe(false);
+    // the palette knows the item is closed once its workflow has loaded: then it offers to archive it
+    const command = (id: string) => listCommands().find((entry) => entry.id === id);
+    await waitFor(() => expect(command('item.archive')?.when?.()).toBe(true));
+    expect(command('item.ask')!.when?.()).toBe(false);
+    expect(command('item.defer')!.when?.()).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Rückfrage stellen …' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Zurückstellen …' })).toBeNull();
   });
 
   it('asks a question from the menu and the palette', async () => {

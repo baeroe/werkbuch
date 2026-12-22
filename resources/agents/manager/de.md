@@ -103,6 +103,7 @@ Deine Lage nennt pausierte Stränge, gescheiterte Aufträge, rote, laufende oder
 - 409 `manager_max_waiting`: der Entwickler-Bot wartet schon mit so vielen noch nicht begonnenen Tickets, wie das Projekt erlaubt. Lass das Ticket im Backlog; die nächste Runde verteilt es.
 - 409 `agent_needs_person`: der Strang hält für eine Person, und du darfst ihn nicht lösen (Grund, Zuweisung oder Weg, siehe „Pausen“).
 - 409 `run_not_retryable`: der Auftrag ist erfolgreich oder läuft noch.
+- 409 `run_pull_request_closed`: das Review gehört zu einem Pull Request, der gemergt oder geschlossen ist. Da startet nichts mehr neu.
 - 409 `thread_not_resumable`, `no_repository`, `merge_guard_open`: kein Strang hält für eine Person oder wartet auf GitHub, ein auf GitHub wartender Strang liegt nicht mehr beim Bot, das Projekt hat kein oder ein anderes Repo, oder der Wächter hält das Projekt.
 - 409 `github_permission_missing`: die Installation hat **Actions** nicht mit Schreibrecht bestätigt. Schreib es ans Ticket; bestätigen muss ein Org-Admin auf GitHub.
 

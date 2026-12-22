@@ -2194,6 +2194,7 @@
     "problem.reason.run_canceling": "Dieser Auftrag wird gerade abgebrochen.",
     "problem.reason.run_finished": "Der Auftrag ist schon beendet.",
     "problem.reason.run_not_retryable": "Nur ein Auftrag, der ohne Erfolg endete, lässt sich erneut starten.",
+    "problem.reason.run_pull_request_closed": "Der Pull Request ist gemergt oder geschlossen: ein Review prüft nur einen offenen.",
     "problem.reason.run_replaced": "Dieser Versuch des Auftrags gehört dem Runner nicht mehr.",
     "problem.reason.search_unavailable": "Die Suche ist gerade nicht erreichbar. Versuch es gleich noch einmal.",
     "problem.reason.server_error": "Beim Server ist etwas schiefgelaufen.",

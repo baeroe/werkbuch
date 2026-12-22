@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Access\RoleIndex;
 use App\Access\Visibility;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\User;
 use App\Support\ImageInput;
 use Illuminate\Http\Request;
@@ -44,8 +46,10 @@ final class ProjectResource extends JsonResource
             // org admins are admins everywhere and a public project reads as a viewer: whether the account is a member
             // (and so has nothing to join) the role alone does not say
             'is_member' => $user instanceof User && Visibility::isMember($user, $project),
-            // only with `include=members` (K13)
-            'members' => $this->when($project->relationLoaded('members'), fn () => ProjectMemberResource::collection($project->members)),
+            // only with `include=members` (K13); the roles are read after the rows, so a member removed in between goes (WEBU-298)
+            'members' => $this->when($project->relationLoaded('members'), fn () => ProjectMemberResource::collection(
+                $project->members->filter(fn (ProjectMember $member) => isset(app(RoleIndex::class)->members($project)[$member->user_id]))->values(),
+            )),
             // only with `include=types`: the switched-on types in catalog order, archived ones that stay switched on included
             'types' => $this->when($project->embeds_types, fn () => WorkItemTypeResource::collection($project->types)),
         ];

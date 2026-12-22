@@ -518,6 +518,8 @@ test('shows the images of a comment large and goes through them with the arrows'
     const viewer = page.getByRole('dialog');
     await expect(viewer).toHaveAccessibleName('Vorher');
     await expect(viewer).toContainText(tr('en', 'editor.image.viewer.counter', { index: 1, count: 2 }));
+    // Base UI moves the focus into the dialog a moment after it shows; an arrow before that goes to the link on the page
+    await expect(viewer.locator(':focus')).toHaveCount(1);
     await page.keyboard.press('ArrowRight');
     await expect(viewer).toHaveAccessibleName('Nachher');
     await expect(viewer.getByRole('img', { name: 'Nachher' })).toBeVisible();

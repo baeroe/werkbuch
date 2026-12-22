@@ -45,6 +45,8 @@ beforeEach(function () {
 });
 
 it('empties the backlog in one round: each ticket to the bot, the lead, a question, deferred, blocked, or a question to close', function () use ($queue, $as, $backlogOf) {
+    // a second before midnight: the round after, 15 minutes later, is on the next day (WEBU-297)
+    $this->travelTo(now()->setTime(23, 59, 59));
     $doable = ($this->backlog)('Export als CSV', 'high');
     $human = ($this->backlog)('Abnahme am Server', 'medium');
     $unclear = ($this->backlog)('Irgendwas mit Berichten', 'low');
@@ -68,7 +70,9 @@ it('empties the backlog in one round: each ticket to the bot, the lead, a questi
     $patch($doable, ['assignee_id' => $this->bob->id, 'state_id' => $this->states['Todo'], 'comment' => 'Umsetzbar, an Bob.']);
     $patch($human, ['assignee_id' => $this->lead->id, 'state_id' => $this->states['Todo'], 'comment' => 'Abnahme am laufenden System, nur ein Mensch.']);
     $ask($unclear, ['summary' => 'Welcher Bericht ist gemeint?', 'input' => ['kind' => 'textarea', 'label' => 'Bericht']]);
-    $patch($later, ['deferred_until' => now()->addMonth()->toDateString(), 'comment' => 'Zählt erst ab Januar.']);
+    // the day once: the next round comes 15 minutes later, maybe on the next day
+    $until = now()->addMonth()->toDateString();
+    $patch($later, ['deferred_until' => $until, 'comment' => 'Zählt erst ab Januar.']);
     $ask($done, ['summary' => "{$done->key} ist seit PR #200 erledigt, schließen?", 'options' => [['id' => 'close', 'label' => 'Schließen', 'action' => 'close'], ['id' => 'keep', 'label' => 'Behalten']]]);
     $as($round)->postJson("/api/v1/work-items/{$move->id}/relations", ['type_id' => RelationType::query()->where('built_in', 'blocks')->value('id'), 'target_id' => $waits->id])->assertCreated();
 
@@ -81,7 +85,7 @@ it('empties the backlog in one round: each ticket to the bot, the lead, a questi
         ->and(ManagerSituation::for($next, 'en'))->toContain("{$unclear->key} · {$this->lead->name} · Welcher Bericht ist gemeint?")->not->toContain('Fremdes Ticket')
         ->and($doable->fresh())->assignee_id->toBe($this->bob->id)->state_id->toBe($this->states['Todo'])
         ->and($human->fresh())->assignee_id->toBe($this->lead->id)->state_id->toBe($this->states['Todo'])
-        ->and($later->fresh()->deferred_until?->toDateString())->toBe(now()->addMonth()->toDateString())
+        ->and($later->fresh()->deferred_until?->toDateString())->toBe($until)
         ->and($untouched->fresh()->updated_at->toJSON())->toBe($untouched->updated_at->toJSON())
         ->and(WorkItem::query()->whereKey([$doable->id, $human->id, $unclear->id, $later->id, $done->id, $waits->id])->pluck('title')->sort()->values()->all())
         ->toBe(['Abnahme am Server', 'Export als CSV', 'Irgendwas mit Berichten', 'Login-Fehler', 'Nach dem Umzug', 'Umstellung im Januar']);

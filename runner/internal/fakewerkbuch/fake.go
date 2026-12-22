@@ -43,7 +43,8 @@ type RunState struct {
 // Server is the fake.
 type Server struct {
 	*httptest.Server
-	mu        sync.Mutex
+	mu sync.Mutex
+	// Version and the other exported fields are set before the runner starts; during a run only through methods.
 	Version   string
 	queue     []string
 	runs      map[string]*RunState
@@ -98,6 +99,13 @@ func (s *Server) DownWith(until time.Time, status int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.downUntil, s.downStatus = until, status
+}
+
+// SetVersion changes the version werkbuch expects, also while the runner is talking to the fake.
+func (s *Server) SetVersion(v string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Version = v
 }
 
 // Cancel marks a running run `canceling`: the next heartbeat says it.
