@@ -108,7 +108,7 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
                 {' · '}
                 {option.projects ? t('questions.card.skill_projects', { projects: option.projects.join(', ') }) : t('questions.card.skill_projects_default')}
               </span>
-              {option.body !== undefined && (
+              {(option.body !== undefined || option.description !== undefined) && (
                 <details className="group mt-1">
                   <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-chip text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
                     <ChevronRight className="size-3.5 shrink-0 transition-transform duration-120 group-open:rotate-90" aria-hidden="true" />
@@ -116,7 +116,7 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
                   </summary>
                   <div className="mt-1 rounded-ctl border border-line bg-sunken px-3 py-2 text-ink">
                     {option.description !== undefined && <p className="mb-1.5">{option.description}</p>}
-                    <pre className="font-mono text-sm whitespace-pre-wrap">{option.body}</pre>
+                    {option.body !== undefined && <pre className="font-mono text-sm whitespace-pre-wrap">{option.body}</pre>}
                   </div>
                 </details>
               )}

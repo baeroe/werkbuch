@@ -175,6 +175,7 @@ describe('QuestionCard', () => {
       options: [
         { id: 'mine', label: 'Freigeben in meiner Fassung', action: 'approve_skill', ...skill, project_ids: ['p_web', 'p_app'], projects: ['WEB', 'APP'], description: 'Vor einem Composer-Update.', body: '1. `composer audit`\n2. Tests' },
         { id: 'asis', label: 'Freigeben wie vorgeschlagen', action: 'approve_skill', ...skill },
+        { id: 'short', label: 'Freigeben mit neuer Beschreibung', action: 'approve_skill', ...skill, projects: ['WEB'], description: 'Nur vor Sicherheitsupdates.' },
         { id: 'no', label: 'Ablehnen', action: 'reject_skill', ...skill, reason: 'Doppelt.' },
       ],
     });
@@ -184,12 +185,17 @@ describe('QuestionCard', () => {
     expect(skills.getAllByRole('listitem').map((item) => item.firstChild?.textContent + (item.children[1]?.textContent ?? ''))).toEqual([
       'Freigeben in meiner Fassung · Schaltet ein in: WEB, APP',
       'Freigeben wie vorgeschlagen · Schaltet ein wie vorgeschlagen (neuer Skill: das Projekt des Auftrags)',
+      'Freigeben mit neuer Beschreibung · Schaltet ein in: WEB',
     ]);
-    const version = skills.getByText('Text dieser Fassung');
+    const version = skills.getAllByText('Text dieser Fassung')[0];
     await user.click(version);
     expect(version.closest('details')?.open).toBe(true);
     expect(skills.getByText('Vor einem Composer-Update.')).toBeTruthy();
     expect(skills.getByText(/composer audit/).textContent).toBe('1. `composer audit`\n2. Tests');
+    // a version with a new description alone shows it, without an empty text
+    const short = skills.getAllByRole('listitem')[2];
+    expect(within(short).getByText('Nur vor Sicherheitsupdates.')).toBeTruthy();
+    expect(short.querySelector('pre')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ablehnen' }).getAttribute('aria-disabled')).toBe('true');
   });
 
