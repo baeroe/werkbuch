@@ -2,6 +2,7 @@
 
 namespace App\Actions\Links;
 
+use App\Access\Assignable;
 use App\Actions\Agents\AdvanceMergeQueue;
 use App\Actions\Agents\MergeThread;
 use App\Actions\Comments\AddComment;
@@ -17,6 +18,7 @@ use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
 use App\Jobs\MergeDependabotPullRequestsJob;
+use App\Models\AgentConfig;
 use App\Models\AgentProjectSettings;
 use App\Models\DependabotPullRequest;
 use App\Models\GitHubMerge;
@@ -38,7 +40,8 @@ use RuntimeException;
  * Merges the Dependabot PRs of a repo (WEBU-215), one at a time, without an agent: with `merge_dependabot` on and no guard
  * holding the project, the open PR of the lowest number whose item is open and not left to a person goes first.
  * It waits for green CI on its head (AgentFlow::ci). Its commits must name only patch and minor updates (DependabotUpdates);
- * a major one or none hands it to the lead of the project for good. Red CI, a conflict or a merge GitHub refuses hand it over for that head only.
+ * a major one or none hands it to the lead of the project for good. Red CI, a conflict or a merge GitHub refuses hand it over for that head only,
+ * to the manager when there is one (handOver, WEBU-303).
  * A PR behind its base gets the base merged into its branch first, with `[dependabot skip]` so that Dependabot still rebases it,
  * and waits for the CI of that commit (`updated`, noted as `base_merge_sha`): only one PR of the repo at a time runs CI on the new base.
  * The agents of the repo share that queue (WEBU-295): while one of their strands into the same base is at the turn or
@@ -151,7 +154,7 @@ final class MergeDependabotPullRequests
     }
 
     /** @return Builder<WorkItemLink> the open link of the PR of the row */
-    private static function linkOf(DependabotPullRequest $row): Builder
+    public static function linkOf(DependabotPullRequest $row): Builder
     {
         return WorkItemLink::query()->with('checks', 'workItem.state')->where('work_item_id', $row->work_item_id)
             ->where('repository_github_id', $row->repository_github_id)->where('number', $row->number)->where('state', WorkItemLink::OPEN);
@@ -302,31 +305,43 @@ final class MergeDependabotPullRequests
     }
 
     /**
-     * werkbuch leaves the PR to the lead of the project: the item goes to them with a comment that names the reason. A
-     * reason of one head (`$sha`) lets werkbuch look again at a new one.
+     * werkbuch leaves the PR to the manager or the lead of the project (handOver): the item goes there with a comment that
+     * names the reason. A reason of one head (`$sha`) lets werkbuch look again at a new one.
      */
     private static function hold(DependabotPullRequest $row, WorkItemLink $pr, string $reason, ?string $sha): string
     {
         DB::transaction(function () use ($row, $pr, $reason, $sha): void {
             $item = ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
-            DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id)->forceFill(['held_reason' => $reason, 'held_sha' => $sha])->save();
+            DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id)->forceFill(['held_reason' => $reason, 'held_sha' => $sha, 'held_at' => now()])->save();
             // a person who closed or archived the item since the last look decided already
             if ($item->archived_at !== null || $item->state->category->isClosed()) {
                 return;
             }
 
             $actor = Actor::automation(SyncPullRequest::REASON);
-            try {
-                if ($item->assignee_id !== $item->project->lead_id) {
-                    UpdateWorkItem::apply($actor, $item, ['assignee_id' => $item->project->lead_id]);
-                }
-            } catch (Problem|ValidationException $e) {
-                // a lead who may not take the item (left the project, deactivated): it stays unassigned, the comment still says why
-                report(new RuntimeException("The item {$item->id} of a Dependabot PR could not go to the lead of its project.", 0, $e));
-            }
+            self::handOver($actor, $item, $reason);
             AddComment::run($actor, $item, ['body' => __("github.dependabot.held.{$reason}", ['pr' => self::label($pr)], Locale::default()->value)]);
         }, 3);
 
         return 'held';
+    }
+
+    /**
+     * The locked item of a held PR goes to the manager for a reason of `MANAGER_REASONS` (WEBU-303), if there is one who
+     * may take work in the project and the assignment does not start his work there (a workflow without the step `ready`
+     * would); else to the lead of the project.
+     */
+    public static function handOver(Actor $actor, WorkItem $item, string $reason): void
+    {
+        $manager = in_array($reason, DependabotPullRequest::MANAGER_REASONS, true) ? AgentConfig::manager()?->bot : null;
+        $to = $manager !== null && Assignable::check($manager, $item->project) && ! AgentFlow::readyToBegin($item) ? $manager->id : $item->project->lead_id;
+        try {
+            if ($item->assignee_id !== $to) {
+                UpdateWorkItem::apply($actor, $item, ['assignee_id' => $to]);
+            }
+        } catch (Problem|ValidationException $e) {
+            // a lead who may not take the item (left the project, deactivated): it stays where it is, the comment still says why
+            report(new RuntimeException("The item {$item->id} of a Dependabot PR could not go to the manager or the lead of its project.", 0, $e));
+        }
     }
 }

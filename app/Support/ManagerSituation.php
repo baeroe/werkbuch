@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Actions\Agents\PauseThread;
+use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Questions\AskQuestion;
 use App\Domain\Agents\RunPrompt;
 use App\Domain\Agents\RunStatus;
@@ -17,12 +18,14 @@ use App\GitHub\InstallationTokens;
 use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\DependabotPullRequest;
 use App\Models\Organization;
 use App\Models\ProjectRepository;
 use App\Models\Question;
 use App\Models\RelationType;
 use App\Models\User;
 use App\Models\WorkItem;
+use App\Models\WorkItemLinkCheck;
 use App\Models\WorkItemRelation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,7 +34,8 @@ use Illuminate\Database\Query\Expression;
 /**
  * The situation of a round of the manager (spec Klaus 8.4) as data for its job: paused strands with their reason,
  * runs that failed since the last round, open strands with red, running or cancelled CI, silent strands, the backlog of the
- * projects whose backlog it keeps (without the items an open question or blocker holds), its open questions and the
+ * projects whose backlog it keeps (without the items an open question or blocker holds), the Dependabot PRs werkbuch holds
+ * (WEBU-303), its open questions and the
  * answers to them since the last round, and the open release tickets (WEBU-266). Each part at most `LIMIT` lines, newest first; the release
  * part at most `LIMIT` release tickets, each with at most `LIMIT` tickets and `LIMIT` commits and a line „… n more“ for the rest. The rest it reads over MCP.
  * Titles go in as quoted data.
@@ -59,6 +63,7 @@ final class ManagerSituation
             $t('Open strands with red, running or cancelled CI (key · agent · pull request · CI)', 'Offene Stränge mit roter, laufender oder abgebrochener CI (Key · Agent · Pull Request · CI)') => self::checks(),
             $t('Silent strands, no run for '.self::SILENT_MINUTES.' minutes (key · agent · last run ended)', 'Stille Stränge, seit '.self::SILENT_MINUTES.' Minuten ohne Auftrag (Key · Agent · letzter Auftrag endete)') => self::silent(),
             $t('Backlog of the projects you keep (key · priority · title)', 'Backlog der Projekte, die du pflegst (Key · Priorität · Titel)') => self::backlog(),
+            $t('Dependabot pull requests werkbuch holds (key · pull request · reason · since · red jobs · with)', 'Dependabot-Pull-Requests, die werkbuch hält (Key · Pull Request · Grund · seit · rote Jobs · bei)') => self::dependabot(),
             $t('Your open questions (key · to · question)', 'Deine offenen Rückfragen (Key · an · Frage)') => self::questions($bot),
             $t('Answers to your questions since the last round (key · question · option · note)', 'Antworten auf deine Rückfragen seit der letzten Runde (Key · Frage · Option · Notiz)') => self::answers($bot, $since),
             $t('Release tickets of the projects that release by tag (key · title · preparation · tag patterns · last release · base branch)', 'Release-Tickets der Projekte, die per Tag releasen (Key · Titel · Vorbereitung · Tag-Muster · letztes Release · Basis-Branch)') => self::releases($t),
@@ -159,6 +164,40 @@ final class ManagerSituation
             ->orderByRaw("field(priority, 'urgent', 'high', 'medium', 'low', 'none')")->orderBy('id')->limit(self::LIMIT)->get()
             ->map(fn (WorkItem $item) => implode(' · ', [$item->key, $item->priority->value, self::line($item->title)]))
             ->all());
+    }
+
+    /**
+     * The open Dependabot PRs werkbuch holds at their head (MergeDependabotPullRequests::handOver), of every project, by
+     * project and number, with the reason, since when, the red checks of the head and who has the item: the manager, or
+     * the lead for a major update or a project the manager cannot take; one with an open question or an open blocker
+     * waits for it and is left out, as in the backlog.
+     *
+     * @return list<string>
+     */
+    private static function dependabot(): array
+    {
+        $rows = DependabotPullRequest::query()->with('item.project')->where('status', DependabotPullRequest::OPEN)->whereNotNull('held_reason')
+            ->whereHas('item', fn (Builder $item) => $item->whereNull('archived_at')->whereNull('closed_at')
+                ->whereNotIn('id', Question::query()->select('work_item_id')->where('state', Question::OPEN))
+                ->tap(fn (Builder $open) => $open->where(new Expression('0'), '=', WorkItem::blocks($open, false))))
+            ->orderBy('project_id')->orderBy('number')->get();
+
+        $found = [];
+        foreach ($rows as $row) {
+            $pr = MergeDependabotPullRequests::linkOf($row)->first();
+            if ($pr !== null && $row->heldAt($pr->head_sha) && count($found) < self::LIMIT) {
+                $found[] = [$row, $pr];
+            }
+        }
+        [, $names] = self::keysAndNames([], array_map(fn (array $one) => $one[0]->item->assignee_id, $found));
+
+        return array_map(function (array $one) use ($names): string {
+            [$row, $pr] = $one;
+            $red = array_map(fn (WorkItemLinkCheck $check) => $check->name, array_filter($pr->headChecks(), fn (WorkItemLinkCheck $check) => CiState::red($check->status, $check->conclusion)));
+
+            return implode(' · ', [$row->item->key, "{$pr->repository}#{$pr->number}", $row->held_reason, $row->held_at?->toJSON() ?? '-',
+                $red === [] ? '-' : implode(', ', $red), $names[$row->item->assignee_id ?? ''] ?? '-']);
+        }, $found);
     }
 
     /** @return list<string> */

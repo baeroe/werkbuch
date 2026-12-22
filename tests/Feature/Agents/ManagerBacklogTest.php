@@ -25,7 +25,7 @@ use Tests\Support\AgentWorld;
 
 $queue = fn () => QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
 $as = fn (AgentRun $round) => test()->withToken(AgentWorld::token($round));
-$backlogOf = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))->after("Backlog of the projects you keep (key · priority · title):\n\n")->before("\n\nYour open questions")->toString();
+$backlogOf = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))->after("Backlog of the projects you keep (key · priority · title):\n\n")->before("\n\nDependabot pull requests")->toString();
 
 beforeEach(function () {
     $this->project = Project::factory()->identifier('WEB')->create();
