@@ -8,6 +8,8 @@ use App\Actions\Questions\AskQuestion;
 use App\Domain\Emoji;
 use App\Models\Attachment;
 use App\Models\Question;
+use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Support\AttachmentTexts;
 use App\Support\ViewInput;
 
@@ -143,7 +145,7 @@ final class ContentSchemas
      */
     private static function actionRefusal(): array
     {
-        return ['type' => ['string', 'null'], 'enum' => ['question_action_forbidden', 'question_release_forbidden', null], 'description' => 'Only with `action`: why the reader may not pick it; `null` when they may.'];
+        return ['type' => ['string', 'null'], 'enum' => ['question_action_forbidden', 'question_release_forbidden', 'question_skill_forbidden', null], 'description' => 'Only with `action`: why the reader may not pick it; `null` when they may.'];
     }
 
     /**
@@ -162,9 +164,16 @@ final class ContentSchemas
                     'type' => $read ? 'string' : ['string', 'null'], 'enum' => $read ? AskQuestion::ACTIONS : [...AskQuestion::ACTIONS, null],
                     'description' => 'What werkbuch does when this option is picked, in the name and with the rights of whoever answers, before the answer goes to the asker: `close` moves the item to the state of the step `merged` (else the first Completed one), `retry` starts its held strand of an agent again (one that waits for GitHub goes on as `POST /work-items/{item}/agent/resume`, else the failed or canceled run starts again, or past a brake the item goes back to the bot), '
                         .'`release` sets the tag `tag` on the head of the base branch through the GitHub app after the answer is saved and syncs the release tickets; a failure there comes as a new question of werkbuch (without `asked_by`) to the lead of the project. '
-                        .'Whoever may not change the item cannot pick it (403 `question_action_forbidden`), a release only a person who may set up the agents of the project (403 `question_release_forbidden`); an action that fails leaves the question open with its problem (409 `question_retry_nothing` without a strand to start again). Left out: none, the answer goes to the asker.',
+                        .'`approve_skill` approves the open skill proposal `proposal_id` (in the version `description`/`body` if given, the answerer then its author) and switches it on in `project_ids` (else a new skill in the project of the run that proposed it); `reject_skill` rejects it with the `note` of the answer, else `reason` (neither is 422 at `note`). Deciding the proposal elsewhere withdraws the question. '
+                        .'Whoever may not change the item cannot pick it (403 `question_action_forbidden`), a release only a person who may set up the agents of the project (403 `question_release_forbidden`), a skill action only an org admin (403 `question_skill_forbidden`); an action that fails leaves the question open with its problem (409 `question_retry_nothing` without a strand to start again). Left out: none, the answer goes to the asker.',
                 ],
                 'tag' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Only and required with `release`: the tag, matching a tag pattern of a project in the release mode `tags` (else 422 at `options.<i>.tag`).'],
+                'proposal_id' => ['type' => 'string', 'pattern' => '^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$', 'description' => 'Only and required with `approve_skill` and `reject_skill`: an open skill proposal (else 422 at `options.<i>.proposal_id`).'],
+                'project_ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'string'], 'description' => 'Only with `approve_skill`: the projects (ULID or identifier, kept as ULID) the skill is switched on in; each exists and is not archived (else 422 at `options.<i>.project_ids.<j>`). Only a person or the round of the manager asks with `approve_skill` or `reject_skill`, any other token is 403 `agent_forbidden`.'],
+                'description' => ['type' => 'string', 'minLength' => 1, 'maxLength' => Skill::DESCRIPTION_MAX, 'description' => 'Only with `approve_skill`: the description the skill gets instead of the proposed one'.($read ? '; only a person reads it.' : '.')],
+                'body' => ['type' => 'string', 'minLength' => 1, 'maxLength' => Skill::BODY_MAX, 'description' => 'Only with `approve_skill`: the text the skill gets instead of the proposed one'.($read ? '; only a person reads it.' : '.')],
+                ...($read ? ['projects' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With `project_ids`: the identifiers of these projects, in the same order.']] : []),
+                'reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => SkillProposal::REASON_MAX, 'description' => 'Only with `reject_skill`: the reason when the answer has no note.'],
                 ...($read ? ['refusal' => self::actionRefusal()] : []),
             ],
             'required' => ['id', 'label'],

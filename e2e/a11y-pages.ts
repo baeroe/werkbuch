@@ -145,8 +145,34 @@ async function a11yQuestion(page: Page, answered: boolean): Promise<string> {
 }
 
 async function removeA11yQuestion(page: Page): Promise<void> {
+  if (skillProposal !== null) expect([200, 409]).toContain((await api(page, 'POST', `/api/v1/skill-proposals/${skillProposal}/reject`, { reason: 'a11y' })).status());
+  skillProposal = null;
   if (questionsProject !== null) await removeE2eProject(page, questionsProject);
   questionsProject = null;
+}
+
+/** The skill proposal of the skill question state (WEBU-311), rejected in its clean-up. */
+let skillProposal: string | null = null;
+
+/** A question to the e2e person (an org admin) that approves a proposal of hers in her version or rejects it; returns the item. */
+async function a11ySkillQuestion(page: Page): Promise<string> {
+  const project = await createE2eProject(page, e2eName());
+  questionsProject = project.identifier;
+  const { key } = await createItem(page, { project_id: project.id, title: 'Check skill proposal' });
+  const me = ((await (await api(page, 'GET', '/api/v1/me')).json()) as { data: { id: string } }).data.id;
+  const proposed = await api(page, 'POST', '/api/v1/skill-proposals', { name: e2eName().toLowerCase().replace(/[^a-z0-9-]/g, '-'), description: 'Before a release.', body: '1. Read the changelog.', reason: 'Done by hand twice.' });
+  expect(proposed.status(), await proposed.text()).toBe(201);
+  skillProposal = ((await proposed.json()) as { data: { id: string } }).data.id;
+  const asked = await api(page, 'POST', `/api/v1/work-items/${key}/questions`, {
+    addressee_id: me,
+    summary: 'Approve the release skill with a changed first step?',
+    options: [
+      { id: 'mine', label: 'Approve my version', action: 'approve_skill', proposal_id: skillProposal, project_ids: [project.identifier], description: 'Before a release.', body: '1. Read the changelog.\n2. Run the smoke test.' },
+      { id: 'no', label: 'Reject', action: 'reject_skill', proposal_id: skillProposal, reason: 'Covered by release-notes.' },
+    ],
+  });
+  expect(asked.status(), await asked.text()).toBe(201);
+  return key;
 }
 
 /** The runner and the question of the dashboard state (WEBU-249), revoked and withdrawn in its clean-up. */
@@ -463,6 +489,21 @@ export const A11Y_PAGES: readonly A11yEntry[] = [
       await page.goto(`/items/${key}`);
       await expect(page.locator('[data-question-card]')).toBeVisible();
       await page.locator('[data-question-card] summary').press('Enter');
+    },
+    cleanup: (page) => removeA11yQuestion(page),
+  },
+  // a question that approves a skill proposal (WEBU-311): its projects and the text of the version at the option
+  {
+    name: 'skill question',
+    page: 'Items/Show',
+    path: () => '/items/WEB-47',
+    state: async (page) => {
+      const key = await a11ySkillQuestion(page);
+      await page.goto(`/items/${key}`);
+      const skills = page.locator('[data-question-skills]');
+      await expect(skills).toBeVisible();
+      await skills.locator('summary').press('Enter');
+      await expect(skills.locator('pre')).toBeVisible();
     },
     cleanup: (page) => removeA11yQuestion(page),
   },

@@ -23,7 +23,8 @@ use Tests\TestCase;
  * Proposals of skills (WEBU-168, spec Skills 5): an agent in a run of the kind work proposes a new skill or a new version
  * of one switched on in the project of its run; nothing a later run gets changes until an org admin approves it. An
  * approval makes the next version (author the agent), a new skill active and switched on in the project of the run; a
- * rejection puts the reason as a comment at the item of the proposal. A run token only proposes, a review not even that.
+ * rejection puts the reason as a comment at the item of the proposal. A run token only proposes and lists them without
+ * text (WEBU-310), a review not even proposes.
  */
 
 beforeEach(function () {
@@ -122,14 +123,37 @@ it('replaces the open proposal of the same skill with a new one', function () us
     $this->actingAs($this->admin)->postJson("/api/v1/skill-proposals/{$first->id}/approve")->assertConflict()->assertJsonPath('reason', 'skill_proposal_closed');
 });
 
-it('lets a run token only propose, a review not even that', function () use ($run) {
+it('lists the proposals to every run token with name, skill and status, without any of their texts', function () use ($run) {
+    $skill = Skill::factory()->create(['name' => 'release-check']);
+    $version = SkillProposal::factory()->create(['skill_id' => $skill->id, 'name' => 'release-check', 'description' => 'Proposed description.', 'body' => 'Proposed steps.', 'reason' => 'Proposed reason.']);
+    $new = SkillProposal::factory()->create(['name' => 'deploy-check']);
+    $rejected = SkillProposal::factory()->create(['name' => 'smoke-test', 'status' => SkillProposal::REJECTED, 'decision_reason' => 'Admin reason.']);
+    // a review too: listing is reading
+    $token = AgentWorld::token($run('review'));
+
+    $open = $this->withToken($token)->getJson('/api/v1/skill-proposals?filter[status]=open')->assertOk();
+    expect($open->json('data.*.id'))->toBe([$new->id, $version->id])
+        ->and(array_keys($open->json('data.1')))->toBe(['id', 'skill_id', 'name', 'status', 'created_at', 'updated_at'])
+        ->and($open->json('data.1'))->toMatchArray(['skill_id' => $skill->id, 'name' => 'release-check', 'status' => 'open'])
+        ->and($open->json('data.0.skill_id'))->toBeNull();
+
+    $all = $this->withToken($token)->getJson('/api/v1/skill-proposals')->assertOk();
+    $mcp = McpClient::for($this, $token)->call('skills', ['action' => 'proposals']);
+    expect($all->json('data.0'))->toMatchArray(['id' => $rejected->id, 'status' => 'rejected'])
+        ->and($mcp['structuredContent']['data'])->toBe($all->json('data'));
+    foreach (['Proposed description.', 'Proposed steps.', 'Proposed reason.', 'Admin reason.', $new->body, $new->reason] as $text) {
+        expect($all->getContent())->not->toContain($text);
+    }
+    $this->withToken($token)->getJson("/api/v1/skill-proposals/{$version->id}")->assertForbidden()->assertJsonPath('reason', 'agent_forbidden');
+});
+
+it('lets a run token only propose and list, a review not even propose', function () use ($run) {
     $proposal = SkillProposal::factory()->create();
     $mcp = McpClient::for($this, AgentWorld::token($run()));
     $refused = fn (string $tool, array $arguments) => $mcp->call($tool, $arguments)['structuredContent']['reason'] ?? null;
 
     expect($refused('manage-skills', ['action' => 'approve', 'skill_proposal' => $proposal->id]))->toBe('agent_forbidden')
         ->and($refused('manage-skills', ['action' => 'reject', 'skill_proposal' => $proposal->id, 'input' => ['reason' => 'No.']]))->toBe('agent_forbidden')
-        ->and($refused('skills', ['action' => 'proposals']))->toBe('agent_forbidden')
         ->and($refused('skills', ['action' => 'proposal', 'skill_proposal' => $proposal->id]))->toBe('agent_forbidden')
         ->and($proposal->fresh()->status)->toBe(SkillProposal::OPEN);
 

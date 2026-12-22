@@ -3,14 +3,18 @@
 namespace App\Actions\Questions;
 
 use App\Access\Authorize;
+use App\Access\RunTokenGuard;
 use App\Access\Visibility;
 use App\Actions\Agents\SetProjectVariables;
 use App\Actions\Releases\PublishRelease;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
+use App\Models\Project;
 use App\Models\Question;
 use App\Models\RelationType;
+use App\Models\Skill;
+use App\Models\SkillProposal;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemRelation;
@@ -29,7 +33,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Asks a person a question at a work item (`POST /api/v1/work-items/{item}/questions`, WEBU-244, spec Zu tun 6.1):
  * whoever may change the item (`item.edit`, a run token too). The addressee is an active person who sees the project;
  * the answer takes 0 to 6 options and/or one input, at least one of them. An option may carry an action (`close`,
- * `retry`, WEBU-258; `release` with its `tag`, WEBU-264, and a `text` input may carry `release` too, not where a release PR carries the version, WEBU-289) that AnswerQuestion does with the rights of whoever picks it. An input of the kind `secret` names the project
+ * `retry`, WEBU-258; `release` with its `tag`, WEBU-264, and a `text` input may carry `release` too, not where a release PR carries the version, WEBU-289; `approve_skill` and `reject_skill` with an open `proposal_id`, WEBU-311) that AnswerQuestion does with the rights of whoever picks it. An input of the kind `secret` names the project
  * variable its answer is set to (`input.variable`, a name SetProjectVariables takes) and stands without options, so an
  * answered secret is always a variable set. An archived project or item and a closed item
  * take no question (409). A release question at an item whose last answered release question chose „Später“ (`later`)
@@ -54,8 +58,17 @@ final class AskQuestion
     /** The input whose answer becomes the project variable `input.variable` and is never stored (WEBU-245). */
     public const SECRET = 'secret';
 
-    /** The actions an option may carry: close the item, start its held strand again, tag a release (AnswerQuestion). */
-    public const ACTIONS = ['close', 'retry', self::RELEASE];
+    /** The actions an option may carry: close the item, start its held strand again, tag a release, decide a skill proposal (AnswerQuestion). */
+    public const ACTIONS = ['close', 'retry', self::RELEASE, self::APPROVE_SKILL, self::REJECT_SKILL];
+
+    /** Approves the open proposal `proposal_id` (WEBU-311): in the manager's version (`description`, `body`) if given, switched on in `project_ids` if given. */
+    public const APPROVE_SKILL = 'approve_skill';
+
+    /** Rejects the open proposal `proposal_id` (WEBU-311) with the note of the answer, else the option's `reason`. */
+    public const REJECT_SKILL = 'reject_skill';
+
+    /** The keys an option keeps besides `id` and `label`. */
+    private const OPTION_KEYS = ['action', 'tag', 'proposal_id', 'project_ids', 'description', 'body', 'reason'];
 
     /** The action that tags a release (WEBU-264): an option names its tag, a `text` input takes another one. */
     public const RELEASE = 'release';
@@ -78,16 +91,22 @@ final class AskQuestion
     {
         Authorize::check($actor, 'create', Question::class, $item);
 
-        /** @var array{addressee_id: string, summary: string, options?: list<array{id: string, label: string, action?: string|null, tag?: string}>|null, input?: array{kind: string, label: string, variable?: string, action?: string|null}|null} $valid */
+        /** @var array{addressee_id: string, summary: string, options?: list<array{id: string, label: string, action?: string|null, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>|null, input?: array{kind: string, label: string, variable?: string, action?: string|null}|null} $valid */
         $valid = Validator::make($input, [
             'addressee_id' => ['required', 'string'],
             'summary' => ['required', 'string', 'max:'.self::SUMMARY_MAX],
             'options' => ['nullable', 'list', 'max:'.self::OPTIONS_MAX, 'prohibited_if:input.kind,'.self::SECRET],
-            'options.*' => ['array:id,label,action,tag'],
+            'options.*' => ['array:id,label,'.implode(',', self::OPTION_KEYS)],
             'options.*.id' => ['required', 'string', 'regex:'.self::OPTION_ID, 'distinct'],
             'options.*.label' => ['required', 'string', 'max:'.self::LABEL_MAX],
             'options.*.action' => ['nullable', 'string', Rule::in(self::ACTIONS)],
             'options.*.tag' => ['required_if:options.*.action,'.self::RELEASE, 'prohibited_unless:options.*.action,'.self::RELEASE, 'string', 'max:255'],
+            'options.*.proposal_id' => ['required_if:options.*.action,'.self::APPROVE_SKILL.','.self::REJECT_SKILL, 'prohibited_unless:options.*.action,'.self::APPROVE_SKILL.','.self::REJECT_SKILL, 'string', 'ulid'],
+            'options.*.project_ids' => ['prohibited_unless:options.*.action,'.self::APPROVE_SKILL, 'list', 'min:1', 'max:100'],
+            'options.*.project_ids.*' => ['string'],
+            'options.*.description' => ['prohibited_unless:options.*.action,'.self::APPROVE_SKILL, 'string', 'filled', 'max:'.Skill::DESCRIPTION_MAX],
+            'options.*.body' => ['prohibited_unless:options.*.action,'.self::APPROVE_SKILL, 'string', 'filled', 'max:'.Skill::BODY_MAX],
+            'options.*.reason' => ['prohibited_unless:options.*.action,'.self::REJECT_SKILL, 'string', 'filled', 'max:'.SkillProposal::REASON_MAX],
             'input' => ['nullable', 'array:kind,label,variable,action', 'required_array_keys:kind,label'],
             'input.action' => ['nullable', 'string', Rule::in([self::RELEASE]), 'prohibited_unless:input.kind,text'],
             'input.kind' => ['required_with:input', 'string', Rule::in(self::INPUT_KINDS)],
@@ -104,12 +123,19 @@ final class AskQuestion
             'input.variable.not_regex' => __('field.variable.name_reserved'),
             'options.*.tag.required_if' => __('field.question.tag_required'),
             'options.*.tag.prohibited_unless' => __('field.question.tag_release_only'),
+            'options.*.proposal_id' => __('field.question.proposal_unknown'),
+            'options.*.proposal_id.prohibited_unless' => __('field.question.skill_only'),
+            'options.*.project_ids.prohibited_unless' => __('field.question.skill_only'),
+            'options.*.description.prohibited_unless' => __('field.question.skill_only'),
+            'options.*.body.prohibited_unless' => __('field.question.skill_only'),
+            'options.*.reason.prohibited_unless' => __('field.question.skill_only'),
             'input.action.in' => __('field.question.input_action'),
             'input.action.prohibited_unless' => __('field.question.input_action'),
         ])->validate();
 
-        $options = array_map(fn (array $option) => ['id' => $option['id'], 'label' => trim($option['label']), ...(isset($option['action']) ? ['action' => $option['action']] : []),
-            ...(isset($option['tag']) ? ['tag' => $option['tag']] : [])], $valid['options'] ?? []);
+        $options = array_map(fn (array $option) => array_filter(['id' => $option['id'], 'label' => trim($option['label']), 'action' => $option['action'] ?? null, 'tag' => $option['tag'] ?? null,
+            'proposal_id' => $option['proposal_id'] ?? null, 'project_ids' => $option['project_ids'] ?? null, 'description' => $option['description'] ?? null,
+            'body' => $option['body'] ?? null, 'reason' => $option['reason'] ?? null], fn ($value) => $value !== null), $valid['options'] ?? []);
         $form = isset($valid['input']) ? ['kind' => $valid['input']['kind'], 'label' => trim($valid['input']['label']),
             ...(isset($valid['input']['variable']) ? ['variable' => $valid['input']['variable']] : []),
             ...(isset($valid['input']['action']) ? ['action' => $valid['input']['action']] : [])] : null;
@@ -117,6 +143,7 @@ final class AskQuestion
             throw ValidationException::withMessages(['options' => __('field.question.form_required')]);
         }
         self::checkTags($item, $options, $form);
+        $options = self::checkSkills($actor, $options);
         $addressee = User::query()->find($valid['addressee_id']);
         if ($addressee === null || ! self::addressable($addressee, $item)) {
             throw ValidationException::withMessages(['addressee_id' => __('field.question.addressee')]);
@@ -193,9 +220,54 @@ final class AskQuestion
     }
 
     /**
+     * A skill action (WEBU-311) is asked only by a person or the round of the manager: a work or a review could otherwise put a text
+     * nobody read before an org admin who picks it (403 `agent_forbidden`). It names an open proposal, and the projects of an
+     * approval exist and are live; they are kept by ULID.
+     *
+     * @param  list<array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>  $options
+     * @return list<array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>
+     *
+     * @throws ValidationException
+     * @throws Problem
+     */
+    private static function checkSkills(Actor $actor, array $options): array
+    {
+        $skills = array_intersect([self::APPROVE_SKILL, self::REJECT_SKILL], array_column($options, 'action')) !== [];
+        if ($skills && ! $actor->user->isPerson() && ! RunTokenGuard::isRound($actor)) {
+            throw Problem::forbidden(__('problem.detail.question_skill_asker'), 'agent_forbidden');
+        }
+        $errors = [];
+        foreach ($options as $index => $option) {
+            if (isset($option['proposal_id']) && SkillProposal::query()->whereKey(strtolower($option['proposal_id']))->where('status', SkillProposal::OPEN)->doesntExist()) {
+                $errors["options.{$index}.proposal_id"] = __('field.question.proposal_unknown');
+            }
+            if (isset($option['proposal_id'])) {
+                $options[$index]['proposal_id'] = strtolower($option['proposal_id']);
+            }
+            foreach ($option['project_ids'] ?? [] as $i => $ref) {
+                $project = Project::findByReference($ref);
+                if ($project === null || $project->archived_at !== null || $project->deleting_at !== null) {
+                    $errors["options.{$index}.project_ids.{$i}"] = __('field.question.project_unknown');
+                } else {
+                    $options[$index]['project_ids'][$i] = $project->id;
+                }
+            }
+            if (isset($option['project_ids'])) {
+                // `distinct` would compare across all options; a project named twice in one option counts once
+                $options[$index]['project_ids'] = array_values(array_unique($options[$index]['project_ids'] ?? []));
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $options;
+    }
+
+    /**
      * A release (WEBU-264) is asked only in a project that releases by tag, and every tag of an option matches its patterns.
      *
-     * @param  list<array{id: string, label: string, action?: string, tag?: string}>  $options
+     * @param  list<array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>  $options
      * @param  array{kind: string, label: string, variable?: string, action?: string}|null  $form
      *
      * @throws ValidationException

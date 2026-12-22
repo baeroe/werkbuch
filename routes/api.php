@@ -295,7 +295,7 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'index']);
     Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
     // the skills of the organization and their versions (WEBU-166, spec Skills 4 and 8, org admins): also with a token;
-    // never a run token
+    // a run token only lists them, without text (WEBU-310)
     Route::get('skills', [SkillsController::class, 'index']);
     Route::post('skills', [SkillsController::class, 'store']);
     Route::get('skills/{skill}', [SkillsController::class, 'show']);
@@ -304,8 +304,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('skills/{skill}/versions', [SkillVersionsController::class, 'index']);
     Route::get('skills/{skill}/versions/{skillVersion}', [SkillVersionsController::class, 'show']);
     Route::post('skills/{skill}/versions/{skillVersion}/restore', [SkillVersionsController::class, 'restore']);
-    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
-    // admins read, approve and reject
+    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work and
+    // lists them by name (WEBU-310), org admins read, approve and reject
     Route::get('skill-proposals', [SkillProposalsController::class, 'index']);
     Route::post('skill-proposals', [SkillProposalsController::class, 'store']);
     Route::get('skill-proposals/{skillProposal}', [SkillProposalsController::class, 'show']);

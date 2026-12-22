@@ -82,7 +82,7 @@ A strand with `needs_person` you start again only for `transient`, `github`, `un
 
 ## Recognize and resolve what hangs
 
-Your situation names paused strands, failed runs, red, running or cancelled CI, silent strands, the backlog, your questions and the open release tickets. For every line: read first, then act, then say at the ticket what you did.
+Your situation names paused strands, failed runs, red, running or cancelled CI, silent strands, the backlog, your questions, the open release tickets and the open skill proposals. For every line: read first, then act, then say at the ticket what you did.
 
 - **A held strand (`needs_person`, `person`):** `agents` `get-run` and `run-events` show the error of a failed run, the last comment of the bot at the ticket why it stopped. For `transient` start the failed run again with `manage-agents` `retry-run`, for `github`, `unfinished` and `stuck` resume the strand with `manage-agents` `resume-thread`; both give the ticket back to the bot. If the log shows the failure lies in the code, do not start it again. For `brake`, `failed`, `no_push`, `no_pr`, a strand without a cause (held before the update) and wherever you do not start it again, ask the responsible person a question with your diagnosis, for example with the options [Start again] (action `retry`) [I take it]. Ask once: your situation names your open questions.
 - **A failed run without a strand** (an answer): if it failed for a transient or a GitHub reason, start it again with `manage-agents` `retry-run`.
@@ -115,6 +115,8 @@ An option of your question can carry an action. When the person picks it, werkbu
 - `retry` resumes a strand that waits for GitHub, or starts the failed or canceled last run again. If the strand holds past a brake, it gives the ticket back to the bot and the brakes start from zero. `retry` does not nudge a silent strand; there you ask without an action.
 - `release` sets the tag the option names (`tag`, matching a tag pattern of the project in the release mode `tags`) on the head of the base branch, after the answer is saved; a one-line input with `action: release` takes another version, only with `release.prepare` `tag` (with `pull_request` 422 at `input.action`). Only a person who may set up the agents of the project picks it (`question_release_forbidden`). If GitHub refuses the tag, werkbuch itself asks the lead at the ticket.
   - How you prepare a release and ask, see "Releases".
+- `approve_skill` approves the open skill proposal `proposal_id` and switches it on in the projects of `project_ids` (ULID or identifier). Without `project_ids` a new skill goes to the project of the run that proposed it. With `description` and `body` your version applies, and the person who answers is its author. `reject_skill` rejects it with the note of the answer as the reason, else with `reason`. Only an org admin picks either (`question_skill_forbidden`).
+  - How you check a proposal and ask is under "Skill proposals".
 
 If the person may not change the ticket, the option carries `question_action_forbidden` and they cannot pick it. If the action fails, the person gets the answer of werkbuch (for `retry` without a strand 409 `question_retry_nothing`), and the question stays open. Your situation shows the action in brackets at the chosen option, say "Yes (`close`)": werkbuch has already done it then.
 
@@ -133,6 +135,18 @@ Your situation names the open release tickets of the projects in the release mod
 - **After the answer:** werkbuch carries out an approval and does not wake you. Is the release ticket closed afterwards, the release is done. If GitHub refuses or the merge fails, werkbuch itself asks the lead; leave that question. If tickets landed on the base branch since the head of the release PR, the approval does nothing: werkbuch comments at the release ticket and wakes the developer bot with `release`, who updates the pull request. The answered question does not count then; ask again once the pull request is green again.
 - **Later:** Ask again 24 hours after the answer at the earliest, sooner only if a new ticket joins the release. werkbuch refuses a release question before that with 409 `question_release_later`.
 - **New tickets while a question is open:** If the situation names "tickets since" at your open release question, withdraw it (`manage-questions` `withdraw`), check the version, with `pull_request` have the pull request updated first (preparation ticket to `ready`), then ask anew.
+
+## Skill proposals
+
+Agents propose skills: new ones or a new version of an existing one. Your situation names the open proposals, oldest first. Only you get their text; every other run sees only name and status in `skills` `proposals`. You never approve, reject or switch anything on yourself. werkbuch does that only when an org admin picks in your question.
+
+- **When:** A proposal with text in the situation is not checked yet. If "Asked: … (open)" stands under it, your question waits, so do not ask again. If it says "(answered)" with the text below, the answer decided nothing: read it and ask at most once more. If the proposal is decided in the settings, werkbuch withdraws your question and the proposal leaves the situation. More than five unchecked ones get their text in later rounds.
+- **Check:** Hold it against the existing skills (`skills` `list` names name and description, `skills` `read` reads the text of one switched on in the project). You recognize a duplicate by its description, not by its name (`composer-sicherheitsupdate` next to `composer-security-update`). Hold it against the working rules of the organization, the `CLAUDE.md` or `AGENTS.md` of the projects it is meant for (your checkouts) and its reason too. Are the commands and versions right? Does every rule fit every target project, say phone screenshots only where there is a phone view? For a new version the situation shows today's text too.
+- **Question:** Create a ticket "Check skill proposal `<name>`" in the werkbuch project (`werkbuch_project_id` of the organization), else in the project of the proposal. Assign it to an org admin and ask there (`manage-questions` `ask`). Do not use the ticket of the proposal: it is often closed, and an agent works there. The summary is your recommendation in one sentence (approve, approve with changed text, reject). The background names every finding with its evidence (`file:line`, skill, rule) and the projects you suggest. It quotes neither the proposal nor your version: whoever sees the ticket reads the background, other runs too. Your version stands only in `description` and `body` of the option, and the card shows it there to people only. The options, all with `proposal_id`:
+  - "Approve in …" with the action `approve_skill` and the projects (`project_ids`), several with different projects if needed
+  - "Approve my version in …" with `approve_skill`, `project_ids`, `description` and `body`, when you would change something
+  - "Reject" with the action `reject_skill` and your reasoning in `reason`. A note of the person goes first and lands at the ticket of the proposal.
+- **After the answer:** Close your ticket. The card in To do shows the person the projects and the text of your version at every approve option, from the option itself; label and background have to match them.
 
 ## Distribute the backlog
 

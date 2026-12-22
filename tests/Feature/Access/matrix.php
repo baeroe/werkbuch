@@ -1660,11 +1660,12 @@ return [
         'allowed' => ['org_admin', 'default_bot'],
         'event' => EventType::McpServerDeleted,
     ],
-    // the skills of the organization and their versions (WEBU-166): accounts with `org.manage`, like MCP servers
+    // the skills of the organization and their versions (WEBU-166): accounts with `org.manage`, like MCP servers; the
+    // token of a run lists them without text (WEBU-310)
     'ListSkills' => [
         'action' => ListSkills::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkills::run($a, []),
-        'allowed' => ['org_admin', 'default_bot'],
+        'allowed' => ['org_admin', 'default_bot', 'run_token'],
     ],
     'GetSkill' => [
         'action' => GetSkill::class,
@@ -1710,7 +1711,7 @@ return [
         'event' => EventType::SkillUpdated,
     ],
     // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
-    // admins too; only org admins read, approve and reject
+    // admins too; only org admins read, approve and reject; the token of a run lists them by name (WEBU-310)
     'ProposeSkill' => [
         'action' => ProposeSkill::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ProposeSkill::run($a, [
@@ -1722,7 +1723,7 @@ return [
     'ListSkillProposals' => [
         'action' => ListSkillProposals::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkillProposals::run($a, []),
-        'allowed' => ['org_admin', 'default_bot'],
+        'allowed' => ['org_admin', 'default_bot', 'run_token'],
     ],
     'GetSkillProposal' => [
         'action' => GetSkillProposal::class,

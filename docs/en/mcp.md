@@ -307,7 +307,7 @@ The questions at an item, open, answered and withdrawn, oldest first; the backgr
 
 ### `manage-questions`
 
-Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text`, `textarea` or `secret`). An option may carry an action, `close` (close the item) or `retry` (start its held strand of an agent again, also past a brake): werkbuch does it in the name and with the rights of whoever picks the option, and only who may change the item may pick it (`refusal`); when the action fails, the question stays open. The answer to a `secret` (a question without options) sets the project variable the question names (`input.variable`) and is never stored in the question; only who may change the variables of the project answers it. The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. The action `release` sets a release tag through the GitHub app after the answer (an option with its `tag`, or, in a project without a release PR, a `text` input with `action: release`), picked only by who may set up the agents of the project. (Needs `write`.)
+Asks a person at an item and answers or withdraws a question. A question offers up to 6 options (`id`, `label`) and/or one input (`text`, `textarea` or `secret`). An option may carry an action, `close` (close the item) or `retry` (start its held strand of an agent again, also past a brake): werkbuch does it in the name and with the rights of whoever picks the option, and only who may change the item may pick it (`refusal`); when the action fails, the question stays open. The answer to a `secret` (a question without options) sets the project variable the question names (`input.variable`) and is never stored in the question; only who may change the variables of the project answers it. The person asked or an org admin answers it, whoever asked withdraws it; the token of a run asks and withdraws but never answers. Closing, archiving or deleting the item withdraws its open questions. The action `release` sets a release tag through the GitHub app after the answer (an option with its `tag`, or, in a project without a release PR, a `text` input with `action: release`), picked only by who may set up the agents of the project. The actions `approve_skill` and `reject_skill` approve or reject the skill proposal `proposal_id`, picked only by an org admin. (Needs `write`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -498,7 +498,7 @@ Changes runners and the agent configuration of bots (org admins), steers runs an
 
 ### `skills`
 
-Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run) and the proposals of agents (org admins; never an agent, their text is not approved). (Needs `read`.)
+Reads the skills of the organization, procedures for agents, and their versions (org admins), the skills of a project (its admins) the text of a skill switched on in a project (whoever sees the project; an agent only in the project of its run) and the proposals of agents (org admins). An agent in its run lists every skill without text and the proposals only by name, skill and status, so it proposes nothing twice; their text is not approved. (Needs `read`.)
 
 | Action | Purpose | Required | REST twin |
 |---|---|---|---|
@@ -508,7 +508,7 @@ Reads the skills of the organization, procedures for agents, and their versions 
 | `version` | One version of a skill with its text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
 | `project` | The skills of a project with `enabled`, without text. | `project` | `GET /projects/{project}/skills` |
 | `read` | The valid text of a skill switched on in a project. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
-| `proposals` | A page of the proposals of agents, newest first, without text. | – | `GET /skill-proposals` |
+| `proposals` | A page of the proposals of agents, newest first, without text; to an agent only name, skill and status. | – | `GET /skill-proposals` |
 | `proposal` | One proposal with its text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
 
 ### `manage-skills`
