@@ -7,6 +7,7 @@ use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Links\SyncPullRequest;
 use App\Actions\Links\TrackDependabotPullRequest;
 use App\Actions\Manager\QueueManagerRound;
+use App\Actions\Questions\AnswerQuestion;
 use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\RunPrompt;
 use App\GitHub\GitHubUnavailable;
@@ -17,6 +18,7 @@ use App\Models\Comment;
 use App\Models\DependabotPullRequest;
 use App\Models\Project;
 use App\Models\Property;
+use App\Models\Question;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkItem;
@@ -119,14 +121,16 @@ it('merges no major update, alone or in a group, and gives its item to the lead 
     foreach ([7, 8] as $number) {
         expect($item($number)->assignee_id)->toBe($this->lead->id)
             ->and($said($item($number)))->toContain('major update')->toContain("feldwerk/website#{$number}")
-            ->and(DependabotPullRequest::query()->where('number', $number)->sole()->only(['status', 'held_reason', 'held_sha']))->toBe(['status' => 'open', 'held_reason' => 'major', 'held_sha' => null]);
+            ->and(DependabotPullRequest::query()->where('number', $number)->sole()->only(['status', 'held_reason', 'held_sha']))
+            ->toBe(['status' => 'open', 'held_reason' => 'major', 'held_sha' => $this->github->branches["dependabot/npm_and_yarn/pkg-{$number}"]]);
     }
 
-    // a major stays with the lead, also at a new head
-    $bump($this, 7, 'major');
+    // a rebase with the same updates stays held at its new head, without a new word (WEBU-304)
+    $head = $bump($this, 7, 'major');
     $pr($this, 'synchronize', 7);
     $ci($this, 7, 'success');
-    expect($this->github->merges)->toBe([])->and(Comment::query()->where('work_item_id', $item(7)->id)->count())->toBe(1);
+    expect($this->github->merges)->toBe([])->and(Comment::query()->where('work_item_id', $item(7)->id)->count())->toBe(1)
+        ->and(DependabotPullRequest::query()->where('number', 7)->sole()->held_sha)->toBe($head);
 });
 
 it('merges nothing on red CI, gives the item to the lead and merges a new head of Dependabot once it is green', function () use ($bump, $pr, $ci, $item, $said) {
@@ -436,7 +440,7 @@ $ready = fn (TestCase $test) => Workflow::default()->forceFill(['agent_states' =
 $handedOver = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))
     ->after("Dependabot pull requests werkbuch holds (key · pull request · reason · since · red jobs · with):\n\n")->before("\n\nYour open questions")->toString();
 
-it('gives a PR on red CI to the manager, starts no run there and names it in his situation with the red job until he acted, a major one with the lead', function () use ($bump, $pr, $ci, $item, $said, $ready, $handedOver) {
+it('gives a PR on red CI or with a major update to the manager, starts no run there and names it in his situation with the red job until he acted', function () use ($bump, $pr, $ci, $item, $said, $ready, $handedOver) {
     $klaus = AgentWorld::agent([$this->project], ['role' => AgentRole::Manager], 'Klaus');
     $ready($this);
     $this->travelTo('2026-12-22 10:00:00');
@@ -445,7 +449,7 @@ it('gives a PR on red CI to the manager, starts no run there and names it in his
     $ci($this, 7, 'failure');
     // a green job of the same head changes nothing: the PR is held at it
     FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($this->github->branches['dependabot/npm_and_yarn/pkg-7'], 'completed', 'success', 3_200_001, 'lint'))->assertStatus(202);
-    // a major update stays with the lead until WEBU-304 and still stands in the situation
+    // a major update goes to him as well (WEBU-304)
     $bump($this, 8, 'major');
     $pr($this, 'opened', 8);
     $ci($this, 8, 'success');
@@ -458,18 +462,18 @@ it('gives a PR on red CI to the manager, starts no run there and names it in his
 
     $round = QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
     $major = $item(8);
-    expect($major->assignee_id)->toBe($this->lead->id)
+    expect($major->assignee_id)->toBe($klaus->id)
         ->and($handedOver($round))->toBe(RunPrompt::quote(implode("\n", [
             "{$held->key} · feldwerk/website#7 · ci · 2026-12-22T10:00:00.000000Z · tests · Klaus",
-            "{$major->key} · feldwerk/website#8 · major · 2026-12-22T10:00:00.000000Z · - · Mara Feld",
+            "{$major->key} · feldwerk/website#8 · major · 2026-12-22T10:00:00.000000Z · - · Klaus",
         ])));
 
     // a ticket for the developer bot that blocks it: the PR waits for it and leaves the situation
     WorkItemRelation::factory()->blocks()->create(['source_id' => WorkItem::factory()->create(['project_id' => $this->project->id, 'state_id' => $this->states['Todo']])->id, 'target_id' => $held->id]);
-    expect($handedOver($round))->toBe(RunPrompt::quote("{$major->key} · feldwerk/website#8 · major · 2026-12-22T10:00:00.000000Z · - · Mara Feld"));
+    expect($handedOver($round))->toBe(RunPrompt::quote("{$major->key} · feldwerk/website#8 · major · 2026-12-22T10:00:00.000000Z · - · Klaus"));
 });
 
-it('leaves a PR to the lead for a major update, a manager outside the project or a workflow without the step ready', function () use ($bump, $pr, $ci, $item, $ready) {
+it('leaves a PR to the lead for a manager outside the project or a workflow without the step ready', function () use ($bump, $pr, $ci, $item, $ready) {
     $klaus = AgentWorld::agent([], ['role' => AgentRole::Manager], 'Klaus');
     $bump($this, 7, 'minor');
     $pr($this, 'opened', 7);
@@ -490,12 +494,12 @@ it('leaves a PR to the lead for a major update, a manager outside the project or
     $bump($this, 10, 'minor');
     $pr($this, 'opened', 10);
     $ci($this, 10, 'failure');
-    expect($item(9)->assignee_id)->toBe($this->lead->id)
+    expect($item(9)->assignee_id)->toBe($klaus->id)
         ->and($item(10)->assignee_id)->toBe($klaus->id)
         ->and(AgentRun::query()->count())->toBe(0);
 });
 
-it('gives the PRs held before to the manager once there is one, unless a person took one, it is a major update or it has a new head', function () use ($bump, $pr, $ci, $item, $ready) {
+it('gives the PRs held before to the manager once there is one, a major update too, unless a person took one or it has a new head', function () use ($bump, $pr, $ci, $item, $ready) {
     $hand = fn () => HandHeldDependabotToManager::run(Actor::automation(SyncPullRequest::REASON));
     foreach ([7 => 'minor', 8 => 'minor', 9 => 'major', 10 => 'minor'] as $number => $type) {
         $bump($this, $number, $type);
@@ -514,6 +518,62 @@ it('gives the PRs held before to the manager once there is one, unless a person 
     $klaus = AgentWorld::agent([$this->project], ['role' => AgentRole::Manager], 'Klaus');
     $ready($this);
     $hand();
-    expect([$item(7)->assignee_id, $item(8)->assignee_id, $item(9)->assignee_id, $item(10)->assignee_id])->toBe([$klaus->id, $mia->id, $this->lead->id, $this->lead->id])
+    expect([$item(7)->assignee_id, $item(8)->assignee_id, $item(9)->assignee_id, $item(10)->assignee_id])->toBe([$klaus->id, $mia->id, $klaus->id, $this->lead->id])
         ->and(AgentRun::query()->count())->toBe(0);
+});
+
+/*
+ * WEBU-304: a major update goes to the manager with what its commits say it updates, for him to ask the lead „Umstellen“,
+ * „Ignorieren“ or „Später“. A rebase with the same versions says nothing new; „Später“ leaves it out of his situation until
+ * Dependabot proposes newer versions. „Umstellen“ and „Ignorieren“ are tickets of his: a blocker leaves it out (above), and the
+ * pull request the ticket for „Ignorieren“ closes cancels the item.
+ */
+it('holds a major update for the manager with its versions and release notes, quiet over a rebase and out of his situation after „Später“ until a newer version', function () use ($pr, $ci, $item, $said, $ready, $handedOver) {
+    $klaus = AgentWorld::agent([$this->project], ['role' => AgentRole::Manager], 'Klaus');
+    $ready($this);
+    $node = fn (string $to) => $this->github->commit("Bump @types/node from 24.19.2 to {$to}\n\nBumps [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/node) from 24.19.2 to {$to}.\n"
+        ."- [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)\n\n---\nupdated-dependencies:\n- dependency-name: \"@types/node\"\n  dependency-version: {$to}\n"
+        ."  dependency-type: direct:development\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>", 'dependabot/npm_and_yarn/pkg-7', [$this->github->branches['main']]);
+    $round = QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
+    $this->travelTo('2026-12-22 10:00:00');
+    $node('26.6.6');
+    $pr($this, 'opened', 7);
+    $ci($this, 7, 'success');
+
+    $held = $item(7);
+    expect($held->assignee_id)->toBe($klaus->id)
+        ->and($said($held))->toContain('major update')->toContain('Bumps [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/node) from 24.19.2 to 26.6.6.')
+        ->toContain('[Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)')->not->toContain('updated-dependencies')
+        ->and(Comment::query()->where('work_item_id', $held->id)->sole()->body['content'][1]['type'])->toBe('codeBlock')
+        ->and($handedOver($round))->toBe(RunPrompt::quote("{$held->key} · feldwerk/website#7 · major · 2026-12-22T10:00:00.000000Z · - · Klaus"));
+
+    // he asks once: the open question leaves it out; „Später“ keeps it out
+    $question = Question::factory()->create(['work_item_id' => $held->id, 'asked_by' => $klaus->id, 'addressee_id' => $this->lead->id, 'summary' => '@types/node 24 → 26?',
+        'options' => [['id' => 'umstellen', 'label' => 'Umstellen'], ['id' => 'ignorieren', 'label' => 'Ignorieren'], ['id' => 'later', 'label' => 'Später']]]);
+    expect($handedOver($round))->toBe(RunPrompt::quote('none'));
+    $this->travelTo('2026-12-22 11:00:00');
+    AnswerQuestion::run(actor($this->lead), $question, ['option_id' => 'later']);
+    expect($handedOver($round))->toBe(RunPrompt::quote('none'));
+
+    // Dependabot rebases the same versions: held at the new head, no new word, still out
+    $this->travelTo('2026-12-23 09:00:00');
+    $node('26.6.6');
+    $pr($this, 'synchronize', 7);
+    $ci($this, 7, 'success');
+    expect(Comment::query()->where('work_item_id', $held->id)->count())->toBe(1)
+        ->and($handedOver($round))->toBe(RunPrompt::quote('none'));
+
+    // a newer version is a new decision
+    $this->travelTo('2026-12-24 09:00:00');
+    $node('26.7.0');
+    $pr($this, 'synchronize', 7);
+    $ci($this, 7, 'success');
+    expect($said($held))->toContain('from 24.19.2 to 26.7.0.')
+        ->and($this->github->merges)->toBe([])
+        ->and($handedOver($round))->toBe(RunPrompt::quote("{$held->key} · feldwerk/website#7 · major · 2026-12-24T09:00:00.000000Z · - · Klaus"));
+
+    // „Ignorieren“: the ticket of the developer bot closes the pull request, werkbuch cancels the item
+    $pr($this, 'closed', 7, ['state' => 'closed', 'closed_at' => '2026-12-24T10:00:00Z', 'updated_at' => '2026-12-24T10:00:00Z']);
+    expect($held->fresh()->state_id)->toBe($this->states['Cancelled'])
+        ->and($handedOver($round))->toBe(RunPrompt::quote('none'));
 });

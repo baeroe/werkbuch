@@ -169,8 +169,8 @@ final class ManagerSituation
     /**
      * The open Dependabot PRs werkbuch holds at their head (MergeDependabotPullRequests::handOver), of every project, by
      * project and number, with the reason, since when, the red checks of the head and who has the item: the manager, or
-     * the lead for a major update or a project the manager cannot take; one with an open question or an open blocker
-     * waits for it and is left out, as in the backlog.
+     * the lead of a project the manager cannot take; one with an open question or an open blocker waits for it and is left
+     * out, as in the backlog, and so is one whose question was answered „Später“ (`later`) since it was held (WEBU-304).
      *
      * @return list<string>
      */
@@ -180,15 +180,13 @@ final class ManagerSituation
             ->whereHas('item', fn (Builder $item) => $item->whereNull('archived_at')->whereNull('closed_at')
                 ->whereNotIn('id', Question::query()->select('work_item_id')->where('state', Question::OPEN))
                 ->tap(fn (Builder $open) => $open->where(new Expression('0'), '=', WorkItem::blocks($open, false))))
+            ->whereNotExists(Question::query()->whereColumn('questions.work_item_id', 'dependabot_pull_requests.work_item_id')
+                ->where('state', Question::ANSWERED)->where('option_id', AskQuestion::LATER)->whereColumn('answered_at', '>=', 'dependabot_pull_requests.held_at'))
             ->orderBy('project_id')->orderBy('number')->get();
 
-        $found = [];
-        foreach ($rows as $row) {
-            $pr = MergeDependabotPullRequests::linkOf($row)->first();
-            if ($pr !== null && $row->heldAt($pr->head_sha) && count($found) < self::LIMIT) {
-                $found[] = [$row, $pr];
-            }
-        }
+        // lazy: no PR is looked up past the limit
+        $found = array_values($rows->lazy()->map(fn (DependabotPullRequest $row) => [$row, MergeDependabotPullRequests::linkOf($row)->first()])
+            ->filter(fn (array $one) => $one[1] !== null && $one[0]->heldAt($one[1]->head_sha))->take(self::LIMIT)->all());
         [, $names] = self::keysAndNames([], array_map(fn (array $one) => $one[0]->item->assignee_id, $found));
 
         return array_map(function (array $one) use ($names): string {

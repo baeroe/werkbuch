@@ -39,9 +39,9 @@ use RuntimeException;
 /**
  * Merges the Dependabot PRs of a repo (WEBU-215), one at a time, without an agent: with `merge_dependabot` on and no guard
  * holding the project, the open PR of the lowest number whose item is open and not left to a person goes first.
- * It waits for green CI on its head (AgentFlow::ci). Its commits must name only patch and minor updates (DependabotUpdates);
- * a major one or none hands it to the lead of the project for good. Red CI, a conflict or a merge GitHub refuses hand it over for that head only,
- * to the manager when there is one (handOver, WEBU-303).
+ * It waits for green CI on its head (AgentFlow::ci). Its commits must name only patch and minor updates (DependabotUpdates).
+ * A major one or none, red CI, a conflict or a merge GitHub refuses hand it over for that head only, to the manager when
+ * there is one (handOver, WEBU-303, WEBU-304); a rebase of a major update with the same updates stays held without a new word.
  * A PR behind its base gets the base merged into its branch first, with `[dependabot skip]` so that Dependabot still rebases it,
  * and waits for the CI of that commit (`updated`, noted as `base_merge_sha`): only one PR of the repo at a time runs CI on the new base.
  * The agents of the repo share that queue (WEBU-295): while one of their strands into the same base is at the turn or
@@ -179,9 +179,10 @@ final class MergeDependabotPullRequests
 
         $repository = $link->repository->full_name;
         $own = DependabotUpdates::mergeMessage($link->base_branch, $pr->head_branch);
-        $refusal = DependabotUpdates::refusal(array_column(GitHubApi::compare($token(), $repository, $link->base_branch, $sha), 'message'), $own);
+        $messages = array_column(GitHubApi::compare($token(), $repository, $link->base_branch, $sha), 'message');
+        $refusal = DependabotUpdates::refusal($messages, $own);
         if ($refusal !== null) {
-            return self::hold($row, $pr, $refusal, null);
+            return self::hold($row, $pr, $refusal, $sha, DependabotUpdates::fingerprint($messages, $own), DependabotUpdates::notes($messages, $own));
         }
         if ($ci === CiState::FAILURE) {
             return self::hold($row, $pr, 'ci', $sha);
@@ -305,14 +306,21 @@ final class MergeDependabotPullRequests
     }
 
     /**
-     * werkbuch leaves the PR to the manager or the lead of the project (handOver): the item goes there with a comment that
-     * names the reason. A reason of one head (`$sha`) lets werkbuch look again at a new one.
+     * werkbuch leaves the PR at this head to the manager or the lead of the project (handOver): the item goes there with a
+     * comment that names the reason and what the commits say they update (`$notes`, as code: no mention, no reference).
+     * The same updates as held before (`$updates`, a rebase) only move the hold to the new head.
      */
-    private static function hold(DependabotPullRequest $row, WorkItemLink $pr, string $reason, ?string $sha): string
+    private static function hold(DependabotPullRequest $row, WorkItemLink $pr, string $reason, string $sha, ?string $updates = null, string $notes = ''): string
     {
-        DB::transaction(function () use ($row, $pr, $reason, $sha): void {
+        DB::transaction(function () use ($row, $pr, $reason, $sha, $updates, $notes): void {
             $item = ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
-            DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id)->forceFill(['held_reason' => $reason, 'held_sha' => $sha, 'held_at' => now()])->save();
+            $locked = DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id);
+            if ($updates !== null && $locked->held_reason === $reason && $locked->held_updates === $updates) {
+                $locked->forceFill(['held_sha' => $sha])->save();
+
+                return;
+            }
+            $locked->forceFill(['held_reason' => $reason, 'held_sha' => $sha, 'held_at' => now(), 'held_updates' => $updates])->save();
             // a person who closed or archived the item since the last look decided already
             if ($item->archived_at !== null || $item->state->category->isClosed()) {
                 return;
@@ -320,7 +328,11 @@ final class MergeDependabotPullRequests
 
             $actor = Actor::automation(SyncPullRequest::REASON);
             self::handOver($actor, $item, $reason);
-            AddComment::run($actor, $item, ['body' => __("github.dependabot.held.{$reason}", ['pr' => self::label($pr)], Locale::default()->value)]);
+            // a fence longer than every run of backticks in the notes
+            preg_match_all('/`+/', $notes, $runs);
+            $fence = str_repeat('`', max([3, ...array_map(fn (string $run) => strlen($run) + 1, $runs[0])]));
+            AddComment::run($actor, $item, ['body' => __("github.dependabot.held.{$reason}", ['pr' => self::label($pr)], Locale::default()->value)
+                .($notes === '' ? '' : "\n\n{$fence}text\n{$notes}\n{$fence}")]);
         }, 3);
 
         return 'held';

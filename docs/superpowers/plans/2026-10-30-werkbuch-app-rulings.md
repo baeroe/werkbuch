@@ -1126,3 +1126,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Weiter geht es wie in WEBU-225 an den Stellen, die es schon gibt: nach dem Ende eines Merge-Jobs und jede Minute im Sweep (`merge_queued_at` an der Zeile), dazu nach jedem Merge eines Dependabot-PRs für den wartenden Strang.
   Grenze: wie in WEBU-225 sind der Blick auf die Reihe und `mergeInto` nicht atomar; ein Strang, der genau während des Hineinholens bei Dependabot freigegeben wird, kann die Basis zugleich bekommen.
   Falls falsch: in `MergeDependabotPullRequests::one` den Block vor `mergeInto` und in `AdvanceMergeQueue` den Aufruf von `holder` streichen; die Spalten bleiben wirkungslos.
+- **WEBU-304 · Ein Major fragt der Manager, „Ignorieren“ ist eine Regel in `dependabot.yml`, kein Befehl an Dependabot** (2026-12-22):
+  Ein gehaltener Major geht über `handOver` an den Manager; er fragt die Lead-Person mit `umstellen`, `ignorieren` und `later`, Optionen ohne Aktion, und tut nach der Antwort selbst, was sie wählt.
+  „Ignorieren“ ist ein Ticket für den Entwickler-Bot: eine `ignore`-Regel für genau diese Hauptversion in `.github/dependabot.yml` und `gh pr close` am Dependabot-PR; werkbuch storniert das Item, wenn der PR zugeht.
+  Alternative: werkbuch kommentiert `@dependabot ignore this major version` mit dem Token der App. Ob Dependabot Befehle einer App annimmt, ist nicht belegt (siehe WEBU-215), GitHub hat die Kommentar-Befehle am 2026-01-27 umgebaut, und am laufenden Betrieb ließ es sich ohne echten PR nicht prüfen.
+  Der Preis: Ignorieren braucht einen Commit und einen Lauf des Entwickler-Bots; dafür steht die Entscheidung sichtbar im Repo und lässt sich mit einem Commit zurücknehmen, auch für einen Major in einer Gruppe.
+  „Später“ hält werkbuch selbst: `held_updates` ist ein Fingerabdruck der Updates; ein Rebase mit denselben Versionen bleibt still, neue Versionen halten neu, und eine Antwort `later` nach `held_at` nimmt den PR aus der Lage.
+  Alternative: ein Major bleibt für immer gehalten, wie vorher. Dann sähe werkbuch neue Versionen einer Gruppe nie, die Dependabot im selben PR nachschiebt.
+  Falls falsch: `major` und `unknown` aus `MANAGER_REASONS` nehmen; `held_updates` bleibt wirkungslos, und ein Major wird bei jedem Rebase neu gehalten, aber nicht gemergt.
