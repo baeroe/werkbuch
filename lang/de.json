@@ -569,6 +569,7 @@
     "field.question.variable_required": "Ein Geheimnis nennt die Projekt-Variable, die seine Antwort setzt.",
     "field.question.variable_secret_only": "Nur ein Geheimnis nennt eine Projekt-Variable.",
     "field.rank.invalid": "Der Rang ist ungültig.",
+    "field.read_repository_ids.invalid": "Nur bis zu :max andere Repos derselben GitHub-Installation, nicht das Repo des Projekts.",
     "field.release.invalid": "Schicke die Release-Einstellungen als Objekt.",
     "field.release_branch.base": "Der Release-Branch muss ein anderer sein als der Basis-Branch.",
     "field.release_branch.required": "Nenne den Release-Branch.",

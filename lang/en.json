@@ -569,6 +569,7 @@
     "field.question.variable_required": "A secret names the project variable its answer sets.",
     "field.question.variable_secret_only": "Only a secret names a project variable.",
     "field.rank.invalid": "The rank is invalid.",
+    "field.read_repository_ids.invalid": "Only up to :max other repos of the same GitHub installation, not the repo of the project.",
     "field.release.invalid": "Send the release settings as an object.",
     "field.release_branch.base": "The release branch must differ from the base branch.",
     "field.release_branch.required": "Name the release branch.",

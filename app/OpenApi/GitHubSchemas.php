@@ -68,6 +68,10 @@ final class GitHubSchemas
                 'removed_at' => [...self::time(), 'description' => 'When the installation stopped reaching it; then no run gets a token for it.'],
             ], ['id', 'full_name', 'private', 'default_branch', 'html_url', 'removed_at']),
             'base_branch' => ['type' => 'string', 'description' => 'What agents branch from and werkbuch merges into.'],
+            'read_repositories' => ['type' => 'array', 'description' => 'Other repos of the same installation a run of the project may clone and read (never push), by name.', 'items' => self::object('A repo.', [
+                'id' => ['type' => 'string', 'pattern' => self::ULID],
+                'full_name' => ['type' => 'string'],
+            ], ['id', 'full_name'])],
             'protected' => ['type' => ['boolean', 'null'], 'description' => 'Whether a ruleset keeps a direct push off the base branch (only a hint); `null`: GitHub did not say.'],
             'protected_checked_at' => self::time(),
             'guard' => ['anyOf' => [self::object('A push of the app of the repo to the base branch (or deleting it) no merge of werkbuch explains (spec 11.3): every strand of the project pauses until an admin of the project confirms.', [
@@ -94,7 +98,7 @@ final class GitHubSchemas
                 'error' => ['type' => ['string', 'null'], 'description' => 'Why the last update failed; `null` when it worked.'],
             ], ['mode', 'tag_patterns', 'branch', 'prepare', 'label_id', 'released_sha', 'released_name', 'open_item_id', 'last_item_id', 'synced_at', 'error']),
             'updated_at' => self::time(),
-        ], ['project_id', 'repository', 'base_branch', 'protected', 'protected_checked_at', 'guard', 'release', 'updated_at']);
+        ], ['project_id', 'repository', 'base_branch', 'read_repositories', 'protected', 'protected_checked_at', 'guard', 'release', 'updated_at']);
     }
 
     /**
@@ -199,6 +203,7 @@ final class GitHubSchemas
         return self::object('The admins of the project (`'.implode('`, `', LinkRepository::FIELDS).'`); every error comes in one 422. While the guard holds the project it is 409 `merge_guard_open`.', [
             'repository_id' => ['type' => ['string', 'null'], 'description' => 'A repo an app reaches (ULID or `owner/name`), not one of another project (422); `null`: none.'],
             'base_branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'Left out or `null`: the default branch of the repo.'],
+            'read_repository_ids' => ['type' => ['array', 'null'], 'maxItems' => LinkRepository::READ_MAX, 'items' => ['type' => 'string'], 'description' => 'Other repos of the installation of the repo a run may only read (ULID or `owner/name`; another installation, the repo itself or a removed one is 422); left out: the saved ones, another repo starts without; `null`: none.'],
             'release' => self::object('Release tickets; a key left out stays, another repo starts at `off`.', [
                 'mode' => ['type' => 'string', 'enum' => ReleaseMode::VALUES],
                 'tag_patterns' => ['type' => ['array', 'null'], 'minItems' => 1, 'maxItems' => TagPatterns::MAX, 'items' => ['type' => 'string', 'maxLength' => TagPatterns::LENGTH], 'description' => 'With one of `{'.implode('}`, `{', TagPatterns::PLACEHOLDERS).'}`; `null`: the default.'],

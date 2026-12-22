@@ -55,6 +55,9 @@ final class FakeGitHub
     /** @var array<string, int> path pattern → status GitHub refuses with */
     public array $refuse = [];
 
+    /** @var list<int> repo IDs GitHub gives no token for (422, as for a repo the installation does not reach) */
+    public array $unreachable = [];
+
     /** @var list<string> path patterns GitHub does not answer in time (the client gives up: a ConnectionException) */
     public array $silent = [];
 
@@ -339,6 +342,7 @@ final class FakeGitHub
             Str::is('/repos/*/*/actions/workflows/*/runs', $path) => $this->runsAt((int) explode('/', $path)[6], $request->data()),
             Str::is('/app-manifests/*/conversions', $path) => Http::response($this->conversion(), 201),
             $path === '/app/installations' => $this->asApp($request, fn (int $app) => Http::response($page === 1 ? array_values(array_filter($this->installations, fn (array $installation) => $installation['app_id'] === $app)) : [], 200)),
+            Str::is('/app/installations/*/access_tokens', $path) && array_intersect($request->data()['repository_ids'] ?? [], $this->unreachable) !== [] => Http::response(['message' => 'There is at least one repository that does not exist or is not accessible to the parent installation.'], 422),
             Str::is('/app/installations/*/access_tokens', $path) => $this->asApp($request, fn (int $app) => $this->ofApp((int) explode('/', $path)[3], $app)
                 ? Http::response($this->token($request, $app), 201)
                 : Http::response(['message' => 'Not Found'], 404)),

@@ -104,12 +104,30 @@ final class ClaimRun
             return ['run' => null, ...$answer, 'closed_threads' => $closed];
         }
 
+        $reads = $git === null ? [] : self::reads($run);
+
         // the run may have been canceled while GitHub answered (the guard, a person): then it is not handed out
         if ($git !== null && AgentRun::query()->whereKey($run->id)->value('status') !== RunStatus::Running) {
             return ['run' => null, ...$answer, 'closed_threads' => $closed];
         }
 
-        return ['run' => self::payload($run, $token, $git), ...$answer, 'closed_threads' => $closed];
+        return ['run' => self::payload($run, $token, $git, $reads === [] ? null : $reads), ...$answer, 'closed_threads' => $closed];
+    }
+
+    /**
+     * The other repos the run may read with their token (WEBU-301); a failure is reported and the run goes without them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function reads(AgentRun $run): array
+    {
+        try {
+            return InstallationTokens::readsForRun($run);
+        } catch (Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 
     /**

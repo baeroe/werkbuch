@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\ProjectRepositoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string $project_id
  * @property string $repository_id
  * @property string $base_branch
+ * @property list<string>|null $read_repository_ids other repos of the installation a run may only read (WEBU-301)
  * @property bool|null $protected
  * @property CarbonImmutable|null $protected_checked_at
  * @property CarbonImmutable|null $guard_detected_at
@@ -44,7 +46,7 @@ use Illuminate\Support\Carbon;
  * @property-read Project $project
  * @property-read GitHubRepository $repository
  */
-#[Fillable(['project_id', 'repository_id', 'base_branch', 'protected', 'protected_checked_at', 'guard_detected_at', 'guard_sha', 'guard_branch', 'guard_runs',
+#[Fillable(['project_id', 'repository_id', 'base_branch', 'read_repository_ids', 'protected', 'protected_checked_at', 'guard_detected_at', 'guard_sha', 'guard_branch', 'guard_runs',
     'release_mode', 'release_tag_patterns', 'release_branch', 'release_prepare', 'release_label_id', 'released_sha', 'released_name', 'released_previous_sha',
     'release_open_item_id', 'release_last_item_id', 'release_synced_at', 'release_error'])]
 final class ProjectRepository extends Model
@@ -57,7 +59,7 @@ final class ProjectRepository extends Model
 
     protected function casts(): array
     {
-        return ['protected' => 'boolean', 'protected_checked_at' => 'immutable_datetime', 'guard_detected_at' => 'immutable_datetime', 'guard_runs' => 'array', 'release_tag_patterns' => 'array', 'release_synced_at' => 'immutable_datetime'];
+        return ['protected' => 'boolean', 'protected_checked_at' => 'immutable_datetime', 'guard_detected_at' => 'immutable_datetime', 'guard_runs' => 'array', 'read_repository_ids' => 'array', 'release_tag_patterns' => 'array', 'release_synced_at' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<Project, $this> */
@@ -70,6 +72,20 @@ final class ProjectRepository extends Model
     public function repository(): BelongsTo
     {
         return $this->belongsTo(GitHubRepository::class, 'repository_id');
+    }
+
+    /**
+     * The repos a run of the project may read besides its own (WEBU-301): the saved ones still of the installation of the
+     * repo and not removed, by name.
+     *
+     * @return Collection<int, GitHubRepository>
+     */
+    public function readRepositories(): Collection
+    {
+        $ids = $this->read_repository_ids ?? [];
+
+        return $ids === [] ? new Collection : GitHubRepository::query()->whereKey($ids)->whereKeyNot($this->repository_id)->whereNull('removed_at')
+            ->where('installation_id', $this->repository->installation_id)->orderBy('full_name')->get();
     }
 
     /** Whether an item is the open release ticket of a project (A816): its release closes it, never a merged PR. */
