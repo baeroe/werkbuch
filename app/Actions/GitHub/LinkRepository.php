@@ -3,6 +3,7 @@
 namespace App\Actions\GitHub;
 
 use App\Access\Authorize;
+use App\Actions\Links\SyncPullRequest;
 use App\Domain\Catalog\Tone;
 use App\Domain\Releases\ReleaseMode;
 use App\Domain\Releases\ReleasePrepare;
@@ -100,6 +101,10 @@ final class LinkRepository
                     return $current;
                 }
 
+                // the PR links without an item of the repo the project leaves belong to no project any more (WEBU-316)
+                if ($current !== null && $kept === null) {
+                    SyncPullRequest::forgetItemless($current->repository->github_id);
+                }
                 if ($repository === null) {
                     $current?->delete();
                     $link = null;
