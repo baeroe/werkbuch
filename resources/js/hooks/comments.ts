@@ -1,6 +1,7 @@
 /*
- * Comments and reactions. Adding, editing and deleting wait for the server and then make the comments, the activity
- * (an edit or deletion is an entry of the history) and the items (the search, the watchers) stale. A reaction shows at
+ * Comments and reactions. Adding, editing and deleting wait for the server, in the scope of the item changes, and then
+ * make the comments and the search stale; the activity (an edit or deletion is an entry of the history) and the items
+ * (the watchers) load again after the last change of the scope. A reaction shows at
  * once (optimistic): a refusal takes it back and reports itself, every call on its own (13c: "reactions toggle loses
  * earlier error toasts").
  */
@@ -13,7 +14,7 @@ import { notifyError } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import type { Comment, RichText } from '@/types';
 import { qk } from './keys';
-import { useApiMutation, useSettle } from './mutation';
+import { useScopedMutation, useSettle } from './mutation';
 import { allPages } from './pages';
 import { useCurrentUser } from './users';
 
@@ -26,21 +27,22 @@ export function useComments(itemId: string | null | undefined) {
   });
 }
 
-const COMMENT_KEYS = [qk.comments.all, qk.activity.all, qk.workItems.all, qk.search.all] as const;
+/** Besides the items and their history, which load again after the last change of the scope (`useScopedMutation`). */
+const COMMENT_KEYS = [qk.comments.all, qk.search.all] as const;
 
 /** Variables: `{ work_item_id, body }`. */
 export function useAddComment() {
-  return useApiMutation(({ work_item_id, body }: { work_item_id: string; body: RichText }) => addComment(work_item_id, body), COMMENT_KEYS);
+  return useScopedMutation(({ work_item_id, body }: { work_item_id: string; body: RichText }) => addComment(work_item_id, body), COMMENT_KEYS);
 }
 
 /** Variables: `{ id, body }`. */
 export function useEditComment() {
-  return useApiMutation(({ id, body }: { id: string; body: RichText }) => editComment(id, body), COMMENT_KEYS);
+  return useScopedMutation(({ id, body }: { id: string; body: RichText }) => editComment(id, body), COMMENT_KEYS);
 }
 
 /** Deletes a comment; the UI calls this when the undo toast has run out. Variable: the comment id. */
 export function useDeleteComment() {
-  return useApiMutation(deleteComment, COMMENT_KEYS);
+  return useScopedMutation(deleteComment, COMMENT_KEYS);
 }
 
 /* --------------------------------------------------------------------- reactions */
