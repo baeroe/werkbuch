@@ -47,8 +47,6 @@ final class LinkRepository
 {
     use AsAction;
 
-    public const FIELDS = ['repository_id', 'base_branch', 'read_repository_ids', 'release'];
-
     public const READ_MAX = 20;
 
     public const LABEL = 'Release';

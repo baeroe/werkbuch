@@ -200,10 +200,10 @@ final class GitHubSchemas
      */
     public static function repositoryBody(): array
     {
-        return self::object('The admins of the project (`'.implode('`, `', LinkRepository::FIELDS).'`); every error comes in one 422. While the guard holds the project it is 409 `merge_guard_open`.', [
-            'repository_id' => ['type' => ['string', 'null'], 'description' => 'A repo an app reaches (ULID or `owner/name`), not one of another project (422); `null`: none.'],
-            'base_branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'Left out or `null`: the default branch of the repo.'],
-            'read_repository_ids' => ['type' => ['array', 'null'], 'maxItems' => LinkRepository::READ_MAX, 'items' => ['type' => 'string'], 'description' => 'Other repos of the installation of the repo a run may only read (ULID or `owner/name`; another installation, the repo itself or a removed one is 422); left out: the saved ones, another repo starts without; `null`: none.'],
+        return self::object('The admins of the project; every error comes in one 422; while the guard holds the project 409 `merge_guard_open`.', [
+            'repository_id' => ['type' => ['string', 'null'], 'description' => 'A repo an app reaches (ULID or `owner/name`) no other project has; `null`: none.'],
+            'base_branch' => ['type' => ['string', 'null'], 'maxLength' => LinkRepository::BRANCH_MAX, 'description' => 'Left out or `null`: the default branch.'],
+            'read_repository_ids' => ['type' => ['array', 'null'], 'items' => ['type' => 'string'], 'description' => 'Other repos of its installation runs may only read; left out: kept.'],
             'release' => self::object('Release tickets; a key left out stays, another repo starts at `off`.', [
                 'mode' => ['type' => 'string', 'enum' => ReleaseMode::VALUES],
                 'tag_patterns' => ['type' => ['array', 'null'], 'minItems' => 1, 'maxItems' => TagPatterns::MAX, 'items' => ['type' => 'string', 'maxLength' => TagPatterns::LENGTH], 'description' => 'With one of `{'.implode('}`, `{', TagPatterns::PLACEHOLDERS).'}`; `null`: the default.'],
