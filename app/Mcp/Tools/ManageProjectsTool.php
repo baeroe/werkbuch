@@ -118,7 +118,7 @@ final class ManageProjectsTool extends WriteTool
             ),
             new McpAction(
                 name: 'rerun-failed-jobs',
-                summary: 'Starts the failed jobs of a finished CI run of the repo again (who may change items).',
+                summary: 'Starts the failed jobs of a finished CI run of the repo again (who may change items; an agent at its own branch, an unfinished run then `queued`).',
                 run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => RerunFailedJobs::run($actor, self::project($args), $args->reference('workflow_run'))]),
                 parameters: [...$project, 'workflow_run' => ToolSchema::reference('workflowRun')],
                 required: ['project', 'workflow_run'],

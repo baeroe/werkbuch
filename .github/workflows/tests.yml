@@ -640,8 +640,17 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # requests slower than SLOW_REQUEST_MS (e2e/ci.env) become warnings of the run with where their time went
+      # (WEBU-300); a shard with one uploads its logs as a failed one does
+      - name: Slow requests
+        id: slow
+        if: "!cancelled() && steps.tests.outcome != 'skipped'"
+        run: |
+          grep -s 'Slow request' storage/logs/laravel.log | while IFS= read -r line; do echo "::warning title=Slow request::$line"; done
+          if grep -qs 'Slow request' storage/logs/laravel.log; then echo 'found=true' >> "$GITHUB_OUTPUT"; fi
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
+        if: "failure() || steps.slow.outputs.found == 'true'"
         with:
           name: e2e-results-${{ matrix.project }}-${{ matrix.shard }}
           path: |

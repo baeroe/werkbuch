@@ -527,7 +527,20 @@ it('uploads one remapped coverage file per shard', function () use ($stepUsing) 
         ->and($upload['with']['if-no-files-found'])->toBe('error')
         ->and($upload['if'])->toBe($remap['if']);
 
-    expect($stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-results-${{ matrix.project }}-${{ matrix.shard }}'])['if'])->toBe('failure()');
+    expect($stepUsing($e2e, 'actions/upload-artifact', ['name' => 'e2e-results-${{ matrix.project }}-${{ matrix.shard }}'])['if'])
+        ->toBe("failure() || steps.slow.outputs.found == 'true'");
+});
+
+// WEBU-300: a request that stood for seconds shows in the run and leaves its logs, even when the tests passed
+it('shows the slow requests of the e2e server as warnings and keeps their logs', function () {
+    $e2e = RepoFiles::yaml('.github/workflows/tests.yml')['jobs']['e2e'];
+    $slow = collect($e2e['steps'])->firstWhere('id', 'slow');
+
+    expect(RepoFiles::text('e2e/ci.env'))->toMatch('/\nSLOW_REQUEST_MS=[1-9]\d*\n/')
+        ->and($slow['if'])->toBe("!cancelled() && steps.tests.outcome != 'skipped'")
+        ->and($slow['run'])->toContain("grep -s 'Slow request' storage/logs/laravel.log")
+        ->toContain('::warning title=Slow request::')
+        ->toContain("echo 'found=true' >> \"\$GITHUB_OUTPUT\"");
 });
 
 it('merges the coverage of every shard by name with the gate', function () use ($playwrightProjects, $stepUsing, $runs, $mainOnly) {
