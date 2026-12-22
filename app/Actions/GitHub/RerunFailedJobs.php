@@ -28,11 +28,11 @@ use Throwable;
  * `github.ci_rerun` (subject the project) names the run and the items whose PR has its commit as head, so a nudge of a
  * ticket can be counted (`meta.item_ids`; a run token adds `meta.run_id` through the actor).
  * The token of a run that changes code may do it only for runs at the branch of its own strand in its repo (WEBU-238, else 403
- * `agent_forbidden`). Its strand keeps the run (`ci_reruns`, `attempt` the one werkbuch started, null while queued):
- * one that has not finished yet is queued (`queued`) and werkbuch starts its failed jobs once a check suite of the
- * commit completed (`queued()`); red CI at that commit wakes the agent no more until the attempt werkbuch started
- * finished, so neither the end of its session nor a check of the old attempt does. Everyone else gets 409
- * `ci_run_not_finished` for such a run.
+ * `agent_forbidden`). Its strand keeps the run (`ci_reruns`, `attempt` the one werkbuch started, null while queued,
+ * `from` the attempt it had then): one that has not finished yet is queued (`queued`) and werkbuch starts its failed
+ * jobs once no check of the commit waits (`queued()`, through HandleCheckResult, WEBU-293); red CI at that commit wakes
+ * the agent no more until the attempt werkbuch started finished, so neither the end of its session nor a check of the
+ * old attempt does. Everyone else gets 409 `ci_run_not_finished` for such a run.
  */
 final class RerunFailedJobs
 {
@@ -93,7 +93,7 @@ final class RerunFailedJobs
                 $locked = AgentThread::query()->lockForUpdate()->findOrFail($strand->id);
                 // what an earlier commit asked for no longer counts
                 $kept = array_filter($locked->ci_reruns ?? [], fn (array $entry) => $entry['sha'] === $sha && $entry['run'] !== $id);
-                $locked->forceFill(['ci_reruns' => [...array_values($kept), ['sha' => $sha, 'run' => $id, 'attempt' => $answer['queued'] ? null : $answer['run_attempt']]]])->save();
+                $locked->forceFill(['ci_reruns' => [...array_values($kept), ['sha' => $sha, 'run' => $id, 'attempt' => $answer['queued'] ? null : $answer['run_attempt'], 'from' => $answer['run_attempt'] - 1]]])->save();
             }
             EventRecorder::record(EventType::GitHubCiRerun, $actor, $link->project, $link->project, [], ['repository' => $link->repository->full_name, ...$answer]);
         });
@@ -102,17 +102,15 @@ final class RerunFailedJobs
     }
 
     /**
-     * A check suite of this commit of the repo completed: of what agents asked for at the strands whose head it is, a
-     * queued run that finished starts its failed jobs again (its `attempt` noted), an attempt werkbuch started that
-     * finished leaves, one GitHub refuses leaves too (reported), one of an earlier head leaves unasked; the rest stays. Answers whether one left: red CI of the
-     * commit may then wake the agent (HandleCheckResult looks again).
+     * No check of this commit of the repo of the project waits any more: of what agents asked for at the strands whose
+     * head it is, a queued run that finished starts its failed jobs again (its `attempt` noted), one someone else
+     * started meanwhile counts as started, an attempt started that finished leaves, one GitHub refuses leaves too
+     * (reported), one of an earlier head leaves unasked; the rest stays. Answers whether one left: red CI of the commit
+     * may then wake the agent.
      */
-    public static function queued(int $repositoryGithubId, string $sha): bool
+    public static function queued(ProjectRepository $link, string $sha): bool
     {
-        $link = ProjectRepository::query()->with('repository.installation.app')->whereHas('repository', fn ($query) => $query->where('github_id', $repositoryGithubId))->first();
-        if ($link === null) {
-            return false;
-        }
+        $link->loadMissing('repository.installation.app');
         $left = false;
 
         foreach (AgentThread::query()->where('project_id', $link->project_id)->where('head_sha', $sha)->whereNotNull('ci_reruns')->orderBy('id')->get() as $thread) {
@@ -137,8 +135,8 @@ final class RerunFailedJobs
     /**
      * An entry of `ci_reruns` after a look at its run: started (with the attempt), as it was, or null when it is through.
      *
-     * @param  array{sha: string, run: int, attempt: int|null}  $entry
-     * @return array{sha: string, run: int, attempt: int|null}|null
+     * @param  array{sha: string, run: int, attempt: int|null, from?: int}  $entry
+     * @return array{sha: string, run: int, attempt: int|null, from?: int}|null
      */
     private static function advance(ProjectRepository $link, array $entry): ?array
     {
@@ -146,6 +144,11 @@ final class RerunFailedJobs
             $token = InstallationTokens::forLink($link, self::PERMISSIONS)['token'];
             $run = GitHubApi::workflowRun($token, $link->repository->full_name, $entry['run']);
             $attempt = is_int($run['run_attempt'] ?? null) ? $run['run_attempt'] : 1;
+            // someone else (a round of the manager, a person at GitHub) started it meanwhile: that attempt counts (WEBU-293;
+            // an entry queued before has no `from`)
+            if ($entry['attempt'] === null && $attempt > ($entry['from'] ?? $attempt)) {
+                $entry = [...$entry, 'attempt' => $attempt];
+            }
             if (($run['status'] ?? null) !== 'completed') {
                 return $entry;
             }
