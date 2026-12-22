@@ -52,6 +52,8 @@ jobs:
           tags: werkbuch:release
           cache-from: type=gha,scope=release-${{ matrix.arch }}
           cache-to: type=gha,scope=release-${{ matrix.arch }},mode=max
+        env:
+          DOCKER_BUILD_RECORD_RETENTION_DAYS: 7
 
       # scripts/compose-smoke.mjs runs on the node of the runner
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -90,6 +92,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=baeroe/werkbuch,push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=release-${{ matrix.arch }}
+        env:
+          DOCKER_BUILD_RECORD_RETENTION_DAYS: 7
 
       - name: Keep the digest
         if: startsWith(github.ref, 'refs/tags/v')
