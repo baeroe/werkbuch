@@ -1126,3 +1126,9 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Weiter geht es wie in WEBU-225 an den Stellen, die es schon gibt: nach dem Ende eines Merge-Jobs und jede Minute im Sweep (`merge_queued_at` an der Zeile), dazu nach jedem Merge eines Dependabot-PRs für den wartenden Strang.
   Grenze: wie in WEBU-225 sind der Blick auf die Reihe und `mergeInto` nicht atomar; ein Strang, der genau während des Hineinholens bei Dependabot freigegeben wird, kann die Basis zugleich bekommen.
   Falls falsch: in `MergeDependabotPullRequests::one` den Block vor `mergeInto` und in `AdvanceMergeQueue` den Aufruf von `holder` streichen; die Spalten bleiben wirkungslos.
+- **WEBU-301 · Weitere Repos zum Lesen: ein zweites Token, der Runner klont** (2026-12-22):
+  Ein Lauf bekommt für die freigegebenen Repos ein eigenes Token mit `contents` und `metadata` lesen; das Token des Projekt-Repos bleibt, wie es war, denn GitHub gibt einem Token einen Satz Rechte für alle Repos in `repository_ids`.
+  Der Runner klont die Repos mit diesem Token vor dem Lauf und nennt sie im Prompt; der Agent bekommt es nie, so wie die Runde des Managers ihre Tokens nie sieht.
+  Alternative: das zweite Token in die Shell (Helfer je Pfad mit `credential.useHttpPath`, gh mit einem zweiten Konto); dann könnte der Agent selbst klonen und holen, aber gh kennt nur ein Token je Host, und das Token müsste mit dem Lauf erneuert werden.
+  Der Preis: ein Klon je Lauf (kein Cache) und kein `fetch` während des Laufs; ein Lauf sieht den Stand beim Start.
+  Falls falsch: in `ClaimRun` den Aufruf von `reads` streichen; die Spalte und die Einstellung bleiben wirkungslos.

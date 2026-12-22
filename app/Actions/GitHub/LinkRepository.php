@@ -94,9 +94,9 @@ final class LinkRepository
 
                 $kept = $current !== null && $current->repository_id === $repository?->id ? $current : null;
                 $release = $repository === null ? null : self::release($input['release'] ?? null, $kept, (string) $branch);
-                $reads = $repository === null ? [] : ($reads ?? $kept?->read_repository_ids ?? []);
+                $reads = $repository === null ? [] : ($reads ?? $kept->read_repository_ids ?? []);
 
-                $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, 'read_repositories' => self::names($current?->read_repository_ids ?? []), ...self::releaseOf($current)];
+                $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, 'read_repositories' => self::names($current->read_repository_ids ?? []), ...self::releaseOf($current)];
                 $after = ['repository' => $repository?->full_name, 'base_branch' => $branch, 'read_repositories' => self::names($reads), ...($release ?? self::releaseOf(null))];
                 $label = $release === null || $release['release_mode'] === ReleaseMode::Off->value ? null : self::label($actor, $current);
                 // every save while on syncs the release tickets (A816), also one that changes nothing (a retry by hand)
@@ -290,7 +290,7 @@ final class LinkRepository
      */
     private static function names(array $ids): array
     {
-        return $ids === [] ? [] : GitHubRepository::query()->whereKey($ids)->orderBy('full_name')->pluck('full_name')->all();
+        return $ids === [] ? [] : array_values(GitHubRepository::query()->whereKey($ids)->orderBy('full_name')->get()->map(fn (GitHubRepository $repo) => $repo->full_name)->all());
     }
 
     /** The base branch: the one sent, else the default branch of the repo; a name git takes for a branch. */

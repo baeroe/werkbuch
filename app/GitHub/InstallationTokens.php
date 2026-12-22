@@ -36,7 +36,7 @@ final class InstallationTokens
      *
      * @return list<array{project: null, full_name: string, repo_url: string, default_branch: string, token: string, expires_at: string}>
      *
-     * @throws GitHubUnavailable `unreachable` for an installation the app no longer reaches, `github` when GitHub refuses
+     * @throws GitHubUnavailable `github` when GitHub refuses
      */
     public static function readsForRun(AgentRun $run): array
     {
@@ -46,13 +46,11 @@ final class InstallationTokens
             return [];
         }
 
+        // after forRun, which found the installation usable
         $installation = $link->repository->installation;
-        if (! $installation->usable()) {
-            throw new GitHubUnavailable(GitHubUnavailable::UNREACHABLE, "The app does not reach the installation of {$link->repository->full_name}.");
-        }
-        $token = GitHubApi::accessToken($installation->app, $installation->installation_id, $reads->pluck('github_id')->all(), RepoPermissions::READ);
+        $token = GitHubApi::accessToken($installation->app, $installation->installation_id, array_values($reads->map(fn (GitHubRepository $read) => $read->github_id)->all()), RepoPermissions::READ);
 
-        return $reads->map(fn (GitHubRepository $read) => ['project' => null, 'full_name' => $read->full_name, 'repo_url' => $read->cloneUrl(), 'default_branch' => $read->default_branch, ...$token])->values()->all();
+        return array_values($reads->map(fn (GitHubRepository $read) => ['project' => null, 'full_name' => $read->full_name, 'repo_url' => $read->cloneUrl(), 'default_branch' => $read->default_branch, ...$token])->all());
     }
 
     /**
