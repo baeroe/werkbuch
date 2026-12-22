@@ -1131,3 +1131,9 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   `workflow_dispatch` bleibt einer Person: Der Agent stellt eine Rückfrage.
   Alternative: `actions: write` im Installations-Token der Aufträge (`RepoPermissions::forRun`); `gh run rerun` ginge dann direkt, aber das Token darf auch Läufe abbrechen und löschen, Workflows abschalten und jeden Workflow auf jedem Ref starten, auch Release und Docker-Push, und der Neustart vor dem Ende des Laufs bliebe Warten in der Session.
   Falls falsch: `actions: write` in `RepoPermissions::forRun` für Code-Aufträge, `ci_reruns` und `RerunFailedJobs::queued` entfernen.
+- **WEBU-301 · Weitere Repos zum Lesen: ein zweites Token, der Runner klont** (2026-12-22):
+  Ein Lauf bekommt für die freigegebenen Repos ein eigenes Token mit `contents` und `metadata` lesen; das Token des Projekt-Repos bleibt, wie es war, denn GitHub gibt einem Token einen Satz Rechte für alle Repos in `repository_ids`.
+  Der Runner klont die Repos mit diesem Token vor dem Lauf und nennt sie im Prompt; der Agent bekommt es nie, so wie die Runde des Managers ihre Tokens nie sieht.
+  Alternative: das zweite Token in die Shell (Helfer je Pfad mit `credential.useHttpPath`, gh mit einem zweiten Konto); dann könnte der Agent selbst klonen und holen, aber gh kennt nur ein Token je Host, und das Token müsste mit dem Lauf erneuert werden.
+  Der Preis: ein Klon je Lauf (kein Cache) und kein `fetch` während des Laufs; ein Lauf sieht den Stand beim Start.
+  Falls falsch: in `ClaimRun` den Aufruf von `reads` streichen; die Spalte und die Einstellung bleiben wirkungslos.

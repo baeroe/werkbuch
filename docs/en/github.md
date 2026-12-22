@@ -47,6 +47,8 @@ werkbuch never hands out the private key. Each run gets an installation token fo
 
 Reviews and light work (a question at an item without a strand, planning at an epic) get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
 
+When the project lets runs read [other repos](#a-repo-for-a-project), every run gets a second token for those repos alone, with **Contents** and **Metadata** *read*. The runner clones them with it into a folder of their own before the run and names them in the prompt; the agent never sees that token. A push from there goes out with the token of the project's own repo, and GitHub refuses it.
+
 werkbuch asks for **Workflows** only when the installation has it: werkbuch reads the permissions of each installation from GitHub whenever GitHub tells of a change (and on **Read again**). An app without it works as before; only a push or merge that changes `.github/workflows/` is refused by GitHub.
 
 ## CI through werkbuch
@@ -64,6 +66,7 @@ Reading needs only that you see the project.
 Each project has at most one repo, and a repo belongs to one project at most. Project admins choose it under **Project settings → Agents**, among the repos the apps are installed on (grouped by app):
 
 - **Base branch:** where pull requests go and what werkbuch merges into; empty is the default branch of the repo.
+- **Other repos to read:** other repos of the same installation every run of the project may clone and read, a sister repo with a pattern to follow, say; it cannot push, open pull requests or write issues there. Another repo of the project starts without them.
 - **Merge method:** squash (default: one commit per pull request), merge commit or rebase.
 - **Merge only up-to-date PRs:** before the merge, werkbuch brings a newer base branch into the branch of the pull request and waits for the CI of that commit, one pull request of a repo and base branch at a time while the others wait in a merge queue (default on, see [the flow](/en/concepts/agents#the-flow)). Off, werkbuch merges on the CI of the head commit, even when the base branch moved on since. When the base changes files under `.github/workflows/`, this needs the permission **Workflows** (see above).
 - **Merge Dependabot PRs:** werkbuch takes pull requests of Dependabot as items and merges patch and minor updates on green CI, without an agent (default off, see [Dependabot](#dependabot)).

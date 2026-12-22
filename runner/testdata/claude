@@ -17,6 +17,7 @@
 #   awaitrenew  waits until the runner renewed the git token (its file changes), then FAKE_PUSH_DELAY seconds
 #   usegh     runs the gh at $FAKE_GH by its path (gh reads the token of the run from GH_CONFIG_DIR)
 #   readcheckouts  reads, writes and fetches in each folder of its working folder as a round would; FAKE_ROUND gets what worked
+#   readrepos  reads the head of each repo the prompt names as cloned to read (`- <path>: …`) and pushes from there; FAKE_ROUND gets what worked
 #   steer     waits for a further message on standard input before its result (a steered run, WEBU-95)
 #   steerlate  reads a further message before its result but takes it after: a second turn with its own result
 # With --input-format stream-json (a steered code run) the prompt is the first line of standard input; every message
@@ -59,10 +60,11 @@ fi
 [ -n "$FAKE_CONTEXT" ] && [ -n "$adddir" ] && cp "$adddir"/*.txt "$adddir"/*.diff "$FAKE_CONTEXT"/ 2>/dev/null
 if [ -n "$streaming" ]; then
 	IFS= read -r first
-	prompt=$(printf '%s' "$first" | tr "[:upper:]" "[:lower:]")
+	raw=$first
 else
-	prompt=$(cat | tr "[:upper:]" "[:lower:]")
+	raw=$(cat)
 fi
+prompt=$(printf '%s' "$raw" | tr "[:upper:]" "[:lower:]")
 [ -n "$FAKE_PROMPT" ] && printf '%s' "$prompt" > "$FAKE_PROMPT"
 
 tools='"Bash","mcp__werkbuch-run__manage-work-items"'
@@ -150,6 +152,17 @@ case "$prompt" in
 		} >> "$FAKE_ROUND"
 	done
 	(echo x > new.txt) 2>/dev/null && echo "created in the folder" >> "$FAKE_ROUND"
+	;;
+esac
+case "$prompt" in
+*readrepos*)
+	# the paths as the prompt has them (not lowercased), on lines of their own or in the JSON of a steered run
+	printf '%s' "$raw" | grep -o -- '- /[^:]*: ' | sed 's/^- //; s/: $//' | while IFS= read -r d; do
+		{
+			echo "read $(basename "$d") $(git -C "$d" log -1 --format=%H 2>&1)"
+			git -C "$d" push --quiet origin HEAD:refs/heads/agent >/dev/null 2>&1 && echo "pushed $(basename "$d")"
+		} >> "$FAKE_ROUND"
+	done
 	;;
 esac
 case "$prompt" in

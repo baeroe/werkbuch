@@ -209,12 +209,13 @@ type Run struct {
 	// Variables of the project reach the setup and stop commands of a run with a place to write, nothing else (spec
 	// Projekt-Variablen 5); a runner before them ignored the field.
 	Variables []NameValue `json:"variables"`
-	// Repositories are what a round of the manager reads (only a round has them), each with a reading token of its own
-	// installation: the runner fetches with it, the round never sees it.
+	// Repositories are what a round of the manager reads, each with a reading token of its own installation, or the
+	// other repos another run may read (WEBU-301, `project` empty), all with one reading token: the runner clones with
+	// it, the run never sees it.
 	Repositories []Repository `json:"repositories"`
 }
 
-// Repository is one repo of a round (ManagerRounds::repositories).
+// Repository is one repo of a round (ManagerRounds::repositories) or one a run may read (InstallationTokens::readsForRun).
 type Repository struct {
 	Project       ProjectRef `json:"project"`
 	FullName      string     `json:"full_name"`

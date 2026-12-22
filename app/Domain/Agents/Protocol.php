@@ -23,6 +23,8 @@ final class Protocol
      * a repo where agents work or the manager keeps the backlog, `{project: {id, identifier}, full_name, repo_url,
      * default_branch, token, expires_at}`, the token of its installation with `contents: read` (each repo its own, so
      * several apps work). The runner fetches with it and keeps it out of the environment of the round.
+     * Another run gets `repositories` in the same form (`project` `null`) only for the other repos its project lets it
+     * read (WEBU-301), all with one token that only reads; a runner before that ignores the key.
      */
     public const MANAGE_VERSION = 4;
 

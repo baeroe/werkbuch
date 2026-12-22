@@ -98,6 +98,7 @@ const linkOf = (repository: GitHubRepository, changes: Partial<ProjectRepository
   project_id: 'p_web',
   repository: { id: repository.id, full_name: repository.full_name, private: repository.private, default_branch: repository.default_branch, html_url: repository.html_url, removed_at: repository.removed_at },
   base_branch: 'main',
+  read_repositories: [],
   protected: true,
   protected_checked_at: null,
   guard: null,
@@ -182,11 +183,17 @@ function renderAgents({
     'GET /api/v1/github': () => ({ body: { data: status } }),
     'GET /api/v1/projects/p_web/repository': () => ({ body: { data: current } }),
     'PUT /api/v1/projects/p_web/repository': (body) => {
-      const input = body as { repository_id: string | null; base_branch: string | null; release?: ReleaseInput };
+      const input = body as { repository_id: string | null; base_branch: string | null; read_repository_ids?: string[]; release?: ReleaseInput };
       const chosen = status.repositories.find((entry) => entry.id === input.repository_id);
-      const kept = chosen && chosen.id === current?.repository.id ? current.release : releaseOff;
+      const same = chosen && chosen.id === current?.repository.id;
+      const kept = same ? current!.release : releaseOff;
       const release = { ...kept, ...input.release, tag_patterns: input.release?.tag_patterns ?? kept.tag_patterns };
-      current = chosen ? linkOf(chosen, { base_branch: input.base_branch ?? chosen.default_branch, release }) : null;
+      const reads = input.read_repository_ids
+        ? status.repositories.filter((entry) => input.read_repository_ids!.includes(entry.id)).map(({ id, full_name }) => ({ id, full_name }))
+        : same
+          ? current!.read_repositories
+          : [];
+      current = chosen ? linkOf(chosen, { base_branch: input.base_branch ?? chosen.default_branch, read_repositories: reads, release }) : null;
       return { body: { data: current } };
     },
     'POST /api/v1/projects/p_web/repository/confirm-guard': () => {
@@ -321,6 +328,30 @@ describe('Agents: repository', () => {
     await user.click(screen.getByRole('combobox', { name: /Repo/ }));
     await user.click(await screen.findByRole('option', { name: 'feldwerk/website' }));
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Basis-Branch/ }).value).toBe('release');
+  });
+
+  it('lets an admin choose other repos of the installation to read, and starts another repo without them', async () => {
+    const user = userEvent.setup();
+    renderAgents({ link: linkOf(github.repositories[0], { read_repositories: [{ id: 'r_ops', full_name: 'feldwerk/infrastruktur' }] }) });
+
+    const reads = await screen.findByRole('group', { name: 'Weitere Repos zum Lesen' });
+    // the other repos of the same installation, none of another app, none removed
+    expect(within(reads).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['feldwerk/kunden-app', 'feldwerk/infrastruktur', 'feldwerk/geheim']);
+    expect(within(reads).getByRole('checkbox', { name: 'feldwerk/infrastruktur' }).getAttribute('aria-checked')).toBe('true');
+
+    await user.click(within(reads).getByRole('checkbox', { name: 'feldwerk/kunden-app' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(calls('PUT', '/api/v1/projects/p_web/repository')).toHaveLength(1));
+    expect(calls('PUT', '/api/v1/projects/p_web/repository')[0].body).toEqual({ repository_id: 'r_web', base_branch: 'main', read_repository_ids: ['r_app', 'r_ops'] });
+    await waitFor(() => expect(toastNamed('Agenten gespeichert')).toBeTruthy());
+
+    // another repo starts without them; the one of the other app has no other repo to read
+    await user.click(screen.getByRole('combobox', { name: /Repo/ }));
+    await user.click(await screen.findByRole('option', { name: 'feldwerk-labs/app' }));
+    expect(within(screen.getByRole('group', { name: 'Weitere Repos zum Lesen' })).getByText('Die Installation erreicht keine weiteren Repos.')).toBeTruthy();
+    await user.click(screen.getByRole('combobox', { name: /Repo/ }));
+    await user.click(await screen.findByRole('option', { name: 'feldwerk/website' }));
+    expect(within(screen.getByRole('group', { name: 'Weitere Repos zum Lesen' })).getByRole('checkbox', { name: 'feldwerk/kunden-app' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('takes the repo away, and resets', async () => {

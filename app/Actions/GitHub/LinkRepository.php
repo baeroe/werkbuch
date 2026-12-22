@@ -39,12 +39,15 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * value, another repo starts at `off`. Switched on, it takes the label „Release“ (or makes it) when it has none. A change
  * of mode, patterns, release branch or base branch while on (not of `prepare`) forgets the released state (taken anew without a release,
  * spec 5.1) and keeps the open ticket; off forgets the state and the tickets.
+ *
+ * The repos a run may only read (WEBU-301): `read_repository_ids`, other repos of the installation of the repo (ULID or
+ * `owner/name`, at most `READ_MAX`), not removed; not sent keeps them, another repo starts without.
  */
 final class LinkRepository
 {
     use AsAction;
 
-    public const FIELDS = ['repository_id', 'base_branch', 'release'];
+    public const READ_MAX = 20;
 
     public const LABEL = 'Release';
 
@@ -69,10 +72,11 @@ final class LinkRepository
 
         $repository = self::repository($input['repository_id'] ?? null);
         $branch = $repository === null ? null : self::branch($input['base_branch'] ?? null, $repository);
+        $reads = $repository === null || ! array_key_exists('read_repository_ids', $input) ? null : self::reads($input['read_repository_ids'], $repository);
         $protected = $repository === null ? null : self::protects($repository, (string) $branch);
 
         try {
-            return DB::transaction(function () use ($actor, $project, $repository, $branch, $protected, $input): ?ProjectRepository {
+            return DB::transaction(function () use ($actor, $project, $repository, $branch, $reads, $protected, $input): ?ProjectRepository {
                 // exclusive: switching release tickets on may make the label „Release“ (a unique name of the catalog)
                 CatalogLock::take();
                 $locked = ProjectLock::lock($project);
@@ -88,9 +92,10 @@ final class LinkRepository
 
                 $kept = $current !== null && $current->repository_id === $repository?->id ? $current : null;
                 $release = $repository === null ? null : self::release($input['release'] ?? null, $kept, (string) $branch);
+                $reads = $repository === null ? [] : ($reads ?? $kept->read_repository_ids ?? []);
 
-                $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, ...self::releaseOf($current)];
-                $after = ['repository' => $repository?->full_name, 'base_branch' => $branch, ...($release ?? self::releaseOf(null))];
+                $before = ['repository' => $current?->repository->full_name, 'base_branch' => $current?->base_branch, 'read_repositories' => self::names($current->read_repository_ids ?? []), ...self::releaseOf($current)];
+                $after = ['repository' => $repository?->full_name, 'base_branch' => $branch, 'read_repositories' => self::names($reads), ...($release ?? self::releaseOf(null))];
                 $label = $release === null || $release['release_mode'] === ReleaseMode::Off->value ? null : self::label($actor, $current);
                 // every save while on syncs the release tickets (A816), also one that changes nothing (a retry by hand)
                 if ($release !== null && $release['release_mode'] !== ReleaseMode::Off->value) {
@@ -106,12 +111,12 @@ final class LinkRepository
                 } else {
                     $state = match (true) {
                         $kept === null || $after['release_mode'] === ReleaseMode::Off->value => self::RELEASE_STATE,
-                        // how a release is prepared is no other release: the released state stays
-                        Arr::except($before, 'release_prepare') !== Arr::except($after, 'release_prepare') => self::RELEASED,
+                        // how a release is prepared and which repos runs read is no other release: the released state stays
+                        Arr::except($before, ['release_prepare', 'read_repositories']) !== Arr::except($after, ['release_prepare', 'read_repositories']) => self::RELEASED,
                         default => [],
                     };
                     $link = ProjectRepository::query()->updateOrCreate(['project_id' => $locked->id], [
-                        'repository_id' => $repository->id, 'base_branch' => (string) $branch, 'protected' => $protected,
+                        'repository_id' => $repository->id, 'base_branch' => (string) $branch, 'read_repository_ids' => $reads === [] ? null : $reads, 'protected' => $protected,
                         'protected_checked_at' => $protected === null ? null : now(), ...(array) $release, 'release_label_id' => $label, ...$state,
                     ])->load('repository');
                 }
@@ -247,6 +252,43 @@ final class LinkRepository
             ->first();
 
         return $repository ?? throw ValidationException::withMessages(['repository_id' => __('field.repository_id.unknown')]);
+    }
+
+    /**
+     * The repos sent to read: each once, of the installation of the repo, not the repo itself, not removed.
+     *
+     * @return list<string>
+     *
+     * @throws ValidationException
+     */
+    private static function reads(mixed $sent, GitHubRepository $repository): array
+    {
+        $sent ??= [];
+        $invalid = fn () => ValidationException::withMessages(['read_repository_ids' => __('field.read_repository_ids.invalid', ['max' => self::READ_MAX])]);
+        if (! is_array($sent) || ! array_is_list($sent) || count($sent) > self::READ_MAX || ! array_all($sent, fn (mixed $reference) => is_string($reference))) {
+            throw $invalid();
+        }
+
+        $ids = [];
+        foreach ($sent as $reference) {
+            $read = GitHubRepository::query()->whereNull('removed_at')->where('installation_id', $repository->installation_id)->whereKeyNot($repository->id)
+                ->where(fn ($query) => Str::isUlid(strtolower($reference)) ? $query->whereKey(strtolower($reference)) : $query->where('full_name', $reference))
+                ->value('id') ?? throw $invalid();
+            $ids[] = $read;
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * The names of repos for the event, by name.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    private static function names(array $ids): array
+    {
+        return $ids === [] ? [] : array_values(GitHubRepository::query()->whereKey($ids)->orderBy('full_name')->get()->map(fn (GitHubRepository $repo) => $repo->full_name)->all());
     }
 
     /** The base branch: the one sent, else the default branch of the repo; a name git takes for a branch. */

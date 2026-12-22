@@ -3,7 +3,8 @@
  * this project. One form, saved as a whole from the bar at the bottom (⌘↵), in six sheets:
  * - Repository: the repo (1:1) and its base branch, the merge method, the review agent (a bot of the project; one that
  *   does not work as an agent or may not edit items stands greyed with the reason), reviews of PRs of persons, the
- *   comment at the PR. The repo goes through `PUT …/repository`, the rest through `PUT …/agents`: only what changed.
+ *   comment at the PR, and the other repos of its installation a run may read (WEBU-301). The repo goes through
+ *   `PUT …/repository`, the rest through `PUT …/agents`: only what changed.
  * - Release-Tickets (WEBU-104): off, tags (their patterns) or branches (the release branch), saved with the repo; where
  *   the last update stands and the open release ticket.
  * - Worktree: the setup and teardown commands the runner runs around a worktree (spec 8.4), and the variables of the
@@ -29,6 +30,7 @@ import { ApiError } from '@/api/client';
 import { Avatar } from '@/components/ui/Avatar';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { cx } from '@/components/ui/cx';
 import { ToneDot } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
@@ -60,7 +62,7 @@ import { SaveBar } from '../agents/SaveBar';
 import { focusNeighbour, useDraft, useFieldErrors, useSaveShortcut } from '../frame/form';
 import { formatDateTime, useOrgZone } from '../frame/format';
 import { LeaveGuard } from '../frame/LeaveGuard';
-import { Loaded, Measure, readOnlyField, ReadOnlyValue, SettingsCard, SettingsSkeleton } from '../frame/parts';
+import { FieldGroup, Loaded, Measure, readOnlyField, ReadOnlyValue, SettingsCard, SettingsSkeleton } from '../frame/parts';
 import { McpServers } from './McpServers';
 import { Skills } from './Skills';
 import type { ProjectSectionProps } from './sectionProps';
@@ -94,6 +96,8 @@ const NO_BOT = '__none';
 interface Fields {
   repository_id: string;
   base_branch: string;
+  /** The other repos a run may read, in the order of the repos of GitHub. */
+  read_repository_ids: string[];
   merge_method: MergeMethod;
   merge_up_to_date: boolean;
   merge_dependabot: boolean;
@@ -133,10 +137,10 @@ const MAX_VARIABLES = 30;
 const variableRowsOf = (variables: readonly ProjectVariable[]): VariableRow[] => variables.map(({ name }) => ({ key: `stored:${name}`, name, value: '', stored: true }));
 
 /** The fields that go through `PUT …/repository`; all others through `PUT …/agents`. */
-const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch', 'release_mode', 'release_tag_patterns', 'release_branch', 'release_prepare'];
+const REPO_FIELDS: (keyof Fields)[] = ['repository_id', 'base_branch', 'read_repository_ids', 'release_mode', 'release_tag_patterns', 'release_branch', 'release_prepare'];
 
 /** Where a 422 of `PUT …/repository` is shown: its fields and the release fields by their path. */
-const REPO_PLACED = ['repository_id', 'base_branch', 'release', 'release.mode', 'release.tag_patterns', 'release.branch', 'release.prepare'];
+const REPO_PLACED = ['repository_id', 'base_branch', 'read_repository_ids', 'release', 'release.mode', 'release.tag_patterns', 'release.branch', 'release.prepare'];
 
 const RELEASE_MODES: ReleaseMode[] = ['off', 'tags', 'branches'];
 
@@ -163,9 +167,12 @@ function releaseInput(value: Fields): ReleaseInput {
   return { mode: 'off' };
 }
 
+const readIdsOf = (link: ProjectRepository | null | undefined) => (link?.read_repositories ?? []).map((repo) => repo.id);
+
 const fieldsOf = (link: ProjectRepository | null, settings: ProjectAgents, variables: readonly ProjectVariable[]): Fields => ({
   repository_id: link?.repository.id ?? NO_REPO,
   base_branch: link?.base_branch ?? '',
+  read_repository_ids: readIdsOf(link),
   merge_method: settings.merge_method,
   merge_up_to_date: settings.merge_up_to_date,
   merge_dependabot: settings.merge_dependabot,
@@ -673,7 +680,7 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
     const repoChanged = draft.changed.some((field) => REPO_FIELDS.includes(field));
     const settingsChanged = draft.changed.some((field) => !REPO_FIELDS.includes(field) && field !== 'variables');
     setSaving(true);
-    let saved: Pick<Fields, 'repository_id' | 'base_branch' | 'release_mode' | 'release_tag_patterns' | 'release_branch'> | null = null;
+    let saved: Pick<Fields, 'repository_id' | 'base_branch' | 'read_repository_ids' | 'release_mode' | 'release_tag_patterns' | 'release_branch'> | null = null;
     try {
       if (repoChanged) {
         const repository = value.repository_id === NO_REPO ? null : value.repository_id;
@@ -684,8 +691,9 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
             base_branch: repository === null || value.base_branch.trim() === '' ? null : value.base_branch.trim(),
             // only when it changed (a key not sent keeps its value); without a repo there is no setting
             ...(repository !== null && draft.changed.some((field) => field.startsWith('release_')) ? { release: releaseInput(value) } : {}),
+            ...(repository !== null && draft.changed.includes('read_repository_ids') ? { read_repository_ids: value.read_repository_ids } : {}),
           });
-          saved = { repository_id: answer?.repository.id ?? NO_REPO, base_branch: answer?.base_branch ?? '', ...releaseFieldsOf(answer?.release) };
+          saved = { repository_id: answer?.repository.id ?? NO_REPO, base_branch: answer?.base_branch ?? '', read_repository_ids: readIdsOf(answer), ...releaseFieldsOf(answer?.release) };
         } catch (error) {
           return refused(error, REPO_PLACED);
         }
@@ -769,6 +777,10 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
     ),
   ];
   const chosen = repos.find((repo) => repo.id === value.repository_id);
+  // what a run may read besides: the other repos of the installation of the chosen one (WEBU-301)
+  const readable = chosen ? github.repositories.filter((repo) => repo.installation_id === chosen.installation_id && repo.id !== chosen.id && !repo.removed_at) : [];
+  const toggleRead = (id: string, on: boolean) =>
+    edit({ read_repository_ids: readable.filter((repo) => (repo.id === id ? on : value.read_repository_ids.includes(repo.id))).map((repo) => repo.id) });
   const workflowLink = paths.workflow(workflow.id);
 
   // only a bot that works as an agent and may edit items reviews; the others stand greyed with the reason
@@ -860,7 +872,12 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
               onValueChange={(repository) =>
                 repository &&
                 // another repo starts with release tickets off (spec 5.1); back to the stored one takes its setting again
-                edit({ repository_id: repository, base_branch: repository === link?.repository.id ? link.base_branch : '', ...releaseFieldsOf(repository === link?.repository.id ? link.release : null) })
+                edit({
+                  repository_id: repository,
+                  base_branch: repository === link?.repository.id ? link.base_branch : '',
+                  read_repository_ids: repository === link?.repository.id ? readIdsOf(link) : [],
+                  ...releaseFieldsOf(repository === link?.repository.id ? link.release : null),
+                })
               }
             />
           )}
@@ -879,6 +896,27 @@ function AgentsForm({ project, canManage, readOnlyReason, link, settings, variab
             onChange={(event) => edit({ base_branch: event.target.value })}
           />
         </div>
+        {chosen && (
+          <FieldGroup legend={t('settings.project.agents.read_repos.legend')} hint={t('settings.project.agents.read_repos.hint')} error={problems.errors.read_repository_ids}>
+            {readable.length === 0 ? (
+              <p className="text-sm text-muted">{t('settings.project.agents.read_repos.none')}</p>
+            ) : (
+              <ul className="flex flex-col">
+                {readable.map((repo) => (
+                  <li key={repo.id}>
+                    <Checkbox
+                      className="py-1"
+                      label={<span translate="no">{repo.full_name}</span>}
+                      checked={value.read_repository_ids.includes(repo.id)}
+                      readOnly={!canManage}
+                      onCheckedChange={(on) => toggleRead(repo.id, on)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FieldGroup>
+        )}
         <div className="flex flex-col gap-1.5">
           {readOnlyReason !== null ? (
             <ReadOnlyValue label={t('settings.project.agents.merge_method.label')} value={t(`settings.project.agents.merge_method.${value.merge_method}`)} reason={readOnlyReason} />
