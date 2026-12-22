@@ -45,6 +45,8 @@ beforeEach(function () {
 });
 
 it('empties the backlog in one round: each ticket to the bot, the lead, a question, deferred, blocked, or a question to close', function () use ($queue, $as, $backlogOf) {
+    // a second before midnight: the round after, 15 minutes later, is on the next day (WEBU-297)
+    $this->travelTo(now()->setTime(23, 59, 59));
     $doable = ($this->backlog)('Export als CSV', 'high');
     $human = ($this->backlog)('Abnahme am Server', 'medium');
     $unclear = ($this->backlog)('Irgendwas mit Berichten', 'low');
