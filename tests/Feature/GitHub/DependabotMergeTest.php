@@ -35,7 +35,7 @@ use Tests\TestCase;
 /*
  * WEBU-215: with „Merge Dependabot PRs“ on, every Dependabot PR into the base branch becomes an item linked to it, and
  * werkbuch merges it without an agent once its CI is green: only patch and minor updates, one PR of the repo at a time,
- * each on the CI of the base as it is now. A major update, red CI or a conflict goes to the lead of the project with a
+ * each on the CI of the base as it is now. A major update, red CI or a conflict goes to the lead of the project (or the manager, see WEBU-303 below) with a
  * comment; a PR Dependabot closes cancels its item. The GitHub side is replayed: deliveries and the fake API.
  */
 
@@ -434,9 +434,9 @@ $ready = fn (TestCase $test) => Workflow::default()->forceFill(['agent_states' =
 ]])->save();
 
 $handedOver = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))
-    ->after("Dependabot pull requests werkbuch handed to you (key · pull request · reason · since · red jobs):\n\n")->before("\n\nYour open questions")->toString();
+    ->after("Dependabot pull requests werkbuch holds (key · pull request · reason · since · red jobs · with):\n\n")->before("\n\nYour open questions")->toString();
 
-it('gives a PR on red CI to the manager, starts no run there and names it in his situation with the red job until he acted', function () use ($bump, $pr, $ci, $item, $said, $ready, $handedOver) {
+it('gives a PR on red CI to the manager, starts no run there and names it in his situation with the red job until he acted, a major one with the lead', function () use ($bump, $pr, $ci, $item, $said, $ready, $handedOver) {
     $klaus = AgentWorld::agent([$this->project], ['role' => AgentRole::Manager], 'Klaus');
     $ready($this);
     $this->travelTo('2026-12-22 10:00:00');
@@ -445,6 +445,10 @@ it('gives a PR on red CI to the manager, starts no run there and names it in his
     $ci($this, 7, 'failure');
     // a green job of the same head changes nothing: the PR is held at it
     FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($this->github->branches['dependabot/npm_and_yarn/pkg-7'], 'completed', 'success', 3_200_001, 'lint'))->assertStatus(202);
+    // a major update stays with the lead until WEBU-304 and still stands in the situation
+    $bump($this, 8, 'major');
+    $pr($this, 'opened', 8);
+    $ci($this, 8, 'success');
 
     $held = $item(7);
     expect($held->assignee_id)->toBe($klaus->id)
@@ -453,11 +457,16 @@ it('gives a PR on red CI to the manager, starts no run there and names it in his
         ->and(AgentRun::query()->count())->toBe(0);
 
     $round = QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
-    expect($handedOver($round))->toBe(RunPrompt::quote("{$held->key} · feldwerk/website#7 · ci · 2026-12-22T10:00:00.000000Z · tests"));
+    $major = $item(8);
+    expect($major->assignee_id)->toBe($this->lead->id)
+        ->and($handedOver($round))->toBe(RunPrompt::quote(implode("\n", [
+            "{$held->key} · feldwerk/website#7 · ci · 2026-12-22T10:00:00.000000Z · tests · Klaus",
+            "{$major->key} · feldwerk/website#8 · major · 2026-12-22T10:00:00.000000Z · - · Mara Feld",
+        ])));
 
     // a ticket for the developer bot that blocks it: the PR waits for it and leaves the situation
     WorkItemRelation::factory()->blocks()->create(['source_id' => WorkItem::factory()->create(['project_id' => $this->project->id, 'state_id' => $this->states['Todo']])->id, 'target_id' => $held->id]);
-    expect($handedOver($round))->toBe(RunPrompt::quote('none'));
+    expect($handedOver($round))->toBe(RunPrompt::quote("{$major->key} · feldwerk/website#8 · major · 2026-12-22T10:00:00.000000Z · - · Mara Feld"));
 });
 
 it('leaves a PR to the lead for a major update, a manager outside the project or a workflow without the step ready', function () use ($bump, $pr, $ci, $item, $ready) {
@@ -486,15 +495,18 @@ it('leaves a PR to the lead for a major update, a manager outside the project or
         ->and(AgentRun::query()->count())->toBe(0);
 });
 
-it('gives the PRs held before to the manager once there is one, unless a person took one or it is a major update', function () use ($bump, $pr, $ci, $item, $ready) {
+it('gives the PRs held before to the manager once there is one, unless a person took one, it is a major update or it has a new head', function () use ($bump, $pr, $ci, $item, $ready) {
     $hand = fn () => HandHeldDependabotToManager::run(Actor::automation(SyncPullRequest::REASON));
-    foreach ([7 => 'minor', 8 => 'minor', 9 => 'major'] as $number => $type) {
+    foreach ([7 => 'minor', 8 => 'minor', 9 => 'major', 10 => 'minor'] as $number => $type) {
         $bump($this, $number, $type);
         $pr($this, 'opened', $number);
         $ci($this, $number, $type === 'major' ? 'success' : 'failure');
     }
     $mia = User::factory()->create(['name' => 'Mia Korn']);
     $item(8)->forceFill(['assignee_id' => $mia->id])->save();
+    // Dependabot pushed to 10, its CI runs: werkbuch looks at that head again
+    $bump($this, 10, 'minor');
+    $pr($this, 'synchronize', 10);
 
     $hand();
     expect($item(7)->assignee_id)->toBe($this->lead->id);
@@ -502,6 +514,6 @@ it('gives the PRs held before to the manager once there is one, unless a person 
     $klaus = AgentWorld::agent([$this->project], ['role' => AgentRole::Manager], 'Klaus');
     $ready($this);
     $hand();
-    expect([$item(7)->assignee_id, $item(8)->assignee_id, $item(9)->assignee_id])->toBe([$klaus->id, $mia->id, $this->lead->id])
+    expect([$item(7)->assignee_id, $item(8)->assignee_id, $item(9)->assignee_id, $item(10)->assignee_id])->toBe([$klaus->id, $mia->id, $this->lead->id, $this->lead->id])
         ->and(AgentRun::query()->count())->toBe(0);
 });
