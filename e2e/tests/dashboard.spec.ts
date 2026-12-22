@@ -86,7 +86,9 @@ test('shows the next round of the manager, then its round and the bug it filed w
     expect(member.status(), await member.text()).toBe(201);
     await page.goto('/');
     const row = page.getByRole('region', { name: label('dashboard.agents.title') }).getByRole('listitem').filter({ hasText: manager.name }).first();
-    await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.next', { when: label('items.activity.when.today', { time: '\\d\\d:\\d\\d' }) })}$`))).toBeVisible();
+    // any day (WEBU-296): 15 minutes after the round of createE2eManager is tomorrow after 23:45 of the organization, and next
+    // year (a date without time) after 23:45 on 31 December; a digit still keeps out „Invalid Date“
+    await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.next', { when: '.*\\d.*' })}$`))).toBeVisible();
     await expect(row.getByText(new RegExp(`^${label('dashboard.agents.manager.today')}`))).toBeVisible();
 
     const round = await manager.queueRound();
