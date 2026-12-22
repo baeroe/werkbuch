@@ -43,6 +43,35 @@ it('pins every action by commit', function () use ($workflowFiles) {
     expect($seen)->toBeGreaterThan(0, 'no uses: line found');
 });
 
+it('keeps every artifact a week at most', function () use ($workflowFiles) {
+    // without retention-days an artifact stays the 90 days of the repository; on 2026-12-22 werkbuch had filled the
+    // artifact storage of the account with 6 GB (WEBU-307)
+    $seen = 0;
+
+    foreach ($workflowFiles() as $file) {
+        foreach (RepoFiles::yaml($file)['jobs'] as $name => $job) {
+            foreach ($job['steps'] ?? [] as $step) {
+                $uses = (string) ($step['uses'] ?? '');
+                $days = match (true) {
+                    str_starts_with($uses, 'actions/upload-artifact@') => $step['with']['retention-days'] ?? null,
+                    // the build record the action uploads as an artifact of its own
+                    str_starts_with($uses, 'docker/build-push-action@') => $step['env']['DOCKER_BUILD_RECORD_RETENTION_DAYS'] ?? null,
+                    default => false,
+                };
+                if ($days === false) {
+                    continue;
+                }
+
+                $seen++;
+                expect($days)->toBeInt("{$file}, job {$name}: {$uses} keeps its artifact without a retention")
+                    ->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(7);
+            }
+        }
+    }
+
+    expect($seen)->toBeGreaterThan(0, 'no step uploads an artifact');
+});
+
 it('keeps the required job named tests', function () {
     $workflow = RepoFiles::yaml('.github/workflows/tests.yml');
 
@@ -517,7 +546,7 @@ it('merges the coverage of every shard by name with the gate', function () use (
 
     $report = $stepUsing($merge, 'actions/upload-artifact', ['name' => 'frontend-coverage']);
     expect($report['with']['path'])->toBe('coverage/merged')
-        ->and($report['if'])->toBe('!cancelled()');
+        ->and($report['if'])->toBe('failure()');
 
     // the coverage can reach 100 % while tests failed: the last step fails with the projects
     $last = end($merge['steps']);
@@ -533,9 +562,9 @@ it('builds the coverage build once', function () use ($stepUsing, $runs) {
         ->and($runs($build))->toContain('pnpm test:coverage');
 
     expect($stepUsing($build, 'actions/upload-artifact', ['name' => 'e2e-build'])['with'])
-        ->toMatchArray(['path' => 'public/build', 'retention-days' => 3, 'if-no-files-found' => 'error']);
+        ->toMatchArray(['path' => 'public/build', 'retention-days' => 1, 'if-no-files-found' => 'error']);
     expect($stepUsing($build, 'actions/upload-artifact', ['name' => 'unit-coverage'])['with'])
-        ->toMatchArray(['path' => 'coverage/unit/coverage-final.json', 'retention-days' => 3, 'if-no-files-found' => 'error']);
+        ->toMatchArray(['path' => 'coverage/unit/coverage-final.json', 'retention-days' => 1, 'if-no-files-found' => 'error']);
 
     foreach ($jobs as $name => $job) {
         if ($name !== 'e2e-build') {

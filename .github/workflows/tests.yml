@@ -222,7 +222,7 @@ jobs:
           name: pest-coverage-${{ matrix.shard }}
           path: coverage/pest-${{ matrix.shard }}.cov
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
       # the times of every test class, for tests/.pest/shards.json when the shards drift apart
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -394,6 +394,7 @@ jobs:
           name: load-budget
           path: storage/logs/load-budget.md
           if-no-files-found: warn
+          retention-days: 7
 
   # The Playwright suite in three steps (A438), none of them a required check. `e2e-build` builds the instrumented
   # frontend once and runs Vitest for its half of the merged coverage; `e2e` runs each Playwright project in two shards,
@@ -432,14 +433,14 @@ jobs:
           name: e2e-build
           path: public/build
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unit-coverage
           path: coverage/unit/coverage-final.json
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   # Playwright against `php artisan serve` with MariaDB, Meilisearch and Mailpit as services, one job per shard of a
   # project.
@@ -637,7 +638,7 @@ jobs:
           name: e2e-coverage-${{ matrix.project }}-${{ matrix.shard }}
           path: coverage/e2e-${{ matrix.project }}-${{ matrix.shard }}.json
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
@@ -652,6 +653,7 @@ jobs:
             storage/logs
             e2e/test-results
           if-no-files-found: ignore
+          retention-days: 7
 
   # Vitest and the four shards as one map over resources/js: fails below 100 % lines and when a shard left no
   # coverage. It runs after failed shards too (their coverage is uploaded all the same), and its last step fails
@@ -694,12 +696,14 @@ jobs:
       - name: Merge
         run: pnpm coverage:merge --expect-shards=desktop-light-1,desktop-light-2,desktop-dark-1,desktop-dark-2
 
+      # the report shows the lines short of 100 %: only a failed merge has any (about 3 MB a run)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: "!cancelled()"
+        if: failure()
         with:
           name: frontend-coverage
           path: coverage/merged
           if-no-files-found: warn
+          retention-days: 7
 
       - name: The projects passed
         if: "!cancelled() && needs.e2e.result != 'success'"
@@ -847,6 +851,8 @@ jobs:
           tags: werkbuch:ci
           cache-from: type=gha,scope=image-${{ matrix.arch }}
           cache-to: type=gha,scope=image-${{ matrix.arch }},mode=max
+        env:
+          DOCKER_BUILD_RECORD_RETENTION_DAYS: 7
 
       # scripts/compose-smoke.mjs runs on the node of the runner
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
