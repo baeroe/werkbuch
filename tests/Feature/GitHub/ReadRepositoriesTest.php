@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\GitHub\LinkRepository;
+use App\Domain\Releases\TagPatterns;
 use App\Events\EventType;
 use App\Models\GitHubInstallation;
 use App\Models\GitHubRepository;
@@ -8,6 +9,7 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
 
@@ -94,4 +96,17 @@ it('hands a run without other repos none, and one whose reading token fails with
     $run = $this->postJson('/api/runner/claim', [], AgentWorld::headers($token))->assertOk()->json('run');
     expect($run['type'])->toBe('review')->and($run)->not->toHaveKey('repositories');
     Exceptions::assertReportedCount(1);
+});
+
+it('keeps the released state when only the repos to read change', function () {
+    $link = FakeGitHub::link($this->project);
+    $link->forceFill(['release_mode' => 'tags', 'release_tag_patterns' => TagPatterns::DEFAULT, 'released_sha' => str_repeat('a', 40), 'released_name' => 'v0.4.0', 'released_previous_sha' => str_repeat('b', 40)])->save();
+    Queue::fake();
+    $this->actingAs(User::factory()->admin()->create(), 'web');
+
+    $this->putJson('/api/v1/projects/WEB/repository', ['repository_id' => 'feldwerk/website', 'read_repository_ids' => ['feldwerk/docs']])->assertOk()
+        ->assertJsonPath('data.read_repositories.0.full_name', 'feldwerk/docs')
+        ->assertJsonPath('data.release.released_sha', str_repeat('a', 40))
+        ->assertJsonPath('data.release.released_name', 'v0.4.0');
+    expect($link->fresh()->released_previous_sha)->toBe(str_repeat('b', 40));
 });

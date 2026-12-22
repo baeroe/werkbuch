@@ -111,8 +111,8 @@ final class LinkRepository
                 } else {
                     $state = match (true) {
                         $kept === null || $after['release_mode'] === ReleaseMode::Off->value => self::RELEASE_STATE,
-                        // how a release is prepared is no other release: the released state stays
-                        Arr::except($before, 'release_prepare') !== Arr::except($after, 'release_prepare') => self::RELEASED,
+                        // how a release is prepared and which repos runs read is no other release: the released state stays
+                        Arr::except($before, ['release_prepare', 'read_repositories']) !== Arr::except($after, ['release_prepare', 'read_repositories']) => self::RELEASED,
                         default => [],
                     };
                     $link = ProjectRepository::query()->updateOrCreate(['project_id' => $locked->id], [
