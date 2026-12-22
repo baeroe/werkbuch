@@ -34,6 +34,10 @@ return [
     // minutes a notification waits before its mail goes out (a read in between cancels it)
     'notification_mail_delay' => (int) env('NOTIFICATION_MAIL_DELAY', 5),
 
+    // requests slower than this many milliseconds are logged with where their time went (App\Support\SlowRequests);
+    // 0 is off, the e2e job of the CI turns it on (WEBU-300)
+    'slow_request_ms' => (int) env('SLOW_REQUEST_MS', 0),
+
     // webhooks to private and loopback addresses are refused unless this is on
     'webhooks_allow_private' => (bool) env('WEBHOOKS_ALLOW_PRIVATE', false),
 
