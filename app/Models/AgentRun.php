@@ -166,6 +166,13 @@ final class AgentRun extends Model
         return $this->type === RunType::Work && ! $this->light;
     }
 
+    /** Whether it is a review of a PR that is no longer open for its project (WEBU-213): such a review starts no more. */
+    public function reviewsClosedPr(): bool
+    {
+        return $this->type === RunType::Review && $this->project_id !== null && $this->repository_github_id !== null && $this->pr_number !== null
+            && ! WorkItemLink::openIn($this->project_id, $this->repository_github_id, $this->pr_number);
+    }
+
     /**
      * Whether one of its causes is of the kind and, with reasons, of one of them (a `pull_request` from `ci`, `review` or
      * `conflict`).

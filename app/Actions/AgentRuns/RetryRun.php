@@ -26,7 +26,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * kind, agent, project, item, strand and commit; the brakes of the strand stay as they are (the flow counts them). At a
  * strand held for a person (`needs_person`) it first undoes what the failure or the cancel changed: the strand goes on,
  * the item is the bot's again and goes to „In Review“ for a review, to „In Arbeit“ for work. A run that succeeded or
- * has not ended is 409 `run_not_retryable`; a bot that is no agent any more 409 `agent_off`; any bot, switched on or not,
+ * has not ended is 409 `run_not_retryable`, a review of a PR that is no longer open 409 `run_pull_request_closed` (WEBU-213); a bot that is no agent any more 409 `agent_off`; any bot, switched on or not,
  * 409 `agent_needs_person` at a held ticket (RunTokenGuard::checkHeld, WEBU-191), but the round of the manager where
  * it held for a passing or a GitHub reason (WEBU-257). A run that waits for the
  * retry of a transient error (`retry`, WEBU-96) waits no longer: it goes into the queue now. Locks the item, the run,
@@ -37,7 +37,7 @@ final class RetryRun
     use AsAction;
 
     /**
-     * @throws Problem 404, 403, 409 `run_not_retryable`, `agent_off` or `agent_needs_person`
+     * @throws Problem 404, 403, 409 `run_not_retryable`, `run_pull_request_closed`, `agent_off` or `agent_needs_person`
      */
     public function handle(Actor $actor, AgentRun $run): AgentRun
     {
@@ -59,6 +59,10 @@ final class RetryRun
 
             if (! $locked->status->retryable()) {
                 throw Problem::conflict('run_not_retryable');
+            }
+            // a review checks an open PR only (WEBU-213): its merge or close canceled it, nothing brings it back
+            if ($locked->reviewsClosedPr()) {
+                throw Problem::conflict('run_pull_request_closed');
             }
             if ($item !== null && ! $actor->user->isPerson()) {
                 RunTokenGuard::checkHeld($item, $actor); // a held ticket only a person starts again, and the manager what it may lift (WEBU-191, WEBU-257)
