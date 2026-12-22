@@ -3189,7 +3189,7 @@
     "settings.project.agents.mcp.switched_on": "MCP server :name switched on",
     "settings.project.agents.mcp.title": "MCP servers",
     "settings.project.agents.mcp.who": "Only org admins switch an MCP server on in a project. It applies to every run of every agent here, from the next one on.",
-    "settings.project.agents.merge_dependabot.text": "werkbuch takes every new pull request of Dependabot as an item and merges it without an agent once its CI is green: only patch and minor updates, one pull request of the repo at a time. A major update, red CI, a conflict or a refused merge goes to the manager if there is one, else to the lead of the project.",
+    "settings.project.agents.merge_dependabot.text": "werkbuch merges pull requests of Dependabot without an agent and without an item once their CI is green: only patch and minor updates, one pull request of the repo at a time. A major update, red CI, a conflict or a refused merge becomes an item and goes to the manager if there is one, else to the lead of the project.",
     "settings.project.agents.merge_dependabot.title": "Merge Dependabot PRs",
     "settings.project.agents.merge_method.hint.merge": "All commits of the PR stay, plus a merge commit.",
     "settings.project.agents.merge_method.hint.rebase": "The commits of the PR are put on the base branch one by one.",

@@ -23,6 +23,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        // `work_item_id` stays nullable in both tables: the links and rows without an item would not fit the column before
         Schema::table('release_tickets', fn (Blueprint $table) => $table->dropConstrainedForeignId('updates_comment_id'));
     }
 };

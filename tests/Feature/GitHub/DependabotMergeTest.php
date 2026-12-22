@@ -36,10 +36,11 @@ use Tests\Support\FakeGitHub;
 use Tests\TestCase;
 
 /*
- * WEBU-215: with „Merge Dependabot PRs“ on, every Dependabot PR into the base branch becomes an item linked to it, and
- * werkbuch merges it without an agent once its CI is green: only patch and minor updates, one PR of the repo at a time,
- * each on the CI of the base as it is now. A major update, red CI or a conflict goes to the lead of the project (or the manager, see WEBU-303 below) with a
- * comment; a PR Dependabot closes cancels its item. The GitHub side is replayed: deliveries and the fake API.
+ * WEBU-215: with „Merge Dependabot PRs“ on, werkbuch merges every Dependabot PR into the base branch without an agent
+ * once its CI is green: only patch and minor updates, one PR of the repo at a time, each on the CI of the base as it is
+ * now. It makes no item for it (WEBU-305) until it holds the PR: a major update, red CI or a conflict becomes an item for
+ * the lead of the project (or the manager, see WEBU-303 below) with a comment; a PR Dependabot closes cancels its item if
+ * it has one. The GitHub side is replayed: deliveries and the fake API.
  */
 
 beforeEach(function () {
