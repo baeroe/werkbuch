@@ -222,10 +222,12 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
   }
 
   // defer one item until a day, or end its deferral (WEBU-141)
-  const deferrable = () => {
+  const oneItem = () => {
     const c = ctx();
     return c.ready && c.targets.length === 1 && single(c) === null;
   };
+  // as the menu of the item: no deferral at a closed item (closing ends one), no question (409 `item_closed`)
+  const oneOpenItem = () => oneItem() && !isClosed(ctx(), ctx().targets[0]!);
   offs.push(
     registerCommand({
       id: 'item.defer',
@@ -233,7 +235,7 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
       group: source.group,
       icon: createElement(Hourglass),
       keywords: [t('items.commands.keywords.defer')],
-      when: deferrable,
+      when: oneOpenItem,
       run: () => askDefer(ctx().targets[0]!),
     }),
     registerCommand({
@@ -241,7 +243,7 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
       label: t('items.commands.undefer'),
       group: source.group,
       icon: createElement(CalendarOff),
-      when: () => deferrable() && (ctx().targets[0]!.deferred_until ?? '') > ctx().today,
+      when: () => oneItem() && (ctx().targets[0]!.deferred_until ?? '') > ctx().today,
       run: () => {
         const c = ctx();
         apply(c, t('items.commands.what.undeferred'), (target) => c.update.mutateAsync({ id: target.id, patch: { deferred_until: null } }), {});
@@ -257,8 +259,7 @@ export function registerItemCommands(source: ItemCommandSource): () => void {
       group: source.group,
       icon: createElement(MessageCircleQuestion),
       keywords: [t('items.commands.keywords.ask')],
-      // a closed item takes no question (409 `item_closed`), as the menu of the item says
-      when: () => deferrable() && !isClosed(ctx(), ctx().targets[0]!),
+      when: oneOpenItem,
       run: () => askQuestionAt(ctx().targets[0]!),
     }),
   );
