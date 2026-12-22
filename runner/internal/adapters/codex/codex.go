@@ -68,7 +68,9 @@ func untrusted(job adapters.Job) []string {
 	if !job.Run.Light || job.Dir == "" {
 		return nil
 	}
-	return []string{"-c", "projects." + strconv.Quote(job.Dir) + ".trust_level=\"untrusted\""}
+	// the folder goes in the value: Codex 0.179.0 splits the key of `-c` at every dot, also inside quotes; Codex merges
+	// the table with the projects of the machine
+	return []string{"-c", "projects={" + toml(job.Dir) + `={trust_level="untrusted"}}`}
 }
 
 // roundProfile is the permissions profile of a round of the manager; the whole table of `-c` replaces one of the
