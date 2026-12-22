@@ -298,6 +298,7 @@ final class GitHubSchemas
             'head_sha' => ['type' => 'string'],
             'run_attempt' => ['type' => 'integer', 'description' => 'The attempt the restart makes.'],
             'item_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => self::ULID], 'description' => 'The items whose pull request has this commit as head.'],
-        ], ['workflow_run_id', 'workflow_name', 'head_branch', 'head_sha', 'run_attempt', 'item_ids']));
+            'queued' => ['type' => 'boolean', 'description' => 'Only the token of a run that changes code: the run has not finished, werkbuch starts its failed jobs once its check suite completed.'],
+        ], ['workflow_run_id', 'workflow_name', 'head_branch', 'head_sha', 'run_attempt', 'item_ids', 'queued']));
     }
 }

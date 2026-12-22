@@ -2038,6 +2038,7 @@
     "problem.detail.built_in": "„:name“ ist mitgeliefert und lässt sich nicht löschen.",
     "problem.detail.ci_no_repository": "Das Projekt hat kein Repo.",
     "problem.detail.ci_rerun_editors_only": "Nur wer die Items des Projekts ändern darf, startet seine CI-Jobs neu.",
+    "problem.detail.ci_rerun_own_branch": "Ein Agent startet CI-Jobs nur am Branch seines eigenen Strangs neu, aus einem Auftrag, der Code ändert.",
     "problem.detail.ci_rerun_refused": "GitHub hat mit :status abgelehnt. Ein Lauf, der älter als 30 Tage ist oder keine gescheiterten Jobs hat, startet nicht neu.",
     "problem.detail.comment_author_only": "Nur die Autorin oder der Autor darf einen Kommentar bearbeiten.",
     "problem.detail.comment_delete_admins_only": "Fremde Kommentare löschen nur Admins des Projekts.",
