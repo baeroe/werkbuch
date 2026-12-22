@@ -65,6 +65,16 @@ final class Question extends Model
     public ?string $action_refusal = null;
 
     /**
+     * Set by GetQuestion::loaded(), never stored: the identifiers of the projects an `approve_skill` option names, by ULID (WEBU-311).
+     *
+     * @var array<string, string>
+     */
+    public array $skill_projects = [];
+
+    /** Set by GetQuestion::loaded(), never stored: whether its reader is a person, who alone reads the version of an `approve_skill` option (WEBU-311). */
+    public bool $skill_texts = false;
+
+    /**
      * The option the answer picked, `null` without one.
      *
      * @return array{id: string, label: string, action?: string}|null

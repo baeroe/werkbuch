@@ -5,7 +5,8 @@
  * dashboard shows the same card (WEBU-249). Whoever may not answer (`answer_refusal`) reads why instead of the form,
  * whoever may not pick an option with an action (`refusal`, WEBU-258) reads why at its button; a failed action shows as
  * the notice of the form, the question stays open;
- * the asker may withdraw it. After an answer or a withdrawal the question is no longer open and its list drops it:
+ * the asker may withdraw it. An option that approves a skill proposal (WEBU-311) says which projects it switches on and
+ * the text of its version, from the option itself, so the person sees what a click approves. After an answer or a withdrawal the question is no longer open and its list drops it:
  * `onSettled` tells the place that shows it, so it can give the focus somewhere.
  */
 
@@ -45,6 +46,7 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
   const addressee = nameOf(question.addressee_id);
   const input = question.input;
   const busy = answer.isPending || withdraw.isPending;
+  const approvals = question.options.filter((option) => option.action === 'approve_skill');
 
   const send = (body: AnswerInput, option: string | null) => {
     setChosen(option);
@@ -96,6 +98,31 @@ export function QuestionCard({ question, onSettled }: { question: Question; onSe
             <RichTextView value={question.background_json} preset="comment" />
           </div>
         </details>
+      )}
+      {approvals.length > 0 && (
+        <ul className="mt-2 flex flex-col gap-1.5 text-ui" data-question-skills>
+          {approvals.map((option) => (
+            <li key={option.id}>
+              <span className="font-medium text-ink">{option.label}</span>
+              <span className="text-muted">
+                {' · '}
+                {option.projects ? t('questions.card.skill_projects', { projects: option.projects.join(', ') }) : t('questions.card.skill_projects_default')}
+              </span>
+              {option.body !== undefined && (
+                <details className="group mt-1">
+                  <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-chip text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="size-3.5 shrink-0 transition-transform duration-120 group-open:rotate-90" aria-hidden="true" />
+                    {t('questions.card.skill_version')}
+                  </summary>
+                  <div className="mt-1 rounded-ctl border border-line bg-sunken px-3 py-2 text-ink">
+                    {option.description !== undefined && <p className="mb-1.5">{option.description}</p>}
+                    <pre className="font-mono text-sm whitespace-pre-wrap">{option.body}</pre>
+                  </div>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
       {question.answer_refusal ? (
         <Banner className="mt-3" title={t('questions.card.cannot_answer')}>

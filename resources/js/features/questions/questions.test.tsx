@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -166,6 +166,31 @@ describe('QuestionCard', () => {
     expect(document.getElementById(send.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       'Diese Option setzt einen Release-Tag: wählen darf sie nur eine Person, die die Agenten des Projekts einrichten darf.',
     );
+  });
+
+  it('shows what an approval of a skill proposal switches on and the text of its version, and locks it for whom it is not', async () => {
+    const user = userEvent.setup();
+    const skill = { proposal_id: 'sp_1', refusal: 'question_skill_forbidden' } as const;
+    const question = makeQuestion({
+      options: [
+        { id: 'mine', label: 'Freigeben in meiner Fassung', action: 'approve_skill', ...skill, project_ids: ['p_web', 'p_app'], projects: ['WEB', 'APP'], description: 'Vor einem Composer-Update.', body: '1. `composer audit`\n2. Tests' },
+        { id: 'asis', label: 'Freigeben wie vorgeschlagen', action: 'approve_skill', ...skill },
+        { id: 'no', label: 'Ablehnen', action: 'reject_skill', ...skill, reason: 'Doppelt.' },
+      ],
+    });
+    renderWith(<QuestionCard question={question} />);
+
+    const skills = within(await screen.findByRole('list'));
+    expect(skills.getAllByRole('listitem').map((item) => item.firstChild?.textContent + (item.children[1]?.textContent ?? ''))).toEqual([
+      'Freigeben in meiner Fassung · Schaltet ein in: WEB, APP',
+      'Freigeben wie vorgeschlagen · Schaltet ein wie vorgeschlagen (neuer Skill: das Projekt des Auftrags)',
+    ]);
+    const version = skills.getByText('Text dieser Fassung');
+    await user.click(version);
+    expect(version.closest('details')?.open).toBe(true);
+    expect(skills.getByText('Vor einem Composer-Update.')).toBeTruthy();
+    expect(skills.getByText(/composer audit/).textContent).toBe('1. `composer audit`\n2. Tests');
+    expect(screen.getByRole('button', { name: 'Ablehnen' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('reads an unknown refusal and an unknown person as they are', async () => {

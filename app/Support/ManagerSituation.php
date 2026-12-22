@@ -258,8 +258,9 @@ final class ManagerSituation
     }
 
     /**
-     * The open skill proposals (WEBU-311), oldest first: one a question asks about (open or answered) as a line with its key,
-     * the first `PROPOSALS_WITH_TEXT` others with description, reason and text, and for a new version the text of the skill now.
+     * The open skill proposals (WEBU-311), oldest first, each with the keys of the questions about it (open or answered): one
+     * with an open question without its texts, the first `PROPOSALS_WITH_TEXT` others (an answer that decided nothing too)
+     * with description, reason and text, and for a new version the text of the skill now.
      * Only the round gets these texts; every other run token lists proposals without them (WEBU-310).
      *
      * @param  callable(string, string): string  $t
@@ -278,7 +279,9 @@ final class ManagerSituation
             $asked = Question::query()->with('workItem.project')->whereIn('state', [Question::OPEN, Question::ANSWERED])->whereJsonContains('options', [['proposal_id' => $proposal->id]])->orderBy('id')->get();
             if ($asked->isNotEmpty()) {
                 $lines[] = '  '.$t('Asked: ', 'Gefragt: ').$asked->map(fn (Question $question) => "{$question->workItem->key} (".($question->state === Question::OPEN ? $t('open', 'offen') : $t('answered', 'beantwortet')).')')->implode(', ');
-            } elseif ($texts++ < self::PROPOSALS_WITH_TEXT) {
+            }
+            $waits = $asked->contains('state', Question::OPEN);
+            if (! $waits && $texts++ < self::PROPOSALS_WITH_TEXT) {
                 $lines[] = '  '.$t('Description: ', 'Beschreibung: ').self::line($proposal->description);
                 $lines[] = '  '.$t('Reason: ', 'Anlass: ').self::line($proposal->reason);
                 $lines[] = '  '.$t('Text:', 'Text:');
@@ -287,7 +290,7 @@ final class ManagerSituation
                     $lines[] = '  '.$t('Text of the skill now:', 'Text des Skills heute:');
                     array_push($lines, ...self::indented($proposal->skill->body));
                 }
-            } else {
+            } elseif (! $waits) {
                 $lines[] = '  '.$t('Text in a later round.', 'Text in einer späteren Runde.');
             }
         }

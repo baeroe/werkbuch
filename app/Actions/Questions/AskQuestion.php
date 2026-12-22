@@ -3,6 +3,7 @@
 namespace App\Actions\Questions;
 
 use App\Access\Authorize;
+use App\Access\RunTokenGuard;
 use App\Access\Visibility;
 use App\Actions\Agents\SetProjectVariables;
 use App\Actions\Releases\PublishRelease;
@@ -142,7 +143,7 @@ final class AskQuestion
             throw ValidationException::withMessages(['options' => __('field.question.form_required')]);
         }
         self::checkTags($item, $options, $form);
-        $options = self::checkSkills($options);
+        $options = self::checkSkills($actor, $options);
         $addressee = User::query()->find($valid['addressee_id']);
         if ($addressee === null || ! self::addressable($addressee, $item)) {
             throw ValidationException::withMessages(['addressee_id' => __('field.question.addressee')]);
@@ -219,15 +220,22 @@ final class AskQuestion
     }
 
     /**
-     * A skill action (WEBU-311) names an open proposal, and the projects of an approval exist and are live; they are kept by ULID.
+     * A skill action (WEBU-311) is asked only by a person or the round of the manager: a work or a review could otherwise put a text
+     * nobody read before an org admin who picks it (403 `agent_forbidden`). It names an open proposal, and the projects of an
+     * approval exist and are live; they are kept by ULID.
      *
      * @param  list<array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>  $options
      * @return list<array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>
      *
      * @throws ValidationException
+     * @throws Problem
      */
-    private static function checkSkills(array $options): array
+    private static function checkSkills(Actor $actor, array $options): array
     {
+        $skills = array_intersect([self::APPROVE_SKILL, self::REJECT_SKILL], array_column($options, 'action')) !== [];
+        if ($skills && ! $actor->user->isPerson() && ! RunTokenGuard::isRound($actor)) {
+            throw Problem::forbidden(__('problem.detail.question_skill_asker'), 'agent_forbidden');
+        }
         $errors = [];
         foreach ($options as $index => $option) {
             if (isset($option['proposal_id']) && SkillProposal::query()->whereKey(strtolower($option['proposal_id']))->where('status', SkillProposal::OPEN)->doesntExist()) {

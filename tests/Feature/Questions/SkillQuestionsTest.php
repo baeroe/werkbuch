@@ -79,6 +79,15 @@ it('puts an open proposal with its texts in the situation of the round until it 
         ->and(Question::query()->findOrFail($question)->options[0]['project_ids'])->toBe([$this->haus->id, $this->appProject->id])
         ->and(Question::query()->findOrFail($question)->options[1]['project_ids'])->toBe([$this->appProject->id]);
 
+    // an answer that decided nothing (an option without action) gives the round the text again, with the question named
+    $later = $this->withToken(AgentWorld::token($round))->postJson("/api/v1/work-items/{$this->ticket->id}/questions", ['addressee_id' => $this->rafael->id, 'summary' => 'deploy?',
+        'options' => [['id' => 'approve', 'label' => 'Freigeben', 'action' => 'approve_skill', 'proposal_id' => $update->id], ['id' => 'later', 'label' => 'Später']],
+    ])->assertCreated()->json('data.id');
+    forgetApiAuth();
+    $this->actingAs($this->rafael)->postJson("/api/v1/questions/{$later}/answer", ['option_id' => 'later', 'note' => 'Erst nach dem Release.'])->assertOk();
+    expect($proposalsOf($round))->toContain("{$update->id} · deploy · new version of deploy (version {$skill->version}) · ")
+        ->toContain("  Asked: {$this->ticket->key} (answered)\n  Description: ");
+
     $this->actingAs($this->rafael)->postJson("/api/v1/skill-proposals/{$update->id}/reject", ['reason' => 'No.'])->assertOk();
     $this->actingAs($this->rafael)->postJson("/api/v1/questions/{$question}/answer", ['option_id' => 'reject'])->assertOk();
     expect($proposalsOf($round))->toBe("```text\nnone\n```\n\n");
@@ -93,7 +102,9 @@ it('gives the texts of at most five proposals a round and the rest a line', func
 it('approves the proposal as proposed in the chosen projects when Rafael picks it, with his rights', function () use ($queue, $ask) {
     $question = $ask($queue())->assertCreated()->json('data.id');
 
-    $this->actingAs($this->rafael)->getJson("/api/v1/questions/{$question}")->assertOk()->assertJsonPath('data.options.0.refusal', null);
+    $this->actingAs($this->rafael)->getJson("/api/v1/questions/{$question}")->assertOk()->assertJsonPath('data.options.0.refusal', null)
+        ->assertJsonPath('data.options.0.projects', ['HAUS', 'APP'])->assertJsonPath('data.options.1.projects', ['APP'])
+        ->assertJsonPath('data.options.1.body', "1. `composer update vendor/package --with-dependencies`.\n2. Run the tests.");
     $this->actingAs($this->rafael)->postJson("/api/v1/questions/{$question}/answer", ['option_id' => 'approve'])->assertOk()->assertJsonPath('data.state', 'answered');
 
     $skill = Skill::query()->where('name', 'composer-security-update')->sole();
@@ -150,9 +161,27 @@ it('locks the skill actions for a person who is no org admin, and a run token de
     $this->withToken(AgentWorld::token($round))->postJson("/api/v1/skill-proposals/{$this->proposal->id}/reject", ['reason' => 'No.'])->assertForbidden();
     $this->withToken(AgentWorld::token($round))->postJson("/api/v1/questions/{$question}/answer", ['option_id' => 'approve'])->assertForbidden();
     expect($this->proposal->fresh()->status)->toBe(SkillProposal::OPEN)->and(Question::query()->findOrFail($question)->state)->toBe(Question::OPEN);
+
+    // the version reaches no run: a bot reads the projects of an option, not its text
+    $this->withToken(AgentWorld::token($round))->getJson("/api/v1/questions/{$question}")->assertOk()
+        ->assertJsonPath('data.options.1.projects', ['APP'])->assertJsonMissingPath('data.options.1.body')->assertJsonMissingPath('data.options.1.description');
 });
 
-it('withdraws the open question when the proposal is decided in the settings or replaced', function (string $way) use ($queue, $ask) {
+it('lets only a person or the round ask a question that decides a proposal, never a work or a review', function (string $step) use ($ask) {
+    $run = AgentWorld::run($this->bob, $this->ticket, $step, $step === 'review' ? ['pr_number' => 3, 'head_sha' => str_repeat('a', 40)] : []);
+
+    // a review has no `write` at all; a work may ask, but not this
+    $ask($run)->assertForbidden()->assertJsonPath('reason', $step === 'review' ? 'forbidden' : 'agent_forbidden');
+    forgetApiAuth();
+    $this->actingAs($this->rafael)->postJson("/api/v1/work-items/{$this->ticket->id}/questions", ['addressee_id' => $this->rafael->id, 'summary' => 'Freigeben?',
+        'options' => [['id' => 'approve', 'label' => 'Freigeben', 'action' => 'approve_skill', 'proposal_id' => $this->proposal->id]],
+    ])->assertCreated();
+    expect(Question::query()->count())->toBe(1);
+})->with(['task', 'review']);
+
+it('withdraws the open question when the proposal is decided in the settings, replaced or goes with its skill', function (string $way) use ($queue, $ask) {
+    $skill = $way === 'delete' ? Skill::factory()->create(['name' => 'composer-security-update']) : null;
+    $this->proposal->forceFill(['skill_id' => $skill?->id])->save();
     $question = $ask($queue())->assertCreated()->json('data.id');
     $other = Question::query()->create(['work_item_id' => $this->ticket->id, 'addressee_id' => $this->rafael->id, 'summary' => 'Something else?', 'options' => [['id' => 'yes', 'label' => 'Ja']], 'state' => Question::OPEN]);
     forgetApiAuth();
@@ -161,13 +190,14 @@ it('withdraws the open question when the proposal is decided in the settings or 
         'approve' => $this->actingAs($this->rafael)->postJson("/api/v1/skill-proposals/{$this->proposal->id}/approve")->assertOk(),
         'reject' => $this->actingAs($this->rafael)->postJson("/api/v1/skill-proposals/{$this->proposal->id}/reject", ['reason' => 'No.'])->assertOk(),
         'replace' => $this->actingAs($this->rafael)->postJson('/api/v1/skill-proposals', ['name' => 'composer-security-update', 'description' => 'D.', 'body' => 'B.', 'reason' => 'R.'])->assertCreated(),
+        'delete' => $this->actingAs($this->rafael)->deleteJson("/api/v1/skills/{$skill?->id}")->assertNoContent(),
     };
 
     expect(Question::query()->findOrFail($question)->state)->toBe(Question::WITHDRAWN)
         ->and($other->fresh()->state)->toBe(Question::OPEN)
         ->and(eventsOf(EventType::QuestionWithdrawn, $this->ticket)->sole()->meta['reason'] ?? null)->toBe(WithdrawQuestion::PROPOSAL_DECIDED);
     $this->actingAs($this->rafael)->postJson("/api/v1/questions/{$question}/answer", ['option_id' => 'approve'])->assertConflict()->assertJsonPath('reason', 'question_not_open');
-})->with(['approve', 'reject', 'replace']);
+})->with(['approve', 'reject', 'replace', 'delete']);
 
 it('refuses a skill action without an open proposal, an unknown project and skill keys at another option', function () use ($queue, $ask) {
     $round = $queue();

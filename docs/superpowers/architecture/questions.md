@@ -22,6 +22,8 @@
   Der Fragende liest das Ergebnis in `RunPrompts::answers` und in der Lage der Runde (`ManagerSituation`). Tests: `tests/Feature/Questions/QuestionActionsTest.php`, `e2e/tests/dashboard.spec.ts`.
   `release` (WEBU-264) läuft nicht in der Transaktion, sondern als Job nach dem Commit, und kann auch an `input` stehen; siehe „Release-Tickets: Freigabe“ in `agents.md`.
   `approve_skill` und `reject_skill` (WEBU-311) nennen `proposal_id` (beim Fragen offen, sonst 422); `approve_skill` nimmt `project_ids` (Kennung oder ULID, gespeichert als ULID), `description` und `body`, `reject_skill` nimmt `reason`; andere Optionen tragen diese Schlüssel nicht (422 `field.question.skill_only`).
+  Fragen damit nur eine Person oder die Runde (`RunTokenGuard::isRound`, sonst 403 `agent_forbidden`), damit kein Agent ungelesenen Text vor einen Klick legt.
+  `GetQuestion::loaded` setzt `skill_projects` und `skill_texts`: die Ressource gibt einer Freigabe-Option `projects` (Kennungen), `description` und `body` nur einer Person; die Karte zeigt beides an der Option.
   Wählen darf sie nur eine Person mit `manageSkills` (403 `question_skill_forbidden`); `AnswerQuestion` sperrt dann erst den Katalog exklusiv und die Projekte nach ID, dann das Item, und ruft `ApproveSkillProposal` bzw. `RejectSkillProposal` mit dem Actor der Antwort.
   Der Grund einer Ablehnung ist die Notiz der Antwort, sonst `reason` der Option, ohne beides 422 an `note`; ein inzwischen entschiedener Vorschlag hat die Rückfrage schon zurückgezogen (409 `question_not_open`).
 - **Rückfragen: REST und MCP**: `GET|POST /work-items/{item}/questions`, `GET /questions/{question}`, `POST /questions/{question}/answer|withdraw`; Bodies `ContentSchemas::question()` und `answer()`, Ressource `QuestionResource`.
