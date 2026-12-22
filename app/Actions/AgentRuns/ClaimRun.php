@@ -70,11 +70,11 @@ final class ClaimRun
         $report = RunnerProtocol::report($input);
         $protocol = RunnerProtocol::protocol($input['protocol'] ?? null);
 
-        [$run, $token, $answer] = DB::transaction(function () use ($runner, $input, $report, $protocol): array {
+        [$run, $token, $answer] = DB::transaction(function () use ($actor, $runner, $input, $report, $protocol): array {
             $locked = Runner::query()->lockForUpdate()->whereNull('revoked_at')->find($runner->id) ?? throw Problem::notFound();
             RunnerProtocol::keep($locked, $report, RunnerProtocol::version($input['version'] ?? null), $protocol);
 
-            $run = $protocol >= Protocol::VERSION ? $this->take($locked, $protocol) : null;
+            $run = $protocol >= Protocol::VERSION ? $this->take($actor, $locked, $protocol) : null;
 
             return [$run, $run === null ? null : RunTokens::issue($run), RunnerProtocol::answer($locked)];
         }, 3);
@@ -158,8 +158,8 @@ final class ClaimRun
         }, 3);
     }
 
-    /** The first run of the queue the runner may take now, started on it; a round of the manager only from `Protocol::MANAGE_VERSION`. */
-    private function take(Runner $runner, int $protocol): ?AgentRun
+    /** The first run of the queue the runner may take now, started on it; a round of the manager only from `Protocol::MANAGE_VERSION`. A review of a PR no longer open it cancels. */
+    private function take(Actor $actor, Runner $runner, int $protocol): ?AgentRun
     {
         // over its usage limit it takes no new run of `claude` (WEBU-65): those stay out of the candidates in SQL
         $clis = array_values(array_filter($runner->readyClis(), fn (string $cli) => $runner->takesCli(AgentCli::from($cli))));
@@ -191,6 +191,12 @@ final class ClaimRun
 
             $locked = AgentRun::query()->lockForUpdate()->find($candidate->id);
             if ($locked === null || ! $locked->status->pending()) {
+                continue;
+            }
+            // a review of a PR merged or closed meanwhile is canceled, not handed out (WEBU-213)
+            if ($locked->reviewsClosedPr()) {
+                CancelRun::stop($actor, $locked);
+
                 continue;
             }
 
