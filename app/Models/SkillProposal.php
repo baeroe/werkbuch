@@ -33,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read WorkItem|null $workItem
+ * @property-read Skill|null $skill
+ * @property-read Project|null $project
  */
 #[Fillable(['skill_id', 'name', 'description', 'body', 'reason', 'status', 'agent_run_id', 'work_item_id', 'project_id', 'proposed_by', 'decided_by', 'decided_at', 'decision_reason'])]
 final class SkillProposal extends Model
@@ -64,6 +66,22 @@ final class SkillProposal extends Model
     public function workItem(): BelongsTo
     {
         return $this->belongsTo(WorkItem::class);
+    }
+
+    /**
+     * @return BelongsTo<Skill, $this>
+     */
+    public function skill(): BelongsTo
+    {
+        return $this->belongsTo(Skill::class);
+    }
+
+    /**
+     * @return BelongsTo<Project, $this>
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /**

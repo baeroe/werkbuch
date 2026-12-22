@@ -1138,3 +1138,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: auch die Beschreibung zeigen; sie hilft, eine Dublette unter anderem Namen zu erkennen, stammt aber wie der Text von einem anderen Agenten und ist von niemandem freigegeben (Spec Skills, Änderungen vom 2026-12-08).
   Eine Dublette unter anderem Namen fängt die Prüfung durch den Manager auf (WEBU-311), der den Vorschlag über seine Lage bekommt, nicht über ein Recht an der API.
   Falls falsch: in `ListSkills` und `ListSkillProposals` den Zweig für Run-Tokens streichen; dann listen beide wieder nur Org-Admins.
+- **WEBU-311 · Der Manager fragt an einem eigenen Ticket, die Projekte wählt die Person über Optionen** (2026-12-22):
+  Die Rückfrage zu einem Skill-Vorschlag hängt an einem Ticket, das die Runde dafür anlegt (Projekt von werkbuch, sonst das des Vorschlags), nie am Ticket des Vorschlags.
+  Alternative: am Ticket des Vorschlags fragen, solange es offen ist; spart ein Ticket, aber es ist oft zu (die Rückfrage verschwindet dann), und dort arbeitet ein Agent, der die Fassung des Managers in den Optionen lesen würde.
+  Die Projekte des Einschaltens stehen fest an den Optionen (`project_ids`), bis zu sechs Varianten; ein freies Eingabefeld für Projekte gibt es nicht.
+  Alternative: ein `text`-Eingabefeld mit Aktion wie bei `release`; frei, aber dann braucht das Feld eine eigene Regel neben der Option, und ein Tippfehler wird erst beim Antworten 422.
+  Die Fassung des Managers steht in der Option selbst (`description`, `body`), nicht in einem zweiten Vorschlag, damit Ticket und Projekt des ursprünglichen Vorschlags bleiben.
+  Falls falsch: `project_ids` durch ein Eingabefeld ersetzen (`AskQuestion::checkSkills`, `AnswerQuestion::decide`) und im Handbuch den Ort der Rückfrage ändern; die Aktionen bleiben.
