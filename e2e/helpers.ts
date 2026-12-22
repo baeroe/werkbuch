@@ -350,7 +350,10 @@ export async function pressMod(page: Page, key: string): Promise<void> {
   await page.keyboard.press(`${mac ? 'Meta' : 'Control'}+${key}`);
 }
 
-/** Signs in on the open sign-in page with the keyboard only: Tab into the address, type, Tab, type, Enter. */
+/**
+ * Signs in on the open sign-in page with the keyboard only: Tab into the address, type, Tab, type, Enter. Returns once
+ * the server answered the sign-in: what the caller expects next (the dashboard, an error) waits only for the page.
+ */
 export async function login(page: Page, email: string, password: string): Promise<void> {
   const emailField = page.locator('input[name="email"]');
   await tabTo(page, emailField);
@@ -358,7 +361,12 @@ export async function login(page: Page, email: string, password: string): Promis
   await page.keyboard.press('Tab');
   await expect(page.locator('input[name="password"]')).toBeFocused();
   await page.keyboard.type(password);
+  // the answer takes about 1 s in CI (bcrypt), once 7 s (WEBU-299): more than the 5 s of an expect; 20 s means it hangs
+  const answer = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/login', {
+    timeout: 20_000,
+  });
   await page.keyboard.press('Enter');
+  await answer;
 }
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'https://werkbuch.ddev.site:8026';
