@@ -102,7 +102,7 @@ final class AskQuestion
             'options.*.tag' => ['required_if:options.*.action,'.self::RELEASE, 'prohibited_unless:options.*.action,'.self::RELEASE, 'string', 'max:255'],
             'options.*.proposal_id' => ['required_if:options.*.action,'.self::APPROVE_SKILL.','.self::REJECT_SKILL, 'prohibited_unless:options.*.action,'.self::APPROVE_SKILL.','.self::REJECT_SKILL, 'string', 'ulid'],
             'options.*.project_ids' => ['prohibited_unless:options.*.action,'.self::APPROVE_SKILL, 'list', 'min:1', 'max:100'],
-            'options.*.project_ids.*' => ['string', 'distinct'],
+            'options.*.project_ids.*' => ['string'],
             'options.*.description' => ['prohibited_unless:options.*.action,'.self::APPROVE_SKILL, 'string', 'filled', 'max:'.Skill::DESCRIPTION_MAX],
             'options.*.body' => ['prohibited_unless:options.*.action,'.self::APPROVE_SKILL, 'string', 'filled', 'max:'.Skill::BODY_MAX],
             'options.*.reason' => ['prohibited_unless:options.*.action,'.self::REJECT_SKILL, 'string', 'filled', 'max:'.SkillProposal::REASON_MAX],
@@ -243,6 +243,10 @@ final class AskQuestion
                 } else {
                     $options[$index]['project_ids'][$i] = $project->id;
                 }
+            }
+            if (isset($option['project_ids'])) {
+                // `distinct` would compare across all options; a project named twice in one option counts once
+                $options[$index]['project_ids'] = array_values(array_unique($options[$index]['project_ids'] ?? []));
             }
         }
         if ($errors !== []) {

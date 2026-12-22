@@ -49,7 +49,7 @@ beforeEach(function () {
 $ask = fn (AgentRun $round, array $extra = []) => test()->withToken(AgentWorld::token($round))->postJson('/api/v1/work-items/'.test()->ticket->id.'/questions', [
     'addressee_id' => test()->rafael->id, 'summary' => 'composer-security-update: freigeben?',
     'options' => [
-        ['id' => 'approve', 'label' => 'Freigeben in HAUS und APP', 'action' => 'approve_skill', 'proposal_id' => test()->proposal->id, 'project_ids' => ['HAUS', test()->appProject->id]],
+        ['id' => 'approve', 'label' => 'Freigeben in HAUS und APP', 'action' => 'approve_skill', 'proposal_id' => test()->proposal->id, 'project_ids' => ['HAUS', 'APP', test()->appProject->id]],
         ['id' => 'edited', 'label' => 'Freigeben in der Fassung des Managers in APP', 'action' => 'approve_skill', 'proposal_id' => test()->proposal->id, 'project_ids' => ['APP'],
             'description' => 'Before a security update of Composer.', 'body' => "1. `composer update vendor/package --with-dependencies`.\n2. Run the tests."],
         ['id' => 'reject', 'label' => 'Ablehnen', 'action' => 'reject_skill', 'proposal_id' => test()->proposal->id, 'reason' => 'Doppelt zu composer-update.'],
@@ -76,7 +76,8 @@ it('puts an open proposal with its texts in the situation of the round until it 
 
     $question = $ask($round)->assertCreated()->json('data.id');
     expect($proposalsOf($round))->toContain("{$this->proposal->id} · composer-security-update · new · HAUS · {$item->key} ({$item->state->name}) · {$this->proposal->created_at->toJSON()}\n  Asked: {$this->ticket->key} (open)\n")
-        ->and(Question::query()->findOrFail($question)->options[0]['project_ids'])->toBe([$this->haus->id, $this->appProject->id]);
+        ->and(Question::query()->findOrFail($question)->options[0]['project_ids'])->toBe([$this->haus->id, $this->appProject->id])
+        ->and(Question::query()->findOrFail($question)->options[1]['project_ids'])->toBe([$this->appProject->id]);
 
     $this->actingAs($this->rafael)->postJson("/api/v1/skill-proposals/{$update->id}/reject", ['reason' => 'No.'])->assertOk();
     $this->actingAs($this->rafael)->postJson("/api/v1/questions/{$question}/answer", ['option_id' => 'reject'])->assertOk();
