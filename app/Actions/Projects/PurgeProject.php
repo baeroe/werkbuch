@@ -3,6 +3,7 @@
 namespace App\Actions\Projects;
 
 use App\Access\Visibility;
+use App\Actions\Links\SyncPullRequest;
 use App\Models\Attachment;
 use App\Models\Favorite;
 use App\Models\Page;
@@ -26,7 +27,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * depth goes and no `set null` of a child depends on which index InnoDB checks the key of the project on (K1, T2-M1).
  * Its templates go by cascade too (`templates.project_id`), and with them their runs, as do its automations; the cascade
  * that crosses itself (items → `set null` on runs, templates → runs → `set null` on items) goes through (K14), and the
- * pictures of the templates are attachments of the project above. Its events stay (P10).
+ * pictures of the templates are attachments of the project above. The PR links without an item of its repo go by hand
+ * (WEBU-316). Its events stay (P10).
  *
  * The one writing action without an event of its own: it only cleans up after `project.deleted` (P26).
  */
@@ -59,6 +61,12 @@ final class PurgeProject
 
             // the pages go by cascade, each by its project: without a parent first (K1)
             Page::query()->where('project_id', $project->id)->toBase()->update(['parent_id' => null]);
+
+            // the links without an item of its repo hang at no item, so no cascade takes them (WEBU-316)
+            $repository = $project->repository()->with('repository')->first()?->repository;
+            if ($repository !== null) {
+                SyncPullRequest::forgetItemless($repository->github_id);
+            }
 
             $project->deletePreservingMedia();
         });

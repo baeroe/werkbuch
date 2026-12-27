@@ -41,7 +41,7 @@ final class PostLinkback
         // only the items of the project the repo belongs to now (a former project keeps its links, the comment names none)
         $links = WorkItemLink::query()->with('workItem.project')->where('repository_github_id', $repositoryGithubId)->where('number', $number)
             ->whereHas('workItem', fn ($query) => $query->where('project_id', $repo?->project_id))->get()
-            ->sortBy(fn (WorkItemLink $link) => [$link->workItem->number])->values();
+            ->sortBy(fn (WorkItemLink $link) => [$link->workItem->number ?? 0])->values();
         $row = GitHubPullRequestComment::query()->where('repository_github_id', $repositoryGithubId)->where('number', $number)->first();
         $bot = AgentPullRequests::botOf($repositoryGithubId);
         $agent = $links->contains(fn (WorkItemLink $link) => $link->thread_id !== null || AgentPullRequests::byBot($link->author, $bot));
@@ -102,7 +102,7 @@ final class PostLinkback
         }
 
         $lines = array_map(function (WorkItemLink $link) use ($locale, $url): string {
-            $key = $link->workItem->key;
+            $key = $link->workItem->key ?? '';
             $line = "- [{$key}]({$url}/items/{$key})";
 
             return $link->closes ? $line.': '.__('github.links.comment.closes', [], $locale) : $line;
