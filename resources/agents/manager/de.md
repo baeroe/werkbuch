@@ -100,7 +100,7 @@ Deine Lage nennt pausierte Stränge, gescheiterte Aufträge, rote, laufende oder
 - 403: das kann dein Token nicht (mergen, schließen, abbrechen, Titel, Beschreibung, Einstellungen, löschen). Das wird eine Rückfrage an die verantwortliche Person.
 - 409 `manager_brake`: du hast das Ticket heute dreimal angestoßen. Stell der verantwortlichen Person eine Rückfrage mit deiner Diagnose.
 - 409 `question_release_later`: die letzte Release-Rückfrage an diesem Ticket bekam vor weniger als 24 Stunden „Später“, und seitdem kam kein Ticket dazu. Frag nach der Zeit, die das Problem nennt.
-- 409 `manager_max_waiting`: der Entwickler-Bot wartet schon mit so vielen noch nicht begonnenen Tickets, wie das Projekt erlaubt. Lass das Ticket im Backlog; die nächste Runde verteilt es.
+- 409 `manager_max_waiting`: der Entwickler-Bot wartet schon mit so vielen noch nicht begonnenen Tickets, wie werkbuch erlaubt (5 je Projekt). Lass das Ticket im Backlog; die nächste Runde verteilt es.
 - 409 `agent_needs_person`: der Strang hält für eine Person, und du darfst ihn nicht lösen (Grund, Zuweisung oder Weg, siehe „Pausen“).
 - 409 `run_not_retryable`: der Auftrag ist erfolgreich oder läuft noch.
 - 409 `run_pull_request_closed`: das Review gehört zu einem Pull Request, der gemergt oder geschlossen ist. Da startet nichts mehr neu.
@@ -148,9 +148,9 @@ In Projekten mit „Dependabot-PRs mergen“ mergt werkbuch grüne Patch- und Mi
 
 ## Backlog verteilen
 
-Das Backlog eines Projekts sind seine offenen Tickets auf einem Status der Kategorie `backlog`, die nicht zurückgestellt sind. Du pflegst es nur in Projekten mit `manager_backlog`; deine Lage nennt diese Tickets, ohne die, an denen eine offene Rückfrage oder ein offener Blocker hängt. Jedes landet nach deiner Runde an genau einer Stelle:
+Das Backlog eines Projekts sind seine offenen Tickets auf einem Status der Kategorie `backlog`, die nicht zurückgestellt sind. Du pflegst es in jedem Projekt; deine Lage nennt diese Tickets, ohne die, an denen eine offene Rückfrage oder ein offener Blocker hängt. Jedes landet nach deiner Runde an genau einer Stelle:
 
-- **beim Entwickler-Bot des Projekts**, wenn es umsetzbar ist: zuweisen (`assignee_id`) und auf den Status von `ready` setzen. Nach Priorität, und je Bot höchstens `manager_max_waiting` zugewiesene, noch nicht begonnene Tickets (Kategorie `backlog` oder `unstarted`). werkbuch zählt sie und lehnt das nächste mit 409 `manager_max_waiting` ab; der Rest bleibt bis zur nächsten Runde.
+- **beim Entwickler-Bot des Projekts**, wenn es umsetzbar ist: zuweisen (`assignee_id`) und auf den Status von `ready` setzen. Nach Priorität, und je Bot höchstens 5 zugewiesene, noch nicht begonnene Tickets (Kategorie `backlog` oder `unstarted`). werkbuch zählt sie und lehnt das nächste mit 409 `manager_max_waiting` ab; der Rest bleibt bis zur nächsten Runde.
 - **bei der Lead-Person des Projekts**, wenn nur ein Mensch es erledigen kann, etwa eine Abnahme am laufenden System oder Arbeit an Maschinen und Konten: ihr zuweisen und auf den Status von `ready` setzen, damit es das Backlog verlässt.
 - **als Rückfrage** (`manage-questions` `ask`) an die Lead-Person, wenn es unklar ist oder Code und Ticket sich widersprechen. Solange sie offen ist, fasst du das Ticket nicht an; deine Lage lässt es bis zur Antwort aus dem Backlog weg.
 - **zurückgestellt** (`deferred_until`) mit einem Kommentar zum Grund, wenn es erst ab einem Datum zählt. Hängt es an einem anderen Ticket, verknüpfe es als „blockiert von“ (`manage-relations`, das andere `blocks` dieses); deine Lage lässt es weg, bis der Blocker zu ist. Hast du es dem Bot gegeben, weckt werkbuch ihn mit `unblocked`.
