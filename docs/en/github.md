@@ -33,6 +33,7 @@ The page then shows every app with its installations and its shared repos, each 
 | Commit statuses | read | statuses that CI sets without check runs |
 | Metadata | read | always required by GitHub |
 | Workflows | write | let agents change files under `.github/workflows/` and merge such pull requests (only once the installation has it) |
+| Environments | read | the names of the secrets and variables of an environment, see [CI through werkbuch](#ci-through-werkbuch) (only once the installation has it) |
 
 The app listens to `pull_request`, `push`, `check_suite` and `check_run`, and GitHub always sends it the events of its installations. When a new version of werkbuch needs a permission an existing app lacks, add it yourself: at GitHub under **Developer settings → GitHub Apps → \<app\> → Permissions & events**, then accept the new permission on every installation of the app (GitHub asks the owner of each one). Until both are done, GitHub refuses werkbuch every token that asks for the missing permission: reading the CI and merging fail.
 
@@ -58,6 +59,8 @@ The CI of the repo of a project can be read and started again through werkbuch, 
 - **Log of a job** (`GET /api/v1/projects/{project}/ci/jobs/{job}/log`, MCP `agents` `ci-job-log`): the job with its failed steps and the end of its log, at most 16 000 bytes from the start of a line, never the whole log. A failed step of the setup (checkout, a runner that went away, a timeout before the tests) points at GitHub, a failed test at the code.
 - **History of a job** (`…/ci/jobs/{job}/history`, MCP `agents` `ci-job-history`): the job of the same name in the newest 10 runs of its workflow at its branch, every attempt a row with commit and conclusion, newest first. Red and green at the same commit is a flaky test; red at every commit since one is a failure that commit brought.
 - **Start failed jobs again** (`POST /api/v1/projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs`, MCP `manage-projects` `rerun-failed-jobs`): a new attempt of a finished workflow run at GitHub, for who may change the items of the project and org admins, and the [round of the manager](/en/bots#the-manager). An agent may from a run that changes code, only for runs at the branch of its own strand; if the run has not finished, werkbuch answers `queued` and starts the jobs once the run finished ([red CI outside the pull request](/en/concepts/agents#the-flow)). Other runs get `403`. It needs **Actions** *Read and write* at the installation; without it the answer is `409 github_permission_missing`, and **Settings → GitHub** names at each installation the permissions it has not accepted yet.
+
+- **Keys of an environment** (`GET /api/v1/projects/{project}/ci/environments/{environment}`, MCP `agents` `ci-environment`): the names of the secrets and variables of an environment such as `production`, so an agent can show which keys a release needs are still missing. werkbuch answers names only, never a value; it reads them with a token of its own, because the permission **Environments** also reads the values of variables, and no run gets that permission. It needs **Environments** *Read-only* at the installation; without it the answer is `503` with a sentence that names the permission. An environment GitHub does not know is `404`.
 
 Reading needs only that you see the project.
 

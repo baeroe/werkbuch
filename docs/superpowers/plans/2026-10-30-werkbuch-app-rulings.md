@@ -1137,3 +1137,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: das zweite Token in die Shell (Helfer je Pfad mit `credential.useHttpPath`, gh mit einem zweiten Konto); dann könnte der Agent selbst klonen und holen, aber gh kennt nur ein Token je Host, und das Token müsste mit dem Lauf erneuert werden.
   Der Preis: ein Klon je Lauf (kein Cache) und kein `fetch` während des Laufs; ein Lauf sieht den Stand beim Start.
   Falls falsch: in `ClaimRun` den Aufruf von `reads` streichen; die Spalte und die Einstellung bleiben wirkungslos.
+- **WEBU-327 · Keys eines Environments: werkbuch liest, der Lauf bekommt nur Namen** (2026-12-27):
+  Ein Lauf liest die Namen der Secrets und Variablen eines GitHub-Environments über `GET /projects/{project}/ci/environments/{environment}` (MCP `agents` `ci-environment`), werkbuch fragt mit einem eigenen Token (`environments: read`).
+  Alternative: `environments: read` ins Token des Laufs (`RepoPermissions::forRun`), dann reicht `gh secret list -e production`; aber dasselbe Recht liest die Werte der Variablen, und die Abnahme verlangt, dass ein Lauf keine Werte sieht.
+  Namen sind in Ordnung: die Workflow-Dateien, die jeder Lauf liest, nennen jedes Secret schon beim Namen; neu ist nur, ob es gesetzt ist.
+  Falls falsch: Route, Action `ListEnvironmentKeys` und die MCP-Aktion entfernen; `environments: read` im Manifest schadet nicht.

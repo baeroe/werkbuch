@@ -174,6 +174,9 @@ final class FakeGitHub
     /** @var list<int> the workflow runs whose failed jobs werkbuch started again */
     public array $reruns = [];
 
+    /** @var array<string, array{secrets: list<string>, variables: array<string, string>}> environment → the names of its secrets and its variables with their values (WEBU-327) */
+    public array $environments = [];
+
     /** The address GET /actions/jobs/{id}/logs answers instead of the one of the log (one werkbuch must not follow). */
     public ?string $logAddress = null;
 
@@ -340,6 +343,7 @@ final class FakeGitHub
             Str::is('/repos/*/*/actions/runs/*', $path) => isset($this->runs[(int) last(explode('/', $path))])
                 ? Http::response($this->runs[(int) last(explode('/', $path))], 200) : Http::response(['message' => 'Not Found'], 404),
             Str::is('/repos/*/*/actions/workflows/*/runs', $path) => $this->runsAt((int) explode('/', $path)[6], $request->data()),
+            Str::is('/repos/*/*/environments/*/secrets', $path), Str::is('/repos/*/*/environments/*/variables', $path) => $this->environmentKeys($path, $request->data()),
             Str::is('/app-manifests/*/conversions', $path) => Http::response($this->conversion(), 201),
             $path === '/app/installations' => $this->asApp($request, fn (int $app) => Http::response($page === 1 ? array_values(array_filter($this->installations, fn (array $installation) => $installation['app_id'] === $app)) : [], 200)),
             Str::is('/app/installations/*/access_tokens', $path) && array_intersect($request->data()['repository_ids'] ?? [], $this->unreachable) !== [] => Http::response(['message' => 'There is at least one repository that does not exist or is not accessible to the parent installation.'], 422),
@@ -392,6 +396,28 @@ final class FakeGitHub
         $ids = array_slice($this->branchRuns[$workflow.':'.($query['branch'] ?? '')] ?? [], 0, (int) ($query['per_page'] ?? 30));
 
         return Http::response(['total_count' => count($ids), 'workflow_runs' => array_map(fn (int $id) => $this->runs[$id], $ids)], 200);
+    }
+
+    /**
+     * A page of the secrets or variables of an environment as GitHub lists them: a secret without its value, a variable
+     * with it, at most 100 secrets and 30 variables a page.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    private function environmentKeys(string $path, array $query): mixed
+    {
+        [, , , , , $environment, $kind] = explode('/', $path);
+        $keys = $this->environments[rawurldecode($environment)] ?? null;
+        if ($keys === null) {
+            return Http::response(['message' => 'Not Found'], 404);
+        }
+
+        $rows = $kind === 'secrets'
+            ? array_map(fn (string $name) => ['name' => $name, 'created_at' => '2026-12-01T09:00:00Z', 'updated_at' => '2026-12-01T09:00:00Z'], $keys['secrets'])
+            : array_map(fn (string $name, string $value) => ['name' => $name, 'value' => $value, 'created_at' => '2026-12-01T09:00:00Z', 'updated_at' => '2026-12-01T09:00:00Z'], array_keys($keys['variables']), $keys['variables']);
+        $size = min((int) ($query['per_page'] ?? 30), $kind === 'secrets' ? 100 : 30);
+
+        return Http::response(['total_count' => count($rows), $kind => array_slice($rows, ((int) ($query['page'] ?? 1) - 1) * $size, $size)], 200);
     }
 
     private function rerun(int $run): mixed
