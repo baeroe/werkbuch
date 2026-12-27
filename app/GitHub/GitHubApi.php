@@ -279,6 +279,22 @@ final class GitHubApi
             ->get('/repos/'.self::repoPath($fullName).'/actions/runs/'.$runId.'/jobs', ['filter' => 'all', 'per_page' => 100, 'page' => $page]), 'actions/runs/jobs'), 'jobs');
     }
 
+    /**
+     * The names of the secrets and of the variables of an environment (WEBU-327): GitHub never answers the value of a
+     * secret, but does the value of a variable, so only the names leave here.
+     *
+     * @return array{secrets: list<string>, variables: list<string>}
+     */
+    public static function environmentKeys(string $token, string $fullName, string $environment): array
+    {
+        $path = '/repos/'.self::repoPath($fullName).'/environments/'.rawurlencode($environment);
+        // GitHub gives at most 30 variables a page, 100 secrets
+        $names = fn (string $kind, int $size): array => array_values(array_filter(array_column(self::pages(fn (int $page) => self::send(fn (PendingRequest $http) => $http->withToken($token)
+            ->get($path.'/'.$kind, ['per_page' => $size, 'page' => $page]), 'environments/'.$kind), $kind, size: $size), 'name'), 'is_string'));
+
+        return ['secrets' => $names('secrets', 100), 'variables' => $names('variables', 30)];
+    }
+
     /** Starts the failed jobs of a workflow run again, as a new attempt of the run (needs `actions: write`). */
     public static function rerunFailedJobs(string $token, string $fullName, int $runId): void
     {
@@ -475,7 +491,7 @@ final class GitHubApi
      * @param  callable(int): Response  $page
      * @return list<array<string, mixed>>
      */
-    private static function pages(callable $page, ?string $key, string $count = 'total_count'): array
+    private static function pages(callable $page, ?string $key, string $count = 'total_count', int $size = 100): array
     {
         $all = [];
         $total = null;
@@ -485,7 +501,7 @@ final class GitHubApi
             $rows = is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
             $total = $key !== null && is_int($data[$count] ?? null) ? $data[$count] : $total;
             array_push($all, ...$rows);
-            if (count($rows) < 100) {
+            if (count($rows) < $size) {
                 if ($total !== null && count($all) < $total) {
                     throw new GitHubUnavailable(GitHubUnavailable::GITHUB, "GitHub answered {$total} rows of {$key} but gave ".count($all).'.', GitHubUnavailable::MALFORMED);
                 }

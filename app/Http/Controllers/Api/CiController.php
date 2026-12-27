@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\GitHub\GetCiJobLog;
 use App\Actions\GitHub\ListCiJobHistory;
+use App\Actions\GitHub\ListEnvironmentKeys;
 use App\Actions\GitHub\RerunFailedJobs;
 use App\Http\Api\Answer;
 use App\Http\Controllers\Controller;
@@ -15,8 +16,8 @@ use Illuminate\Http\Request;
 
 /**
  * The CI of the repo of a project at GitHub Actions (WEBU-256): the end of the log of a job, the history of a job at its
- * branch, starting failed jobs again. werkbuch asks GitHub with the app; the caller holds no GitHub token. `{job}` and
- * `{workflowRun}` are the IDs at GitHub.
+ * branch, starting failed jobs again, the names of the secrets and variables of an environment (WEBU-327). werkbuch
+ * asks GitHub with the app; the caller holds no GitHub token. `{job}` and `{workflowRun}` are the IDs at GitHub.
  */
 final class CiController extends Controller
 {
@@ -51,5 +52,17 @@ final class CiController extends Controller
     public function rerun(Request $request, Project $project, string $workflowRun): JsonResponse
     {
         return response()->json(['data' => RerunFailedJobs::run(Actor::fromRequest($request), $project, $workflowRun)], 202);
+    }
+
+    /**
+     * Read the names of the keys of an environment.
+     *
+     * The names of the secrets and variables of a GitHub environment of the repo, never a value; needs
+     * `environments: read` at the installation of the repo.
+     */
+    #[Answer(200, GitHubSchemas::class, 'ciEnvironment', 'The names of the secrets and variables of the environment.')]
+    public function environment(Request $request, Project $project, string $environment): JsonResponse
+    {
+        return response()->json(['data' => ListEnvironmentKeys::run(Actor::fromRequest($request), $project, $environment)]);
     }
 }

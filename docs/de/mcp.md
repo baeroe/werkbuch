@@ -470,6 +470,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 | `get-repository` | Das Repo eines Projekts mit Basis-Branch, Ruleset-Hinweis und dem Wächter gegen einen eigenmächtigen Merge; `data` null ohne Repo. | `project` | `GET /projects/{project}/repository` |
 | `ci-job-log` | Ein CI-Job des Repos eines Projekts (`job`: seine ID bei GitHub, die seines Check-Runs) mit seinen gescheiterten Schritten und dem Ende seines Logs. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/log` |
 | `ci-job-history` | Ein CI-Job in den neuesten Läufen seines Workflows an seinem Branch, jeder Versuch eine Zeile: rot und grün am selben Commit ist ein wackliger Test. | `project`, `job` | `GET /projects/{project}/ci/jobs/{job}/history` |
+| `ci-environment` | Die Namen der Secrets und Variablen eines GitHub-Environments des Repos eines Projekts (`production`), nie ein Wert: welche Keys fehlen. | `project`, `environment` | `GET /projects/{project}/ci/environments/{environment}` |
 | `list-rules` | Die Arbeitsregeln der Organisation je Auftragstyp, jeweils mit dem Vertrag des Typs. | – | `GET /agent-rules` |
 | `get-project-agents` | Die Agenten-Einstellungen eines Projekts: Review-Agent, Text für Agenten, Modelle, Bremsen, Schalter. | `project` | `GET /projects/{project}/agents` |
 
