@@ -1167,3 +1167,8 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: ein `text`-Eingabefeld mit Aktion wie bei `release`; frei, aber dann braucht das Feld eine eigene Regel neben der Option, und ein Tippfehler wird erst beim Antworten 422.
   Die Fassung des Managers steht in der Option selbst (`description`, `body`), nicht in einem zweiten Vorschlag, damit Ticket und Projekt des ursprünglichen Vorschlags bleiben.
   Falls falsch: `project_ids` durch ein Eingabefeld ersetzen (`AskQuestion::checkSkills`, `AnswerQuestion::decide`) und im Handbuch den Ort der Rückfrage ändern; die Aktionen bleiben.
+- **WEBU-327 · Keys eines Environments: werkbuch liest, der Lauf bekommt nur Namen** (2026-12-27):
+  Ein Lauf liest die Namen der Secrets und Variablen eines GitHub-Environments über `GET /projects/{project}/ci/environments/{environment}` (MCP `agents` `ci-environment`), werkbuch fragt mit einem eigenen Token (`environments: read`).
+  Alternative: `environments: read` ins Token des Laufs (`RepoPermissions::forRun`), dann reicht `gh secret list -e production`; aber dasselbe Recht liest die Werte der Variablen, und die Abnahme verlangt, dass ein Lauf keine Werte sieht.
+  Namen sind in Ordnung: die Workflow-Dateien, die jeder Lauf liest, nennen jedes Secret schon beim Namen; neu ist nur, ob es gesetzt ist.
+  Falls falsch: Route, Action `ListEnvironmentKeys` und die MCP-Aktion entfernen; `environments: read` im Manifest schadet nicht.

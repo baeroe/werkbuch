@@ -13,6 +13,7 @@ use App\Actions\GitHub\GetCiJobLog;
 use App\Actions\GitHub\GetGitHub;
 use App\Actions\GitHub\GetProjectRepository;
 use App\Actions\GitHub\ListCiJobHistory;
+use App\Actions\GitHub\ListEnvironmentKeys;
 use App\Actions\McpServers\ListMcpServers;
 use App\Actions\McpServers\ListProjectMcpServers;
 use App\Actions\Runners\GetRunner;
@@ -168,6 +169,14 @@ final class AgentsTool extends ReadTool
                 parameters: ['project' => ToolSchema::reference('project'), 'job' => ToolSchema::reference('job')],
                 required: ['project', 'job'],
                 twin: 'GET projects/{project}/ci/jobs/{job}/history',
+            ),
+            new McpAction(
+                name: 'ci-environment',
+                summary: 'The names of the secrets and variables of a GitHub environment of the repo of a project (`production`), never a value: which keys are missing.',
+                run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => ListEnvironmentKeys::run($actor, References::project($args->reference('project')), $args->reference('environment'))]),
+                parameters: ['project' => ToolSchema::reference('project'), 'environment' => ToolSchema::reference('environment')],
+                required: ['project', 'environment'],
+                twin: 'GET projects/{project}/ci/environments/{environment}',
             ),
             new McpAction(
                 name: 'list-rules',

@@ -88,6 +88,7 @@ use App\Actions\GitHub\GetProjectRepository;
 use App\Actions\GitHub\HandleGitHubDelivery;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\GitHub\ListCiJobHistory;
+use App\Actions\GitHub\ListEnvironmentKeys;
 use App\Actions\GitHub\PruneGitHubDeliveries;
 use App\Actions\GitHub\ReceiveGitHubDelivery;
 use App\Actions\GitHub\RerunFailedJobs;
@@ -1994,6 +1995,12 @@ return [
     'ListCiJobHistory' => [
         'action' => ListCiJobHistory::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListCiJobHistory::run($a, $w->ci($column)->project, '7001'),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
+    'ListEnvironmentKeys' => [
+        'action' => ListEnvironmentKeys::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListEnvironmentKeys::run($a, $w->ci($column)->project, 'production'),
         'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
         'hidden' => ['outsider_private'],
     ],
