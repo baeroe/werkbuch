@@ -365,11 +365,23 @@ it('gives the gate a quarter of an hour and every shard half an hour', function 
         ->and($jobs['pest']['timeout-minutes'])->toBe(30);
 });
 
+it('runs Pest once more at 23:59 in UTC and in Europe/Berlin, with the services and the environment of the shards (WEBU-324)', function () {
+    $jobs = RepoFiles::yaml('.github/workflows/tests.yml')['jobs'];
+    $midnight = $jobs['pest-midnight'];
+    $step = collect($midnight['steps'])->firstWhere('name', 'Pest at 23:59');
+
+    expect($midnight['strategy']['matrix']['zone'])->toBe(['UTC', 'Europe/Berlin'])
+        ->and($step['env'])->toBe(['TEST_CLOCK' => '23:59 ${{ matrix.zone }}'])
+        ->and($step['run'])->toBe('vendor/bin/pest --shard="$SHARD/'.count($midnight['strategy']['matrix']['shard']).'"')
+        ->and($midnight['services'])->toBe($jobs['pest']['services'])
+        ->and($midnight['env'])->toBe($jobs['pest']['env']);
+});
+
 it('starts the long jobs that are no required check after the Pest shards', function () {
     $jobs = RepoFiles::yaml('.github/workflows/tests.yml')['jobs'];
 
     // the runners of the account are few and shared by every run: the shards of the required check get them first (A785)
-    foreach (['e2e', 'load', 'image', 'clickdummy'] as $id) {
+    foreach (['e2e', 'load', 'image', 'clickdummy', 'pest-midnight'] as $id) {
         expect((array) $jobs[$id]['needs'])->toContain('pest')
             ->and($jobs[$id]['if'])->toStartWith('!cancelled()');
     }
@@ -384,7 +396,7 @@ it('runs the long jobs on main and on pull requests against main only, the gate 
 
     // a child of an epic waits for the gate alone, the pull request of the epic against main runs everything (WEBU-143)
     expect($workflow['on']['push']['branches'])->toBe(['main']);
-    foreach (['e2e', 'e2e-coverage', 'load', 'image', 'clickdummy'] as $id) {
+    foreach (['e2e', 'e2e-coverage', 'load', 'image', 'clickdummy', 'pest-midnight'] as $id) {
         expect($jobs[$id]['if'])->toEndWith($mainOnly, $id);
     }
     foreach (['changes', 'lint', 'pest', 'e2e-build', 'tests', 'docs', 'runner'] as $id) {

@@ -101,7 +101,7 @@ it('takes the bot Kira through assignment and mention, signed and once, and lets
     // the receiver checks the signature with the snippet of the docs
     $timestamp = $request->header('X-Werkbuch-Timestamp')[0];
     $signature = $request->header('X-Werkbuch-Signature')[0];
-    expect(verifyWerkbuchSignature($secret, $timestamp, $body, $signature))->toBeTrue()
+    expect(verifyWerkbuchSignature($secret, $timestamp, $body, $signature, now()->timestamp))->toBeTrue()
         ->and(verifyWerkbuchSignature("{$secret}x", $timestamp, $body, $signature))->toBeFalse()
         ->and(verifyWerkbuchSignature($secret, $timestamp, str_replace('WEB-1', 'WEB-2', $body), $signature))->toBeFalse()
         ->and(verifyWerkbuchSignature($secret, $timestamp, $body, $signature, (int) $timestamp + 301))->toBeFalse();
@@ -127,7 +127,7 @@ it('takes the bot Kira through assignment and mention, signed and once, and lets
         ->and($mentioned['data']['item']['key'])->toBe('WEB-1')
         ->and($mentioned['data']['comment']['body'])->toBe('@kira übernimmst du die Prüfung?')
         ->and($mentioned['data']['comment']['author_id'])->toBe($w['lene']->id)
-        ->and(verifyWerkbuchSignature($secret, $requests[1]->header('X-Werkbuch-Timestamp')[0], $requests[1]->body(), $requests[1]->header('X-Werkbuch-Signature')[0]))->toBeTrue();
+        ->and(verifyWerkbuchSignature($secret, $requests[1]->header('X-Werkbuch-Timestamp')[0], $requests[1]->body(), $requests[1]->header('X-Werkbuch-Signature')[0], now()->timestamp))->toBeTrue();
 
     // a mention made while Kira is still a member, consumed after the admin took Kira out of the private project: the
     // consumer asks when it consumes, so the next event reaches nobody

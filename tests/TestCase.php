@@ -3,16 +3,28 @@
 namespace Tests;
 
 use App\Models\Organization;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Symfony\Component\Uid\Ulid;
 use Tests\Support\OpenApi\Contract;
 use Tests\Support\OpenApi\RecordContract;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** How far TEST_CLOCK moves the clock, in microseconds; null without it. */
+    private ?int $clockOffset = null;
+
+    private static ?CarbonImmutable $clockStart = null;
+
+    private static ?int $ulidOffset = null;
+
     /**
      * The event consumers are off from the start of the app, so also while the migrations of a test run and record
      * events (K2); a test switches them on with consumers().
@@ -40,6 +52,22 @@ abstract class TestCase extends BaseTestCase
 
     protected function setUp(): void
     {
+        // TEST_CLOCK="23:59 Europe/Berlin" (time, optionally a zone, else UTC): the clock of each test starts today at
+        // that time and runs on, so a test that hangs on the day fails at any hour (WEBU-324, the job `pest-midnight`)
+        $clock = getenv('TEST_CLOCK');
+        if (is_string($clock) && $clock !== '') {
+            [$time, $zone] = explode(' ', $clock, 2) + [1 => 'UTC'];
+            // the day of the first test of the process: a shard that runs over midnight stays on it, as its ULIDs do
+            self::$clockStart ??= CarbonImmutable::parse("today {$time}", $zone);
+            $offset = (int) CarbonImmutable::now()->diffInMicroseconds(self::$clockStart);
+            $this->clockOffset = $offset;
+            // ULIDs are of the moment as in production (the ids of events bound the replay of the search), with the
+            // offset of the first test of the process: they keep rising from one test to the next
+            $ulids = self::$ulidOffset ??= $offset;
+            Str::createUlidsUsing(fn () => new Ulid(Ulid::generate(CarbonImmutable::createFromTimestamp(microtime(true) + $ulids / 1_000_000))));
+            $this->runTestClock();
+        }
+
         parent::setUp();
 
         // the migrations of the first test of a process read the organization (events, locale) before later ones add
@@ -52,6 +80,25 @@ abstract class TestCase extends BaseTestCase
         $kernel = $this->app->make(Kernel::class);
         assert($kernel instanceof HttpKernel);
         $kernel->prependMiddleware(RecordContract::class);
+    }
+
+    /** Back from a travel to the clock of TEST_CLOCK, not to the real one. */
+    public function travelBack()
+    {
+        $now = parent::travelBack();
+        $this->runTestClock();
+
+        return $now;
+    }
+
+    private function runTestClock(): void
+    {
+        if ($this->clockOffset !== null) {
+            $offset = $this->clockOffset;
+            // from microtime, not the real now Carbon passes (for now($zone) it reads the UTC time as one of that zone),
+            // and no Carbon inside: it would ask this closure again
+            Carbon::setTestNow(fn () => new DateTimeImmutable('@'.sprintf('%.6F', microtime(true) + $offset / 1_000_000)));
+        }
     }
 
     protected function tearDown(): void
