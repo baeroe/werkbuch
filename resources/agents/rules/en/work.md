@@ -28,7 +28,7 @@ If the project has the property, always set it before you end.
 
 - Findings of a review: fix every critical and important one. A finding that describes wrong behavior gets fixed, whatever its severity. If you do not take a finding, say why at the ticket.
 - When a finding is done without code (the proof, a ticket for a person), do that and set the ticket to `review` again.
-- Red CI: read the job with `gh run view --log-failed` and fix the cause, not the test.
+- Red CI: read the job with `gh run view --log-failed` and fix the cause, not the test. If the cause lies outside the PR, start the failed jobs again with `manage-projects` `rerun-failed-jobs`, never with an empty commit.
 - Conflict: fetch the base branch and merge it in, no rebase, no force-push. Resolve each conflict so that both sides keep what they wanted. When one side removed what the other changed, follow the base and carry the intent of your change over. Run the tests of what you touched.
 - Always push to the same branch, open no new pull request.
 

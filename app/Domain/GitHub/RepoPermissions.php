@@ -16,6 +16,9 @@ final class RepoPermissions
     /** What werkbuch's own short-lived tokens may (merge, review, comment, read checks and logs). */
     public const OWN = ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'read', 'statuses' => 'read', 'metadata' => 'read'];
 
+    /** What a token may that only reads code: the repos of a round of the manager and the other repos a run may read (WEBU-301). */
+    public const READ = ['contents' => 'read', 'metadata' => 'read'];
+
     /** What a token adds to change workflow files, only with an installation that has it. */
     public const WORKFLOWS = ['workflows' => 'write'];
 

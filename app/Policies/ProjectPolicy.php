@@ -47,7 +47,8 @@ final class ProjectPolicy
 
     /**
      * Starting failed CI jobs of the repo of the project again (WEBU-256): who may change its items and org admins, as
-     * starting a run again (AgentRunPolicy::steer). A separate ability, so a run token may not (RunTokenGuard).
+     * starting a run again (AgentRunPolicy::steer). A separate ability, so of the run tokens only a round and a run that
+     * changes code may (RunTokenGuard; the latter at its own branch, RerunFailedJobs).
      */
     public function rerunCi(User $user, Project $project): Response
     {

@@ -1500,6 +1500,8 @@ export interface ProjectRepository {
   project_id: string;
   repository: { id: string; full_name: string; private: boolean; default_branch: string; html_url: string; removed_at: string | null };
   base_branch: string;
+  /** Other repos of the same installation a run of the project may clone and read, never push (WEBU-301). */
+  read_repositories: { id: string; full_name: string }[];
   /** Whether a ruleset keeps a direct push off the base branch (a hint only); `null`: GitHub did not say. */
   protected: boolean | null;
   protected_checked_at: string | null;

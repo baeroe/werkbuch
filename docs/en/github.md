@@ -47,6 +47,8 @@ werkbuch never hands out the private key. Each run gets an installation token fo
 
 Reviews and light work (a question at an item without a strand, planning at an epic) get no token in the run at all: the runner clones with it and hands the agent the diff and the failed checks as files. Merges, reviews, comments at pull requests and reading checks werkbuch does itself, with tokens of its own.
 
+When the project lets runs read [other repos](#a-repo-for-a-project), every run gets a second token for those repos alone, with **Contents** and **Metadata** *read*. The runner clones them with it into a folder of their own before the run and names them in the prompt; the agent never sees that token. A push from there goes out with the token of the project's own repo, and GitHub refuses it.
+
 werkbuch asks for **Workflows** only when the installation has it: werkbuch reads the permissions of each installation from GitHub whenever GitHub tells of a change (and on **Read again**). An app without it works as before; only a push or merge that changes `.github/workflows/` is refused by GitHub.
 
 ## CI through werkbuch
@@ -55,7 +57,7 @@ The CI of the repo of a project can be read and started again through werkbuch, 
 
 - **Log of a job** (`GET /api/v1/projects/{project}/ci/jobs/{job}/log`, MCP `agents` `ci-job-log`): the job with its failed steps and the end of its log, at most 16 000 bytes from the start of a line, never the whole log. A failed step of the setup (checkout, a runner that went away, a timeout before the tests) points at GitHub, a failed test at the code.
 - **History of a job** (`…/ci/jobs/{job}/history`, MCP `agents` `ci-job-history`): the job of the same name in the newest 10 runs of its workflow at its branch, every attempt a row with commit and conclusion, newest first. Red and green at the same commit is a flaky test; red at every commit since one is a failure that commit brought.
-- **Start failed jobs again** (`POST /api/v1/projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs`, MCP `manage-projects` `rerun-failed-jobs`): a new attempt of a finished workflow run at GitHub, for who may change the items of the project and org admins; the token of an agent's run may not, that of a [round of the manager](/en/bots#the-manager) may. It needs **Actions** *Read and write* at the installation; without it the answer is `409 github_permission_missing`, and **Settings → GitHub** names at each installation the permissions it has not accepted yet.
+- **Start failed jobs again** (`POST /api/v1/projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs`, MCP `manage-projects` `rerun-failed-jobs`): a new attempt of a finished workflow run at GitHub, for who may change the items of the project and org admins, and the [round of the manager](/en/bots#the-manager). An agent may from a run that changes code, only for runs at the branch of its own strand; if the run has not finished, werkbuch answers `queued` and starts the jobs once the run finished ([red CI outside the pull request](/en/concepts/agents#the-flow)). Other runs get `403`. It needs **Actions** *Read and write* at the installation; without it the answer is `409 github_permission_missing`, and **Settings → GitHub** names at each installation the permissions it has not accepted yet.
 
 Reading needs only that you see the project.
 
@@ -64,6 +66,7 @@ Reading needs only that you see the project.
 Each project has at most one repo, and a repo belongs to one project at most. Project admins choose it under **Project settings → Agents**, among the repos the apps are installed on (grouped by app):
 
 - **Base branch:** where pull requests go and what werkbuch merges into; empty is the default branch of the repo.
+- **Other repos to read:** other repos of the same installation every run of the project may clone and read, a sister repo with a pattern to follow, say; it cannot push, open pull requests or write issues there. Another repo of the project starts without them.
 - **Merge method:** squash (default: one commit per pull request), merge commit or rebase.
 - **Merge only up-to-date PRs:** before the merge, werkbuch brings a newer base branch into the branch of the pull request and waits for the CI of that commit, one pull request of a repo and base branch at a time while the others wait in a merge queue (default on, see [the flow](/en/concepts/agents#the-flow)). Off, werkbuch merges on the CI of the head commit, even when the base branch moved on since. When the base changes files under `.github/workflows/`, this needs the permission **Workflows** (see above).
 - **Merge Dependabot PRs:** werkbuch merges patch and minor updates of Dependabot on green CI, without an agent and without an item (default off, see [Dependabot](#dependabot)).

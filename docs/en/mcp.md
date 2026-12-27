@@ -204,7 +204,7 @@ Projects, their members and your favorites. The admins of a project change it; w
 | `delete` | Deletes a project at once for everybody; its data goes in the background. | `project` | `DELETE /projects/{project}` |
 | `set-workflow` | Switches the workflow; every state in use needs a state in `mapping`, else 422 with `states`. | `project`, `input` | `PUT /projects/{project}/workflow` |
 | `redistribute-ranks` | Gives the items new short ranks in their order; answers `{redistributed}`. | `project` | `POST /projects/{project}/redistribute-ranks` |
-| `rerun-failed-jobs` | Starts the failed jobs of a finished CI run of the repo again (who may change items). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
+| `rerun-failed-jobs` | Starts the failed jobs of a finished CI run of the repo again (who may change items; an agent at its own branch, an unfinished run then `queued`). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
 | `join` | Joins a project as a member. | `project` | `POST /projects/{project}/join` |
 | `add-member` | Adds an account with a role. | `project`, `input` | `POST /projects/{project}/members` |
 | `update-member` | Changes the role of a member. | `project`, `user`, `input` | `PATCH /projects/{project}/members/{user}` |

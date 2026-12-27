@@ -35,7 +35,7 @@ export function getProjectRepository(project: string): Promise<ProjectRepository
 }
 
 /** Sets the repo of a project (its ULID or `owner/name`, `null` takes it away), the base branch (`null`: the default branch) and the release tickets (left out: kept). */
-export function setProjectRepository(project: string, input: { repository_id: string | null; base_branch: string | null; release?: ReleaseInput }): Promise<ProjectRepository | null> {
+export function setProjectRepository(project: string, input: { repository_id: string | null; base_branch: string | null; read_repository_ids?: string[]; release?: ReleaseInput }): Promise<ProjectRepository | null> {
   return one(put<{ data: ProjectRepository | null }>(repositoryPath(project), input));
 }
 

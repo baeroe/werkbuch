@@ -65,6 +65,9 @@ it('names a call the tool of werkbuch-run answers with the token of the run', fu
     expect($answer['isError'])->toBeFalse(json_encode($answer))->and($answer['structuredContent']['data']['key'])->toBe($item->key);
 });
 
+/** What the cause red CI adds: a cause outside the pull request needs no commit (WEBU-238). */
+$ciAgain = ' If the cause lies outside it (checkout, a runner gone, a timeout), start the failed jobs again with `manage-projects` `rerun-failed-jobs`, never with an empty commit; an answer `queued` means werkbuch starts them once their run finished: end the session, a red new attempt wakes you. A workflow by hand (`workflow_dispatch`) only a person starts: ask them.';
+
 it('tells the cause of the run in one line', function (string $type, array $causes, string $line) use ($prompts) {
     $thread = AgentThread::factory()->create(['bot_id' => $this->kira->id, 'project_id' => $this->project->id, 'base_branch' => 'main', 'pr_number' => 7]);
 
@@ -73,7 +76,7 @@ it('tells the cause of the run in one line', function (string $type, array $caus
     'assigned' => ['task', [['kind' => 'assigned']], 'The ticket is yours and ready to start.'],
     'comment' => ['comment', [['kind' => 'comment', 'comment_ids' => []]], 'A person wrote you a comment.'],
     'retry' => ['task', [['kind' => 'assigned'], ['kind' => 'retry', 'run_id' => 'x']], 'The ticket is yours and ready to start. A person started the last run again.'],
-    'ci' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => '26380d9aaaa']], 'CI is red at the pull request #7 (commit 26380d9).'],
+    'ci' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => '26380d9aaaa']], 'CI is red at the pull request #7 (commit 26380d9).'.$ciAgain],
     'review' => ['correction', [['kind' => 'pull_request', 'reason' => 'review', 'pr_number' => 7, 'head_sha' => null]], 'Review findings on the pull request #7.'],
     'conflict' => ['conflict', [['kind' => 'pull_request', 'reason' => 'conflict', 'pr_number' => 7, 'head_sha' => null]], 'The pull request #7 has conflicts with its base branch `main`: merge the base into your branch (no rebase), resolve them and push.'],
     'comments' => ['correction', [['kind' => 'pull_request', 'reason' => 'comments', 'pr_number' => null, 'head_sha' => null]], 'Comments of people at the ticket of the pull request #7.'],
@@ -85,7 +88,7 @@ it('tells the cause of the run in one line', function (string $type, array $caus
     'unblocked' => ['task', [['kind' => 'unblocked', 'keys' => ['WEBU-3', 'WEBU-4']]], 'What your ticket waited for is done (WEBU-3, WEBU-4): go on.'],
     'unfinished without a PR' => ['task', [['kind' => 'unfinished', 'reason' => 'no_pr']], 'Your last session ended without a pull request, though it left commits: open it, or say on the ticket why there is none.'],
     'unfinished' => ['task', [['kind' => 'unfinished', 'reason' => 'open']], 'Your last session ended without a state that says how the ticket goes on: finish the work and set the state (`review` with a pull request, `blocked`, `merged` or another state you may set).'],
-    'the same twice' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null], ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null]], 'CI is red at the pull request #7.'],
+    'the same twice' => ['correction', [['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null], ['kind' => 'pull_request', 'reason' => 'ci', 'pr_number' => 7, 'head_sha' => null]], 'CI is red at the pull request #7.'.$ciAgain],
 ]);
 
 it('names the pull request, a draft and the comments of people since the last session of the strand', function () use ($prompts) {

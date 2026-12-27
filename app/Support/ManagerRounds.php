@@ -6,6 +6,7 @@ use App\Access\RunTokenGuard;
 use App\Domain\Agents\Brakes;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
+use App\Domain\GitHub\RepoPermissions;
 use App\Domain\Workflow\StateCategory;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -31,7 +32,7 @@ use Throwable;
 final class ManagerRounds
 {
     /** The installation token a round reads a repo with. */
-    public const READ = ['contents' => 'read', 'metadata' => 'read'];
+    public const READ = RepoPermissions::READ;
 
     /** The round waiting or running, or null. */
     public static function current(): ?AgentRun

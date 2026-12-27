@@ -1126,6 +1126,17 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Weiter geht es wie in WEBU-225 an den Stellen, die es schon gibt: nach dem Ende eines Merge-Jobs und jede Minute im Sweep (`merge_queued_at` an der Zeile), dazu nach jedem Merge eines Dependabot-PRs für den wartenden Strang.
   Grenze: wie in WEBU-225 sind der Blick auf die Reihe und `mergeInto` nicht atomar; ein Strang, der genau während des Hineinholens bei Dependabot freigegeben wird, kann die Basis zugleich bekommen.
   Falls falsch: in `MergeDependabotPullRequests::one` den Block vor `mergeInto` und in `AdvanceMergeQueue` den Aufruf von `holder` streichen; die Spalten bleiben wirkungslos.
+- **WEBU-238 · Agenten starten rote CI-Jobs über werkbuch neu, ein GitHub-Token mit `actions: write` bekommen sie nicht** (2026-12-21):
+  Ein Code-Auftrag darf `rerun-failed-jobs` für Läufe am Branch seines Strangs; werkbuch startet sie mit seinem eigenen Token, einen laufenden Lauf merkt es sich am Strang und startet ihn nach der fertigen Check-Suite.
+  `workflow_dispatch` bleibt einer Person: Der Agent stellt eine Rückfrage.
+  Alternative: `actions: write` im Installations-Token der Aufträge (`RepoPermissions::forRun`); `gh run rerun` ginge dann direkt, aber das Token darf auch Läufe abbrechen und löschen, Workflows abschalten und jeden Workflow auf jedem Ref starten, auch Release und Docker-Push, und der Neustart vor dem Ende des Laufs bliebe Warten in der Session.
+  Falls falsch: `actions: write` in `RepoPermissions::forRun` für Code-Aufträge, `ci_reruns` und `RerunFailedJobs::queued` entfernen.
+- **WEBU-301 · Weitere Repos zum Lesen: ein zweites Token, der Runner klont** (2026-12-22):
+  Ein Lauf bekommt für die freigegebenen Repos ein eigenes Token mit `contents` und `metadata` lesen; das Token des Projekt-Repos bleibt, wie es war, denn GitHub gibt einem Token einen Satz Rechte für alle Repos in `repository_ids`.
+  Der Runner klont die Repos mit diesem Token vor dem Lauf und nennt sie im Prompt; der Agent bekommt es nie, so wie die Runde des Managers ihre Tokens nie sieht.
+  Alternative: das zweite Token in die Shell (Helfer je Pfad mit `credential.useHttpPath`, gh mit einem zweiten Konto); dann könnte der Agent selbst klonen und holen, aber gh kennt nur ein Token je Host, und das Token müsste mit dem Lauf erneuert werden.
+  Der Preis: ein Klon je Lauf (kein Cache) und kein `fetch` während des Laufs; ein Lauf sieht den Stand beim Start.
+  Falls falsch: in `ClaimRun` den Aufruf von `reads` streichen; die Spalte und die Einstellung bleiben wirkungslos.
 - **WEBU-304 · Ein Major fragt der Manager, „Ignorieren“ ist eine Regel in `dependabot.yml`, kein Befehl an Dependabot** (2026-12-22):
   Ein gehaltener Major geht über `handOver` an den Manager; er fragt die Lead-Person mit `umstellen`, `ignorieren` und `later`, Optionen ohne Aktion, und tut nach der Antwort selbst, was sie wählt.
   „Ignorieren“ ist ein Ticket für den Entwickler-Bot: eine `ignore`-Regel für genau diese Hauptversion in `.github/dependabot.yml` und `gh pr close` am Dependabot-PR; werkbuch storniert das Item, wenn der PR zugeht.
@@ -1142,4 +1153,3 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Der Preis: jede Abfrage von Links nach Repo und Head oder Nummer kann einen Link ohne Item finden; die bestehenden filtern über Items (`openIn`, `PostLinkback`, `itemsOf`) oder lassen ihn aus (`ChecksChanged`, `RerunFailedJobs`).
   Das Release-Ticket nennt gemergte Dependabot-PRs ohne Item in einem Kommentar des Standard-Bots (`release_tickets.updates_comment_id`), nicht in der Beschreibung, die den Personen gehört; die Lage des Managers nennt sie schon über die Commits seit dem letzten Release.
   Falls falsch: in `TrackDependabotPullRequest::take` wieder das Item anlegen; Zeilen mit Item laufen schon heute den alten Weg, Links ohne Item bleiben wirkungslos.
-

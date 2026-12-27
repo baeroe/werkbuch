@@ -89,6 +89,33 @@ func (m *Manager) Checkouts(ctx context.Context, list []Checkout) (ws *Workspace
 	return &Workspace{Dir: root}, problems, nil
 }
 
+// ReadCheckouts clones the other repos a run may read (WEBU-301) into root, a folder of the run that goes with it: one
+// folder per repo, named by Checkout.Name, detached at its default branch. A repo that fails is one of the problems,
+// the others are read; names are the folders that worked, in the order of the list.
+func (m *Manager) ReadCheckouts(ctx context.Context, root string, list []Checkout) (names []string, problems []error) {
+	for _, c := range list {
+		name, err := Name(c.Name)
+		if err == nil {
+			err = m.ValidBranch(ctx, c.Branch)
+		}
+		if err == nil {
+			err = c.Hold
+		}
+		if err == nil {
+			err = os.MkdirAll(root, 0o700)
+		}
+		if err == nil {
+			err = m.checkout(ctx, filepath.Join(root, name), c)
+		}
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", c.Name, err))
+			continue
+		}
+		names = append(names, name)
+	}
+	return names, problems
+}
+
 // checkout clones or fetches one repo and resets it to the default branch.
 func (m *Manager) checkout(ctx context.Context, dir string, c Checkout) error {
 	env := c.Auth.Env()

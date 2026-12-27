@@ -204,7 +204,7 @@ Projekte, ihre Mitglieder und die eigenen Favoriten. Ein Projekt ändern seine A
 | `delete` | Löscht ein Projekt sofort für alle; seine Daten gehen im Hintergrund. | `project` | `DELETE /projects/{project}` |
 | `set-workflow` | Wechselt den Workflow; jeder benutzte Status braucht ein Ziel in `mapping`, sonst 422 mit `states`. | `project`, `input` | `PUT /projects/{project}/workflow` |
 | `redistribute-ranks` | Gibt den Items neue kurze Ränge in ihrer Ordnung; antwortet `{redistributed}`. | `project` | `POST /projects/{project}/redistribute-ranks` |
-| `rerun-failed-jobs` | Startet die gescheiterten Jobs eines fertigen CI-Laufs im Repo neu (wer Items ändern darf). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
+| `rerun-failed-jobs` | Startet die gescheiterten Jobs eines fertigen CI-Laufs im Repo neu (wer Items ändern darf; ein Agent am eigenen Branch, ein unfertiger Lauf dann `queued`). | `project`, `workflow_run` | `POST /projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs` |
 | `join` | Tritt einem Projekt als Mitglied bei. | `project` | `POST /projects/{project}/join` |
 | `add-member` | Fügt ein Konto mit einer Rolle hinzu. | `project`, `input` | `POST /projects/{project}/members` |
 | `update-member` | Ändert die Rolle eines Mitglieds. | `project`, `user`, `input` | `PATCH /projects/{project}/members/{user}` |
