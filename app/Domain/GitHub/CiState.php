@@ -65,7 +65,7 @@ final class CiState
 
         foreach ($runs as $run) {
             $cancelled = $cancelled || ($run['status'] === 'completed' && $run['conclusion'] === self::CANCELLED);
-            if ($run['status'] === 'completed' && ! in_array($run['conclusion'], [...self::PASSING, self::CANCELLED], true)) {
+            if (self::red($run['status'], $run['conclusion'])) {
                 return self::FAILURE;
             }
 
@@ -73,5 +73,11 @@ final class CiState
         }
 
         return $state === self::SUCCESS && $cancelled ? self::CANCELLED : $state;
+    }
+
+    /** Whether a run ended red: completed, neither passing nor cancelled. */
+    public static function red(string $status, ?string $conclusion): bool
+    {
+        return $status === 'completed' && ! in_array($conclusion, [...self::PASSING, self::CANCELLED], true);
     }
 }
