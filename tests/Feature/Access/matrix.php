@@ -100,6 +100,7 @@ use App\Actions\Labels\DeleteLabel;
 use App\Actions\Labels\GetLabel;
 use App\Actions\Labels\ListLabels;
 use App\Actions\Labels\SaveLabel;
+use App\Actions\Links\HandHeldDependabotToManager;
 use App\Actions\Links\LoadChecks;
 use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Links\PostLinkback;
@@ -2241,7 +2242,7 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => PublishRelease::run($a, '01kxxxxxxxxxxxxxxxxxxxxxxx', 'v1.0.0'),
         'system' => true,
     ],
-    // a Dependabot PR becomes an item of the project with the setting on (WEBU-215)
+    // a Dependabot PR gets its row in the project with the setting on (WEBU-215), an item only once held (WEBU-305)
     'TrackDependabotPullRequest' => [
         'action' => TrackDependabotPullRequest::class,
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
@@ -2251,7 +2252,6 @@ return [
             return TrackDependabotPullRequest::run($a, FakeGitHub::pullRequest('opened', 503, ['author' => 'dependabot[bot]']));
         },
         'system' => true,
-        'event' => EventType::WorkItemCreated,
     ],
     // the work of MergeDependabotPullRequestsJob: switched on without a Dependabot PR, nothing to merge
     'MergeDependabotPullRequests' => [
@@ -2262,6 +2262,12 @@ return [
 
             return MergeDependabotPullRequests::run($a, 700_000_001);
         },
+        'system' => true,
+    ],
+    // the migration of WEBU-303: without a manager the held Dependabot PRs stay where they are
+    'HandHeldDependabotToManager' => [
+        'action' => HandHeldDependabotToManager::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => HandHeldDependabotToManager::run($a),
         'system' => true,
     ],
     // the work of OpenBaseCiTicketJob: red CI at the head of the base branch becomes a ticket (WEBU-221)

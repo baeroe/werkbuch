@@ -3,7 +3,6 @@
 namespace App\Actions\Links;
 
 use App\Actions\Comments\AddComment;
-use App\Actions\WorkItems\CreateWorkItem;
 use App\Actions\WorkItems\TransitionWorkItem;
 use App\Domain\GitHub\DependabotUpdates;
 use App\Domain\Workflow\StateCategory;
@@ -15,22 +14,19 @@ use App\Models\ProjectRepository;
 use App\Models\WorkflowState;
 use App\Models\WorkItem;
 use App\Support\Actor;
-use App\Support\CatalogLock;
 use App\Support\ItemLock;
 use App\Support\OwnMerges;
-use App\Support\ProjectLock;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
-use RuntimeException;
 
 /**
- * Takes a Dependabot PR as an item (WEBU-215), before SyncPullRequest links it: with `merge_dependabot` on, an open PR of
- * `dependabot[bot]` into the base branch of the project gets an item of the default type with the title of the PR, made
- * by the default bot (`pr_link`), once per PR (DependabotPullRequest, under the lock of the repo row); SyncPullRequest
- * then links it as a PR that closes it. A merged PR settles a merge of werkbuch whose answer got lost (OwnMerges, A600). A PR closed later notes the end: merged, or closed without a merge, which
- * cancels its item unless it is closed or archived already. A new head other than the commit of the base werkbuch made in the
- * PR ends its turn in the merge queue (`base_merge_sha`, WEBU-295). Answers `taken` (a new item), `open` (taken before),
+ * Takes a Dependabot PR (WEBU-215), before SyncPullRequest links it: with `merge_dependabot` on, an open PR of
+ * `dependabot[bot]` into the base branch of the project gets its row (DependabotPullRequest), once per PR, under the lock
+ * of the repo row; SyncPullRequest then keeps it as a link without an item. An item comes only when werkbuch holds the
+ * PR (MergeDependabotPullRequests::hold, WEBU-305). A merged PR settles a merge of werkbuch whose answer got lost
+ * (OwnMerges, A600). A PR closed later notes the end: merged, or closed without a merge, which cancels its item (if it
+ * has one) unless it is closed or archived already. A new head other than the commit of the base werkbuch made in the
+ * PR ends its turn in the merge queue (`base_merge_sha`, WEBU-295). Answers `taken` (a new row), `open` (taken before),
  * `merged`, `closed`, or null for a PR werkbuch does not take.
  */
 final class TrackDependabotPullRequest
@@ -78,7 +74,7 @@ final class TrackDependabotPullRequest
             return null;
         }
 
-        return self::take($link, $repositoryId, $number, mb_substr(is_string($pr['title'] ?? null) ? trim($pr['title']) : '', 0, 255));
+        return self::take($link, $repositoryId, $number);
     }
 
     /**
@@ -96,47 +92,34 @@ final class TrackDependabotPullRequest
         }
     }
 
-    /** A new item for the PR, unless a delivery of it made one before (the repo row holds them apart): `open` while werkbuch may merge it. */
-    private static function take(ProjectRepository $link, int $repositoryId, int $number, string $title): ?string
+    /** A new row for the PR, unless a delivery of it made one before (the repo row holds them apart): `open` while werkbuch may merge it. */
+    private static function take(ProjectRepository $link, int $repositoryId, int $number): ?string
     {
-        $creator = Actor::automation(SyncPullRequest::REASON);
-        try {
-            $prepared = CreateWorkItem::prepare($creator, ['project_id' => $link->project_id, 'title' => $title === '' ? "Dependabot #{$number}" : $title]);
+        return DB::transaction(function () use ($link, $repositoryId, $number): ?string {
+            ProjectRepository::query()->lockForUpdate()->find($link->id);
+            $row = DependabotPullRequest::query()->where('project_id', $link->project_id)->where('repository_github_id', $repositoryId)->where('number', $number)->first();
+            if ($row !== null) {
+                return $row->status === DependabotPullRequest::OPEN ? DependabotPullRequest::OPEN : null;
+            }
 
-            return DB::transaction(function () use ($creator, $link, $repositoryId, $number, $prepared): ?string {
-                CatalogLock::share();
-                $project = ProjectLock::lock($link->project);
-                ProjectRepository::query()->lockForUpdate()->find($link->id);
-                $row = DependabotPullRequest::query()->where('project_id', $project->id)->where('repository_github_id', $repositoryId)->where('number', $number)->first();
-                if ($row !== null) {
-                    return $row->status === DependabotPullRequest::OPEN ? DependabotPullRequest::OPEN : null;
-                }
+            DependabotPullRequest::query()->create([
+                'project_id' => $link->project_id, 'repository_github_id' => $repositoryId, 'number' => $number, 'status' => DependabotPullRequest::OPEN,
+            ]);
 
-                $item = CreateWorkItem::insert($creator, $project, $prepared);
-                DependabotPullRequest::query()->create([
-                    'project_id' => $project->id, 'work_item_id' => $item->id, 'repository_github_id' => $repositoryId, 'number' => $number, 'status' => DependabotPullRequest::OPEN,
-                ]);
-
-                return 'taken';
-            }, 3);
-        } catch (Problem|ValidationException $e) {
-            // a default type that requires a property without a default: no item, the PR stays as it is
-            report(new RuntimeException("The Dependabot PR #{$number} of repo {$repositoryId} could not become an item.", 0, $e));
-
-            return null;
-        }
+            return 'taken';
+        }, 3);
     }
 
     /** The PR closed: merged, or not, which cancels its item when no person closed it before. */
     private static function end(DependabotPullRequest $row, bool $merged, string $label): string
     {
         return DB::transaction(function () use ($row, $merged, $label): string {
-            $item = ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
+            $item = $row->work_item_id === null ? null : ItemLock::take(WorkItem::query()->findOrFail($row->work_item_id));
             $locked = DependabotPullRequest::query()->lockForUpdate()->findOrFail($row->id);
             $locked->forceFill(['status' => $merged ? DependabotPullRequest::MERGED : DependabotPullRequest::CLOSED])->save();
 
-            $canceled = WorkflowState::query()->where('workflow_id', $item->project->workflow_id)->where('category', StateCategory::Canceled->value)->orderBy('position')->value('id');
-            if (! $merged && is_string($canceled) && $item->archived_at === null && ! $item->state->category->isClosed()) {
+            $canceled = $item === null ? null : WorkflowState::query()->where('workflow_id', $item->project->workflow_id)->where('category', StateCategory::Canceled->value)->orderBy('position')->value('id');
+            if (! $merged && $item !== null && is_string($canceled) && $item->archived_at === null && ! $item->state->category->isClosed()) {
                 self::move($item, $canceled, $label);
             }
 

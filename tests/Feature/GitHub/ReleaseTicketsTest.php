@@ -21,6 +21,7 @@ use App\GitHub\GitHubUnavailable;
 use App\Jobs\SyncReleaseTicketsJob;
 use App\Models\AgentThread;
 use App\Models\Comment;
+use App\Models\DependabotPullRequest;
 use App\Models\Event;
 use App\Models\Notification;
 use App\Models\Project;
@@ -440,6 +441,47 @@ it('keeps the open ticket open for a release without items before its items', fu
         ->and(($this->contents)($open))->toBe([$x->key])
         ->and(ReleaseTicket::query()->count())->toBe(1)
         ->and(ProjectRepository::query()->sole()->only(['released_name', 'release_last_item_id']))->toBe(['released_name' => 'v1.0.0', 'release_last_item_id' => null]);
+});
+
+it('names the Dependabot PRs werkbuch merged without an item in one comment of the ticket (WEBU-305)', function () {
+    ($this->enable)(['mode' => 'tags']);
+    // a PR werkbuch merged without an item: its row and its link without one, as the merge queue leaves them
+    $merged = function (int $number, string $title): void {
+        DependabotPullRequest::query()->create(['project_id' => $this->project->id, 'repository_github_id' => 700_000_001, 'number' => $number, 'status' => DependabotPullRequest::MERGED]);
+        WorkItemLink::factory()->create(['work_item_id' => null, 'number' => $number, 'title' => $title, 'state' => WorkItemLink::MERGED, 'author' => 'dependabot[bot]']);
+    };
+    $note = fn (WorkItem $ticket) => Comment::query()->findOrFail(ReleaseTicket::query()->where('work_item_id', $ticket->id)->sole()->updates_comment_id)->body_text;
+    $merged(21, 'Bump `pkg-21` from 2.0.0 to 2.1.0');
+    $merged(22, 'Bump @types/node from 24.1.0 to 24.2.0');
+    // a PR still open is no update yet
+    DependabotPullRequest::query()->create(['project_id' => $this->project->id, 'repository_github_id' => 700_000_001, 'number' => 23, 'status' => DependabotPullRequest::OPEN]);
+    $first = $this->github->commit('Bump pkg-21 from 2.0.0 to 2.1.0 (#21)');
+    $this->github->commit('Bump @types/node from 24.1.0 to 24.2.0 (#22)');
+    $this->github->commit('Bump pkg-23 (#23)');
+    ($this->push)('refs/heads/main');
+
+    // updates alone make the open ticket
+    $open = ($this->open)();
+    expect(($this->contents)($open))->toBe([])
+        ->and($note($open))->toContain('feldwerk/website#21')->toContain('Bump pkg-21 from 2.0.0 to 2.1.0')
+        ->toContain('feldwerk/website#22')->toContain('Bump @types/node from 24.1.0 to 24.2.0')->not->toContain('#23');
+
+    ($this->tag)('v0.5.0', $first);
+    $next = ($this->open)();
+    expect($open->fresh()->title)->toBe('Release v0.5.0')
+        ->and($note($open))->toContain('#21')->not->toContain('#22')
+        ->and($note($next))->toContain('#22')->not->toContain('#21')
+        ->and(Comment::query()->where('work_item_id', $open->id)->count())->toBe(1);
+
+    // the list of the open ticket changes in its one comment; an update taken back leaves it saying so
+    $merged(24, 'Bump pkg-24 from 1.0.0 to 1.1.0');
+    $this->github->commit('Bump pkg-24 from 1.0.0 to 1.1.0 (#24)');
+    ($this->push)('refs/heads/main');
+    expect($note($next))->toContain('#22')->toContain('#24')->and(Comment::query()->where('work_item_id', $next->id)->count())->toBe(1);
+
+    DependabotPullRequest::query()->whereIn('number', [22, 24])->update(['work_item_id' => WorkItem::factory()->create(['project_id' => $this->project->id])->id]);
+    ($this->push)('refs/heads/main');
+    expect($note($next))->toContain(__('releases.comment.updates_none', [], Locale::default()->value))->not->toContain('#22');
 });
 
 it('assigns only on creation: an assignee taken off stays off, a new lead gets the next ticket (WEBU-172)', function () {
