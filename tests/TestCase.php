@@ -4,7 +4,7 @@ namespace Tests;
 
 use App\Models\Organization;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
+use DateTimeImmutable;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
@@ -20,6 +20,8 @@ abstract class TestCase extends BaseTestCase
 {
     /** How far TEST_CLOCK moves the clock, in microseconds; null without it. */
     private ?int $clockOffset = null;
+
+    private static ?CarbonImmutable $clockStart = null;
 
     private static ?int $ulidOffset = null;
 
@@ -55,7 +57,9 @@ abstract class TestCase extends BaseTestCase
         $clock = getenv('TEST_CLOCK');
         if (is_string($clock) && $clock !== '') {
             [$time, $zone] = explode(' ', $clock, 2) + [1 => 'UTC'];
-            $offset = (int) CarbonImmutable::now()->diffInMicroseconds(CarbonImmutable::parse("today {$time}", $zone));
+            // the day of the first test of the process: a shard that runs over midnight stays on it, as its ULIDs do
+            self::$clockStart ??= CarbonImmutable::parse("today {$time}", $zone);
+            $offset = (int) CarbonImmutable::now()->diffInMicroseconds(self::$clockStart);
             $this->clockOffset = $offset;
             // ULIDs are of the moment as in production (the ids of events bound the replay of the search), with the
             // offset of the first test of the process: they keep rising from one test to the next
@@ -91,7 +95,9 @@ abstract class TestCase extends BaseTestCase
     {
         if ($this->clockOffset !== null) {
             $offset = $this->clockOffset;
-            Carbon::setTestNow(fn (CarbonInterface $real) => $real->addMicroseconds($offset));
+            // from microtime, not the real now Carbon passes (for now($zone) it reads the UTC time as one of that zone),
+            // and no Carbon inside: it would ask this closure again
+            Carbon::setTestNow(fn () => new DateTimeImmutable('@'.sprintf('%.6F', microtime(true) + $offset / 1_000_000)));
         }
     }
 
