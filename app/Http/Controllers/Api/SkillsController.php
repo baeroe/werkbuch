@@ -19,15 +19,15 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * The skills of the organization (WEBU-166, spec Skills 4 and 8): org admins, also with a personal token, never with the
- * token of a run. `{skill}` is bound by ULID only (any case).
+ * The skills of the organization (WEBU-166, spec Skills 4 and 8): org admins, also with a personal token; the token of
+ * a run only lists them (WEBU-310). `{skill}` is bound by ULID only (any case).
  */
 final class SkillsController extends Controller
 {
     /**
      * List the skills.
      *
-     * By name, without their text.
+     * By name, without their text; org admins and the token of a run.
      */
     #[ListOf(ListSkills::class)]
     public function index(Request $request): JsonResponse

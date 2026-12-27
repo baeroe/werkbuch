@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $run_id the run of an agent whose token asked
  * @property string $summary
  * @property array<string, mixed>|null $background
- * @property list<array{id: string, label: string, action?: string, tag?: string}>|null $options
+ * @property list<array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}>|null $options
  * @property array{kind: string, label: string, variable?: string, action?: string}|null $input
  * @property string $state
  * @property string|null $option_id
@@ -63,6 +63,16 @@ final class Question extends Model
 
     /** Set by GetQuestion::loaded(), never stored: why its reader may not pick an option with an action (WEBU-258), `null` when they may. */
     public ?string $action_refusal = null;
+
+    /**
+     * Set by GetQuestion::loaded(), never stored: the identifiers of the projects an `approve_skill` option names, by ULID (WEBU-311).
+     *
+     * @var array<string, string>
+     */
+    public array $skill_projects = [];
+
+    /** Set by GetQuestion::loaded(), never stored: whether its reader is a person, who alone reads the version of an `approve_skill` option (WEBU-311). */
+    public bool $skill_texts = false;
 
     /**
      * The option the answer picked, `null` without one.

@@ -4,6 +4,7 @@ namespace App\Actions\Skills;
 
 use App\Access\Authorize;
 use App\Access\RunTokenGuard;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Domain\Agents\RunType;
 use App\Events\EventRecorder;
 use App\Events\EventType;
@@ -26,7 +27,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * or a new description and text of one switched on in the project of its run (`skill_id`), always with the reason. A
  * review may not (403 `agent_forbidden`); org admins may (any skill, without run), people else not. The proposal
  * remembers run, item and project and changes nothing a run gets. Under the catalog lock an open proposal of the same
- * name becomes `replaced`; the event names the skill, never description or text.
+ * name becomes `replaced` and the open questions about it are withdrawn (WEBU-311); the event names the skill, never description or text.
  */
 final class ProposeSkill
 {
@@ -65,8 +66,9 @@ final class ProposeSkill
                 }
             }
 
-            $replaced = SkillProposal::query()->where('status', SkillProposal::OPEN)->where('name', $name)->lockForUpdate()->pluck('id')->all();
+            $replaced = array_values(SkillProposal::query()->where('status', SkillProposal::OPEN)->where('name', $name)->lockForUpdate()->get()->map(fn (SkillProposal $open) => $open->id)->all());
             SkillProposal::query()->whereKey($replaced)->update(['status' => SkillProposal::REPLACED]);
+            WithdrawQuestion::ofProposals($actor, $replaced);
 
             $proposal = SkillProposal::query()->create([
                 'skill_id' => $skill?->id, 'name' => $name, 'description' => $valid['description'], 'body' => $valid['body'],

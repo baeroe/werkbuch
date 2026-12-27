@@ -307,7 +307,7 @@ Die Rückfragen an einem Item, offene, beantwortete und zurückgezogene, ältest
 
 ### `manage-questions`
 
-Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht sie zurück. Eine Rückfrage bietet bis zu 6 Optionen (`id`, `label`) und/oder ein Eingabefeld (`text`, `textarea` oder `secret`). Eine Option kann eine Aktion tragen, `close` (Item schließen) oder `retry` (den angehaltenen Strang eines Agenten neu starten, auch nach einer Bremse): werkbuch führt sie im Namen und mit den Rechten dessen aus, der die Option wählt, und wählen darf sie nur, wer das Item ändern darf (`refusal`); scheitert die Aktion, bleibt die Rückfrage offen. Die Antwort auf ein `secret` (eine Rückfrage ohne Optionen) setzt die Projekt-Variable, die die Rückfrage nennt (`input.variable`), und steht nie in der Rückfrage; beantworten darf sie nur, wer die Variablen des Projekts ändern darf. Beantworten darf die gefragte Person oder ein Org-Admin, zurückziehen, wer gefragt hat; das Token eines Auftrags fragt und zieht zurück, beantwortet aber nie. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. Die Aktion `release` setzt nach der Antwort ein Release-Tag über die GitHub-App (eine Option mit ihrem `tag` oder, in einem Projekt ohne Release-PR, ein `text`-Eingabefeld mit `action: release`); wählen darf sie nur, wer die Agenten des Projekts einrichten darf. (Braucht `write`.)
+Stellt einer Person an einem Item eine Rückfrage, beantwortet sie oder zieht sie zurück. Eine Rückfrage bietet bis zu 6 Optionen (`id`, `label`) und/oder ein Eingabefeld (`text`, `textarea` oder `secret`). Eine Option kann eine Aktion tragen, `close` (Item schließen) oder `retry` (den angehaltenen Strang eines Agenten neu starten, auch nach einer Bremse): werkbuch führt sie im Namen und mit den Rechten dessen aus, der die Option wählt, und wählen darf sie nur, wer das Item ändern darf (`refusal`); scheitert die Aktion, bleibt die Rückfrage offen. Die Antwort auf ein `secret` (eine Rückfrage ohne Optionen) setzt die Projekt-Variable, die die Rückfrage nennt (`input.variable`), und steht nie in der Rückfrage; beantworten darf sie nur, wer die Variablen des Projekts ändern darf. Beantworten darf die gefragte Person oder ein Org-Admin, zurückziehen, wer gefragt hat; das Token eines Auftrags fragt und zieht zurück, beantwortet aber nie. Schließen, Archivieren oder Löschen des Items zieht seine offenen Rückfragen zurück. Die Aktion `release` setzt nach der Antwort ein Release-Tag über die GitHub-App (eine Option mit ihrem `tag` oder, in einem Projekt ohne Release-PR, ein `text`-Eingabefeld mit `action: release`); wählen darf sie nur, wer die Agenten des Projekts einrichten darf. Die Aktionen `approve_skill` und `reject_skill` geben den Skill-Vorschlag `proposal_id` frei oder lehnen ihn ab; wählen darf sie nur ein Org-Admin. (Braucht `write`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -498,7 +498,7 @@ Liest Runner und die Agenten-Konfiguration von Bots (Org-Admins), die Aufträge 
 
 ### `skills`
 
-Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags) und die Vorschläge von Agenten (Org-Admins; nie ein Agent, ihr Text ist nicht freigegeben). (Braucht `read`.)
+Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Org-Admins), die Skills eines Projekts (seine Admins) den Text eines im Projekt eingeschalteten Skills (wer das Projekt sieht; ein Agent nur im Projekt seines Auftrags) und die Vorschläge von Agenten (Org-Admins). Ein Agent listet in seinem Auftrag alle Skills ohne Text und die Vorschläge nur mit Name, Skill und Status, damit er nichts doppelt vorschlägt; ihr Text ist nicht freigegeben. (Braucht `read`.)
 
 | Aktion | Zweck | Pflicht | REST-Zwilling |
 |---|---|---|---|
@@ -508,7 +508,7 @@ Liest die Skills der Organisation, Vorgehen für Agenten, und ihre Versionen (Or
 | `version` | Eine Version eines Skills mit ihrem Text. | `skill`, `skill_version` | `GET /skills/{skill}/versions/{skillVersion}` |
 | `project` | Die Skills eines Projekts mit `enabled`, ohne Text. | `project` | `GET /projects/{project}/skills` |
 | `read` | Der gültige Text eines im Projekt eingeschalteten Skills. | `project`, `skill` | `GET /projects/{project}/skills/{skill}` |
-| `proposals` | Eine Seite der Vorschläge von Agenten, neueste zuerst, ohne Text. | – | `GET /skill-proposals` |
+| `proposals` | Eine Seite der Vorschläge von Agenten, neueste zuerst, ohne Text; einem Agenten nur Name, Skill und Status. | – | `GET /skill-proposals` |
 | `proposal` | Ein Vorschlag mit seinem Text. | `skill_proposal` | `GET /skill-proposals/{skillProposal}` |
 
 ### `manage-skills`
