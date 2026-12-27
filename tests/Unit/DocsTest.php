@@ -165,6 +165,59 @@ it('links to no anchor a page lacks', function () use ($anchors, $docsPage) {
     expect($found)->toBeGreaterThan(150);
 });
 
+/**
+ * The menu paths of werkbuch in a docs text of a language, as `[path, labels]`: a bold text with `→` outside code blocks
+ * that starts at a menu of the app; placeholders (`\<app\>`) and the icon `⋯` of the menu of an item are no labels.
+ *
+ * @return list<array{0: string, 1: list<string>}>
+ */
+$menuPaths = function (string $text, string $language): array {
+    $roots = ['en' => ['Settings', 'Project settings', 'Personal settings', 'Display', '⋯'], 'de' => ['Einstellungen', 'Projekteinstellungen', 'Persönliche Einstellungen', 'Anzeige', '⋯']];
+    preg_match_all('/\*\*([^*\n]+?)\*\*/', (string) preg_replace('/^```.*?^```/ms', '', $text), $bold);
+    $paths = [];
+    foreach ($bold[1] as $path) {
+        $steps = array_map(fn (string $step): string => trim(str_replace('\\', '', $step)), explode('→', $path));
+        // the settings of github.com, in English in both languages, go on with Developer settings or Rules
+        if (count($steps) > 1 && in_array($steps[0], $roots[$language], true) && ! in_array($steps[1], ['Developer settings', 'Rules'], true)) {
+            $paths[] = [$path, array_values(array_filter($steps, fn (string $step): bool => ! in_array($step, ['', '⋯'], true) && ! preg_match('/^<.*>$/', $step)))];
+        }
+    }
+
+    return $paths;
+};
+
+it('reads the menu paths of werkbuch, not those of GitHub', function () use ($menuPaths) {
+    $text = "Under **Settings → Bots → Set up agent** and **⋯ → Defer …**, not **Settings**, **Display**, **Settings → Developer settings → GitHub Apps → \\<app\\> → Advanced**,\n"
+        ."**Settings → Rules → Rulesets →** or **System Settings → Energy**.\n```\n**Settings → Code**\n```\n";
+
+    expect($menuPaths($text, 'en'))->toBe([
+        ['Settings → Bots → Set up agent', ['Settings', 'Bots', 'Set up agent']],
+        ['⋯ → Defer …', ['Defer …']],
+    ])
+        ->and($menuPaths('**Settings → Developer settings → GitHub Apps** und **Einstellungen → Bots → \\<Bot\\> → Token**', 'de'))
+        ->toBe([['Einstellungen → Bots → \\<Bot\\> → Token', ['Einstellungen', 'Bots', 'Token']]]);
+});
+
+it('leads through menus only by labels the app shows', function () use ($menuPaths) {
+    $missing = [];
+    foreach (['en', 'de'] as $l) {
+        $labels = array_values(json_decode(RepoFiles::text("lang/{$l}.json"), true, flags: JSON_THROW_ON_ERROR));
+        $found = 0;
+        foreach (docsPages($l) as $page) {
+            foreach ($menuPaths(RepoFiles::text("docs/{$l}/{$page}.md"), $l) as [$path, $steps]) {
+                foreach (array_diff($steps, $labels) as $step) {
+                    $missing[] = "docs/{$l}/{$page}.md: **{$path}** names „{$step}“, no text of lang/{$l}.json";
+                }
+                $found++;
+            }
+        }
+        // the settings of the organization, of a project and of a person: a scan that finds few reads the paths wrong
+        expect($found)->toBeGreaterThan(50, "docs/{$l} has only {$found} menu paths");
+    }
+
+    expect($missing)->toBe([]);
+});
+
 it('reads a phase of the build, but no number on a line of its own', function () use ($namesPhase) {
     expect($namesPhase('since Phase 15'))->toBe('Phase 15')
         ->and($namesPhase('the phase-3 plan'))->toBe('phase-3')
