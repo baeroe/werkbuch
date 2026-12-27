@@ -15,6 +15,7 @@ export const MANIFEST_PERMISSIONS: Readonly<Record<string, string>> = {
   statuses: 'read',
   metadata: 'read',
   workflows: 'write',
+  environments: 'read',
 };
 
 const NAMES: Record<string, TranslationKey> = {
@@ -25,6 +26,7 @@ const NAMES: Record<string, TranslationKey> = {
   statuses: 'settings.github.permission.statuses',
   metadata: 'settings.github.permission.metadata',
   workflows: 'settings.github.permission.workflows',
+  environments: 'settings.github.permission.environments',
 };
 
 const ACCESS: Record<string, TranslationKey> = {

@@ -3,17 +3,18 @@
 namespace App\GitHub;
 
 /**
- * The manifest of the app of a GitHub account (spec 4, 10.2, 11.3, A680): pushes, PRs, checks, CI logs and restarting failed CI jobs (WEBU-256), workflow files (A819); webhooks for
- * PRs, pushes and checks (`installation` and `installation_repositories` every app gets without asking; GitHub refuses
- * them in a manifest). The name is `<login> werkbuch` after the GitHub account (GitHub allows 34 characters and names
- * are global: the person can change it at GitHub), private to its owner, the webhook at `/github/webhook` (one address
- * for every app), back to `/github/manifest` after registering and to `/github/setup` after installing or changing the
- * installation.
+ * The manifest of the app of a GitHub account (spec 4, 10.2, 11.3, A680): pushes, PRs, checks, CI logs and restarting
+ * failed CI jobs (WEBU-256), workflow files (A819), the names of the secrets and variables of environments (WEBU-327);
+ * webhooks for PRs, pushes and checks (`installation` and `installation_repositories` every app gets without asking;
+ * GitHub refuses them in a manifest). The name is `<login> werkbuch` after the GitHub account (GitHub allows 34
+ * characters and names are global: the person can change it at GitHub), private to its owner, the webhook at
+ * `/github/webhook` (one address for every app), back to `/github/manifest` after registering and to `/github/setup`
+ * after installing or changing the installation.
  */
 final class Manifest
 {
     /** @var array<string, string> */
-    public const PERMISSIONS = ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'write', 'statuses' => 'read', 'metadata' => 'read', 'workflows' => 'write'];
+    public const PERMISSIONS = ['contents' => 'write', 'pull_requests' => 'write', 'checks' => 'read', 'actions' => 'write', 'statuses' => 'read', 'metadata' => 'read', 'workflows' => 'write', 'environments' => 'read'];
 
     /** @var list<string> */
     public const EVENTS = ['pull_request', 'push', 'check_suite', 'check_run'];

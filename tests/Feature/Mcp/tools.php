@@ -339,6 +339,11 @@ return [
 
         return ['project' => 'WEB', 'job' => '7001'];
     }],
+    'agents:ci-environment' => ['arguments' => function (MatrixWorld $w) {
+        $w->ci('org_admin');
+
+        return ['project' => 'WEB', 'environment' => 'production'];
+    }],
     'manage-projects:rerun-failed-jobs' => ['arguments' => function (MatrixWorld $w) {
         $w->ci('org_admin');
 

@@ -256,6 +256,7 @@ return [
     'confirm an unauthorized merge' => ['POST', '/api/v1/projects/{project}/repository/confirm-guard', 'params' => fn (MatrixWorld $w) => ['project' => 'WEB']],
     'read the log of a CI job' => ['GET', '/api/v1/projects/{project}/ci/jobs/{job}/log', 'params' => fn (MatrixWorld $w) => ['project' => $w->ci('org_admin')->project->identifier, 'job' => '7001']],
     'read the history of a CI job' => ['GET', '/api/v1/projects/{project}/ci/jobs/{job}/history', 'params' => fn (MatrixWorld $w) => ['project' => $w->ci('org_admin')->project->identifier, 'job' => '7001']],
+    'read the names of the keys of an environment' => ['GET', '/api/v1/projects/{project}/ci/environments/{environment}', 'params' => fn (MatrixWorld $w) => ['project' => $w->ci('org_admin')->project->identifier, 'environment' => 'production']],
     'start failed CI jobs again' => ['POST', '/api/v1/projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs', 'params' => fn (MatrixWorld $w) => ['project' => $w->ci('org_admin')->project->identifier, 'workflowRun' => '9001']],
     'list the working rules of the agents' => ['GET', '/api/v1/agent-rules'],
     'set the working rules of a kind of run' => ['PUT', '/api/v1/agent-rules/{kind}', 'params' => fn (MatrixWorld $w) => ['kind' => 'review'], 'body' => ['body' => 'Route rules']],
