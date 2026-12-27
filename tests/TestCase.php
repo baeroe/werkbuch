@@ -11,11 +11,18 @@ use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Symfony\Component\Uid\Ulid;
 use Tests\Support\OpenApi\Contract;
 use Tests\Support\OpenApi\RecordContract;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** How far TEST_CLOCK moves the clock, in microseconds; null without it. */
+    private ?int $clockOffset = null;
+
+    private static ?int $ulidOffset = null;
+
     /**
      * The event consumers are off from the start of the app, so also while the migrations of a test run and record
      * events (K2); a test switches them on with consumers().
@@ -48,8 +55,13 @@ abstract class TestCase extends BaseTestCase
         $clock = getenv('TEST_CLOCK');
         if (is_string($clock) && $clock !== '') {
             [$time, $zone] = explode(' ', $clock, 2) + [1 => 'UTC'];
-            $offset = CarbonImmutable::now()->diffInMicroseconds(CarbonImmutable::parse("today {$time}", $zone));
-            Carbon::setTestNow(fn (CarbonInterface $real) => $real->addMicroseconds((int) $offset));
+            $offset = (int) CarbonImmutable::now()->diffInMicroseconds(CarbonImmutable::parse("today {$time}", $zone));
+            $this->clockOffset = $offset;
+            // ULIDs are of the moment as in production (the ids of events bound the replay of the search), with the
+            // offset of the first test of the process: they keep rising from one test to the next
+            $ulids = self::$ulidOffset ??= $offset;
+            Str::createUlidsUsing(fn () => new Ulid(Ulid::generate(CarbonImmutable::createFromTimestamp(microtime(true) + $ulids / 1_000_000))));
+            $this->runTestClock();
         }
 
         parent::setUp();
@@ -64,6 +76,23 @@ abstract class TestCase extends BaseTestCase
         $kernel = $this->app->make(Kernel::class);
         assert($kernel instanceof HttpKernel);
         $kernel->prependMiddleware(RecordContract::class);
+    }
+
+    /** Back from a travel to the clock of TEST_CLOCK, not to the real one. */
+    public function travelBack()
+    {
+        $now = parent::travelBack();
+        $this->runTestClock();
+
+        return $now;
+    }
+
+    private function runTestClock(): void
+    {
+        if ($this->clockOffset !== null) {
+            $offset = $this->clockOffset;
+            Carbon::setTestNow(fn (CarbonInterface $real) => $real->addMicroseconds($offset));
+        }
     }
 
     protected function tearDown(): void

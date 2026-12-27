@@ -180,8 +180,8 @@ it('runs success criterion 2 over MCP only', function () use ($connect, $ok, $pr
         ->and($sent->header('X-Werkbuch-Delivery'))->toBe([$delivery->id])
         ->and($payload['data']['id'])->toBe($comment['id'])
         ->and($payload['data']['work_item']['key'])->toBe($key)
-        ->and(Signature::verify($secret, $timestamp, $sent->body(), $signature, time()))->toBeTrue('the signature does not verify with the secret of create')
-        ->and(Signature::verify("{$secret}x", $timestamp, $sent->body(), $signature, time()))->toBeFalse('any secret verifies');
+        ->and(Signature::verify($secret, $timestamp, $sent->body(), $signature, now()->timestamp))->toBeTrue('the signature does not verify with the secret of create')
+        ->and(Signature::verify("{$secret}x", $timestamp, $sent->body(), $signature, now()->timestamp))->toBeFalse('any secret verifies');
 
     // (6) the search finds the item by a word of its title, and the key jumps to it
     $byWord = $ok($mara->call('search', ['q' => 'Rückruf', 'types' => ['items']]))['data'];
