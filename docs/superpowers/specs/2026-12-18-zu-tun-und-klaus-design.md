@@ -299,3 +299,7 @@ Nur für Projekte im Release-Modus `tags`. Im Modus `branches` bleibt das Releas
 
 - Abschnitt 8.4, Lage: Die Lage nennt auch die offenen Skill-Vorschläge, älteste zuerst. Von bis zu fünf, zu denen noch keine Rückfrage besteht, kommt der Text mit, die übrigen stehen als eine Zeile da. Klaus prüft jeden einmal und fragt einen Org-Admin mit Empfehlung, Befunden und vorgeschlagenen Projekten an einem eigenen Ticket (WEBU-311, Spec Skills 5).
 - Abschnitt 6.1, Aktionen: Neben `close`, `retry` und `release` gibt es `approve_skill` und `reject_skill` für einen Skill-Vorschlag (`proposal_id`; bei der Freigabe `project_ids` und die Fassung von Klaus, bei der Ablehnung sein `reason`). Wählen darf sie nur ein Org-Admin (`question_skill_forbidden`), und eine Entscheidung anderswo zieht die Rückfrage zurück (WEBU-311).
+
+## Änderungen vom 2026-12-27
+
+- Abschnitt 8.5 (WEBU-328, entschieden von Rafael): Klaus pflegt das Backlog jedes Projekts, das nicht archiviert ist; der Schalter „Klaus pflegt das Backlog“ entfällt, weil er anfangs aus war und Backlogs wochenlang liegen blieben. Die Zahl der wartenden Tickets je Entwickler-Bot ist keine Einstellung mehr, sondern fest 5. Die Lage nennt das Backlog aller Projekte, die Runde liest die Repos aller Projekte mit Repo.
