@@ -13,7 +13,7 @@ Beide sind öffentlich: Sie enthalten keine Daten der Instanz, nur die Form der 
 
 ### Tokens
 
-Skripte und Agenten nutzen ein Token: `Authorization: Bearer <token>`. Ein Token hat die Form `<id>|wb_<geheimnis>`. Du legst es in der Oberfläche an, unter **Persönliche Einstellungen → API & MCP → Neues Token**; werkbuch zeigt es nur einmal, direkt nach dem Anlegen. Ein Token eines [Bots](/de/bots) legt ein Org-Admin in den Einstellungen des Bots an. Ein Token handelt mit den Rechten seines Kontos, nie mit mehr, und endet mit seinem Ablaufdatum, wenn es widerrufen wird oder wenn sein Konto deaktiviert wird.
+Skripte und Agenten nutzen ein Token: `Authorization: Bearer <token>`. Ein Token hat die Form `<id>|wb_<geheimnis>`. Du legst es in der Oberfläche an, unter **Persönliche Einstellungen → API & MCP → Neuer Token**; werkbuch zeigt es nur einmal, direkt nach dem Anlegen. Ein Token eines [Bots](/de/bots) legt ein Org-Admin in den Einstellungen des Bots an. Ein Token handelt mit den Rechten seines Kontos, nie mit mehr, und endet mit seinem Ablaufdatum, wenn es widerrufen wird oder wenn sein Konto deaktiviert wird.
 
 Eine Anfrage ohne gültiges Token und ohne Sitzung ist ein `401`. Wer ein Konto deaktiviert, löscht seine Tokens.
 

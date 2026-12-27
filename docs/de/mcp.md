@@ -12,7 +12,7 @@ Nicht über MCP: Tokens anlegen, das eigene Passwort und der zweite Faktor (sie 
 
 ## Einrichten
 
-1. Lege in der Oberfläche unter **Persönliche Einstellungen → API & MCP → Neues Token** ein Token mit der Fähigkeit `mcp` und `read` an, dazu `write`, wenn der Agent etwas ändern soll. Für einen [Bot](/de/bots) legt ein Org-Admin das Token in den Einstellungen des Bots an. Das Token handelt mit den Rechten seines Kontos, nie mit mehr.
+1. Lege in der Oberfläche unter **Persönliche Einstellungen → API & MCP → Neuer Token** ein Token mit der Fähigkeit `mcp` und `read` an, dazu `write`, wenn der Agent etwas ändern soll. Für einen [Bot](/de/bots) legt ein Org-Admin das Token in den Einstellungen des Bots an. Das Token handelt mit den Rechten seines Kontos, nie mit mehr.
 2. Trage den Server in deinem Client ein. Der Dialog, der das neue Token zeigt, gibt die drei Snippets mit deiner Adresse und dem Token:
 
 ```bash
