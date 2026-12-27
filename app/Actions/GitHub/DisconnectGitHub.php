@@ -4,6 +4,7 @@ namespace App\Actions\GitHub;
 
 use App\Access\Authorize;
 use App\Actions\AgentRuns\CancelRun;
+use App\Actions\Links\SyncPullRequest;
 use App\Domain\Agents\RunStatus;
 use App\Events\EventRecorder;
 use App\Events\EventType;
@@ -49,8 +50,8 @@ final class DisconnectGitHub
 
             // project → repo → run, as the claim and the guard take them (shared projects, then the rows of the repos);
             // only the projects whose repo this app reaches
-            $projects = ProjectRepository::query()->whereHas('repository.installation', fn ($query) => $query->where('github_app_id', $app->id))
-                ->pluck('project_id')->all();
+            $repositories = ProjectRepository::query()->with('repository')->whereHas('repository.installation', fn ($query) => $query->where('github_app_id', $app->id))->get();
+            $projects = $repositories->pluck('project_id')->all();
             Project::query()->whereIn('id', $projects ?: [''])->orderBy('id')->sharedLock()->get();
             ProjectRepository::query()->whereIn('project_id', $projects ?: [''])->orderBy('id')->lockForUpdate()->get();
 
@@ -66,7 +67,9 @@ final class DisconnectGitHub
                 ->orderBy('id')->get()
                 ->each(fn (AgentThread $thread) => $thread->forceFill(['status' => AgentThread::PAUSED, 'pause_reason' => self::REASON])->save());
 
-            // the repos and the links of the projects go with the installations of the app
+            // the repos and the links of the projects go with the installations of the app, the PR links without an item
+            // of those repos by hand (WEBU-316)
+            SyncPullRequest::forgetItemless(...$repositories->map(fn (ProjectRepository $link) => $link->repository->github_id)->all());
             $app->installations()->delete();
             $app->delete();
 
