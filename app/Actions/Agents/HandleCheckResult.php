@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agents;
 
+use App\Actions\GitHub\RerunFailedJobs;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\GitHub\CiState;
@@ -25,7 +26,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * The CI of a head commit of the repo of a project changed (spec 7.2; a `check_run`, a `check_suite`, or two minutes
  * without any check): for every open PR at that commit,
  * - of an agent (a strand at that head commit): red makes a correction with the failed checks (once per commit, the
- *   agent reads their logs, A511; not while failed jobs it had started again are not through, WEBU-238), green starts the review (not for a draft) and may merge (ApproveAndMerge), cancelled
+ *   agent reads their logs, A511; not while failed jobs it had started again are not through, WEBU-238; those move on
+ *   here once no check of the commit waits, WEBU-293), green starts the review (not for a draft) and may merge (ApproveAndMerge), cancelled
  *   does nothing until someone starts the run again or pushes (WEBU-287);
  * - of a person: green and ready starts the review of the review agent, when the project reviews PRs of persons;
  * - of Dependabot, taken as an item (WEBU-215): green or red lets the repo merge its Dependabot PRs, never a review;
@@ -59,6 +61,11 @@ final class HandleCheckResult
                 ->whereIn('status', [AgentThread::OPEN, AgentThread::PAUSED])->first();
 
             if ($thread !== null) {
+                // the CI jobs the agent had started again move on once nothing of the commit waits, whichever look at its CI came last (WEBU-293)
+                if ($thread->ci_reruns !== null && collect($first->headChecks())->every(fn (WorkItemLinkCheck $check) => $check->status === 'completed')
+                    && RerunFailedJobs::queued($link, $sha)) {
+                    $thread->refresh();
+                }
                 $outcome = self::agent($actor, $link->project, $thread, $first, $ci, $pr) ?? $outcome;
 
                 continue;

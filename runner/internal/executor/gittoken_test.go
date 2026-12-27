@@ -533,3 +533,58 @@ func TestRoundReadsCheckoutsOfTwoInstallations(t *testing.T) {
 		t.Fatalf("the second round fetched the new commit into the same checkout: %s", seen)
 	}
 }
+
+func TestRunReadsTheOtherReposOfItsProject(t *testing.T) {
+	w := newGitWorld(t)
+	shop, err := w.remote.Seed("shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	readToken := jwtToken("readinst1")
+	expires := time.Now().Add(time.Hour)
+	w.remote.Accept(readToken, expires)
+	// as GitHub scopes them: the token of the run reaches its repo, the reading one the other
+	w.remote.Limit(firstToken, "origin")
+	w.remote.Limit(readToken, "shop")
+	round := filepath.Join(t.TempDir(), "round")
+	t.Setenv("FAKE_ROUND", round)
+	prompt := filepath.Join(t.TempDir(), "prompt")
+	t.Setenv("FAKE_PROMPT", prompt)
+	w.remote.Accept(firstToken, expires)
+	run := w.run("01reads1", protocol.Work, "readrepos", func(r *protocol.Run) {
+		r.Git = &protocol.Git{RepoURL: w.url, Token: firstToken, ExpiresAt: &expires}
+		r.Repositories = []protocol.Repository{
+			{FullName: "feldwerk/shop", RepoURL: shop, DefaultBranch: "main", Token: readToken, ExpiresAt: &expires},
+			{FullName: "feldwerk/gone", RepoURL: w.remote.URL + "/gone.git", DefaultBranch: "main", Token: readToken, ExpiresAt: &expires},
+		}
+	})
+
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatalf("status %q\n%s\n%s", status, w.texts("01reads1"), w.log.String())
+	}
+	seen, _ := os.ReadFile(round)
+	if want := "read shop " + w.remote.Head("shop", "main") + "\n"; string(seen) != want {
+		t.Fatalf("the run read or pushed otherwise:\n%s\nwant\n%s\n%s", seen, want, w.texts("01reads1"))
+	}
+	asked, _ := os.ReadFile(prompt)
+	if !strings.Contains(string(asked), "/repos/shop: feldwerk/shop at main") || strings.Contains(string(asked), "feldwerk/gone") {
+		t.Fatalf("the prompt names the repo that was cloned: %s", asked)
+	}
+	if !strings.Contains(w.texts("01reads1"), "checkout gone: ") {
+		t.Fatalf("the repo that failed is in the log: %s", w.texts("01reads1"))
+	}
+	refused := false
+	for _, r := range w.remote.Requests() {
+		if strings.HasPrefix(r.Path, "/shop.git/") && r.Allowed && (r.Push || r.Token != readToken) {
+			t.Fatalf("shop was reached with another token or pushed to: %+v", r)
+		}
+		refused = refused || strings.HasPrefix(r.Path, "/shop.git/") && r.Push && r.Token == firstToken && !r.Allowed
+	}
+	if !refused {
+		t.Fatalf("the push from the clone went out with the token of the run and was refused: %+v", w.remote.Requests())
+	}
+	env, _ := os.ReadFile(w.env)
+	if strings.Contains(string(env), readToken) {
+		t.Fatal("the reading token reached the run")
+	}
+}

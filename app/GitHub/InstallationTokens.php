@@ -4,11 +4,12 @@ namespace App\GitHub;
 
 use App\Domain\GitHub\RepoPermissions;
 use App\Models\AgentRun;
+use App\Models\GitHubRepository;
 use App\Models\ProjectRepository;
 
 /**
  * Installation tokens (spec 11.3): one per run, for the one repo of its project and the permissions of its kind
- * (RepoPermissions), valid an hour; werkbuch's own with RepoPermissions::OWN. Only GitHub knows a token after the call:
+ * (RepoPermissions), valid an hour, and one more that only reads for the other repos the project lets it read (WEBU-301); werkbuch's own with RepoPermissions::OWN. Only GitHub knows a token after the call:
  * werkbuch never stores one, it goes into the answer of a claim or of `git-token` and nowhere else (no event, no job,
  * no log). Reads the database only; HTTP never under a lock (the callers ask before or after their transactions).
  */
@@ -26,6 +27,30 @@ final class InstallationTokens
         $link = ProjectRepository::query()->with('repository.installation.app')->where('project_id', $run->project_id)->first();
 
         return $link === null ? null : ['repo_url' => $link->repository->cloneUrl(), ...self::forLink($link, RepoPermissions::forRun($run->light, $link->repository->installation->grantsWorkflows()))];
+    }
+
+    /**
+     * The other repos a run may read (WEBU-301), each with one token of the installation of the project's repo for all
+     * of them that only reads (`RepoPermissions::READ`): a token has one set of permissions for all its repos, so the
+     * repo of the run keeps its own. Empty without a repo or without such repos.
+     *
+     * @return list<array{project: null, full_name: string, repo_url: string, default_branch: string, token: string, expires_at: string}>
+     *
+     * @throws GitHubUnavailable `github` when GitHub refuses
+     */
+    public static function readsForRun(AgentRun $run): array
+    {
+        $link = ProjectRepository::query()->with('repository.installation.app')->where('project_id', $run->project_id)->first();
+        $reads = $link?->readRepositories();
+        if ($link === null || $reads === null || $reads->isEmpty()) {
+            return [];
+        }
+
+        // after forRun, which found the installation usable
+        $installation = $link->repository->installation;
+        $token = GitHubApi::accessToken($installation->app, $installation->installation_id, array_values($reads->map(fn (GitHubRepository $read) => $read->github_id)->all()), RepoPermissions::READ);
+
+        return array_values($reads->map(fn (GitHubRepository $read) => ['project' => null, 'full_name' => $read->full_name, 'repo_url' => $read->cloneUrl(), 'default_branch' => $read->default_branch, ...$token])->all());
     }
 
     /**

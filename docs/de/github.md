@@ -47,6 +47,8 @@ werkbuch gibt den Private Key nie heraus. Jeder Auftrag bekommt ein Installation
 
 Reviews und leichte Arbeit (eine Frage an einem Item ohne Strang, die Planung am Epic) bekommen im Auftrag gar kein Token: Der Runner klont damit und gibt dem Agenten Diff und gescheiterte Checks als Dateien. Merges, Reviews, Kommentare an Pull Requests und das Lesen der Checks macht werkbuch selbst, mit eigenen Tokens.
 
+Gibt das Projekt [weitere Repos zum Lesen](#ein-repo-fur-ein-projekt) frei, bekommt jeder Auftrag dazu ein zweites Token nur für diese Repos, mit **Contents** und **Metadata** *read*. Damit klont der Runner sie vor dem Auftrag in einen eigenen Ordner und nennt sie im Prompt; der Agent sieht das Token nie. Ein Push von dort geht mit dem Token des eigenen Repos hinaus, und GitHub lehnt ihn ab.
+
 **Workflows** fragt werkbuch nur an, wenn die Installation das Recht hat: Die Rechte jeder Installation liest werkbuch bei GitHub, sobald GitHub eine Änderung meldet (und bei **Neu einlesen**). Eine App ohne das Recht arbeitet wie bisher; nur einen Push oder Merge, der `.github/workflows/` ändert, lehnt GitHub ab.
 
 ## CI über werkbuch
@@ -64,6 +66,7 @@ Lesen darf, wer das Projekt sieht.
 Jedes Projekt hat höchstens ein Repo, und ein Repo gehört höchstens einem Projekt. Projekt-Admins wählen es unter **Projekteinstellungen → Agenten** aus den Repos, auf denen die Apps installiert sind (nach App gruppiert):
 
 - **Basis-Branch:** wohin Pull Requests gehen und worein werkbuch mergt; leer ist der Standard-Branch des Repos.
+- **Weitere Repos zum Lesen:** andere Repos derselben Installation, die jeder Auftrag des Projekts klonen und lesen darf, etwa ein Schwester-Repo mit einem Muster; pushen, Pull Requests anlegen oder Issues schreiben kann er dort nicht. Ein anderes Repo des Projekts beginnt ohne.
 - **Merge-Methode:** Squash (Standard: ein Commit je Pull Request), Merge-Commit oder Rebase.
 - **Nur aktuelle PRs mergen:** Vor dem Merge holt werkbuch einen neueren Basis-Branch in den Branch des Pull Requests und wartet die CI dieses Commits ab, je Repo und Basis-Branch immer nur für einen Pull Request, die übrigen warten in einer Merge-Schlange (Standard an, siehe [Der Ablauf](/de/concepts/agents#der-ablauf)). Aus mergt werkbuch auf die CI des Head-Commits, auch wenn der Basis-Branch inzwischen weiter ist. Ändert die Basis Dateien unter `.github/workflows/`, braucht das das Recht **Workflows** (siehe oben).
 - **Dependabot-PRs mergen:** werkbuch nimmt Pull Requests von Dependabot als Items auf und mergt Patch- und Minor-Updates bei grüner CI, ohne Agent (Standard aus, siehe [Dependabot](#dependabot)).

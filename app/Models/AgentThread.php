@@ -39,7 +39,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $awaiting_pr_since
  * @property Carbon|null $ready_requested_at
  * @property list<PendingCause>|null $pending_causes
- * @property list<array{sha: string, run: int, attempt: int|null}>|null $ci_reruns workflow runs whose failed jobs an agent had started again, `attempt` the new one, null until its run finished (WEBU-238)
+ * @property list<array{sha: string, run: int, attempt: int|null, from?: int}>|null $ci_reruns workflow runs whose failed jobs an agent had started again, `attempt` the new one, null until its run finished (WEBU-238), `from` the attempt the run had when asked (WEBU-293)
  * @property string|null $pushed_sha
  * @property Carbon|null $pushed_at
  * @property string|null $nudged_sha

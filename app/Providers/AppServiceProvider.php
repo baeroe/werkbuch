@@ -38,6 +38,7 @@ use App\Search\MeilisearchEngine;
 use App\Support\BotIds;
 use App\Support\ReadCommitted;
 use App\Support\RetryingDatabaseStore;
+use App\Support\SlowRequests;
 use App\Views\CatalogProperties;
 use App\Webhooks\DnsResolver;
 use App\Webhooks\Resolver;
@@ -149,6 +150,8 @@ class AppServiceProvider extends ServiceProvider
         Events::listen(TransactionRolledBack::class, fn () => Visibility::forget());
         // a session made while a read-committed run is open (a reconnect inside the caller's BEGIN) gets the level again (K4)
         Events::listen(ConnectionEstablished::class, [ReadCommitted::class, 'established']);
+        // where the time of slow requests went, when SLOW_REQUEST_MS asks for it (WEBU-300)
+        SlowRequests::watch($this->app);
 
         // uploads (A234): 60 per minute and account; the throttles run before auth, the key finds the account of a token
         // as well as of the session (RateKey::account, without it every token shared one quota)

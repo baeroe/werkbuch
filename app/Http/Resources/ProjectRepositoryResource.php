@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * The repo of a project (spec 10.3): the repo (loaded with it), the base branch, whether a ruleset protects it (`null`:
  * not known), the guard against an unauthorized merge (`null` while none holds the project) and the release tickets
- * (setting and state, A815).
+ * (setting and state, A815) and the repos its runs may read besides (WEBU-301).
  *
  * @mixin ProjectRepository
  */
@@ -36,6 +36,7 @@ final class ProjectRepositoryResource extends JsonResource
                 'removed_at' => $repository->removed_at?->toJSON(),
             ],
             'base_branch' => $link->base_branch,
+            'read_repositories' => $link->readRepositories()->map(fn ($read) => ['id' => $read->id, 'full_name' => $read->full_name])->values()->all(),
             'protected' => $link->protected,
             'protected_checked_at' => $link->protected_checked_at?->toJSON(),
             'guard' => ! $link->guarded() ? null : [

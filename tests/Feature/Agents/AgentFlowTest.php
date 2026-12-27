@@ -6,9 +6,11 @@ use App\Actions\Agents\SweepAgentThreads;
 use App\Actions\Agents\WakeAgent;
 use App\Actions\Comments\AddComment;
 use App\Actions\Comments\EditComment;
+use App\Actions\Manager\QueueManagerRound;
 use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Agents\AgentConsumer;
+use App\Domain\Agents\AgentRole;
 use App\Domain\Agents\RunStatus;
 use App\Domain\Agents\RunType;
 use App\Domain\Workflow\StateCategory;
@@ -155,35 +157,45 @@ it('waits at cancelled CI without a correction, and reviews once the job started
         ->and(AgentThread::query()->sole()->corrections)->toBe(0);
 });
 
-it('starts a red job again for the agent once its run finished, without a commit and without waking it meanwhile (WEBU-238)', function () use ($claim, $finish, $assign, $pr, $ci) {
+/**
+ * The PR of the agent at `aaa…` is red while its run 9001 still runs: the correction asks werkbuch to start the failed
+ * jobs again (queued), moves the item to `review` and ends. Answers the head.
+ */
+$queueRerun = function (TestCase $test) use ($claim, $finish, $assign, $pr, $ci): string {
     GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
-    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $item = WorkItem::factory()->for($test->project)->create(['state_id' => $test->states['Todo']]);
     $a = str_repeat('a', 40);
-    $assign($this, $item, $this->kira);
-    $task = $claim($this);
-    $pr($this, 'opened', $a);
-    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
-    $this->github->runs[9_001] = FakeGitHub::runJson(9_001, $a, ['head_branch' => AgentThread::query()->sole()->branch, 'status' => 'in_progress']);
+    $assign($test, $item, $test->kira);
+    $task = $claim($test);
+    $pr($test, 'opened', $a);
+    $finish($test, $task, ['commit' => $a, 'summary' => 'Done.']);
+    $test->github->runs[9_001] = FakeGitHub::runJson(9_001, $a, ['head_branch' => AgentThread::query()->sole()->branch, 'status' => 'in_progress']);
 
     // one job is red while the others still run: the agent finds the cause outside its PR and asks werkbuch
-    $ci($this, $a, 'failure');
-    $correction = $claim($this);
-    $this->withToken(AgentWorld::token(AgentRun::query()->findOrFail($correction['id'])))
+    $ci($test, $a, 'failure');
+    $correction = $claim($test);
+    $test->withToken(AgentWorld::token(AgentRun::query()->findOrFail($correction['id'])))
         ->postJson('/api/v1/projects/WEBU/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
-    AgentWorld::sets($correction, $item, $this->states['Pending']);
-    $finish($this, $correction, ['commit' => $a, 'summary' => 'Asked werkbuch to start the red job again.']);
+    AgentWorld::sets($correction, $item, $test->states['Pending']);
+    $finish($test, $correction, ['commit' => $a, 'summary' => 'Asked werkbuch to start the red job again.']);
+
+    return $a;
+};
+
+it('starts a red job again for the agent once its run finished, without a commit and without waking it meanwhile (WEBU-238)', function () use ($claim, $ci, $queueRerun) {
+    $a = $queueRerun($this);
 
     // the end of its session wakes it no more, a second red job neither
     FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'failure', 3_000_002, 'lint'))->assertStatus(202);
     FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
     expect($claim($this))->toBeNull()->and($this->github->reruns)->toBe([])
-        ->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => null]]);
+        ->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => null, 'from' => 1]]);
 
     // the run finished: werkbuch starts its failed jobs; while GitHub has not told of every new job yet, the old red
     // `lint` wakes nobody
     $this->github->runs[9_001]['status'] = 'completed';
     FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
-    expect($this->github->reruns)->toBe([9_001])->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => 2]]);
+    expect($this->github->reruns)->toBe([9_001])->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => 2, 'from' => 1]]);
     $this->github->runs[9_001] = [...$this->github->runs[9_001], 'status' => 'in_progress', 'run_attempt' => 2];
     $ci($this, $a, 'success', 3_000_003);
     FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'success'))->assertStatus(202);
@@ -200,27 +212,60 @@ it('starts a red job again for the agent once its run finished, without a commit
         ->and(AgentThread::query()->sole()->head_sha)->toBe($a);
 });
 
-it('wakes the agent at red CI when GitHub refuses the restart it queued (WEBU-238)', function () use ($claim, $finish, $assign, $pr, $ci) {
-    GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
-    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
-    $a = str_repeat('a', 40);
-    $assign($this, $item, $this->kira);
-    $task = $claim($this);
-    $pr($this, 'opened', $a);
-    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
-    $this->github->runs[9_001] = FakeGitHub::runJson(9_001, $a, ['head_branch' => AgentThread::query()->sole()->branch, 'status' => 'in_progress']);
-    $ci($this, $a, 'failure');
-    $correction = $claim($this);
-    $this->withToken(AgentWorld::token(AgentRun::query()->findOrFail($correction['id'])))
-        ->postJson('/api/v1/projects/WEBU/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
-    AgentWorld::sets($correction, $item, $this->states['Pending']);
-    $finish($this, $correction, ['commit' => $a, 'summary' => 'Asked werkbuch to start the red job again.']);
+it('wakes the agent at red CI when GitHub refuses the restart it queued (WEBU-238)', function () use ($claim, $queueRerun) {
+    $a = $queueRerun($this);
 
     $this->github->runs[9_001]['status'] = 'completed';
     $this->github->refuse['/repos/*/*/actions/runs/*/rerun-failed-jobs'] = 403;
     FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
     $again = $claim($this);
     expect(AgentWorld::step(AgentRun::query()->findOrFail($again['id'])))->toBe('correction')
+        ->and(AgentThread::query()->sole()->ci_reruns)->toBeNull();
+});
+
+it('starts what the agent queued once its run finished, though the delivery of the finished suite got lost (WEBU-293)', function () use ($claim, $ci, $queueRerun) {
+    $a = $queueRerun($this);
+
+    // the last job ended while GitHub had not finished the run yet, and the delivery of the finished suite never came
+    FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, 'completed', 'success', 3_000_002, 'lint'))->assertStatus(202);
+    $this->github->runs[9_001]['status'] = 'completed';
+    expect($this->github->reruns)->toBe([])->and($claim($this))->toBeNull();
+
+    // the sweep looks at the quiet strand: werkbuch starts the failed jobs and wakes nobody yet
+    $this->travel(SweepAgentThreads::QUIET_MINUTES + 1)->minutes();
+    SweepAgentThreads::run(Actor::system(User::defaultBot(), 'test'));
+    expect($this->github->reruns)->toBe([9_001])
+        ->and(AgentThread::query()->sole()->ci_reruns)->toBe([['sha' => $a, 'run' => 9_001, 'attempt' => 2, 'from' => 1]])
+        ->and($claim($this))->toBeNull();
+
+    // the new attempt is red again and through, again without a suite: the agent corrects
+    $this->github->runs[9_001]['run_attempt'] = 2;
+    $ci($this, $a, 'failure', 3_000_003);
+    $again = $claim($this);
+    expect(AgentWorld::step(AgentRun::query()->findOrFail($again['id'])))->toBe('correction')
+        ->and(AgentThread::query()->sole()->ci_reruns)->toBeNull()
+        ->and($this->github->reruns)->toBe([9_001]);
+});
+
+it('starts no second attempt when the round of the manager started the queued run itself (WEBU-293)', function () use ($claim, $ci, $queueRerun) {
+    $a = $queueRerun($this);
+    $this->github->runs[9_001]['status'] = 'completed';
+
+    AgentWorld::agent([$this->project], ['role' => AgentRole::Manager], 'Klaus');
+    $round = QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
+    // the token of the round, not the one of the correction before
+    app('auth')->forgetGuards();
+    $this->withToken(AgentWorld::token($round))->postJson('/api/v1/projects/WEBU/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', false);
+    $round->forceFill(['status' => RunStatus::Succeeded])->save();
+    expect($this->github->reruns)->toBe([9_001]);
+
+    // the attempt of the manager is red and through: it counts as the one the agent asked for
+    $this->github->runs[9_001]['run_attempt'] = 2;
+    $ci($this, $a, 'failure', 3_000_002);
+    FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($a, 'completed', 'failure'))->assertStatus(202);
+    $again = $claim($this);
+    expect($this->github->reruns)->toBe([9_001])
+        ->and(AgentWorld::step(AgentRun::query()->findOrFail($again['id'])))->toBe('correction')
         ->and(AgentThread::query()->sole()->ci_reruns)->toBeNull();
 });
 

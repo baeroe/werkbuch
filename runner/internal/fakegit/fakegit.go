@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type Server struct {
 
 	mu       sync.Mutex
 	tokens   map[string]time.Time
+	repos    map[string][]string // token → the repositories it alone reaches (as GitHub's `repository_ids`)
 	requests []Request
 }
 
@@ -41,7 +43,7 @@ func New(root string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Root: root, tokens: map[string]time.Time{}}
+	s := &Server{Root: root, tokens: map[string]time.Time{}, repos: map[string][]string{}}
 	backend := &cgi.Handler{
 		Path: gitPath,
 		Args: []string{"http-backend"},
@@ -53,6 +55,9 @@ func New(root string) (*Server, error) {
 		s.mu.Lock()
 		until, known := s.tokens[token]
 		allowed := ok && user == "x-access-token" && known && time.Now().Before(until)
+		if only, limited := s.repos[token]; allowed && limited {
+			allowed = slices.ContainsFunc(only, func(name string) bool { return strings.HasPrefix(r.URL.Path, "/"+name+".git/") })
+		}
 		if ok {
 			s.requests = append(s.requests, Request{Push: push, Path: r.URL.Path, Token: token, Allowed: allowed, At: time.Now()})
 		}
@@ -72,6 +77,13 @@ func (s *Server) Accept(token string, until time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tokens[token] = until
+}
+
+// Limit lets token reach only the named repositories.
+func (s *Server) Limit(token string, names ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.repos[token] = names
 }
 
 // Requests returns what the remote saw with a token.

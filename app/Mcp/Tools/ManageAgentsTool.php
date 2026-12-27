@@ -52,7 +52,7 @@ final class ManageAgentsTool extends WriteTool
 
     protected string $title = 'Manage agents';
 
-    protected string $description = 'Changes runners, agent configurations, MCP servers (org admins), runs (cancel, retry; who may change the item), GitHub (sync), repo, MCP servers, variables and agent settings of a project, working rules.';
+    protected string $description = 'Changes runners, agent configurations, runs (cancel, retry; who may change the item), GitHub (sync), MCP servers, repo, variables and agent settings of a project, working rules.';
 
     protected function actions(): array
     {
@@ -114,13 +114,13 @@ final class ManageAgentsTool extends WriteTool
             ),
             new McpAction(
                 name: 'sync-github',
-                summary: 'Reads the installations of the GitHub apps and their repos from GitHub again (org admins).',
+                summary: 'Reads the installations and repos of the GitHub apps again (org admins).',
                 run: fn (Actor $actor, McpArguments $args): McpResult => McpResult::body(['data' => (new GitHubResource(SyncGitHub::run($actor)))->resolve(request())]),
                 twin: 'POST github/sync',
             ),
             new McpAction(
                 name: 'set-repository',
-                summary: 'Gives a project its repo (one the app reaches, one project per repo) and base branch, or none; project admins.',
+                summary: 'Sets the repo of a project, its base branch and repos to read, or none (project admins).',
                 run: fn (Actor $actor, McpArguments $args): McpResult => AgentsTool::repository(LinkRepository::run($actor, References::project($args->reference('project')), $args->input())),
                 parameters: ['project' => ToolSchema::reference('project')],
                 input: GitHubSchemas::repositoryBody(),
@@ -129,7 +129,7 @@ final class ManageAgentsTool extends WriteTool
             ),
             new McpAction(
                 name: 'confirm-merge-guard',
-                summary: 'Confirms an unauthorized merge: the guard goes, the paused strands of the project open again; project admins.',
+                summary: 'Confirms an unauthorized merge; the paused strands of the project open again (project admins).',
                 run: fn (Actor $actor, McpArguments $args): McpResult => AgentsTool::repository(ConfirmMergeGuard::run($actor, References::project($args->reference('project')))),
                 parameters: ['project' => ToolSchema::reference('project')],
                 required: ['project'],

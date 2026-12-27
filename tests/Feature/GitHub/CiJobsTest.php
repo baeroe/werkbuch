@@ -215,7 +215,7 @@ it('lets an agent start the failed jobs of a run at its own branch again, and qu
     $thread = $agentRun();
 
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', false);
-    expect($this->github->reruns)->toBe([9_001])->and($thread->fresh()->ci_reruns)->toBe([['sha' => $this->sha, 'run' => 9_001, 'attempt' => 2]]);
+    expect($this->github->reruns)->toBe([9_001])->and($thread->fresh()->ci_reruns)->toBe([['sha' => $this->sha, 'run' => 9_001, 'attempt' => 2, 'from' => 1]]);
 
     // an earlier commit's wish goes, the same run is queued once
     $thread->forceFill(['ci_reruns' => [['sha' => str_repeat('0', 40), 'run' => 8_001, 'attempt' => null], ['sha' => $this->sha, 'run' => 9_001, 'attempt' => 2]]])->save();
@@ -223,7 +223,7 @@ it('lets an agent start the failed jobs of a run at its own branch again, and qu
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202);
     expect($this->github->reruns)->toBe([9_001])
-        ->and($thread->fresh()->ci_reruns)->toBe([['sha' => $this->sha, 'run' => 9_001, 'attempt' => null]])
+        ->and($thread->fresh()->ci_reruns)->toBe([['sha' => $this->sha, 'run' => 9_001, 'attempt' => null, 'from' => 1]])
         ->and(eventsOf(EventType::GitHubCiRerun, $this->project)->last()->meta)->toMatchArray(['queued' => true])->toHaveKey('run_id');
 });
 
@@ -246,9 +246,10 @@ it('drops what an agent queued at a commit its strand has left, without starting
     $this->github->runs[9_001]['status'] = 'in_progress';
     $this->postJson('/api/v1/projects/WEB/ci/runs/9001/rerun-failed-jobs')->assertStatus(202)->assertJsonPath('data.queued', true);
 
-    // a new head before the run finished: the first suite of it completes once the old run is through
+    // a new head of its PR before the run finished: the first suite of it completes once the old run is through
     $next = str_repeat('b', 40);
-    $thread->forceFill(['head_sha' => $next])->save();
+    $thread->forceFill(['head_sha' => $next, 'pr_number' => 12])->save();
+    WorkItemLink::factory()->create(['work_item_id' => $thread->work_item_id, 'number' => 12, 'head_sha' => $next]);
     $this->github->runs[9_001]['status'] = 'completed';
     FakeGitHub::deliver($this, 'check_suite', FakeGitHub::checkSuite($next, 'completed', 'success'))->assertStatus(202);
 
