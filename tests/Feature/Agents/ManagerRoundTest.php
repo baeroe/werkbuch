@@ -15,7 +15,6 @@ use App\Events\EventType;
 use App\GitHub\Manifest;
 use App\Jobs\QueueManagerRoundJob;
 use App\Models\AgentConfig;
-use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\GitHubInstallation;
@@ -97,12 +96,10 @@ it('queues no round without an active manager, and only a round has no project',
 it('hands a round only to a runner of protocol 4, with the repos it reads and the situation as data', function () use ($queue, $claim) {
     $github = FakeGitHub::connected();
     FakeGitHub::link($this->project);
-    AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'manager_backlog' => true]);
     // a repo the app no longer reaches is left out of the round
     $gone = Project::factory()->identifier('OLD')->create();
     $github->secondApp();
     FakeGitHub::link($gone, 'feldwerk-labs/app');
-    AgentProjectSettings::factory()->create(['project_id' => $gone->id, 'manager_backlog' => true]);
     GitHubRepository::query()->where('full_name', 'feldwerk-labs/app')->update(['removed_at' => now()]);
 
     // the situation: a run that failed, a backlog ticket, a paused, a red and a silent strand, questions

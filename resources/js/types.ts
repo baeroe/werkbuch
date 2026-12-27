@@ -1282,10 +1282,6 @@ export interface ProjectAgents {
   merge_dependabot: boolean;
   /** Whether red CI on the newest commit of the base branch becomes a bug ticket (WEBU-221). */
   ticket_base_ci: boolean;
-  /** Whether the manager keeps the backlog of the project (WEBU-253). */
-  manager_backlog: boolean;
-  /** At most this many assigned items not yet started per developer bot (WEBU-253). */
-  manager_max_waiting: number;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;

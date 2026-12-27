@@ -15,7 +15,6 @@ use App\Domain\Workflow\StateCategory;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
-use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\DependabotPullRequest;
@@ -66,7 +65,7 @@ final class ManagerSituation
             $t('Failed runs since the last round (run · key · kind · status · error)', 'Gescheiterte Aufträge seit der letzten Runde (Auftrag · Key · Art · Status · Fehler)') => self::failed($since),
             $t('Open strands with red, running or cancelled CI (key · agent · pull request · CI)', 'Offene Stränge mit roter, laufender oder abgebrochener CI (Key · Agent · Pull Request · CI)') => self::checks(),
             $t('Silent strands, no run for '.self::SILENT_MINUTES.' minutes (key · agent · last run ended)', 'Stille Stränge, seit '.self::SILENT_MINUTES.' Minuten ohne Auftrag (Key · Agent · letzter Auftrag endete)') => self::silent(),
-            $t('Backlog of the projects you keep (key · priority · title)', 'Backlog der Projekte, die du pflegst (Key · Priorität · Titel)') => self::backlog(),
+            $t('Backlog of every project (key · priority · title)', 'Backlog aller Projekte (Key · Priorität · Titel)') => self::backlog(),
             $t('Dependabot pull requests werkbuch holds (key · pull request · reason · since · red jobs · with)', 'Dependabot-Pull-Requests, die werkbuch hält (Key · Pull Request · Grund · seit · rote Jobs · bei)') => self::dependabot(),
             $t('Your open questions (key · to · question)', 'Deine offenen Rückfragen (Key · an · Frage)') => self::questions($bot),
             $t('Answers to your questions since the last round (key · question · option · note)', 'Antworten auf deine Rückfragen seit der letzten Runde (Key · Frage · Option · Notiz)') => self::answers($bot, $since),
@@ -148,8 +147,8 @@ final class ManagerSituation
     }
 
     /**
-     * Open items on a state of the category `backlog` that are not deferred (spec Klaus 8.5), of the projects whose
-     * backlog the manager keeps, by priority; one with an open question or an open blocker waits for it and is left out
+     * Open items on a state of the category `backlog` that are not deferred (spec Klaus 8.5), of every project not
+     * archived (WEBU-328), by priority; one with an open question or an open blocker waits for it and is left out
      * until it is answered or closed (WEBU-260).
      *
      * @return list<string>
@@ -159,7 +158,6 @@ final class ManagerSituation
         $today = CarbonImmutable::now(Organization::current()->timezone)->toDateString();
 
         return array_values(WorkItem::query()->with('project')
-            ->whereIn('project_id', AgentProjectSettings::query()->select('project_id')->where('manager_backlog', true))
             ->whereHas('project', fn (Builder $project) => $project->whereNull('archived_at'))
             ->whereHas('state', fn (Builder $state) => $state->where('category', StateCategory::Backlog->value))
             ->whereNull('archived_at')->whereNull('closed_at')

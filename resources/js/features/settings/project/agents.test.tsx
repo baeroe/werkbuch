@@ -138,8 +138,6 @@ const defaults: ProjectAgents = {
   merge_up_to_date: true,
   merge_dependabot: false,
   ticket_base_ci: false,
-  manager_backlog: false,
-  manager_max_waiting: 5,
   setup_command: null,
   stop_command: null,
   teardown_command: null,
@@ -882,10 +880,8 @@ describe('Agents: settings (WEBU-32)', () => {
     await user.click(screen.getByRole('switch', { name: 'Nur aktuelle PRs mergen' }));
     await user.click(screen.getByRole('switch', { name: 'Dependabot-PRs mergen' }));
     await user.click(screen.getByRole('switch', { name: 'Ticket bei roter CI auf dem Basis-Branch' }));
-    await user.click(screen.getByRole('switch', { name: 'Der Manager pflegt das Backlog' }));
-    const waiting = screen.getByRole<HTMLInputElement>('textbox', { name: /Wartende Tickets je Entwickler-Bot/ });
-    await user.clear(waiting);
-    await user.type(waiting, '3');
+    // the manager keeps the backlog of every project: nothing to set here (WEBU-328)
+    expect(screen.queryByRole('heading', { name: 'Manager' })).toBeNull();
     await user.click(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }));
     await user.click(screen.getByRole('switch', { name: 'PRs von Personen reviewen' }));
     await user.type(screen.getByRole('textbox', { name: /Setup-Befehl/ }), 'ddev start');
@@ -920,8 +916,6 @@ describe('Agents: settings (WEBU-32)', () => {
       merge_up_to_date: false,
       merge_dependabot: true,
       ticket_base_ci: true,
-      manager_backlog: true,
-      manager_max_waiting: 3,
       setup_command: 'ddev start',
       stop_command: null,
       teardown_command: null,
@@ -993,15 +987,6 @@ describe('Agents: settings (WEBU-32)', () => {
     await user.clear(conflicts);
     await user.type(conflicts, '4');
     expect(screen.queryByText('Eine ganze Zahl von 1 bis 10.')).toBeNull();
-    // the waiting items of a developer bot go up to 50 (WEBU-253)
-    const waiting = screen.getByRole<HTMLInputElement>('textbox', { name: /Wartende Tickets je Entwickler-Bot/ });
-    await user.clear(waiting);
-    await user.type(waiting, '51');
-    await user.click(screen.getByRole('button', { name: 'Speichern' }));
-    expect(await screen.findByText('Eine ganze Zahl von 1 bis 50.')).toBeTruthy();
-    expect(calls('PUT', '/api/v1/projects/p_web/agents')).toHaveLength(0);
-    await user.clear(waiting);
-    await user.type(waiting, '50');
     await choose(user, /^Arbeit/, 'opus');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Kein Modell der Liste.')).toBeTruthy();
