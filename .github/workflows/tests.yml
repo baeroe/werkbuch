@@ -115,7 +115,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
-    services:
+    services: &pest-services
       mariadb:
         image: mariadb:11.4.13@sha256:1292844148b311e4ed4300022a996d39083f415a963e970cf47cad1b3b18e3a6
         env:
@@ -145,7 +145,7 @@ jobs:
           - 1025:1025
           - 8025:8025
 
-    env:
+    env: &pest-env
       DB_CONNECTION: mariadb
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
@@ -165,7 +165,8 @@ jobs:
       # the PDF of wiki pages (WEBU-4): not a service container, services can't take a command, and Gotenberg must run
       # hardened (no JavaScript, no URLs but its own files and data:): the image and flags of docker-compose.yml and
       # .ddev/docker-compose.gotenberg.yaml (ComposeTest)
-      - name: Gotenberg
+      - &gotenberg
+        name: Gotenberg
         run: >-
           docker run -d --name gotenberg -p 3000:3000 gotenberg/gotenberg:8.37.0@sha256:f29984bd1e226bf1b93ba90af06000afa8b315853e99d27b9aaa41b93f15c769 gotenberg
           --chromium-disable-javascript=true
@@ -182,32 +183,39 @@ jobs:
           # uploads up to ATTACHMENTS_MAX_MB (25) pass PHP; above it UploadAttachment answers 413
           ini-values: upload_max_filesize=30M, post_max_size=32M
 
-      - name: Composer cache directory
+      - &composer-cache-dir
+        name: Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - &composer-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
 
-      - name: Composer
+      - &composer
+        name: Composer
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: Environment
+      - &environment
+        name: Environment
         run: cp .env.example .env && php artisan key:generate
 
-      - name: Meilisearch
+      - &meilisearch
+        name: Meilisearch
         run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:7700/health
 
-      - name: Gotenberg reachable
+      - &gotenberg-reachable
+        name: Gotenberg reachable
         run: curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/health
 
       # max_allowed_packet of the stack (docker-compose.yml, 64 MiB) instead of the image's 16 MiB: the CI measures what
       # runs in production. A service cannot take server options; only new connections read the global value, and the
       # step checks it on one.
-      - name: MariaDB packet
+      - &mariadb-packet
+        name: MariaDB packet
         run: >-
           php -r '(new PDO("mysql:host=127.0.0.1;port=3306", "root", "root"))->exec("SET GLOBAL max_allowed_packet = 67108864");
           $size = (int) (new PDO("mysql:host=127.0.0.1;port=3306", "root", "root"))->query("SELECT @@max_allowed_packet")->fetchColumn();
@@ -290,6 +298,46 @@ jobs:
 
       - name: Coverage of the shards
         run: php scripts/pest-coverage.php coverage/pest 8
+
+  # Pest once more with every test starting at 23:59 (TEST_CLOCK, tests/TestCase.php), in UTC and in the zone of the e2e
+  # organization: a test that hangs on the day fails in the pull request that brings it, not days later at midnight in
+  # another one (WEBU-324). No coverage and no required check; services and steps are those of the shards.
+  pest-midnight:
+    name: pest at 23:59 ${{ matrix.zone }} (${{ matrix.shard }}/2)
+    # after the Pest shards, so they get the runners first (A785)
+    needs: [pest]
+    if: "!cancelled() && (github.event_name == 'push' || github.base_ref == 'main')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        zone: [UTC, Europe/Berlin]
+        shard: [1, 2]
+    services: *pest-services
+    env: *pest-env
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - *gotenberg
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: intl, zip, bcmath, pdo_mysql, gd
+          coverage: none
+          ini-values: upload_max_filesize=30M, post_max_size=32M
+      - *composer-cache-dir
+      - *composer-cache
+      - *composer
+      - *environment
+      - *meilisearch
+      - *gotenberg-reachable
+      - *mariadb-packet
+
+      - name: Pest at 23:59
+        run: vendor/bin/pest --shard="$SHARD/2"
+        env:
+          TEST_CLOCK: 23:59 ${{ matrix.zone }}
 
   # The load suite (tests/Load, phpunit.load.xml): the API against 50 000 items, each answer within 1.5 s as the median
   # of three runs, the queries as against 100 items (A187, K10). No required check; the table of every row is the

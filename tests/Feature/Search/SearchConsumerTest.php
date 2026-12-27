@@ -50,7 +50,7 @@ use App\Search\SearchConsumer;
 use App\Search\SearchIndexer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
+use Symfony\Component\Uid\Ulid;
 use Tests\Support\WorkflowFixtures;
 
 beforeEach(fn () => consumers(SearchConsumer::class));
@@ -527,7 +527,7 @@ it('replays in blocks, with the same queries for a few events and for many', fun
     $at = now()->addHour();
     /** user.updated of Mara `$count` times an hour ahead, with ids of that moment as the recorder gives them */
     $record = fn (int $count) => DB::table('events')->insert(array_map(fn () => [
-        'id' => strtolower((string) Str::ulid($at)), 'type' => EventType::UserUpdated->value, 'actor_id' => $mara->id,
+        'id' => strtolower(Ulid::generate($at)), 'type' => EventType::UserUpdated->value, 'actor_id' => $mara->id,
         'subject_type' => 'user', 'subject_id' => $mara->id, 'meta' => '{}', 'occurred_at' => $at->format('Y-m-d H:i:s.u'),
     ], range(1, $count)));
     $replay = function () use ($at): array {

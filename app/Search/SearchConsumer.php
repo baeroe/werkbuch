@@ -10,7 +10,7 @@ use App\Models\Event;
 use App\Models\Project;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Str;
+use Symfony\Component\Uid\Ulid;
 
 /**
  * Keeps the search index in step with the events (queue `search`): the one writer of the index besides a rebuild, which
@@ -73,8 +73,9 @@ final class SearchConsumer implements EventConsumer, RetriesConsumption
         $count = 0;
 
         Event::query()
-            // event ids are ULIDs of the moment they were recorded: the first id of that moment bounds the scan
-            ->where('id', '>=', strtolower(substr((string) Str::ulid($since), 0, 10)).str_repeat('0', 16))
+            // event ids are ULIDs of the moment they were recorded: the first id of that moment bounds the scan (not
+            // Str::ulid: with a factory, as under TEST_CLOCK, it drops the moment)
+            ->where('id', '>=', strtolower(substr(Ulid::generate($since), 0, 10)).str_repeat('0', 16))
             ->where('occurred_at', '>=', $since)
             ->chunkById(self::BLOCK, function (Collection $events) use (&$count): void {
                 $this->apply($this->collect(array_values($events->all())));
