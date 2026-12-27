@@ -4,6 +4,7 @@ namespace App\Actions\Questions;
 
 use App\Access\Authorize;
 use App\Exceptions\Problem;
+use App\Models\Project;
 use App\Models\Question;
 use App\Models\User;
 use App\Support\Actor;
@@ -32,7 +33,8 @@ final class GetQuestion
 
     /**
      * Loads what QuestionResource reads for its reader, for one question or a page: the names of the backgrounds
-     * (ReaderNames), whether the reader may answer (QuestionPolicy::answer) and pick an option with an action (`act`), with a fixed number of queries.
+     * (ReaderNames), whether the reader may answer (QuestionPolicy::answer) and pick an option with an action (`act`), the projects of the
+     * skill options (WEBU-311), with a fixed number of queries.
      *
      * @template T of Collection<int, Question>|Question
      *
@@ -44,7 +46,10 @@ final class GetQuestion
         $all = $questions instanceof Question ? $questions->newCollection([$questions]) : $questions;
         $names = ReaderNames::of($all->map(fn (Question $question) => $question->background)->filter()->all(), $reader);
         $all->loadMissing('workItem.project');
-        $all->each(function (Question $question) use ($names, $reader): void {
+        $projects = Project::query()->whereIn('id', $all->flatMap(fn (Question $question) => array_merge(...array_column($question->options ?? [], 'project_ids')))->unique()->values()->all())->pluck('identifier', 'id')->all();
+        $all->each(function (Question $question) use ($names, $reader, $projects): void {
+            $question->skill_projects = $projects;
+            $question->skill_texts = $reader->isPerson();
             $question->rich_names = $names;
             $refusal = Gate::forUser($reader)->inspect('answer', $question);
             $question->answer_refusal = $refusal->allowed() ? null : (is_string($refusal->code()) ? $refusal->code() : 'forbidden');

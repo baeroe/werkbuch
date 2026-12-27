@@ -19,7 +19,8 @@ final class ChecksChanged
      */
     public static function tell(array $links): void
     {
-        $items = array_values(array_unique(array_map(fn (WorkItemLink $link) => $link->work_item_id, $links)));
+        // a link without an item (a Dependabot PR, WEBU-305) tells nobody
+        $items = array_values(array_unique(array_filter(array_map(fn (WorkItemLink $link) => $link->work_item_id, $links))));
         if ($items === []) {
             return;
         }

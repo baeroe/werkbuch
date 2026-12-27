@@ -53,6 +53,7 @@ final class PathParameters extends OperationExtension
             'kind' => ['type' => 'string', 'description' => 'The kind of run.', 'enum' => RunType::VALUES],
             'job' => ['type' => 'string', 'description' => 'The ID of the job at GitHub (of its check run).'],
             'workflowRun' => ['type' => 'string', 'description' => 'The ID of the workflow run at GitHub.'],
+            'environment' => ['type' => 'string', 'description' => 'The name of the environment at GitHub (`production`).'],
             default => ['type' => 'string', 'description' => 'The ULID of the '.Str::snake($name, ' ').' (any case).', 'pattern' => self::ULID],
         };
     }

@@ -10,6 +10,8 @@ use App\Actions\Agents\ResumeThread;
 use App\Actions\Agents\SetProjectVariables;
 use App\Actions\GitHub\DisconnectGitHub;
 use App\Actions\Releases\PublishRelease;
+use App\Actions\Skills\ApproveSkillProposal;
+use App\Actions\Skills\RejectSkillProposal;
 use App\Actions\WorkItems\TransitionWorkItem;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Events\EventRecorder;
@@ -18,7 +20,9 @@ use App\Exceptions\Problem;
 use App\Jobs\PublishReleaseJob;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
+use App\Models\Project;
 use App\Models\Question;
+use App\Models\SkillProposal;
 use App\Models\Workflow;
 use App\Models\WorkItem;
 use App\Support\Actor;
@@ -26,6 +30,7 @@ use App\Support\AgentFlow;
 use App\Support\CatalogLock;
 use App\Support\ItemLock;
 use App\Support\ProjectLock;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -47,7 +52,9 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * back with its problem (409 `question_retry_nothing` without a strand to go on), the question stays open. `release`
  * (WEBU-264) tags the tag of the option, or the value of an input with that action, after the commit (PublishReleaseJob):
  * one that is no release of the project (also a typed one where a release PR carries the version, WEBU-289) is 422 at
- * `option_id` or `value`; a failure of GitHub comes later as a question.
+ * `option_id` or `value`; a failure of GitHub comes later as a question. `approve_skill` and `reject_skill` (WEBU-311) decide
+ * a proposal through ApproveSkillProposal and RejectSkillProposal, only for an org admin (`question_skill_forbidden`);
+ * a rejection without note and without the option's `reason` is 422 at `note`, a proposal decided meanwhile 409.
  */
 final class AnswerQuestion
 {
@@ -105,7 +112,18 @@ final class AnswerQuestion
             throw ValidationException::withMessages([$option === null ? 'value' : 'option_id' => $error]);
         }
 
-        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable, $action, $tag): Question {
+        $skill = in_array($action, [AskQuestion::APPROVE_SKILL, AskQuestion::REJECT_SKILL], true) ? $option : null;
+        if ($action === AskQuestion::REJECT_SKILL && ($note ?? $option['reason'] ?? null) === null) {
+            throw ValidationException::withMessages(['note' => __('field.question.reason_required')]);
+        }
+
+        return DB::transaction(function () use ($actor, $question, $optionId, $value, $note, $variable, $action, $tag, $skill): Question {
+            if ($skill !== null) {
+                // as in the settings: the catalog, then the projects it is switched on in, before the item (the order of the locks)
+                CatalogLock::take();
+                $projects = Project::query()->whereIn('id', $skill['project_ids'] ?? [])->orderBy('id')->get();
+                $projects->each(fn (Project $project) => ProjectLock::lock($project));
+            }
             if ($variable !== null) {
                 // the variable as in the project settings: the project before the item (the order of the locks)
                 CatalogLock::share();
@@ -128,12 +146,34 @@ final class AnswerQuestion
             if ($tag !== null) {
                 // GitHub never under a lock: the job tags after the commit, a failure becomes a question of werkbuch
                 PublishReleaseJob::dispatch($fresh->id, $tag)->afterCommit();
+            } elseif ($skill !== null) {
+                self::decide($actor, $skill, $note);
             } elseif ($action !== null) {
                 self::act($actor, $locked, $action);
             }
 
             return GetQuestion::loaded($fresh, $actor->user);
         }, 3);
+    }
+
+    /**
+     * Approves or rejects the proposal of the chosen option (WEBU-311) as an org admin would in the settings: approved in
+     * the manager's version if the option has one, switched on in its projects; rejected with the note, else its reason.
+     *
+     * @param  array{id: string, label: string, action?: string, tag?: string, proposal_id?: string, project_ids?: list<string>, description?: string, body?: string, reason?: string}  $option
+     *
+     * @throws Problem
+     * @throws ValidationException
+     */
+    private static function decide(Actor $actor, array $option, ?string $note): void
+    {
+        $proposal = SkillProposal::query()->find($option['proposal_id'] ?? '') ?? throw Problem::notFound();
+        if (($option['action'] ?? null) === AskQuestion::REJECT_SKILL) {
+            RejectSkillProposal::run($actor, $proposal, ['reason' => $note ?? $option['reason'] ?? '']);
+
+            return;
+        }
+        ApproveSkillProposal::run($actor, $proposal, Arr::only($option, ['description', 'body']), $option['project_ids'] ?? null);
     }
 
     /**

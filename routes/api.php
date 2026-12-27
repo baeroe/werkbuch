@@ -295,7 +295,7 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'index']);
     Route::put('projects/{project}/mcp-servers', [ProjectMcpServersController::class, 'update']);
     // the skills of the organization and their versions (WEBU-166, spec Skills 4 and 8, org admins): also with a token;
-    // never a run token
+    // a run token only lists them, without text (WEBU-310)
     Route::get('skills', [SkillsController::class, 'index']);
     Route::post('skills', [SkillsController::class, 'store']);
     Route::get('skills/{skill}', [SkillsController::class, 'show']);
@@ -304,8 +304,8 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('skills/{skill}/versions', [SkillVersionsController::class, 'index']);
     Route::get('skills/{skill}/versions/{skillVersion}', [SkillVersionsController::class, 'show']);
     Route::post('skills/{skill}/versions/{skillVersion}/restore', [SkillVersionsController::class, 'restore']);
-    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
-    // admins read, approve and reject
+    // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work and
+    // lists them by name (WEBU-310), org admins read, approve and reject
     Route::get('skill-proposals', [SkillProposalsController::class, 'index']);
     Route::post('skill-proposals', [SkillProposalsController::class, 'store']);
     Route::get('skill-proposals/{skillProposal}', [SkillProposalsController::class, 'show']);
@@ -330,11 +330,12 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, EnsureTokenAbil
     Route::get('projects/{project}/repository', [ProjectRepositoriesController::class, 'show']);
     Route::put('projects/{project}/repository', [ProjectRepositoriesController::class, 'update']);
     Route::post('projects/{project}/repository/confirm-guard', [ProjectRepositoriesController::class, 'confirmGuard']);
-    // the CI of the repo of a project (WEBU-256): who sees the project reads a job, who may change its items starts
-    // failed jobs again; werkbuch asks GitHub with the app
+    // the CI of the repo of a project (WEBU-256): who sees the project reads a job and the names of the keys of an
+    // environment (WEBU-327), who may change its items starts failed jobs again; werkbuch asks GitHub with the app
     Route::get('projects/{project}/ci/jobs/{job}/log', [CiController::class, 'log']);
     Route::get('projects/{project}/ci/jobs/{job}/history', [CiController::class, 'history']);
     Route::post('projects/{project}/ci/runs/{workflowRun}/rerun-failed-jobs', [CiController::class, 'rerun']);
+    Route::get('projects/{project}/ci/environments/{environment}', [CiController::class, 'environment']);
 
     // only from the session of the interface, never with a token (P6): no token mints tokens (no wider abilities, no
     // tokens of bots, no longer life), and the own password and second factor stay out of a stolen token's reach
