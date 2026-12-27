@@ -235,6 +235,9 @@ func (x *Executor) spec(run protocol.Run) git.Spec {
 	if run.HeadSHA != nil {
 		spec.Head = *run.HeadSHA
 	}
+	if run.BaseBranch != nil {
+		spec.Base = *run.BaseBranch
+	}
 	if run.Thread != nil && run.Type != protocol.Review {
 		spec.Name = run.Thread.ID
 		if run.TeardownCommand != nil {

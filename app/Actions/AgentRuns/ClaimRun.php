@@ -385,6 +385,8 @@ final class ClaimRun
                 'session_id' => $run->wokeBy('pull_request', 'ci', 'review') && $settings?->fresh_correction_session ? null : $thread->session_id,
             ],
             'head_sha' => $run->head_sha,
+            // a review has no strand: the runner diffs its PR against this base, not the default branch (WEBU-326)
+            'base_branch' => $run->type === RunType::Review ? ($run->context['base_branch'] ?? null) : null,
             'setup_command' => $settings?->setup_command,
             'stop_command' => $settings?->stop_command,
             'teardown_command' => $settings?->teardown_command,
