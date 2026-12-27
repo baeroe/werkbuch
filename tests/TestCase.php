@@ -3,11 +3,14 @@
 namespace Tests;
 
 use App\Models\Organization;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Tests\Support\OpenApi\Contract;
 use Tests\Support\OpenApi\RecordContract;
 
@@ -40,6 +43,15 @@ abstract class TestCase extends BaseTestCase
 
     protected function setUp(): void
     {
+        // TEST_CLOCK="23:59 Europe/Berlin" (time, optionally a zone, else UTC): the clock of each test starts today at
+        // that time and runs on, so a test that hangs on the day fails at any hour (WEBU-324, the job `pest-midnight`)
+        $clock = getenv('TEST_CLOCK');
+        if (is_string($clock) && $clock !== '') {
+            [$time, $zone] = explode(' ', $clock, 2) + [1 => 'UTC'];
+            $offset = CarbonImmutable::now()->diffInMicroseconds(CarbonImmutable::parse("today {$time}", $zone));
+            Carbon::setTestNow(fn (CarbonInterface $real) => $real->addMicroseconds((int) $offset));
+        }
+
         parent::setUp();
 
         // the migrations of the first test of a process read the organization (events, locale) before later ones add
