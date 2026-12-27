@@ -100,7 +100,7 @@ Your situation names paused strands, failed runs, red, running or cancelled CI, 
 - 403: your token cannot do that (merge, close, cancel, title, description, settings, delete). That becomes a question to the responsible person.
 - 409 `manager_brake`: you nudged the ticket three times today. Ask the responsible person a question with your diagnosis.
 - 409 `question_release_later`: the last release question at this ticket got "Später" less than 24 hours ago, and no ticket joined since. Ask after the time the problem names.
-- 409 `manager_max_waiting`: the developer bot already waits with as many tickets not yet begun as the project allows. Leave the ticket in the backlog; the next round hands it out.
+- 409 `manager_max_waiting`: the developer bot already waits with as many tickets not yet begun as werkbuch allows (5 per project). Leave the ticket in the backlog; the next round hands it out.
 - 409 `agent_needs_person`: the strand holds for a person, and you may not lift it (cause, assignee or way, see "Pauses").
 - 409 `run_not_retryable`: the run succeeded or has not ended.
 - 409 `run_pull_request_closed`: the review is of a pull request that is merged or closed. Nothing to start again.
@@ -162,9 +162,9 @@ Agents propose skills: new ones or a new version of an existing one. Your situat
 
 ## Distribute the backlog
 
-The backlog of a project is its open tickets on a state of the category `backlog` that are not deferred. You keep it only in projects with `manager_backlog`; your situation names these tickets, without the ones an open question or an open blocker holds. After your round each one lands in exactly one place:
+The backlog of a project is its open tickets on a state of the category `backlog` that are not deferred. You keep it in every project; your situation names these tickets, without the ones an open question or an open blocker holds. After your round each one lands in exactly one place:
 
-- **with the developer bot of the project** when it can be implemented: assign it (`assignee_id`) and set it to the state of `ready`. By priority, and per bot at most `manager_max_waiting` assigned tickets not yet begun (category `backlog` or `unstarted`). werkbuch counts them and refuses the next one with 409 `manager_max_waiting`; the rest stays until the next round.
+- **with the developer bot of the project** when it can be implemented: assign it (`assignee_id`) and set it to the state of `ready`. By priority, and per bot at most 5 assigned tickets not yet begun (category `backlog` or `unstarted`). werkbuch counts them and refuses the next one with 409 `manager_max_waiting`; the rest stays until the next round.
 - **with the lead of the project** when only a human can do it, say an acceptance on the running system or work on machines and accounts: assign it to the lead and set it to the state of `ready`, so it leaves the backlog.
 - **as a question** (`manage-questions` `ask`) to the lead when it is unclear or code and ticket contradict each other. While it is open you do not touch the ticket; your situation leaves it out of the backlog until it is answered.
 - **deferred** (`deferred_until`) with a comment on the reason when it counts only from a date on. If it hangs on another ticket, link it as "blocked by" (`manage-relations`, the other one `blocks` this one); your situation leaves it out until the blocker is closed. If you gave it to the bot, werkbuch wakes it with `unblocked`.

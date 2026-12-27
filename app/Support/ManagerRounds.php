@@ -12,9 +12,7 @@ use App\Events\EventType;
 use App\Exceptions\Problem;
 use App\GitHub\InstallationTokens;
 use App\Models\AgentConfig;
-use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
-use App\Models\AgentThread;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\ProjectRepository;
@@ -33,6 +31,9 @@ final class ManagerRounds
 {
     /** The installation token a round reads a repo with. */
     public const READ = RepoPermissions::READ;
+
+    /** The most items not yet started a developer bot waits with in a project (spec Klaus 8.5, WEBU-328). */
+    public const MAX_WAITING = 5;
 
     /** The round waiting or running, or null. */
     public static function current(): ?AgentRun
@@ -58,18 +59,15 @@ final class ManagerRounds
     }
 
     /**
-     * The repos a round reads (spec Klaus 8.2): of every project not archived with a repo where a strand of an agent is
-     * open or paused or where the manager keeps the backlog, each with a reading token of its installation. A repo the
+     * The repos a round reads (spec Klaus 8.2): of every project not archived with a repo (the manager keeps the backlog
+     * of each, WEBU-328), each with a reading token of its installation. A repo the
      * app does not reach is left out and reported; the round goes on without it.
      *
      * @return list<array{project: array{id: string, identifier: string}, full_name: string, repo_url: string, default_branch: string, token: string, expires_at: string}>
      */
     public static function repositories(): array
     {
-        $working = AgentThread::query()->whereIn('status', [AgentThread::OPEN, AgentThread::PAUSED])->distinct()->pluck('project_id')->all();
-        $backlog = AgentProjectSettings::query()->where('manager_backlog', true)->pluck('project_id')->all();
         $links = ProjectRepository::query()->with(['project', 'repository.installation.app'])
-            ->whereIn('project_id', array_values(array_unique([...$working, ...$backlog])))
             ->whereHas('project', fn (Builder $project) => $project->whereNull('archived_at')->whereNull('deleting_at'))
             ->orderBy('project_id')->get();
 
@@ -179,7 +177,7 @@ final class ManagerRounds
 
     /**
      * The limit of waiting items (spec Klaus 8.5): a round that gives a bot an item while the bot already waits with
-     * `manager_max_waiting` items of the project not yet begun (assigned, open, on a state of the category `backlog` or
+     * `MAX_WAITING` items of the project not yet begun (assigned, open, on a state of the category `backlog` or
      * `unstarted`; the item itself not counted) is refused with 409 `manager_max_waiting`, and the item stays in the
      * backlog until the next round. People, other tokens and an assignment to a person pass. It locks the row of the bot
      * before it counts (after the item: nothing locks a person or bot before an item), so two assignments of a round to
@@ -194,15 +192,14 @@ final class ManagerRounds
         }
 
         User::query()->whereKey($assigneeId)->lockForUpdate()->first();
-        $max = AgentProjectSettings::of($projectId)->manager_max_waiting;
         $waiting = WorkItem::query()->where('project_id', $projectId)->where('assignee_id', $assigneeId)
             ->when($itemId !== null, fn (Builder $other) => $other->whereKeyNot($itemId))
             ->whereNull('closed_at')->whereNull('archived_at')
             ->whereHas('state', fn (Builder $state) => $state->whereIn('category', [StateCategory::Backlog->value, StateCategory::Unstarted->value]))
             ->count();
-        if ($waiting >= $max) {
+        if ($waiting >= self::MAX_WAITING) {
             throw Problem::conflict('manager_max_waiting', [], __('problem.detail.manager_max_waiting', [
-                'name' => User::query()->whereKey($assigneeId)->value('name'), 'count' => $waiting, 'max' => $max,
+                'name' => User::query()->whereKey($assigneeId)->value('name'), 'count' => $waiting, 'max' => self::MAX_WAITING,
             ]));
         }
     }
