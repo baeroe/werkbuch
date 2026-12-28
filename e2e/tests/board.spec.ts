@@ -470,6 +470,11 @@ test.describe('the wheel over a column', () => {
     return { identifier: project.identifier, board, list };
   }
 
+  /** Waits until the list can still scroll down: its cards come after the toolbar, and a wheel into an empty list goes nowhere. */
+  async function canScrollDown(list: Locator) {
+    await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeGreaterThan(0);
+  }
+
   test('scrolls the board sideways with the wheel over a column', async ({ page }) => {
     await page.goto('/');
     const { identifier, board } = await wideBoard(page, 'wheel x');
@@ -486,6 +491,7 @@ test.describe('the wheel over a column', () => {
     const { identifier, board, list } = await wideBoard(page, 'wheel y');
     try {
       const before = await board.evaluate((el) => el.scrollLeft);
+      await canScrollDown(list);
       await page.mouse.wheel(0, 300);
       await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       expect(await board.evaluate((el) => el.scrollLeft)).toBe(before);
@@ -496,6 +502,7 @@ test.describe('the wheel over a column', () => {
 
   /** The page is no higher than the window, and the wheel over a column and over the toolbar leaves it where it is. */
   async function pageStays(page: Page, list: Locator) {
+    await canScrollDown(list);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
     const box = (await list.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
