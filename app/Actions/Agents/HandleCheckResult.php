@@ -62,11 +62,12 @@ final class HandleCheckResult
 
             if ($thread !== null) {
                 // the CI jobs the agent had started again move on once nothing of the commit waits, whichever look at its CI came last (WEBU-293)
-                if ($thread->ci_reruns !== null && collect($first->headChecks())->every(fn (WorkItemLinkCheck $check) => $check->status === 'completed')
-                    && RerunFailedJobs::queued($link, $sha)) {
+                $restarted = $thread->ci_reruns !== null && collect($first->headChecks())->every(fn (WorkItemLinkCheck $check) => $check->status === 'completed')
+                    && RerunFailedJobs::queued($link, $sha);
+                if ($restarted) {
                     $thread->refresh();
                 }
-                $outcome = self::agent($actor, $link->project, $thread, $first, $ci, $pr) ?? $outcome;
+                $outcome = self::agent($actor, $link->project, $thread, $first, $ci, $pr, $restarted) ?? $outcome;
 
                 continue;
             }
@@ -124,7 +125,7 @@ final class HandleCheckResult
     /**
      * @param  array{repository_github_id: int, repository: string, number: int, head_sha: string, base_branch: string}  $pr
      */
-    private static function agent(Actor $actor, Project $project, AgentThread $thread, WorkItemLink $link, string $ci, array $pr): ?string
+    private static function agent(Actor $actor, Project $project, AgentThread $thread, WorkItemLink $link, string $ci, array $pr, bool $restarted): ?string
     {
         // a run that changes code is at work (a push of it in between is no state to judge, A593), an epic is not
         // through its children (A594): its end looks again
@@ -144,10 +145,14 @@ final class HandleCheckResult
             if ($thread->rerunQueuedAt($pr['head_sha'])) {
                 return null;
             }
-            $failed = $link->checks->where('head_sha', $pr['head_sha'])->filter(fn (WorkItemLinkCheck $check) => $check->status === 'completed' && ! in_array($check->conclusion, ['success', 'neutral', 'skipped'], true))
-                ->map(fn (WorkItemLinkCheck $check) => "- {$check->name}: {$check->conclusion}".($check->url === null ? '' : " ({$check->url})"))->implode("\n");
+            // only the newest attempt of each check: a job started again replaces its red one (WEBU-62, WEBU-332)
+            $failed = collect($link->headChecks())->filter(fn (WorkItemLinkCheck $check) => $check->status === 'completed' && ! in_array($check->conclusion, CiState::PASSING, true));
+            $findings = $failed->map(fn (WorkItemLinkCheck $check) => "- {$check->name}: {$check->conclusion}".($check->url === null ? '' : " ({$check->url})"))->implode("\n");
 
-            return WakeAgent::pullRequest($actor, $thread, 'ci', __('agents.findings.ci', ['sha' => substr($pr['head_sha'], 0, 7)], AgentFlow::locale())."\n\n".$failed, $pr['head_sha']) === null ? null : 'correction';
+            // a restart the agent asked for that ended (GitHub refused it, WEBU-238) is news even with the same red jobs: no `checks`
+            $checks = $restarted ? null : array_values($failed->map(fn (WorkItemLinkCheck $check) => $check->kind.':'.$check->check_run_id)->all());
+
+            return WakeAgent::pullRequest($actor, $thread, 'ci', __('agents.findings.ci', ['sha' => substr($pr['head_sha'], 0, 7)], AgentFlow::locale())."\n\n".$findings, $pr['head_sha'], checks: $checks) === null ? null : 'correction';
         }
 
         if ($ci !== 'success' || $thread->pr_draft) {

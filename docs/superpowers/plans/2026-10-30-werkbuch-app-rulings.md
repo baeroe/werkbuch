@@ -1172,3 +1172,10 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: `environments: read` ins Token des Laufs (`RepoPermissions::forRun`), dann reicht `gh secret list -e production`; aber dasselbe Recht liest die Werte der Variablen, und die Abnahme verlangt, dass ein Lauf keine Werte sieht.
   Namen sind in Ordnung: die Workflow-Dateien, die jeder Lauf liest, nennen jedes Secret schon beim Namen; neu ist nur, ob es gesetzt ist.
   Falls falsch: Route, Action `ListEnvironmentKeys` und die MCP-Aktion entfernen; `environments: read` im Manifest schadet nicht.
+- **WEBU-332 · Rote CI ist neu nur mit einem neuen roten Check** (2026-12-28):
+  Der Anlass `ci` trägt die roten Checks des Heads (`checks`); `WakeAgent::fresh` lässt ihn nur durch, wenn einer davon in keinem Anlass `ci` des Strangs an diesem Head stand, auch nach `superseded` (Zug zurück auf `review`) und `kept` (Ende ohne Commit).
+  Startet eine Person rote Jobs neu, bleibt der rote Check eines abhängigen Jobs (`e2e coverage`) aus dem alten Versuch der neueste, bis der neue Versuch ihn anlegt; vorher machte jedes Ende eines Auftrags ohne Commit über `kept` oder `recheck` eine neue Korrektur bis zur Bremse.
+  Alternative: rote CI warten lassen, solange ein neuerer Versuch eines roten Checks läuft (wie WEBU-238 für Neustarts des Agenten); aber zwischen dem Ende des Shards und dem neuen Coverage-Check gibt es einen Moment ohne wartenden Check, und dort weckte der alte rote Check wieder.
+  Ein Neustart des Agenten, den GitHub ablehnt (`RerunFailedJobs::queued`), schickt keine `checks`: dieselben roten Jobs sind für den Agenten dann neu.
+  Falls falsch: `checks` nur gegen nicht `superseded` Aufträge prüfen, dann weckt ein Zug zurück auf `review` dieselbe rote CI wieder einmal.
+
