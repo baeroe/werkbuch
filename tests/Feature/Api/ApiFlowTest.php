@@ -158,8 +158,8 @@ it('runs success criterion 2 over REST only', function () {
         ->and($sent->header('X-Werkbuch-Delivery'))->toBe([$delivery->id])
         ->and($payload['data']['id'])->toBe($comment['id'])
         ->and($payload['data']['work_item']['key'])->toBe($key)
-        ->and(Signature::verify($secret, (int) $sent->header('X-Werkbuch-Timestamp')[0], $sent->body(), $sent->header('X-Werkbuch-Signature')[0], time()))->toBeTrue()
-        ->and(Signature::verify("{$secret}x", (int) $sent->header('X-Werkbuch-Timestamp')[0], $sent->body(), $sent->header('X-Werkbuch-Signature')[0], time()))->toBeFalse();
+        ->and(Signature::verify($secret, (int) $sent->header('X-Werkbuch-Timestamp')[0], $sent->body(), $sent->header('X-Werkbuch-Signature')[0], now()->timestamp))->toBeTrue()
+        ->and(Signature::verify("{$secret}x", (int) $sent->header('X-Werkbuch-Timestamp')[0], $sent->body(), $sent->header('X-Werkbuch-Signature')[0], now()->timestamp))->toBeFalse();
 
     // (6) the search finds the item by a word of its title, and the key jumps to it
     $byWord = $as($maraToken)->getJson('/api/v1/search?q=Rückruf&types=items')->assertOk();

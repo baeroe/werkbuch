@@ -47,7 +47,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $repository_github_id
  * @property int|null $pr_number
  * @property string|null $trigger_event_id
- * @property array<string, mixed> $context what the prompt reads (findings, question, their source and author)
+ * @property array<string, mixed> $context what the prompt reads (findings, question, their source and author); of a review also the base of its PR, which the claim hands the runner
  * @property RunFlow $flow what steers the flow (WEBU-161)
  * @property int $attempt
  * @property int $retries

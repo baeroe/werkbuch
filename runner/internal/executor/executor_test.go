@@ -332,6 +332,36 @@ func TestReview(t *testing.T) {
 	}
 }
 
+// A child of an epic opens its PR into the branch of the epic, where another child is merged already: the diff of the
+// review holds only the second child, as GitHub shows the PR (WEBU-326).
+func TestReviewDiffsAgainstTheBaseOfThePullRequest(t *testing.T) {
+	w := newWorld(t)
+	commit := func(file, text string) string {
+		os.WriteFile(filepath.Join(w.origin, file), []byte(text+"\n"), 0o644)
+		gitIn(t, w.origin, "add", ".")
+		gitIn(t, w.origin, "commit", "--quiet", "-m", text)
+		return gitIn(t, w.origin, "rev-parse", "HEAD")
+	}
+	gitIn(t, w.origin, "checkout", "--quiet", "-b", "epic/WEB-1")
+	commit("form.txt", "the first child")
+	gitIn(t, w.origin, "checkout", "--quiet", "-b", "agent/WEB-3-map")
+	head := commit("map.txt", "the second child")
+	gitIn(t, w.origin, "checkout", "--quiet", "main")
+	kept := t.TempDir()
+	t.Setenv("FAKE_CONTEXT", kept)
+	run := w.run("01epicrev", protocol.Review, "review", func(r *protocol.Run) {
+		r.HeadSHA, r.BaseBranch, r.Thread = &head, str("epic/WEB-1"), nil // as werkbuch sends a review
+	})
+	if _, status := w.execute(run); status != protocol.Succeeded {
+		t.Fatal(status)
+	}
+	diff, _ := os.ReadFile(filepath.Join(kept, "pull-request.diff"))
+	log, _ := os.ReadFile(filepath.Join(kept, "pull-request-log.txt"))
+	if !strings.Contains(string(diff), "+the second child") || strings.Contains(string(diff), "form.txt") || strings.Contains(string(log), "the first child") {
+		t.Fatalf("context %q %q", diff, log)
+	}
+}
+
 func TestReviewWithoutVerdictFails(t *testing.T) {
 	w := newWorld(t)
 	run := w.run("01noverdict", protocol.Review, "just talk")

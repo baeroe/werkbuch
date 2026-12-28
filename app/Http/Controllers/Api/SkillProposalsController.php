@@ -28,7 +28,8 @@ final class SkillProposalsController extends Controller
     /**
      * List the proposals of skills.
      *
-     * Newest first, without their text; org admins.
+     * Newest first, without their text; org admins. The token of a run gets only `id`, `skill_id`, `name`, `status`
+     * and the times.
      */
     #[ListOf(ListSkillProposals::class)]
     public function index(Request $request): JsonResponse

@@ -4,6 +4,7 @@ namespace App\Actions\Releases;
 
 use App\Access\Assignable;
 use App\Actions\Comments\AddComment;
+use App\Actions\Comments\EditComment;
 use App\Actions\WorkItems\AddRelation;
 use App\Actions\WorkItems\CreateWorkItem;
 use App\Actions\WorkItems\RemoveRelation;
@@ -21,6 +22,8 @@ use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
 use App\Models\AgentThread;
+use App\Models\Comment;
+use App\Models\DependabotPullRequest;
 use App\Models\Project;
 use App\Models\ProjectRepository;
 use App\Models\RelationType;
@@ -50,7 +53,9 @@ use RuntimeException;
  * `for update`: one sync of a project at a time, no second ticket), and only when the setting and the state are still
  * the ones it read: a release closes the open ticket (or one made for it) with what was released, named „Release
  * <tag>“ or „Release <date>“; the same tag on another commit syncs the ticket of that release again; the open ticket
- * (made when something is open) relates to what is open. Only relations it made itself are removed. The work is the
+ * (made when something is open) relates to what is open. Only relations it made itself are removed. The merged
+ * Dependabot PRs without an item a ticket has (WEBU-305) stand in one comment of werkbuch at it (`updates_comment_id`),
+ * written anew when they change. The work is the
  * default bot's, quiet, with the reason `release`. A refusal of GitHub or of the item rules changes nothing of the
  * tickets: it is kept as `release_error` and thrown again (the job tries again).
  */
@@ -109,7 +114,7 @@ final class SyncReleaseTickets
     /**
      * What GitHub says, before any lock: the new state, the kind of change, the released items and the open ones.
      *
-     * @return array{kind: string, sha: string, name: ?string, released: list<string>, open: list<string>}
+     * @return array{kind: string, sha: string, name: ?string, released: list<string>, open: list<string>, released_updates: list<string>, open_updates: list<string>}
      */
     private static function read(ProjectRepository $link): array
     {
@@ -144,10 +149,12 @@ final class SyncReleaseTickets
             default => (string) $sha,
         };
         $from = $kind === 'release' ? $link->released_sha : ($kind === 'retag' ? $link->released_previous_sha : null);
-        $released = $from === null ? [] : self::itemsOf($link, GitHubApi::compare($token, $repo, $from, $state));
-        $open = self::itemsOf($link, GitHubApi::compare($token, $repo, $state, $link->base_branch));
+        $releasedCommits = $from === null ? [] : GitHubApi::compare($token, $repo, $from, $state);
+        $openCommits = GitHubApi::compare($token, $repo, $state, $link->base_branch);
 
-        return ['kind' => $kind, 'sha' => $state, 'name' => $kind === 'none' ? $link->released_name : $name, 'released' => $released, 'open' => $open];
+        return ['kind' => $kind, 'sha' => $state, 'name' => $kind === 'none' ? $link->released_name : $name,
+            'released' => self::itemsOf($link, $releasedCommits), 'open' => self::itemsOf($link, $openCommits),
+            'released_updates' => self::updatesOf($link, $releasedCommits), 'open_updates' => self::updatesOf($link, $openCommits)];
     }
 
     /**
@@ -188,9 +195,27 @@ final class SyncReleaseTickets
     }
 
     /**
+     * The merged Dependabot PRs of the project without an item (WEBU-305) the commits name, as lines of the comment of a
+     * ticket: the PR as a link, its title as code (no mention, no reference), in the order of their numbers.
+     *
+     * @param  list<array{sha: string, message: string}>  $commits
+     * @return list<string>
+     */
+    private static function updatesOf(ProjectRepository $link, array $commits): array
+    {
+        $pulls = array_values(array_filter(array_map(fn (array $commit) => CommitMessages::pullNumber($commit['message']), $commits)));
+        $github = $link->repository->github_id;
+        $merged = DependabotPullRequest::query()->where('project_id', $link->project_id)->where('repository_github_id', $github)
+            ->whereNull('work_item_id')->where('status', DependabotPullRequest::MERGED)->whereIn('number', $pulls)->select('number');
+
+        return array_values(WorkItemLink::query()->whereNull('work_item_id')->where('repository_github_id', $github)->whereIn('number', $merged)->orderBy('number')->get()
+            ->map(fn (WorkItemLink $pr) => "- [{$pr->repository}#{$pr->number}]({$pr->url}): `".str_replace('`', '', $pr->title).'`')->all());
+    }
+
+    /**
      * The tickets as GitHub says, under the locks.
      *
-     * @param  array{kind: string, sha: string, name: ?string, released: list<string>, open: list<string>}  $plan
+     * @param  array{kind: string, sha: string, name: ?string, released: list<string>, open: list<string>, released_updates: list<string>, open_updates: list<string>}  $plan
      */
     private static function write(Actor $actor, ProjectRepository $link, array $plan): string
     {
@@ -210,15 +235,17 @@ final class SyncReleaseTickets
         $name = $plan['kind'] === 'release' && $plan['name'] === null ? now($organization->timezone)->toDateString() : $plan['name'];
 
         if ($plan['kind'] === 'release' || $plan['kind'] === 'retag') {
-            // a release without items closes nothing, the open ticket stays open (spec 4.3)
-            $ticket = $plan['kind'] === 'retag' ? WorkItem::query()->find($last) : ($plan['released'] === [] ? null : $open);
+            // a release without items (nor updates) closes nothing, the open ticket stays open (spec 4.3)
+            $any = $plan['released'] !== [] || $plan['released_updates'] !== [];
+            $ticket = $plan['kind'] === 'retag' ? WorkItem::query()->find($last) : ($any ? $open : null);
             $previous = $plan['kind'] === 'release' ? $repo->released_sha : $previous;
             $last = null;
 
-            if ($ticket !== null || $plan['released'] !== []) {
+            if ($ticket !== null || $any) {
                 $fresh = $ticket === null;
                 $ticket ??= self::create($actor, $project, $repo);
                 self::relate($actor, $ticket, $plan['released']);
+                self::note($actor, $ticket, $plan['released_updates']);
                 if ($plan['kind'] === 'release' || $fresh) {
                     self::close($actor, $ticket, $workflow, __('releases.title.release', ['name' => (string) $name], Locale::default()->value));
                 }
@@ -227,12 +254,13 @@ final class SyncReleaseTickets
             }
         }
 
-        if ($open === null && $plan['open'] !== []) {
+        if ($open === null && ($plan['open'] !== [] || $plan['open_updates'] !== [])) {
             $open = self::create($actor, $project, $repo);
             self::start($actor, $open, $workflow);
         }
         if ($open !== null) {
             self::relate($actor, $open, $plan['open']);
+            self::note($actor, $open, $plan['open_updates']);
         }
 
         $repo->forceFill([
@@ -300,6 +328,29 @@ final class SyncReleaseTickets
         } catch (Problem|ValidationException) {
             $names = $workflow->states->pluck('name', 'id');
             AddComment::run($actor, $locked, ['body' => __('releases.comment.not_moved', ['from' => $names[$from] ?? '?', 'to' => $names[$stateId] ?? '?'], Locale::default()->value)]);
+        }
+    }
+
+    /**
+     * The one comment of werkbuch at a ticket that names its merged Dependabot PRs without an item (WEBU-305): made once
+     * there are some, written anew when they change (one deleted by hand comes back); an archived ticket stays as it is.
+     *
+     * @param  list<string>  $lines
+     */
+    private static function note(Actor $actor, WorkItem $ticket, array $lines): void
+    {
+        $record = ReleaseTicket::query()->where('work_item_id', $ticket->id)->firstOrFail();
+        $comment = $record->updates_comment_id === null ? null : Comment::query()->find($record->updates_comment_id);
+        if (($lines === [] && $comment === null) || $ticket->archived_at !== null) {
+            return;
+        }
+
+        $locale = Locale::default()->value;
+        $body = __('releases.comment.updates', [], $locale)."\n\n".($lines === [] ? __('releases.comment.updates_none', [], $locale) : implode("\n", $lines));
+        if ($comment === null) {
+            $record->forceFill(['updates_comment_id' => AddComment::run($actor, $ticket, ['body' => $body])->id])->save();
+        } else {
+            EditComment::run($actor, $comment, ['body' => $body]);
         }
     }
 

@@ -63,5 +63,6 @@ Ein Ticket von dir beschreibt das Problem, was du darüber weißt (nachgestellt,
 Trifft dich derselbe Review-Befund oder dieselbe rote CI zum zweiten Mal, oder baust du denselben Ablauf zum zweiten Mal von Hand, halt es fest.
 
 - Lässt es sich prüfen (Lint, Test, CI-Schritt), leg ein Ticket für diese Prüfung an.
-- Ist es ein Vorgehen, schlag es als Skill vor: `manage-skills` `propose` mit Name, Beschreibung (wann es hilft), Text und dem Anlass in ein bis zwei Sätzen, oder als neue Fassung eines Skills, den du bekommen hast. Nenn den Vorschlag in einem Kommentar an deinem Ticket.
+- Ist es ein Vorgehen, schau zuerst mit `skills` `list` (alle Skills der Organisation, Name und Beschreibung) und `skills` `proposals` mit `filter.status` `open`, ob es ihn schon gibt oder er schon vorgeschlagen ist. Passt ein Skill, den dein Projekt nicht eingeschaltet hat, nenn ihn in einem Kommentar an deinem Ticket statt eines Vorschlags.
+- Sonst schlag es als Skill vor: `manage-skills` `propose` mit Name, Beschreibung (wann es hilft), Text und dem Anlass in ein bis zwei Sätzen, oder als neue Fassung eines Skills, den du bekommen hast. Nenn den Vorschlag in einem Kommentar an deinem Ticket.
 - Bis zur Freigabe arbeitest du wie bisher. Eine Ablehnung kommt als Kommentar an das Ticket.

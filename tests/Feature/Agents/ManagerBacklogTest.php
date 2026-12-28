@@ -18,14 +18,14 @@ use App\Support\ManagerSituation;
 use Tests\Support\AgentWorld;
 
 /*
- * The backlog of the manager (WEBU-260, spec Klaus 8.5, acceptance 8): every backlog ticket of a project whose backlog
- * it keeps has an allowed way to exactly one place, a ticket with an open question or blocker leaves the situation, a project
- * without the switch is never in it, and werkbuch holds the limit of waiting tickets per developer bot.
+ * The backlog of the manager (WEBU-260, spec Klaus 8.5, acceptance 8): every backlog ticket of a project not archived
+ * has an allowed way to exactly one place, without any setting of the project (WEBU-328), a ticket with an open question
+ * or blocker leaves the situation, and werkbuch holds the limit of waiting tickets per developer bot.
  */
 
 $queue = fn () => QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
 $as = fn (AgentRun $round) => test()->withToken(AgentWorld::token($round));
-$backlogOf = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))->after("Backlog of the projects you keep (key · priority · title):\n\n")->before("\n\nYour open questions")->toString();
+$backlogOf = fn (AgentRun $round) => str(ManagerSituation::for($round, 'en'))->after("Backlog of every project (key · priority · title):\n\n")->before("\n\nDependabot pull requests")->toString();
 
 beforeEach(function () {
     $this->project = Project::factory()->identifier('WEB')->create();
@@ -38,7 +38,6 @@ beforeEach(function () {
     $this->workflow->forceFill(['agent_states' => [
         'ready' => $this->states['Todo'], 'working' => $this->states['In Progress'], 'review' => $this->states['Pending'], 'merged' => $this->states['Done'], 'blocked' => null,
     ]])->save();
-    $this->settings = AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'manager_backlog' => true]);
     $this->backlog = fn (string $title, string $priority = 'none', ?Project $project = null) => WorkItem::factory()->create([
         'project_id' => ($project ?? $this->project)->id, 'title' => $title, 'priority' => $priority, 'state_id' => $this->states['Backlog'],
     ]);
@@ -54,8 +53,9 @@ it('empties the backlog in one round: each ticket to the bot, the lead, a questi
     $done = ($this->backlog)('Login-Fehler');
     $waits = ($this->backlog)('Nach dem Umzug');
     $move = WorkItem::factory()->create(['project_id' => $this->project->id, 'title' => 'Umzug', 'state_id' => $this->states['In Progress']]);
-    // a project without the switch: never in the situation
-    $off = Project::factory()->identifier('OFF')->create();
+    // the project has no agent settings and is still kept (WEBU-328); an archived one is never in the situation
+    expect(AgentProjectSettings::query()->where('project_id', $this->project->id)->exists())->toBeFalse();
+    $off = Project::factory()->identifier('OFF')->create(['archived_at' => now()]);
     $untouched = ($this->backlog)('Fremdes Ticket', 'urgent', $off);
 
     $round = $queue();
@@ -96,10 +96,9 @@ it('empties the backlog in one round: each ticket to the bot, the lead, a questi
     expect($backlogOf($next))->toBe(RunPrompt::quote("{$unclear->key} · low · Irgendwas mit Berichten\n{$waits->key} · none · Nach dem Umzug"));
 });
 
-it('refuses a round that gives a developer bot more waiting tickets than the project allows', function () use ($queue, $as) {
-    $this->settings->update(['manager_max_waiting' => 2]);
+it('refuses a round that gives a developer bot a sixth waiting ticket in a project', function () use ($queue, $as) {
     // waiting: assigned, open and not begun; one in progress, one done and one of another project do not count
-    WorkItem::factory()->create(['project_id' => $this->project->id, 'assignee_id' => $this->bob->id, 'state_id' => $this->states['Todo']]);
+    WorkItem::factory()->count(4)->create(['project_id' => $this->project->id, 'assignee_id' => $this->bob->id, 'state_id' => $this->states['Todo']]);
     WorkItem::factory()->create(['project_id' => $this->project->id, 'assignee_id' => $this->bob->id, 'state_id' => $this->states['In Progress']]);
     WorkItem::factory()->create(['project_id' => $this->project->id, 'assignee_id' => $this->bob->id, 'state_id' => $this->states['Done'], 'closed_at' => now()]);
     $other = Project::factory()->identifier('OTH')->create();
@@ -111,7 +110,7 @@ it('refuses a round that gives a developer bot more waiting tickets than the pro
 
     $give($first, $this->bob)->assertOk();
     $give($second, $this->bob)->assertConflict()->assertJsonPath('reason', 'manager_max_waiting')
-        ->assertJsonPath('detail', 'Bob already waits with 2 tickets not yet started in this project (at most 2). Leave the rest in the backlog until the next round.');
+        ->assertJsonPath('detail', 'Bob already waits with 5 tickets not yet started in this project (at most 5). Leave the rest in the backlog until the next round.');
     expect($second->fresh())->assignee_id->toBeNull()->state_id->toBe($this->states['Backlog']);
     // nor through a new ticket for the bot
     $as($round)->postJson('/api/v1/work-items', ['project_id' => $this->project->id, 'title' => 'Bug', 'assignee_id' => $this->bob->id])

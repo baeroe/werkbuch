@@ -63,5 +63,6 @@ A ticket of yours describes the problem, what you know about it (reproduced, rea
 When the same review finding or the same red CI hits you a second time, or you build the same procedure by hand a second time, capture it.
 
 - If it can be checked (lint, test, CI step), create a ticket for that check.
-- If it is a procedure, propose it as a skill: `manage-skills` `propose` with the name, the description of when it helps, the text and the reason in one or two sentences, or as a new version of a skill you were given. Name the proposal in a comment at your ticket.
+- If it is a procedure, first look with `skills` `list` (every skill of the organization, name and description) and `skills` `proposals` with `filter.status` `open` whether it exists or is proposed already. If a skill your project has not switched on fits, name it in a comment at your ticket instead of a proposal.
+- Otherwise propose it as a skill: `manage-skills` `propose` with the name, the description of when it helps, the text and the reason in one or two sentences, or as a new version of a skill you were given. Name the proposal in a comment at your ticket.
 - Until it is approved, work as before. A rejection comes as a comment at the ticket.

@@ -312,7 +312,20 @@ export interface Question {
   background: string | null;
   background_json: RichText | null;
   /** An option with an `action` does it with the reader's rights when picked (WEBU-258); `refusal`: why the reader may not pick it. */
-  options: { id: string; label: string; action?: 'close' | 'retry' | 'release'; tag?: string; refusal?: string | null }[];
+  options: {
+    id: string;
+    label: string;
+    action?: 'close' | 'retry' | 'release' | 'approve_skill' | 'reject_skill';
+    tag?: string;
+    /** A skill action (WEBU-311): the proposal; `approve_skill` its projects (`projects` their identifiers) and the version (only to a person). */
+    proposal_id?: string;
+    project_ids?: string[];
+    projects?: string[];
+    description?: string;
+    body?: string;
+    reason?: string;
+    refusal?: string | null;
+  }[];
   /** An input with `action` `release` tags what is typed (WEBU-264); `refusal` as at an option. */
   input: { kind: 'text' | 'textarea' | 'secret'; label: string; variable?: string; action?: 'release'; refusal?: string | null } | null;
   state: 'open' | 'answered' | 'withdrawn';
@@ -1269,10 +1282,6 @@ export interface ProjectAgents {
   merge_dependabot: boolean;
   /** Whether red CI on the newest commit of the base branch becomes a bug ticket (WEBU-221). */
   ticket_base_ci: boolean;
-  /** Whether the manager keeps the backlog of the project (WEBU-253). */
-  manager_backlog: boolean;
-  /** At most this many assigned items not yet started per developer bot (WEBU-253). */
-  manager_max_waiting: number;
   setup_command: string | null;
   stop_command: string | null;
   teardown_command: string | null;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Access\ProjectRole;
+use App\Actions\GitHub\ListEnvironmentKeys;
 use App\Domain\GitHub\CiJob;
 use App\Events\EventType;
 use App\GitHub\Manifest;
@@ -11,6 +12,8 @@ use App\Models\ProjectRepository;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemLink;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\AgentWorld;
 use Tests\Support\FakeGitHub;
 
@@ -281,4 +284,67 @@ it('names at each installation the permissions of the manifest it has not accept
 
     GitHubInstallation::query()->update(['permissions' => json_encode([...Manifest::PERMISSIONS, 'actions' => 'read', 'workflows' => 'admin'])]);
     $this->getJson('/api/v1/github')->assertOk()->assertJsonPath('data.apps.0.installations.0.missing_permissions', ['actions' => 'write']);
+});
+
+it('reads only the names of the secrets and variables of an environment, never a value, with a token of its own (WEBU-327)', function () use ($grant) {
+    $grant();
+    $this->github->environments['production'] = ['secrets' => ['APP_KEY', 'STRIPE_SECRET'], 'variables' => ['APP_URL' => 'https://feldwerk.example.com']];
+
+    $answer = $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertOk()
+        ->assertExactJson(['data' => ['environment' => 'production', 'secrets' => ['APP_KEY', 'STRIPE_SECRET'], 'variables' => ['APP_URL']]]);
+
+    $asked = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (Request $request) => str_ends_with($request->url(), '/access_tokens'))->last();
+    expect($answer->getContent())->not->toContain('feldwerk.example.com')
+        ->and($asked?->data()['permissions'])->toBe(ListEnvironmentKeys::READ);
+});
+
+it('reads every page of the keys of an environment, 30 variables a page as GitHub gives them', function () use ($grant) {
+    $grant();
+    $this->github->environments['pre prod'] = [
+        'secrets' => array_map(fn (int $n) => sprintf('SECRET_%03d', $n), range(1, 120)),
+        'variables' => array_combine(array_map(fn (int $n) => sprintf('VAR_%02d', $n), range(1, 35)), array_fill(0, 35, 'value')),
+    ];
+
+    $data = $this->getJson('/api/v1/projects/WEB/ci/environments/pre%20prod')->assertOk()->json('data');
+
+    expect($data['environment'])->toBe('pre prod')
+        ->and($data['secrets'])->toHaveCount(120)->and(end($data['secrets']))->toBe('SECRET_120')
+        ->and($data['variables'])->toHaveCount(35)->and(end($data['variables']))->toBe('VAR_35');
+});
+
+it('refuses the keys of an environment without the permission before asking GitHub, an unknown environment, no repo and a hidden project', function () use ($grant) {
+    $this->github->environments['production'] = ['secrets' => ['APP_KEY'], 'variables' => []];
+
+    // permissions werkbuch has not read yet, then an installation without `environments: read`
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable')
+        ->assertJsonPath('detail', __('problem.detail.github_environments_read_missing', ['account' => 'feldwerk']));
+    GitHubInstallation::query()->update(['permissions' => json_encode(['actions' => 'write', 'metadata' => 'read'])]);
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertStatus(503);
+    expect($this->github->issued)->toBe([]);
+
+    $grant();
+    $this->getJson('/api/v1/projects/WEB/ci/environments/staging')->assertNotFound();
+    $this->github->refuse['/repos/*/*/environments/*/variables'] = 500;
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertStatus(503)->assertJsonPath('reason', 'github_unavailable');
+
+    // a request before cached the member: forget it
+    app('auth')->forgetGuards();
+    $this->project->forceFill(['visibility' => 'private'])->save();
+    $this->actingAs(User::factory()->create(), 'web');
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertNotFound();
+
+    app('auth')->forgetGuards();
+    ProjectRepository::query()->delete();
+    $this->actingAs(User::factory()->admin()->create(), 'web');
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertNotFound();
+});
+
+it('lets every run of an agent read the names of the keys of an environment, a review too', function () use ($grant, $agentRun) {
+    $grant();
+    $this->github->environments['production'] = ['secrets' => ['APP_KEY'], 'variables' => ['APP_URL' => 'https://feldwerk.example.com']];
+
+    $agentRun('review');
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertOk()->assertJsonPath('data.secrets', ['APP_KEY']);
+    $agentRun();
+    $this->getJson('/api/v1/projects/WEB/ci/environments/production')->assertOk()->assertJsonPath('data.variables', ['APP_URL']);
 });

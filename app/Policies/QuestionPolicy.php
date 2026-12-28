@@ -6,6 +6,7 @@ use App\Access\OrgRole;
 use App\Access\Permission;
 use App\Access\Visibility;
 use App\Actions\Questions\AskQuestion;
+use App\Models\Organization;
 use App\Models\Question;
 use App\Models\User;
 use App\Models\WorkItem;
@@ -55,9 +56,14 @@ final class QuestionPolicy
     /**
      * An option with an action (WEBU-258) closes the item or starts its strand again: whoever may change the item picks it.
      * A question that releases (WEBU-264) tags the repo: only a person who may set up the project's repo (`manageAgentSettings`).
+     * One that decides a skill proposal (WEBU-311) only a person who may approve it in the settings (`manageSkills`, org admins).
      */
     public function act(User $user, Question $question): Response
     {
+        $skills = array_intersect([AskQuestion::APPROVE_SKILL, AskQuestion::REJECT_SKILL], array_column($question->options ?? [], 'action')) !== [];
+        if ($skills && (! $user->isPerson() || Gate::forUser($user)->denies('manageSkills', Organization::class))) {
+            return Response::deny(__('problem.detail.question_skill_forbidden'), 'question_skill_forbidden');
+        }
         $releases = ($question->input['action'] ?? null) === AskQuestion::RELEASE || in_array(AskQuestion::RELEASE, array_column($question->options ?? [], 'action'), true);
         if ($releases && (! $user->isPerson() || Gate::forUser($user)->denies('manageAgentSettings', $question->workItem->project))) {
             return Response::deny(__('problem.detail.question_release_forbidden'), 'question_release_forbidden');

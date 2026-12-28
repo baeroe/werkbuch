@@ -88,6 +88,7 @@ use App\Actions\GitHub\GetProjectRepository;
 use App\Actions\GitHub\HandleGitHubDelivery;
 use App\Actions\GitHub\LinkRepository;
 use App\Actions\GitHub\ListCiJobHistory;
+use App\Actions\GitHub\ListEnvironmentKeys;
 use App\Actions\GitHub\PruneGitHubDeliveries;
 use App\Actions\GitHub\ReceiveGitHubDelivery;
 use App\Actions\GitHub\RerunFailedJobs;
@@ -100,6 +101,7 @@ use App\Actions\Labels\DeleteLabel;
 use App\Actions\Labels\GetLabel;
 use App\Actions\Labels\ListLabels;
 use App\Actions\Labels\SaveLabel;
+use App\Actions\Links\HandHeldDependabotToManager;
 use App\Actions\Links\LoadChecks;
 use App\Actions\Links\MergeDependabotPullRequests;
 use App\Actions\Links\PostLinkback;
@@ -1660,11 +1662,12 @@ return [
         'allowed' => ['org_admin', 'default_bot'],
         'event' => EventType::McpServerDeleted,
     ],
-    // the skills of the organization and their versions (WEBU-166): accounts with `org.manage`, like MCP servers
+    // the skills of the organization and their versions (WEBU-166): accounts with `org.manage`, like MCP servers; the
+    // token of a run lists them without text (WEBU-310)
     'ListSkills' => [
         'action' => ListSkills::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkills::run($a, []),
-        'allowed' => ['org_admin', 'default_bot'],
+        'allowed' => ['org_admin', 'default_bot', 'run_token'],
     ],
     'GetSkill' => [
         'action' => GetSkill::class,
@@ -1710,7 +1713,7 @@ return [
         'event' => EventType::SkillUpdated,
     ],
     // proposals of skills (WEBU-168, spec Skills 5): an agent proposes through the token of a run of the kind work, org
-    // admins too; only org admins read, approve and reject
+    // admins too; only org admins read, approve and reject; the token of a run lists them by name (WEBU-310)
     'ProposeSkill' => [
         'action' => ProposeSkill::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ProposeSkill::run($a, [
@@ -1722,7 +1725,7 @@ return [
     'ListSkillProposals' => [
         'action' => ListSkillProposals::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListSkillProposals::run($a, []),
-        'allowed' => ['org_admin', 'default_bot'],
+        'allowed' => ['org_admin', 'default_bot', 'run_token'],
     ],
     'GetSkillProposal' => [
         'action' => GetSkillProposal::class,
@@ -1995,6 +1998,12 @@ return [
         'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
         'hidden' => ['outsider_private'],
     ],
+    'ListEnvironmentKeys' => [
+        'action' => ListEnvironmentKeys::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => ListEnvironmentKeys::run($a, $w->ci($column)->project, 'production'),
+        'allowed' => array_values(array_diff($everyone, ['outsider_private'])),
+        'hidden' => ['outsider_private'],
+    ],
     'RerunFailedJobs' => [
         'action' => RerunFailedJobs::class,
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => RerunFailedJobs::run($a, $w->ci($column)->project, '9001'),
@@ -2241,7 +2250,7 @@ return [
         'run' => fn (Actor $a, MatrixWorld $w, string $column) => PublishRelease::run($a, '01kxxxxxxxxxxxxxxxxxxxxxxx', 'v1.0.0'),
         'system' => true,
     ],
-    // a Dependabot PR becomes an item of the project with the setting on (WEBU-215)
+    // a Dependabot PR gets its row in the project with the setting on (WEBU-215), an item only once held (WEBU-305)
     'TrackDependabotPullRequest' => [
         'action' => TrackDependabotPullRequest::class,
         'run' => function (Actor $a, MatrixWorld $w, string $column) {
@@ -2251,7 +2260,6 @@ return [
             return TrackDependabotPullRequest::run($a, FakeGitHub::pullRequest('opened', 503, ['author' => 'dependabot[bot]']));
         },
         'system' => true,
-        'event' => EventType::WorkItemCreated,
     ],
     // the work of MergeDependabotPullRequestsJob: switched on without a Dependabot PR, nothing to merge
     'MergeDependabotPullRequests' => [
@@ -2262,6 +2270,12 @@ return [
 
             return MergeDependabotPullRequests::run($a, 700_000_001);
         },
+        'system' => true,
+    ],
+    // the migration of WEBU-303: without a manager the held Dependabot PRs stay where they are
+    'HandHeldDependabotToManager' => [
+        'action' => HandHeldDependabotToManager::class,
+        'run' => fn (Actor $a, MatrixWorld $w, string $column) => HandHeldDependabotToManager::run($a),
         'system' => true,
     ],
     // the work of OpenBaseCiTicketJob: red CI at the head of the base branch becomes a ticket (WEBU-221)

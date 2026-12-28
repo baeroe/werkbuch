@@ -4,7 +4,6 @@ use App\Actions\Manager\QueueManagerRound;
 use App\Actions\WorkItems\UpdateWorkItem;
 use App\Domain\Agents\AgentRole;
 use App\Exceptions\Problem;
-use App\Models\AgentProjectSettings;
 use App\Models\PersonalAccessToken;
 use App\Models\Project;
 use App\Models\User;
@@ -27,7 +26,8 @@ it('makes a second assignment of a round to the same bot wait and then refuses i
     $project = Project::factory()->create();
     $klaus = AgentWorld::agent([$project], ['role' => AgentRole::Manager], 'Klaus');
     $bob = AgentWorld::agent([$project], [], 'Bob');
-    AgentProjectSettings::factory()->create(['project_id' => $project->id, 'manager_backlog' => true, 'manager_max_waiting' => 1]);
+    // one ticket short of the limit: the bot already waits with four
+    WorkItem::factory()->count(4)->create(['project_id' => $project->id, 'assignee_id' => $bob->id]);
     $round = QueueManagerRound::run(Actor::system(User::defaultBot(), 'test'));
     AgentWorld::token($round);
     $actor = new Actor($klaus, Actor::VIA_API, token: PersonalAccessToken::query()->where('agent_run_id', $round->id)->firstOrFail());

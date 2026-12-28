@@ -269,6 +269,7 @@ final class MatrixWorld
         $fake->jobs[7_001] = FakeGitHub::jobJson(7_001, 9_001);
         $fake->jobLogs[7_001] = "FAILED Tests\\Feature\\WikiTest\n";
         $fake->runs[9_001] = FakeGitHub::runJson(9_001);
+        $fake->environments['production'] = ['secrets' => ['APP_KEY'], 'variables' => ['APP_URL' => 'https://feldwerk.example.com']];
         GitHubInstallation::query()->update(['permissions' => json_encode(Manifest::PERMISSIONS)]);
 
         return $link;

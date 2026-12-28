@@ -86,7 +86,8 @@ it('lets the agent lead an epic with three children from the plan to the merge',
         $finish($this, $task, ['commit' => $sha]);
         $green($this, $sha, 3_000_000 + $number);
         $review = $claim($this);
-        expect($review['type'])->toBe('review')->and($review['head_sha'])->toBe($sha);
+        // the runner diffs the review against the branch of the epic, not main: else it holds the children merged before (WEBU-326)
+        expect($review['type'])->toBe('review')->and($review['head_sha'])->toBe($sha)->and($review['base_branch'])->toBe($strand->base_branch)->not->toBe('main');
         $finish($this, $review, ['verdict' => 'approve', 'text' => 'Verdict: approve']);
         expect($child->fresh()->state_id)->toBe($this->states['Done'])->and($strand->fresh()->status)->toBe(AgentThread::MERGED);
     };
