@@ -1153,3 +1153,22 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Der Preis: jede Abfrage von Links nach Repo und Head oder Nummer kann einen Link ohne Item finden; die bestehenden filtern über Items (`openIn`, `PostLinkback`, `itemsOf`) oder lassen ihn aus (`ChecksChanged`, `RerunFailedJobs`).
   Das Release-Ticket nennt gemergte Dependabot-PRs ohne Item in einem Kommentar des Standard-Bots (`release_tickets.updates_comment_id`), nicht in der Beschreibung, die den Personen gehört; die Lage des Managers nennt sie schon über die Commits seit dem letzten Release.
   Falls falsch: in `TrackDependabotPullRequest::take` wieder das Item anlegen; Zeilen mit Item laufen schon heute den alten Weg, Links ohne Item bleiben wirkungslos.
+- **WEBU-310 · Run-Tokens lesen Katalog und Vorschläge über die vorhandenen Listen, Vorschläge nur mit Name** (2026-12-22):
+  `GET /skills` und `GET /skill-proposals` lassen jedes Run-Token durch; die Actions prüfen das selbst wie `ProposeSkill`, weil die Policy das Token nicht kennt.
+  Alternative: eine eigene Liste für Agenten mit Skills und offenen Vorschlägen zusammen; ein Aufruf weniger, aber ein zweiter Pfad, ein zweites Schema und eine zweite Aktion für dieselben Zeilen.
+  Ein Vorschlag erscheint einem Run-Token nur mit `id`, `skill_id`, `name`, `status` und den Zeiten, auch einem Review und der Runde des Managers.
+  Alternative: auch die Beschreibung zeigen; sie hilft, eine Dublette unter anderem Namen zu erkennen, stammt aber wie der Text von einem anderen Agenten und ist von niemandem freigegeben (Spec Skills, Änderungen vom 2026-12-08).
+  Eine Dublette unter anderem Namen fängt die Prüfung durch den Manager auf (WEBU-311), der den Vorschlag über seine Lage bekommt, nicht über ein Recht an der API.
+  Falls falsch: in `ListSkills` und `ListSkillProposals` den Zweig für Run-Tokens streichen; dann listen beide wieder nur Org-Admins.
+- **WEBU-311 · Der Manager fragt an einem eigenen Ticket, die Projekte wählt die Person über Optionen** (2026-12-22):
+  Die Rückfrage zu einem Skill-Vorschlag hängt an einem Ticket, das die Runde dafür anlegt (Projekt von werkbuch, sonst das des Vorschlags), nie am Ticket des Vorschlags.
+  Alternative: am Ticket des Vorschlags fragen, solange es offen ist; spart ein Ticket, aber es ist oft zu (die Rückfrage verschwindet dann), und dort arbeitet ein Agent, der die Fassung des Managers in den Optionen lesen würde.
+  Die Projekte des Einschaltens stehen fest an den Optionen (`project_ids`), bis zu sechs Varianten; ein freies Eingabefeld für Projekte gibt es nicht.
+  Alternative: ein `text`-Eingabefeld mit Aktion wie bei `release`; frei, aber dann braucht das Feld eine eigene Regel neben der Option, und ein Tippfehler wird erst beim Antworten 422.
+  Die Fassung des Managers steht in der Option selbst (`description`, `body`), nicht in einem zweiten Vorschlag, damit Ticket und Projekt des ursprünglichen Vorschlags bleiben.
+  Falls falsch: `project_ids` durch ein Eingabefeld ersetzen (`AskQuestion::checkSkills`, `AnswerQuestion::decide`) und im Handbuch den Ort der Rückfrage ändern; die Aktionen bleiben.
+- **WEBU-327 · Keys eines Environments: werkbuch liest, der Lauf bekommt nur Namen** (2026-12-27):
+  Ein Lauf liest die Namen der Secrets und Variablen eines GitHub-Environments über `GET /projects/{project}/ci/environments/{environment}` (MCP `agents` `ci-environment`), werkbuch fragt mit einem eigenen Token (`environments: read`).
+  Alternative: `environments: read` ins Token des Laufs (`RepoPermissions::forRun`), dann reicht `gh secret list -e production`; aber dasselbe Recht liest die Werte der Variablen, und die Abnahme verlangt, dass ein Lauf keine Werte sieht.
+  Namen sind in Ordnung: die Workflow-Dateien, die jeder Lauf liest, nennen jedes Secret schon beim Namen; neu ist nur, ob es gesetzt ist.
+  Falls falsch: Route, Action `ListEnvironmentKeys` und die MCP-Aktion entfernen; `environments: read` im Manifest schadet nicht.

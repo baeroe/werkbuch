@@ -195,6 +195,7 @@ type Run struct {
 	Item            *ItemRef   `json:"item"`
 	Thread          *Thread    `json:"thread"`
 	HeadSHA         *string    `json:"head_sha"`
+	BaseBranch      *string    `json:"base_branch"` // the base of the PR a review looks at (WEBU-326); nil: the default branch
 	SetupCommand    *string    `json:"setup_command"`
 	TeardownCommand *string    `json:"teardown_command"`
 	StopCommand     *string    `json:"stop_command"`

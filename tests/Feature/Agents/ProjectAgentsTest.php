@@ -96,21 +96,22 @@ it('has a switch off by default, turns it on and keeps it when an older call lea
     $call = fn (string $tool, array $arguments): array => $client->call($tool, $arguments)['structuredContent'];
     expect($call('manage-agents', ['action' => 'save-project-agents', 'project' => 'WEB', 'input' => $body([$key => false])])['data'][$key])->toBeFalse()
         ->and($call('agents', ['action' => 'get-project-agents', 'project' => 'WEB'])['data'][$key])->toBeFalse();
-})->with(['merge Dependabot PRs (WEBU-215)' => 'merge_dependabot', 'ticket for red CI on the base branch (WEBU-221)' => 'ticket_base_ci', 'the manager keeps the backlog (WEBU-253)' => 'manager_backlog']);
+})->with(['merge Dependabot PRs (WEBU-215)' => 'merge_dependabot', 'ticket for red CI on the base branch (WEBU-221)' => 'ticket_base_ci']);
 
-it('lets a developer bot wait with 5 items by default, sets 1 to 50 and keeps it when an older call leaves the key out (WEBU-253)', function () use ($body) {
+it('ignores the former settings of the manager from an older call and no longer names them (WEBU-328)', function () use ($body) {
     $project = Project::factory()->create(['identifier' => 'WEB']);
     $this->actingAs(User::factory()->admin()->create());
+    $old = ['manager_backlog' => false, 'manager_max_waiting' => 12];
 
-    $this->getJson('/api/v1/projects/WEB/agents')->assertJsonPath('data.manager_max_waiting', 5);
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['manager_max_waiting' => 12]))->assertOk()->assertJsonPath('data.manager_max_waiting', 12);
-    $this->putJson('/api/v1/projects/WEB/agents', $body(['max_corrections' => 4]))->assertOk()->assertJsonPath('data.manager_max_waiting', 12);
-    foreach ([0, 51, 'many'] as $wrong) {
-        $this->putJson('/api/v1/projects/WEB/agents', $body(['manager_max_waiting' => $wrong]))->assertUnprocessable()->assertJsonPath('errors.manager_max_waiting.0', __('field.brake.invalid', ['max' => 50]));
-    }
+    $this->putJson('/api/v1/projects/WEB/agents', $body([...$old, 'max_corrections' => 4]))->assertOk()
+        ->assertJsonPath('data.max_corrections', 4)->assertJsonMissingPath('data.manager_backlog')->assertJsonMissingPath('data.manager_max_waiting');
+    expect(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->sole()->changes)->toBe(['max_corrections' => ['old' => 3, 'new' => 4]]);
 
-    expect(AgentProjectSettings::of($project->id)->manager_max_waiting)->toBe(12)
-        ->and(eventsOf(EventType::ProjectAgentSettingsUpdated, $project)->first()->changes['manager_max_waiting'])->toBe(['old' => 5, 'new' => 12]);
+    $client = McpClient::for($this, apiToken(User::factory()->admin()->create(), ['mcp', 'read', 'write']));
+    $call = fn (string $tool, array $arguments): array => $client->call($tool, $arguments)['structuredContent'];
+    expect($call('manage-agents', ['action' => 'save-project-agents', 'project' => 'WEB', 'input' => $body([...$old, 'max_corrections' => 5])])['data'])
+        ->toHaveKey('max_corrections', 5)->not->toHaveKeys(['manager_backlog', 'manager_max_waiting'])
+        ->and($call('agents', ['action' => 'get-project-agents', 'project' => 'WEB'])['data'])->not->toHaveKeys(['manager_backlog', 'manager_max_waiting']);
 });
 
 it('refuses a reviewer that cannot work in the project, a model of no list and every missing key', function () use ($body) {

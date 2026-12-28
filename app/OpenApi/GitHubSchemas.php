@@ -306,4 +306,20 @@ final class GitHubSchemas
             'queued' => ['type' => 'boolean', 'description' => 'Only the token of a run that changes code: the run has not finished, werkbuch starts its failed jobs once its check suite completed.'],
         ], ['workflow_run_id', 'workflow_name', 'head_branch', 'head_sha', 'run_attempt', 'item_ids', 'queued']));
     }
+
+    /**
+     * `GET /projects/{project}/ci/environments/{environment}`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function ciEnvironment(): array
+    {
+        $names = fn (string $what) => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => "The names of its {$what}, as GitHub orders them; never a value."];
+
+        return self::data(self::object('An environment of the repo at GitHub with the names of its keys.', [
+            'environment' => ['type' => 'string', 'description' => 'Its name, as in the path.'],
+            'secrets' => $names('secrets'),
+            'variables' => $names('variables'),
+        ], ['environment', 'secrets', 'variables']));
+    }
 }

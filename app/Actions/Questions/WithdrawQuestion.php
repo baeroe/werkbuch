@@ -17,7 +17,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Withdraws an open question (`POST /api/v1/questions/{question}/withdraw`, WEBU-244): its asker, a run token too. A
  * question that is no longer open is 409 `question_not_open`, one in an archived project 409 `project_archived`. Closing, archiving or deleting the item withdraws its
- * open questions the same way (`openOf`, with the reason of the move). Each writes `question.withdrawn` on the item with
+ * open questions the same way (`openOf`, with the reason of the move), deciding a skill proposal those about it (`ofProposals`). Each writes `question.withdrawn` on the item with
  * `meta.question_id`; the strand of the agent that asked stops waiting without a run (AwaitAnswer).
  */
 final class WithdrawQuestion
@@ -30,6 +30,9 @@ final class WithdrawQuestion
     public const ITEM_ARCHIVED = 'item_archived';
 
     public const ITEM_DELETED = 'item_deleted';
+
+    /** The skill proposal a question decides was approved, rejected or replaced meanwhile (WEBU-311). */
+    public const PROPOSAL_DECIDED = 'skill_proposal_decided';
 
     /**
      * @throws Problem
@@ -57,6 +60,26 @@ final class WithdrawQuestion
         $open = Question::query()->where('work_item_id', $locked->id)->where('state', Question::OPEN)->orderBy('id')->lockForUpdate()->get();
         foreach ($open as $question) {
             self::write($actor->withReason($reason), $locked, $question);
+        }
+    }
+
+    /**
+     * Withdraws every open question with an option about one of the proposals (WEBU-311), in the caller's transaction,
+     * which holds the catalog: it locks each item after it, as AnswerQuestion does.
+     *
+     * @param  list<string>  $proposals
+     */
+    public static function ofProposals(Actor $actor, array $proposals): void
+    {
+        // without proposals the nested where would be empty and match every open question
+        $open = $proposals === [] ? [] : Question::query()->where('state', Question::OPEN)
+            ->where(fn ($query) => array_map(fn (string $id) => $query->orWhereJsonContains('options', [['proposal_id' => $id]]), $proposals))->orderBy('id')->get()->all();
+        foreach ($open as $question) {
+            $locked = ItemLock::take($question->workItem);
+            $fresh = Question::query()->lockForUpdate()->findOrFail($question->id);
+            if ($fresh->state === Question::OPEN) {
+                self::write($actor->withReason(self::PROPOSAL_DECIDED), $locked, $fresh);
+            }
         }
     }
 

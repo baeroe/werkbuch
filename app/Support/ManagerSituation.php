@@ -15,7 +15,6 @@ use App\Domain\Workflow\StateCategory;
 use App\GitHub\GitHubApi;
 use App\GitHub\GitHubUnavailable;
 use App\GitHub\InstallationTokens;
-use App\Models\AgentProjectSettings;
 use App\Models\AgentRun;
 use App\Models\AgentThread;
 use App\Models\DependabotPullRequest;
@@ -23,6 +22,7 @@ use App\Models\Organization;
 use App\Models\ProjectRepository;
 use App\Models\Question;
 use App\Models\RelationType;
+use App\Models\SkillProposal;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemLinkCheck;
@@ -36,7 +36,7 @@ use Illuminate\Database\Query\Expression;
  * runs that failed since the last round, open strands with red, running or cancelled CI, silent strands, the backlog of the
  * projects whose backlog it keeps (without the items an open question or blocker holds), the Dependabot PRs werkbuch holds
  * (WEBU-303), its open questions and the
- * answers to them since the last round, and the open release tickets (WEBU-266). Each part at most `LIMIT` lines, newest first; the release
+ * answers to them since the last round, the open release tickets (WEBU-266) and the open skill proposals with their texts (WEBU-311). Each part at most `LIMIT` lines, newest first; the release
  * part at most `LIMIT` release tickets, each with at most `LIMIT` tickets and `LIMIT` commits and a line „… n more“ for the rest. The rest it reads over MCP.
  * Titles go in as quoted data.
  */
@@ -51,6 +51,9 @@ final class ManagerSituation
     /** An open strand without a run for this long is silent. */
     public const SILENT_MINUTES = 60;
 
+    /** The open proposals of one round that come with their texts (each up to `Skill::BODY_MAX`). */
+    public const PROPOSALS_WITH_TEXT = 5;
+
     /** The parts of the situation: heading → lines. */
     public static function for(AgentRun $round, string $locale): string
     {
@@ -62,11 +65,12 @@ final class ManagerSituation
             $t('Failed runs since the last round (run · key · kind · status · error)', 'Gescheiterte Aufträge seit der letzten Runde (Auftrag · Key · Art · Status · Fehler)') => self::failed($since),
             $t('Open strands with red, running or cancelled CI (key · agent · pull request · CI)', 'Offene Stränge mit roter, laufender oder abgebrochener CI (Key · Agent · Pull Request · CI)') => self::checks(),
             $t('Silent strands, no run for '.self::SILENT_MINUTES.' minutes (key · agent · last run ended)', 'Stille Stränge, seit '.self::SILENT_MINUTES.' Minuten ohne Auftrag (Key · Agent · letzter Auftrag endete)') => self::silent(),
-            $t('Backlog of the projects you keep (key · priority · title)', 'Backlog der Projekte, die du pflegst (Key · Priorität · Titel)') => self::backlog(),
+            $t('Backlog of every project (key · priority · title)', 'Backlog aller Projekte (Key · Priorität · Titel)') => self::backlog(),
             $t('Dependabot pull requests werkbuch holds (key · pull request · reason · since · red jobs · with)', 'Dependabot-Pull-Requests, die werkbuch hält (Key · Pull Request · Grund · seit · rote Jobs · bei)') => self::dependabot(),
             $t('Your open questions (key · to · question)', 'Deine offenen Rückfragen (Key · an · Frage)') => self::questions($bot),
             $t('Answers to your questions since the last round (key · question · option · note)', 'Antworten auf deine Rückfragen seit der letzten Runde (Key · Frage · Option · Notiz)') => self::answers($bot, $since),
             $t('Release tickets of the projects that release by tag (key · title · preparation · tag patterns · last release · base branch)', 'Release-Tickets der Projekte, die per Tag releasen (Key · Titel · Vorbereitung · Tag-Muster · letztes Release · Basis-Branch)') => self::releases($t),
+            $t('Open skill proposals, oldest first (proposal · name · skill · project · ticket · proposed)', 'Offene Skill-Vorschläge, älteste zuerst (Vorschlag · Name · Skill · Projekt · Ticket · vorgeschlagen)') => self::proposals($t),
         ];
 
         $out = '';
@@ -143,8 +147,8 @@ final class ManagerSituation
     }
 
     /**
-     * Open items on a state of the category `backlog` that are not deferred (spec Klaus 8.5), of the projects whose
-     * backlog the manager keeps, by priority; one with an open question or an open blocker waits for it and is left out
+     * Open items on a state of the category `backlog` that are not deferred (spec Klaus 8.5), of every project not
+     * archived (WEBU-328), by priority; one with an open question or an open blocker waits for it and is left out
      * until it is answered or closed (WEBU-260).
      *
      * @return list<string>
@@ -154,7 +158,6 @@ final class ManagerSituation
         $today = CarbonImmutable::now(Organization::current()->timezone)->toDateString();
 
         return array_values(WorkItem::query()->with('project')
-            ->whereIn('project_id', AgentProjectSettings::query()->select('project_id')->where('manager_backlog', true))
             ->whereHas('project', fn (Builder $project) => $project->whereNull('archived_at'))
             ->whereHas('state', fn (Builder $state) => $state->where('category', StateCategory::Backlog->value))
             ->whereNull('archived_at')->whereNull('closed_at')
@@ -287,6 +290,57 @@ final class ManagerSituation
         }
 
         return $lines;
+    }
+
+    /**
+     * The open skill proposals (WEBU-311), oldest first, each with the keys of the questions about it (open or answered): one
+     * with an open question without its texts, the first `PROPOSALS_WITH_TEXT` others (an answer that decided nothing too)
+     * with description, reason and text, and for a new version the text of the skill now.
+     * Only the round gets these texts; every other run token lists proposals without them (WEBU-310).
+     *
+     * @param  callable(string, string): string  $t
+     * @return list<string>
+     */
+    private static function proposals(callable $t): array
+    {
+        $proposals = SkillProposal::query()->with(['skill', 'project', 'workItem.project', 'workItem.state'])->where('status', SkillProposal::OPEN)->orderBy('created_at')->orderBy('id')->limit(self::LIMIT)->get();
+        $total = SkillProposal::query()->where('status', SkillProposal::OPEN)->count();
+        $lines = [];
+        $texts = 0;
+        foreach ($proposals as $proposal) {
+            $item = $proposal->workItem;
+            $lines[] = implode(' · ', [$proposal->id, $proposal->name, $proposal->skill === null ? $t('new', 'neu') : $t("new version of {$proposal->skill->name} (version {$proposal->skill->version})", "neue Fassung von {$proposal->skill->name} (Version {$proposal->skill->version})"),
+                $proposal->project->identifier ?? '-', $item === null ? '-' : "{$item->key} ({$item->state->name})", $proposal->created_at?->toJSON() ?? '-']);
+            $asked = Question::query()->with('workItem.project')->whereIn('state', [Question::OPEN, Question::ANSWERED])->whereJsonContains('options', [['proposal_id' => $proposal->id]])->orderBy('id')->get();
+            if ($asked->isNotEmpty()) {
+                $lines[] = '  '.$t('Asked: ', 'Gefragt: ').$asked->map(fn (Question $question) => "{$question->workItem->key} (".($question->state === Question::OPEN ? $t('open', 'offen') : $t('answered', 'beantwortet')).')')->implode(', ');
+            }
+            $waits = $asked->contains('state', Question::OPEN);
+            if (! $waits && $texts++ < self::PROPOSALS_WITH_TEXT) {
+                $lines[] = '  '.$t('Description: ', 'Beschreibung: ').self::line($proposal->description);
+                $lines[] = '  '.$t('Reason: ', 'Anlass: ').self::line($proposal->reason);
+                $lines[] = '  '.$t('Text:', 'Text:');
+                array_push($lines, ...self::indented($proposal->body));
+                if ($proposal->skill !== null) {
+                    $lines[] = '  '.$t('Text of the skill now:', 'Text des Skills heute:');
+                    array_push($lines, ...self::indented($proposal->skill->body));
+                }
+            } elseif (! $waits) {
+                $lines[] = '  '.$t('Text in a later round.', 'Text in einer späteren Runde.');
+            }
+        }
+
+        return [...$lines, ...self::more($total, $t)];
+    }
+
+    /**
+     * A text line by line, indented under its proposal.
+     *
+     * @return list<string>
+     */
+    private static function indented(string $text): array
+    {
+        return array_map(fn (string $line) => rtrim('    '.$line), explode("\n", str_replace("\r", '', $text)));
     }
 
     /**

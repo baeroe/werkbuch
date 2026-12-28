@@ -50,8 +50,6 @@ describe('agent rules and project agents', () => {
       merge_up_to_date: true,
       merge_dependabot: false,
       ticket_base_ci: false,
-      manager_backlog: true,
-      manager_max_waiting: 5,
       setup_command: null,
       stop_command: null,
       teardown_command: null,

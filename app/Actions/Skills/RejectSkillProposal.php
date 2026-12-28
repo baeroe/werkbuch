@@ -4,6 +4,7 @@ namespace App\Actions\Skills;
 
 use App\Access\Authorize;
 use App\Actions\Comments\AddComment;
+use App\Actions\Questions\WithdrawQuestion;
 use App\Events\EventRecorder;
 use App\Events\EventType;
 use App\Exceptions\Problem;
@@ -21,7 +22,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * An org admin rejects an open proposal with a reason (WEBU-168, spec Skills 5). The reason goes as a comment of the
  * admin to the item the proposal came from, so the agent reads it in its next run; an item gone or archived (or in an
- * archived project) takes none, the reason stays on the proposal. A proposal no longer open is 409
+ * archived project) takes none, the reason stays on the proposal. Every open question about the proposal is withdrawn (WEBU-311). A proposal no longer open is 409
  * `skill_proposal_closed`. The event names the skill, never the texts.
  */
 final class RejectSkillProposal
@@ -51,6 +52,7 @@ final class RejectSkillProposal
             $current = ApproveSkillProposal::open($proposal);
             $current->update(['status' => SkillProposal::REJECTED, 'decided_by' => $actor->user->id, 'decided_at' => now(), 'decision_reason' => $valid['reason']]);
             EventRecorder::record(EventType::SkillProposalRejected, $actor, $current, null, meta: ProposeSkill::names($current));
+            WithdrawQuestion::ofProposals($actor, [$current->id]);
 
             $item = $current->work_item_id === null ? null : WorkItem::query()->whereNull('archived_at')->find($current->work_item_id);
             if ($item !== null && $item->project->archived_at === null) {

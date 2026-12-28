@@ -20,7 +20,7 @@ final class Protocol
     /**
      * The rounds of the manager (`manage`, spec Klaus 8.2) go only to a runner of at least this protocol: a round has no
      * project, no item, no strand and no `git`. Instead `repositories` lists the repos it reads: one entry per project with
-     * a repo where agents work or the manager keeps the backlog, `{project: {id, identifier}, full_name, repo_url,
+     * a repo, not archived (the manager keeps the backlog of each), `{project: {id, identifier}, full_name, repo_url,
      * default_branch, token, expires_at}`, the token of its installation with `contents: read` (each repo its own, so
      * several apps work). The runner fetches with it and keeps it out of the environment of the round.
      * Another run gets `repositories` in the same form (`project` `null`) only for the other repos its project lets it

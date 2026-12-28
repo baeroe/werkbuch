@@ -31,7 +31,8 @@ use App\Support\ManagerRounds;
  * create items (with a start state and an assignee), write the description and values of an item, move it within the
  * states its workflow allows agents (`checkMove`), assign it, set its parent, comment, react, upload, ask and withdraw questions, add and remove
  * relations, watch (bots watch nothing: the policy refuses), write wiki pages, read the skills of the project of its
- * run and start failed CI jobs of its own branch again; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
+ * run (ListSkills and ListSkillProposals list the catalog and the proposals without text themselves, WEBU-310)
+ * and start failed CI jobs of its own branch again; everything else (type, archive, restore, delete, bulk edits, projects, catalogs, people, tokens, webhooks,
  * automations, templates, views, deleting pages and attachments, steering runs) is a 403 `agent_forbidden`. `Authorize` asks first for every policy (an
  * allow-list of abilities per subject); the actions whose ability allows more than a run token may do call `refuse`
  * themselves. The token of a round of the manager has its own list (`MANAGE`, spec Klaus 8.3).
