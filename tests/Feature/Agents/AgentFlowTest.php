@@ -285,6 +285,40 @@ it('corrects red CI when another job was cancelled: red wins (WEBU-287)', functi
         ->and(AgentThread::query()->sole()->corrections)->toBe(1);
 });
 
+it('wakes no more for the red jobs of an attempt a person started again, and once when the new attempt fails (WEBU-332)', function () use ($claim, $finish, $assign, $pr) {
+    $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
+    $a = str_repeat('a', 40);
+    $check = fn (string $status, ?string $conclusion, int $id, string $name) => FakeGitHub::deliver($this, 'check_run', FakeGitHub::checkRun($a, $status, $conclusion, $id, $name))->assertStatus(202);
+    $assign($this, $item, $this->kira);
+    $task = $claim($this);
+    $pr($this, 'opened', $a);
+    $finish($this, $task, ['commit' => $a, 'summary' => 'Done.']);
+
+    // attempt 1: a shard and the coverage after it are red, the agent gets one correction
+    $check('completed', 'failure', 3_000_001, 'e2e');
+    $check('completed', 'failure', 3_000_002, 'e2e coverage');
+    $correction = $claim($this);
+    expect($correction['prompt'])->toContain('e2e: failure')->toContain('e2e coverage: failure');
+
+    // a person starts the red jobs again while the correction runs: the shard runs, the coverage of attempt 2 is not there yet
+    $check('in_progress', null, 3_000_003, 'e2e');
+    $check('completed', 'success', 3_000_004, 'lint');
+    AgentWorld::sets($correction, $item, $this->states['Pending']);
+    $finish($this, $correction, ['summary' => 'The CI runs again, nothing to change.']);
+    $check('completed', 'success', 3_000_005, 'docs');
+    expect($claim($this))->toBeNull()->and(AgentThread::query()->sole()->corrections)->toBe(1);
+
+    // attempt 2 fails: one correction with the new job only, a second delivery of it wakes nothing
+    $check('completed', 'failure', 3_000_003, 'e2e');
+    $check('completed', 'failure', 3_000_003, 'e2e');
+    $again = $claim($this);
+    expect($again['prompt'])->toContain('runs/3000003')->not->toContain('runs/3000001')
+        ->and(AgentThread::query()->sole()->corrections)->toBe(2);
+    AgentWorld::sets($again, $item, $this->states['Pending']);
+    $finish($this, $again, ['summary' => 'Still flaky, asked a person.']);
+    expect($claim($this))->toBeNull()->and(AgentThread::query()->sole()->corrections)->toBe(2);
+});
+
 it('moves no state when a run starts: the agent sets it (spec Agenten 7.1)', function () use ($assign) {
     $item = WorkItem::factory()->for($this->project)->create(['state_id' => $this->states['Todo']]);
     $assign($this, $item, $this->kira);

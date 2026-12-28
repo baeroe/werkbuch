@@ -460,3 +460,7 @@ Namen der neuen Klassen, Spalten und Problem-Codes, Schnitt der Migrationen, Wor
 
 - Rote CI ohne Bezug zum PR (WEBU-238): Ein Code-Auftrag startet die gescheiterten Jobs eines Laufs an seinem eigenen Branch über werkbuch neu (`rerun-failed-jobs`), nie mit einem leeren Commit. Läuft der Lauf noch, merkt sich werkbuch den Neustart am Strang und startet ihn nach der fertigen Check-Suite; bis der neue Versuch durch ist, weckt rote CI an diesem Commit den Agenten nicht *(Claude)*.
 - Ein GitHub-Token mit `actions: write` bekommen Agenten nicht, und `workflow_dispatch` startet nur eine Person: Das Token dürfte auch Läufe abbrechen und löschen und jeden Workflow auf jedem Ref starten, auch Releases *(Claude)*.
+
+## Änderungen vom 2026-12-28
+
+- Rote CI weckt den Agenten an einem Head nur mit einem roten Job, für den er dort noch nicht geweckt wurde (WEBU-332): Startet eine Person die roten Jobs neu, wecken die roten Jobs des alten Versuchs ihn nicht noch einmal, auch nicht nach einem Auftrag ohne Commit oder einem Zug zurück auf `review`; scheitert der neue Versuch, weckt das einmal. Ein Neustart, den der Agent selbst bestellt hat und den GitHub ablehnt, weckt ihn wie bisher *(Claude)*.

@@ -144,11 +144,15 @@ final class WakeAgent
     /**
      * The cause `pull_request` at a strand (spec Agenten 4.1, 2): CI red, findings of the review, a conflict, people, a
      * merge GitHub refused, the guard lifted; the findings stand in the prompt besides the ticket (spec Agenten 9.4). A
-     * conflict names the commit of the base GitHub compared with (`base_sha`, WEBU-225), when it said.
+     * conflict names the commit of the base GitHub compared with (`base_sha`, WEBU-225), when it said; red CI its red
+     * checks (`checks`, `<kind>:<id>`, WEBU-332).
+     *
+     * @param  list<string>|null  $checks
      */
-    public static function pullRequest(Actor $actor, AgentThread $thread, string $reason, ?string $findings, ?string $head = null, ?string $base = null): ?AgentRun
+    public static function pullRequest(Actor $actor, AgentThread $thread, string $reason, ?string $findings, ?string $head = null, ?string $base = null, ?array $checks = null): ?AgentRun
     {
-        return self::atStrand($actor, $thread, ['kind' => 'pull_request', 'reason' => $reason, 'pr_number' => $thread->pr_number, 'head_sha' => $head, ...($base === null ? [] : ['base_sha' => $base])],
+        return self::atStrand($actor, $thread, ['kind' => 'pull_request', 'reason' => $reason, 'pr_number' => $thread->pr_number, 'head_sha' => $head,
+            ...($base === null ? [] : ['base_sha' => $base]), ...($checks === null ? [] : ['checks' => $checks])],
             array_filter(['head_sha' => $head, 'source' => $reason, 'findings' => $findings], fn ($value) => $value !== null));
     }
 
@@ -273,11 +277,9 @@ final class WakeAgent
     private static function enqueue(Actor $actor, WorkItem $item, User $bot, ?AgentThread $thread, array $cause, array $context, WokeBy $by, bool $kept): ?AgentRun
     {
         $reason = $cause['kind'] === 'pull_request' ? (string) $cause['reason'] : null;
-        // findings that waited at the strand for a run that pushed nothing were never worked on: no second look at the head
-        $head = $kept ? null : ($cause['head_sha'] ?? null);
         $counts = $thread !== null && ($reason !== null || ($by === WokeBy::Agent && AgentRun::query()->where('work_item_id', $item->id)->whereNotNull('thread_id')->exists()));
 
-        if ($thread !== null && $reason !== null && ! self::fresh($thread, $item, $reason, $head)) {
+        if ($thread !== null && $reason !== null && ! self::fresh($thread, $item, $cause, $kept)) {
             return null;
         }
 
@@ -313,19 +315,38 @@ final class WakeAgent
 
     /**
      * Whether a `pull_request` cause is new: a conflict only while the item stands on `review` with the bot (Agenten 7.1),
-     * and each source once per head commit (a round a move back to `review` superseded counts no more, recheck).
+     * and each source once per head commit (a round a move back to `review` superseded counts no more, recheck; findings
+     * that waited at the strand for a run that pushed nothing, `kept`, were never worked on). Red CI that names its checks
+     * is new only with a red check no run of the strand was woken with at that head, superseded, kept or not: jobs a person
+     * starts again leave the red ones of the attempt before standing until theirs come (WEBU-332).
+     *
+     * @param  array<string, mixed>  $cause
      */
-    private static function fresh(AgentThread $thread, WorkItem $item, string $reason, ?string $head): bool
+    private static function fresh(AgentThread $thread, WorkItem $item, array $cause, bool $kept): bool
     {
+        $reason = (string) $cause['reason'];
+        $head = $cause['head_sha'] ?? null;
         if ($reason === 'conflict' && ! AgentFlow::onReview($thread, $item)) {
             return false;
         }
         if ($head === null) {
             return true;
         }
+        $runs = AgentRun::query()->where('thread_id', $thread->id)->whereNot('status', RunStatus::Canceled->value);
+        if ($reason === 'ci' && is_array($cause['checks'] ?? null)) {
+            $seen = [];
+            foreach ($runs->wokeBy('pull_request', 'ci')->get() as $run) {
+                foreach ($run->causes as $woke) {
+                    if (($woke['reason'] ?? null) === 'ci' && ($woke['head_sha'] ?? null) === $head && is_array($woke['checks'] ?? null)) {
+                        $seen = [...$seen, ...$woke['checks']];
+                    }
+                }
+            }
+
+            return array_diff($cause['checks'], $seen) !== [];
+        }
         $sources = $reason === 'conflict' ? ['conflict'] : self::SOURCES;
 
-        return ! AgentRun::query()->where('thread_id', $thread->id)->wokeBy('pull_request', ...$sources)->where('head_sha', $head)
-            ->whereNot('status', RunStatus::Canceled->value)->get()->contains(fn (AgentRun $run) => ! $run->flow->superseded);
+        return $kept || ! $runs->wokeBy('pull_request', ...$sources)->where('head_sha', $head)->get()->contains(fn (AgentRun $run) => ! $run->flow->superseded);
     }
 }
