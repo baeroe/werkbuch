@@ -1181,3 +1181,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: jeder rote Blick nach dem Schließen macht ein neues Ticket; dann bekäme ein Commit, dessen Ticket jemand bewusst rot geschlossen hat, mit jedem geplanten Lauf ein weiteres.
   Alternative: eine Zeile je Ticket und Commit mit neuem Schlüssel; das kostet eine Migration und ändert nichts, was ein Ticket sieht.
   Falls falsch: in `BaseCi::EVENTS` `schedule` streichen und im Test `counts the scheduled runs` die Erwartung auf `green` drehen; die Doku in `github.md` nennt den Zeitplan dann nicht mehr.
+
+- **WEBU-345 · Welches Jahr `{year}` neben `{week}` nennt** (2027-01-01):
+  In einem Titel mit `{week}` ist `{year}` das Jahr der ISO-Woche (`format('o')`), sonst das Kalenderjahr; `KW {week} {year}` am 2027-01-01 ist „KW 53 2026“, am 2029-12-31 „KW 01 2030“.
+  Grund: das Ticket verlangt, dass vorhandene Titel wie `KW {week} {year}` eine Woche nennen, die es gibt, und dass `{year}` ohne `{week}` bleibt, wie es ist; beides geht nur mit einer Regel je Titel.
+  Alternative: ein neuer Platzhalter `{week_year}`; dann blieben die vorhandenen Vorlagen falsch, bis jemand sie umschreibt.
+  Alternative: `{year}` immer als ISO-Jahr; dann hieße „Jahresplan {year}“ am 2027-01-01 „Jahresplan 2026“.
+  Der Chip `{year}` im Editor zeigt sein Beispiel aus dem Titel mit allen Platzhaltern, also mit `{week}`: in den Tagen am Jahreswechsel steht dort das Jahr der Woche; die Vorschau des getippten Titels stimmt immer.
+  Falls falsch: in `Placeholders::render` für `year` wieder `format('Y')` nehmen und die beiden Fälle in `PlaceholdersTest` streichen.

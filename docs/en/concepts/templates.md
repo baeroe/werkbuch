@@ -34,9 +34,9 @@ The title may contain placeholders. Each run fills them with its own date, in th
 | `{month}` | The month as a number, two digits | `11` |
 | `{month_name}` | The name of the month in the language of the organization | `November` |
 | `{quarter}` | The quarter, 1 to 4 | `4` |
-| `{year}` | The year | `2026` |
+| `{year}` | The year; in a title with `{week}` the year of that week | `2026` |
 
-`Maintenance week {week}` becomes "Maintenance week 45", `Monthly report {month_name} {year}` "Monthly report November 2026". A placeholder werkbuch does not know, such as `{day}`, stays as text. On 31 December 2026, `{week}` is `53`: the ISO week of a day near the turn of the year can belong to the other year.
+`Maintenance week {week}` becomes "Maintenance week 45", `Monthly report {month_name} {year}` "Monthly report November 2026". A placeholder werkbuch does not know, such as `{day}`, stays as text. The ISO week of a day near the turn of the year can belong to the other year: on 1 January 2027, `Week {week} {year}` becomes "Week 53 2026", on 31 December 2029 "Week 01 2030". Without `{week}` in the title, `{year}` is always the calendar year: `Annual plan {year}` is "Annual plan 2027" on 1 January 2027.
 
 ## Dates as offsets
 
