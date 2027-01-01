@@ -139,10 +139,22 @@ With **Project settings → Agents → Ticket for red CI on the base branch** on
 
 What counts as red:
 
-- Only checks a push to the base branch started: workflow runs of GitHub Actions with the event `push` on that branch, and their jobs. Runs of a tag or release, a schedule, a start by hand and Dependabot's own runs do not count. Check runs of other apps always count, since werkbuch cannot tell what started them. Commit statuses do not count.
+- Only checks a push to the base branch or a schedule started: workflow runs of GitHub Actions with the event `push` or `schedule` on that branch, and their jobs; of each workflow only its newest run. Runs of a tag or release, a start by hand and Dependabot's own runs do not count. Check runs of other apps always count, since werkbuch cannot tell what started them. Commit statuses do not count.
 - Only the newest attempt of each check. While a check or workflow run that counts still runs or waits, nothing happens; the end of its suite looks again. A run that waits for the approval of an environment holds the judgement until it ends.
 - Red are `failure`, `timed_out` and `startup_failure`. A cancelled run alone is not red.
 - Is there a newer commit on the branch by then, only its CI counts.
+
+A new security advisory for a package already in the lockfile turns the audit red without a push. So that it becomes a ticket before a pull request turns red on it, run the audit on the base branch on a schedule as well, for example once a day:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * *'
+```
+
+GitHub runs scheduled workflows only on the default branch of the repo. While the ticket of a commit is open, a red audit on the following days adds nothing. Once it is closed, the same commit gets a new ticket only for a check that ended red after the close, such as the audit a week later; what was red already when it closed makes none.
 
 Switching it on makes no ticket for older commits; it applies from the next CI result. werkbuch judges at the end of each check suite: if GitHub loses the delivery of the last suite that ends, no ticket is made for that commit, and the next push looks again. The CI of pull requests is handled as before.
 

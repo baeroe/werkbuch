@@ -3292,7 +3292,7 @@
     "settings.project.agents.steps.edit": "Edit in the workflow “:workflow”",
     "settings.project.agents.steps.reader": "They are changed in the workflow “:workflow”; org admins do that.",
     "settings.project.agents.steps.title": "Status per step",
-    "settings.project.agents.ticket_base_ci.text": "When the CI on the newest commit of the base branch ends red, werkbuch creates a bug ticket. It goes to the agent of the project if there is exactly one, otherwise to the lead. While it is open, every further red commit is added to it as a comment.",
+    "settings.project.agents.ticket_base_ci.text": "When the CI on the newest commit of the base branch ends red, werkbuch creates a bug ticket. It goes to the agent of the project if there is exactly one, otherwise to the lead. While it is open, every further red commit is added to it as a comment. Scheduled runs count too: a daily audit reports a new security advisory without a push.",
     "settings.project.agents.ticket_base_ci.title": "Ticket for red CI on the base branch",
     "settings.project.agents.variables.add": "Add variable",
     "settings.project.agents.variables.full": "At most :max variables.",

@@ -27,7 +27,7 @@ use Tests\TestCase;
 
 /*
  * WEBU-221: with „Ticket for red CI on the base branch“ on, a commit that is still the head of the base branch and whose
- * CI pushed there ended red becomes a bug ticket of the one agent of the project, who starts at once; else it goes to the
+ * CI pushed there or run on a schedule ended red becomes a bug ticket of the one agent of the project, who starts at once; else it goes to the
  * lead. One ticket while it is open, later red commits comment at it, once per commit. The GitHub side is replayed:
  * deliveries of `check_suite` and the fake API.
  */
@@ -47,14 +47,14 @@ beforeEach(function () {
     $this->settings = AgentProjectSettings::factory()->create(['project_id' => $this->project->id, 'ticket_base_ci' => true]);
 });
 
-/** A commit on `main` whose CI pushed there ran: the workflow `CI` with the check `tests` ending as given (more checks with `$more`). */
-$commit = function (TestCase $test, string $conclusion = 'failure', array $run = [], array $more = []): string {
+/** A commit on `main` whose CI pushed there ran: the workflow `CI` with the check `tests` ending as given (more fields of it in `$check`, more checks with `$more`). */
+$commit = function (TestCase $test, string $conclusion = 'failure', array $run = [], array $more = [], array $check = []): string {
     $sha = $test->github->commit('Merge feature', 'main');
     $suite = 4_000_000 + count($test->github->commits);
     $test->github->workflowRuns[$sha] = [['id' => $suite + 100, 'name' => 'CI', 'event' => 'push', 'head_branch' => 'main', 'status' => 'completed',
         'conclusion' => $conclusion, 'check_suite_id' => $suite, 'html_url' => "https://github.com/feldwerk/website/actions/runs/{$suite}", ...$run]];
     $test->github->checkRuns[$sha] = [['id' => $suite + 200, 'name' => 'tests', 'status' => 'completed', 'conclusion' => $conclusion,
-        'html_url' => "https://github.com/feldwerk/website/runs/{$suite}", 'app' => ['slug' => 'github-actions', 'name' => 'GitHub Actions'], 'check_suite' => ['id' => $suite]], ...$more];
+        'html_url' => "https://github.com/feldwerk/website/runs/{$suite}", 'app' => ['slug' => 'github-actions', 'name' => 'GitHub Actions'], 'check_suite' => ['id' => $suite], ...$check], ...$more];
 
     return $sha;
 };
@@ -96,9 +96,9 @@ it('makes no ticket while the switch is off, for another branch, and for what do
     $this->settings->forceFill(['ticket_base_ci' => true])->save();
 
     expect($look($commit($this, 'cancelled')))->toBe('green')
-        // a tag, a schedule and Dependabot's own runs at the head of main count nothing, also not their checks
+        // a tag, a start by hand and Dependabot's own runs at the head of main count nothing, also not their checks
         ->and($look($commit($this, 'failure', ['head_branch' => 'v1.0.0'])))->toBe('green')
-        ->and($look($commit($this, 'failure', ['event' => 'schedule'])))->toBe('green')
+        ->and($look($commit($this, 'failure', ['event' => 'workflow_dispatch'])))->toBe('green')
         ->and($look($commit($this, 'failure', ['event' => 'dynamic', 'name' => 'npm_and_yarn in /'])))->toBe('green')
         // a check still runs: the end of its suite looks again
         ->and($look($commit($this, 'failure', [], [['id' => 9, 'name' => 'lint', 'status' => 'in_progress', 'conclusion' => null, 'app' => ['slug' => 'other-ci'], 'check_suite' => ['id' => 9]]])))->toBe('pending');
@@ -125,6 +125,53 @@ it('counts the newest attempt of a check, red checks of other apps, and a workfl
     $sha = $commit($this, 'success', ['conclusion' => 'startup_failure'], [['id' => 9_000_001, 'name' => 'deploy-preview', 'status' => 'completed', 'conclusion' => 'timed_out', 'app' => ['slug' => 'other-ci']]]);
     expect($look($sha))->toBe('created')
         ->and($ticket()->description_text)->toContain('deploy-preview: timed_out')->toContain('CI: startup_failure')->not->toContain('tests:');
+});
+
+it('counts the scheduled runs on the base branch, of each workflow the newest', function () use ($commit, $ticket) {
+    $look = fn (string $sha) => OpenBaseCiTicket::run(Actor::system(User::defaultBot(), 'test'), 700_000_001, $sha);
+    $audit = function (TestCase $test, string $sha, int $id, string $conclusion): void {
+        $test->github->workflowRuns[$sha][] = ['id' => $id, 'workflow_id' => 77, 'name' => 'Audit', 'event' => 'schedule', 'head_branch' => 'main', 'status' => 'completed',
+            'conclusion' => $conclusion, 'check_suite_id' => $id + 1, 'html_url' => "https://github.com/feldwerk/website/actions/runs/{$id}"];
+        $test->github->checkRuns[$sha][] = ['id' => $id + 2, 'name' => 'composer audit', 'status' => 'completed', 'conclusion' => $conclusion,
+            'html_url' => "https://github.com/feldwerk/website/runs/{$id}", 'app' => ['slug' => 'github-actions'], 'check_suite' => ['id' => $id + 1]];
+    };
+
+    // red yesterday, green today on the same commit: only today counts
+    $sha = $commit($this, 'success');
+    $audit($this, $sha, 5_000_000, 'failure');
+    $audit($this, $sha, 5_100_000, 'success');
+    expect($look($sha))->toBe('green');
+
+    // a new advisory turns the daily audit red without a push
+    $sha = $commit($this, 'success');
+    $audit($this, $sha, 5_200_000, 'failure');
+    expect($look($sha))->toBe('created')
+        ->and($ticket()->description_text)->toContain('composer audit: failure')->not->toContain('tests:');
+});
+
+it('makes a new ticket at the same commit only for red that ended after its ticket closed', function () use ($commit, $ticket) {
+    $look = fn (string $sha) => OpenBaseCiTicket::run(Actor::system(User::defaultBot(), 'test'), 700_000_001, $sha);
+    $sha = $commit($this, 'failure', [], [], ['completed_at' => now()->subMinute()->toIso8601ZuluString()]);
+    expect($look($sha))->toBe('created');
+    $first = $ticket();
+
+    // closed while the commit stays red: the old red asks for nothing new, also not the next day
+    $first->forceFill(['state_id' => $this->states['Done'], 'closed_at' => now()])->save();
+    $this->travel(1)->days();
+    expect($look($sha))->toBe('known');
+
+    // a week later a new advisory turns the scheduled audit red at the same commit
+    $this->travel(6)->days();
+    $this->github->workflowRuns[$sha][] = ['id' => 6_000_000, 'workflow_id' => 77, 'name' => 'Audit', 'event' => 'schedule', 'head_branch' => 'main', 'status' => 'completed',
+        'conclusion' => 'failure', 'check_suite_id' => 6_000_001, 'updated_at' => now()->toIso8601ZuluString()];
+    $this->github->checkRuns[$sha][] = ['id' => 6_000_002, 'name' => 'composer audit', 'status' => 'completed', 'conclusion' => 'failure',
+        'completed_at' => now()->toIso8601ZuluString(), 'app' => ['slug' => 'github-actions'], 'check_suite' => ['id' => 6_000_001]];
+    expect($look($sha))->toBe('created');
+    $second = WorkItem::query()->whereNull('closed_at')->sole();
+    expect($second->id)->not->toBe($first->id)
+        ->and($second->description_text)->toContain('composer audit: failure')
+        ->and(BaseCiFailure::query()->sole()->only(['work_item_id', 'sha']))->toBe(['work_item_id' => $second->id, 'sha' => $sha])
+        ->and($look($sha))->toBe('known');
 });
 
 it('comments a later red commit at the open ticket once, and makes a new ticket after it closed', function () use ($commit, $suite, $ticket) {
