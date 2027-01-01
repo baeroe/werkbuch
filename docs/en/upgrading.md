@@ -48,6 +48,23 @@ All versions and their changes: https://github.com/baeroe/werkbuch/releases
 
 <!-- absolute links only: each section becomes the notes of its GitHub release -->
 
+### 0.12.2
+
+There are no images of 0.12.0 and 0.12.1; go from 0.11.0 straight to 0.12.2.
+
+- **Dependabot without a ticket:** a pull request of Dependabot that werkbuch merges itself no longer becomes an item; the release ticket names it in a comment. Only when werkbuch holds it (a major update, red CI, a conflict, a refused merge) does it become an item. With a manager it goes to the manager instead of the lead: it hands red updates to the developer bot and asks the lead about a major update ([Dependabot](https://werkbuch.dev/en/github#dependabot)).
+- **The manager keeps every backlog:** the switch for it and the limit of waiting items are gone from the project settings, from REST and from MCP. The manager now keeps the backlog of every project that is not archived, also where the switch was off; the limit is always 5. A call that still sends the fields goes through ([The manager](https://werkbuch.dev/en/bots#the-manager)).
+- **Skill proposals with a click:** the manager checks open proposals and puts them forward as a question; an org admin approves or rejects them there. Before a proposal, agents see which skills and proposals exist already ([Proposals](https://werkbuch.dev/en/concepts/agents#proposals)).
+- **Other repos to read:** a project lets its runs clone and read other repos of the same installation, without changing them; without a selection it stays with its own repo ([A repo for a project](https://werkbuch.dev/en/github#a-repo-for-a-project)).
+- **CI through werkbuch:** an agent starts failed CI jobs at its own branch again through werkbuch instead of with an empty commit. REST and MCP read the names of the secrets and variables of a GitHub environment, never a value; this needs `environments: read`, see the note at the top ([CI through werkbuch](https://werkbuch.dev/en/github#ci-through-werkbuch)).
+- **Merge queue:** with **Merge only up-to-date PRs**, werkbuch brings the base into only one pull request of a repo and base branch at a time, agents and Dependabot together, instead of into all green ones at once ([The flow](https://werkbuch.dev/en/concepts/agents#the-flow)).
+- **Red CI on the base branch:** scheduled runs (`schedule`) count now too, such as a daily audit; a new security advisory becomes a ticket without a push when **Ticket for red CI on the base branch** is on ([Red CI on the base branch](https://werkbuch.dev/en/github#red-ci-on-the-base-branch)).
+- **Agents, fixed:** a review inside an epic sees only the changes of its pull request instead of the whole epic branch. A review of a merged or closed pull request no longer starts again. werkbuch looks again by itself at silent pull requests of people and Dependabot.
+- **Items, fixed:** comments and relations stand in the activity in the order you made them, and uploading or deleting a file no longer makes a running field change jump back. The command palette offers deferring only for open items.
+- **Runners:** runners update themselves to 0.12.2. Rounds and reviews with Codex 0.179 also start when the work folder has a dot in its path.
+- The compose files did not change: update as described in [Upgrading](https://werkbuch.dev/en/upgrading).
+- Image `baeroe/werkbuch:0.12.2` for `linux/amd64` and `linux/arm64`.
+
 ### 0.11.0
 
 - **Desktop only:** werkbuch is made for screens from 768 px wide; below, it shows a notice to open it on a tablet or a computer instead of the phone interface.

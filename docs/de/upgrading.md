@@ -48,6 +48,23 @@ Alle Versionen und ihre Änderungen: https://github.com/baeroe/werkbuch/releases
 
 <!-- nur absolute Links: jeder Abschnitt der englischen Fassung wird zu den Notizen seines GitHub-Releases -->
 
+### 0.12.2
+
+0.12.0 und 0.12.1 gibt es nicht als Image; von 0.11.0 geht es direkt auf 0.12.2.
+
+- **Dependabot ohne Ticket:** Ein Pull Request von Dependabot, den werkbuch selbst mergt, wird kein Item mehr; das Release-Ticket nennt ihn in einem Kommentar. Erst wenn werkbuch ihn anhält (Major-Update, rote CI, Konflikt, abgelehnter Merge), entsteht ein Item. Mit einem Manager geht es an ihn statt an den Lead: er gibt rote Updates an den Entwickler-Bot und fragt bei einem Major-Update den Lead ([Dependabot](https://werkbuch.dev/de/github#dependabot)).
+- **Der Manager pflegt jedes Backlog:** Der Schalter dafür und die Grenze wartender Items fallen aus den Projekteinstellungen, aus REST und aus MCP. Der Manager pflegt jetzt das Backlog jedes Projekts, das nicht archiviert ist, auch wo der Schalter aus war; die Grenze ist fest 5. Ein Aufruf, der die Felder noch schickt, geht durch ([Der Manager](https://werkbuch.dev/de/bots#der-manager)).
+- **Skill-Vorschläge per Klick:** Der Manager prüft offene Vorschläge und legt sie als Rückfrage vor; ein Org-Admin gibt sie dort frei oder lehnt sie ab. Agenten sehen vor einem Vorschlag, welche Skills und Vorschläge es schon gibt ([Vorschläge](https://werkbuch.dev/de/concepts/agents#vorschlage)).
+- **Weitere Repos zum Lesen:** Ein Projekt gibt andere Repos derselben Installation frei, die seine Aufträge klonen und lesen, aber nicht ändern dürfen; ohne Auswahl bleibt es beim eigenen Repo ([Ein Repo für ein Projekt](https://werkbuch.dev/de/github#ein-repo-fur-ein-projekt)).
+- **CI über werkbuch:** Ein Agent startet gescheiterte CI-Jobs am eigenen Branch über werkbuch neu statt mit einem leeren Commit. REST und MCP lesen die Namen der Secrets und Variablen eines GitHub-Environments, nie einen Wert; das braucht `environments: read`, siehe den Hinweis oben ([CI über werkbuch](https://werkbuch.dev/de/github#ci-uber-werkbuch)).
+- **Merge-Schlange:** Mit **Nur aktuelle PRs mergen** holt werkbuch die Basis je Repo und Basis-Branch nur noch in einen Pull Request zur Zeit, Agenten und Dependabot zusammen, statt in alle grünen gleichzeitig ([Der Ablauf](https://werkbuch.dev/de/concepts/agents#der-ablauf)).
+- **Rote CI auf dem Basis-Branch:** Auch geplante Läufe (`schedule`) zählen jetzt, etwa ein tägliches Audit; eine neue Sicherheitsmeldung wird so ohne Push zum Ticket, wenn **Ticket bei roter CI auf dem Basis-Branch** an ist ([Rote CI auf dem Basis-Branch](https://werkbuch.dev/de/github#rote-ci-auf-dem-basis-branch)).
+- **Agenten, behoben:** Ein Review im Epic sieht nur die Änderungen seines Pull Requests statt des ganzen Epic-Branchs. Ein Review zu einem gemergten oder geschlossenen Pull Request startet nicht mehr neu. Stille Pull Requests von Personen und Dependabot sieht werkbuch selbst neu an.
+- **Items, behoben:** Kommentare und Relationen stehen in der Aktivität in deiner Reihenfolge, und eine hochgeladene oder gelöschte Datei lässt eine laufende Feldänderung nicht mehr zurückspringen. Die Befehlspalette bietet Zurückstellen nur an offenen Items an.
+- **Runner:** Runner aktualisieren sich selbst auf 0.12.2. Runden und Reviews mit Codex 0.179 starten auch, wenn der Arbeitsordner einen Punkt im Pfad hat.
+- Die Compose-Dateien haben sich nicht geändert: wie unter [Aktualisieren](https://werkbuch.dev/de/upgrading) beschrieben aktualisieren.
+- Image `baeroe/werkbuch:0.12.2` für `linux/amd64` und `linux/arm64`.
+
 ### 0.11.0
 
 - **Nur noch Desktop:** werkbuch ist für Bildschirme ab 768 px Breite gemacht; darunter zeigt es statt der Handy-Oberfläche einen Hinweis, es auf einem Tablet oder Computer zu öffnen.
