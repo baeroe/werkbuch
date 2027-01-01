@@ -137,7 +137,7 @@ docker compose exec werkbuch php artisan app:reset-two-factor admin@example.com
 | `queue-index` | Worker für `search` und `media`: der Suchindex und die Vorschauen von Bildern | `default`, `backend` | der Worker-Prozess läuft |
 | `queue-webhooks` | Worker für `webhooks`: die Zustellungen | `default`, `backend` | der Worker-Prozess läuft |
 | `scheduler` | startet die geplante Arbeit: Benachrichtigungs-Mails, Erinnerungen, Vorlagen, die nächtlichen Automatisierungen, Aufräumen | `default`, `backend` | der Scheduler-Prozess läuft |
-| `mariadb` | die Datenbank, gestartet mit `--max-allowed-packet=64M` | `backend` | MariaDB antwortet und InnoDB ist bereit |
+| `mariadb` | die Datenbank, gestartet mit `--max-allowed-packet=64M` | `backend` | MariaDB nimmt Verbindungen über TCP an |
 | `meilisearch` | die Suche | `backend` | `/health` |
 
 `backend` ist ein internes Netz: kein veröffentlichter Port und kein Weg ins Internet. MariaDB, Meilisearch und Reverb hängen nur dort. Nur der Web-Dienst veröffentlicht einen Port; die Worker und der Scheduler hängen auch in `default`, weil sie Mails und Webhooks verschicken.

@@ -126,8 +126,20 @@ it('checks every service\'s health, werkbuch for the host of APP_URL', function 
         ->and($services['queue-index']['healthcheck']['test'])->toContain('healthcheck-queue')
         ->and($services['queue-webhooks']['healthcheck']['test'])->toContain('healthcheck-queue')
         ->and($services['scheduler']['healthcheck']['test'])->toContain('healthcheck-schedule')
-        ->and(implode(' ', $services['mariadb']['healthcheck']['test']))->toContain('healthcheck.sh --connect --innodb_initialized')
         ->and(implode(' ', $services['meilisearch']['healthcheck']['test']))->toContain('http://localhost:7700/health');
+});
+
+// the image writes the random password of its healthcheck user unquoted into .my-healthcheck.cnf; one that starts and
+// ends with " is read without its quotes and never matches (WEBU-344). --connect counts Access denied as connected.
+it('checks MariaDB without the password of the healthcheck user, in both files and in the CI', function () {
+    foreach (['docker-compose.yml', 'docker-compose.standalone.yml'] as $file) {
+        expect(RepoFiles::yaml($file)['services']['mariadb']['healthcheck']['test'])->toBe(['CMD', 'healthcheck.sh', '--connect'], $file);
+    }
+
+    $ci = RepoFiles::text('.github/workflows/tests.yml');
+
+    expect(substr_count($ci, '--health-cmd="healthcheck.sh --connect"'))->toBe(substr_count($ci, 'image: mariadb:'))
+        ->and($ci)->not->toContain('innodb_initialized');
 });
 
 it('stops the workers with SIGTERM and gives a job 30 seconds', function () use ($compose) {
