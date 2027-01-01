@@ -25,6 +25,7 @@ use App\Support\Actor;
 use App\Support\AgentFlow;
 use App\Support\CatalogLock;
 use App\Support\ProjectLock;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -36,7 +37,9 @@ use RuntimeException;
  * in the step `ready`, made by the default bot (a type Bug that cannot take it, for a required property, gives way to the default type). It goes to the one agent switched on in the project (with several the
  * review agent does not count) and wakes it; else, and when the commit is the merge of the fix of such a ticket (it
  * names that one), to the lead. While such a ticket is open a red commit only comments at it. Once per commit
- * (BaseCiFailure, under the lock of the project). No HTTP under a lock. Answers `off`, `outdated` (a newer commit or no
+ * (BaseCiFailure, under the lock of the project) while its ticket is open; once it closed, only red that ended after
+ * that counts again (WEBU-338: a scheduled audit finds a new advisory at the same commit), and the row takes the new
+ * ticket. No HTTP under a lock. Answers `off`, `outdated` (a newer commit or no
  * branch), `pending`, `green`, `known` (worked before), `commented`, `created`, or `refused` when the item could not be
  * made.
  */
@@ -68,7 +71,7 @@ final class OpenBaseCiTicket
         if ($failed === null || $failed === []) {
             return $failed === null ? 'pending' : 'green';
         }
-        if (BaseCiFailure::query()->where('project_id', $link->project_id)->where('sha', $sha)->exists()) {
+        if (self::known($link->project_id, $sha, $failed)) {
             return 'known';
         }
 
@@ -99,10 +102,10 @@ final class OpenBaseCiTicket
         $bug = self::bugType($project);
         try {
             try {
-                $item = self::file($creator, [...$input, 'type_id' => $bug], $agent, $repositoryGithubId, $sha, $facts);
+                $item = self::file($creator, [...$input, 'type_id' => $bug], $agent, $repositoryGithubId, $sha, $facts, $failed);
             } catch (Problem|ValidationException $e) {
                 // the type Bug may require a property werkbuch cannot fill: then the default type
-                $item = $bug === null ? throw $e : self::file($creator, $input, $agent, $repositoryGithubId, $sha, $facts);
+                $item = $bug === null ? throw $e : self::file($creator, $input, $agent, $repositoryGithubId, $sha, $facts, $failed);
             }
         } catch (Problem|ValidationException $e) {
             // a default type that requires a property without a default, a lead who may not take items: no ticket
@@ -120,25 +123,26 @@ final class OpenBaseCiTicket
      * no ticket without its run; the job tries again).
      *
      * @param  array<string, mixed>  $input  the body of the new item
+     * @param  list<array{name: string, conclusion: string, url: ?string, ended: ?string}>  $failed  what failed (BaseCi)
      *
      * @throws Problem
      * @throws ValidationException
      */
-    private static function file(Actor $creator, array $input, ?User $agent, int $repositoryGithubId, string $sha, string $facts): WorkItem|string
+    private static function file(Actor $creator, array $input, ?User $agent, int $repositoryGithubId, string $sha, string $facts, array $failed): WorkItem|string
     {
         $prepared = CreateWorkItem::prepare($creator, $input);
 
-        return DB::transaction(function () use ($creator, $agent, $repositoryGithubId, $sha, $prepared, $facts): WorkItem|string {
+        return DB::transaction(function () use ($creator, $agent, $repositoryGithubId, $sha, $prepared, $facts, $failed): WorkItem|string {
             CatalogLock::share();
             $locked = ProjectLock::lock($prepared['project']);
-            if (BaseCiFailure::query()->where('project_id', $locked->id)->where('sha', $sha)->exists()) {
+            if (self::known($locked->id, $sha, $failed)) {
                 return 'known';
             }
 
             $open = BaseCiFailure::query()->where('project_id', $locked->id)
                 ->whereHas('item', fn ($items) => $items->whereNull('closed_at')->whereNull('archived_at'))->with('item')->orderByDesc('id')->first();
             $item = $open === null ? CreateWorkItem::insert($creator, $locked, $prepared) : $open->item;
-            BaseCiFailure::query()->create(['project_id' => $locked->id, 'work_item_id' => $item->id, 'repository_github_id' => $repositoryGithubId, 'sha' => $sha]);
+            BaseCiFailure::query()->updateOrCreate(['project_id' => $locked->id, 'sha' => $sha], ['work_item_id' => $item->id, 'repository_github_id' => $repositoryGithubId]);
             if ($open !== null) {
                 AddComment::run($creator, $item, ['body' => __('agents.base_ci.again', [], Locale::default()->value)."\n\n".$facts]);
 
@@ -150,6 +154,20 @@ final class OpenBaseCiTicket
 
             return $item;
         }, 3);
+    }
+
+    /**
+     * Whether the commit has its ticket: an open one, or a closed one when nothing of what failed ended after it closed
+     * (a check GitHub gives no end counts as new).
+     *
+     * @param  list<array{name: string, conclusion: string, url: ?string, ended: ?string}>  $failed
+     */
+    private static function known(string $projectId, string $sha, array $failed): bool
+    {
+        $row = BaseCiFailure::query()->where('project_id', $projectId)->where('sha', $sha)->with('item')->first();
+        $closed = $row?->item->closed_at;
+
+        return $row !== null && ($closed === null || array_filter($failed, fn (array $check) => $check['ended'] === null || Carbon::parse($check['ended'])->greaterThan($closed)) === []);
     }
 
     /** The one agent that works in the project; with several the review agent does not count. Null for none or several. */

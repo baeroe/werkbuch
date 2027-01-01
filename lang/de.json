@@ -3292,7 +3292,7 @@
     "settings.project.agents.steps.edit": "Im Workflow „:workflow“ bearbeiten",
     "settings.project.agents.steps.reader": "Ändern lassen sie sich im Workflow „:workflow“; das tun Org-Admins.",
     "settings.project.agents.steps.title": "Status je Schritt",
-    "settings.project.agents.ticket_base_ci.text": "Endet die CI auf dem neuesten Commit des Basis-Branches rot, legt werkbuch ein Bug-Ticket an. Es geht an den Agenten des Projekts, wenn es genau einen gibt, sonst an den Lead. Solange es offen ist, kommt jeder weitere rote Commit als Kommentar dazu.",
+    "settings.project.agents.ticket_base_ci.text": "Endet die CI auf dem neuesten Commit des Basis-Branches rot, legt werkbuch ein Bug-Ticket an. Es geht an den Agenten des Projekts, wenn es genau einen gibt, sonst an den Lead. Solange es offen ist, kommt jeder weitere rote Commit als Kommentar dazu. Geplante Läufe zählen mit: ein tägliches Audit meldet eine neue Sicherheitsmeldung ohne Push.",
     "settings.project.agents.ticket_base_ci.title": "Ticket bei roter CI auf dem Basis-Branch",
     "settings.project.agents.variables.add": "Variable hinzufügen",
     "settings.project.agents.variables.full": "Höchstens :max Variablen.",
