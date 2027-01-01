@@ -4,8 +4,9 @@ namespace App\Domain\GitHub;
 
 /**
  * The CI of a commit on the base branch as a ticket sees it (WEBU-221), apart from the CI of a PR (CiState): a workflow
- * run of GitHub Actions counts only when a push to that branch started it (no tag, release, schedule, start by hand or
- * Dependabot's own `dynamic` runs), a check run of GitHub Actions only when it belongs to such a run; check runs of other
+ * run of GitHub Actions counts only when a push to that branch or its schedule started it (WEBU-338: a daily audit
+ * finds a new advisory without a push; no tag, release, start by hand or Dependabot's own `dynamic` runs), and only the
+ * newest run of each workflow; a check run of GitHub Actions only when it belongs to such a run; check runs of other
  * apps always count (their trigger is unknown). Only the newest attempt of each check counts. Red is `failure`,
  * `timed_out` or `startup_failure`; a cancelled run alone is not red.
  */
@@ -13,6 +14,9 @@ final class BaseCi
 {
     /** The conclusions that make the base branch red. */
     public const RED = ['failure', 'timed_out', 'startup_failure'];
+
+    /** The events of the workflow runs that count. */
+    public const EVENTS = ['push', 'schedule'];
 
     /** The app of GitHub Actions, whose check runs belong to workflow runs. */
     public const ACTIONS = 'github-actions';
@@ -27,8 +31,15 @@ final class BaseCi
      */
     public static function failed(string $branch, array $workflows, array $checks): ?array
     {
-        $pushed = array_values(array_filter($workflows, fn (array $run) => ($run['event'] ?? null) === 'push' && ($run['head_branch'] ?? null) === $branch));
-        $suites = array_map(fn (array $run) => $run['check_suite_id'] ?? null, $pushed);
+        $newest = [];
+        foreach ($workflows as $run) {
+            $key = $run['workflow_id'] ?? $run['name'] ?? '';
+            if (in_array($run['event'] ?? null, self::EVENTS, true) && ($run['head_branch'] ?? null) === $branch && ($newest[$key]['id'] ?? -1) < ($run['id'] ?? 0)) {
+                $newest[$key] = $run;
+            }
+        }
+        $started = array_values($newest);
+        $suites = array_map(fn (array $run) => $run['check_suite_id'] ?? null, $started);
 
         $rows = CiState::latest(array_map(fn (array $run) => [
             'kind' => 'check',
@@ -43,13 +54,13 @@ final class BaseCi
         $counted = array_filter($rows, fn (array $row) => $row['app'] !== self::ACTIONS || in_array($row['suite'], $suites, true));
 
         // a workflow run that waits (concurrency, an environment to approve) has no check run yet
-        if (array_filter($counted, fn (array $row) => $row['status'] !== 'completed') !== [] || array_filter($pushed, fn (array $run) => ($run['status'] ?? null) !== 'completed') !== []) {
+        if (array_filter($counted, fn (array $row) => $row['status'] !== 'completed') !== [] || array_filter($started, fn (array $run) => ($run['status'] ?? null) !== 'completed') !== []) {
             return null;
         }
 
         $red = array_values(array_filter($counted, fn (array $row) => in_array($row['conclusion'], self::RED, true)));
         $redSuites = array_column($red, 'suite');
-        $runs = array_filter($pushed, fn (array $run) => in_array($run['conclusion'] ?? null, self::RED, true) && ! in_array($run['check_suite_id'] ?? null, $redSuites, true));
+        $runs = array_filter($started, fn (array $run) => in_array($run['conclusion'] ?? null, self::RED, true) && ! in_array($run['check_suite_id'] ?? null, $redSuites, true));
 
         return [
             ...array_map(fn (array $row) => ['name' => $row['name'], 'conclusion' => (string) $row['conclusion'], 'url' => $row['url']], $red),
