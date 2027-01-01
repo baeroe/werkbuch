@@ -1177,5 +1177,7 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   `BaseCi` zählt neben `push` auch Läufe mit `event` `schedule` auf dem Basis-Branch, je Workflow nur den neuesten; ein Repo mit täglichem Audit bekommt so über `ticket_base_ci` ohne Push ein Ticket.
   Alternative: werkbuch prüft selbst, liest `composer.lock` des Basis-Branches und fragt die Meldungen bei Packagist; dann baute werkbuch nach, welche Meldung die CI des Repos blockiert (Schwelle, `audit.ignore`), und kennte nur Composer.
   Je Workflow der neueste Lauf, weil ein Zeitplan denselben Commit jeden Tag neu prüft: ein grüner Lauf heute hebt den roten von gestern auf.
-  Das Ticket bleibt einmal je Commit (`base_ci_failures`); eine zweite Meldung am selben Commit, nachdem das erste Ticket ohne Commit geschlossen wurde, macht kein neues.
+  Ist das Ticket eines Commits geschlossen, macht am selben Commit nur ein Check, der nach dem Schließen rot endete, ein neues Ticket, und die Zeile in `base_ci_failures` zeigt danach darauf; ohne Migration, der eindeutige Schlüssel (`project_id`, `sha`) bleibt.
+  Alternative: jeder rote Blick nach dem Schließen macht ein neues Ticket; dann bekäme ein Commit, dessen Ticket jemand bewusst rot geschlossen hat, mit jedem geplanten Lauf ein weiteres.
+  Alternative: eine Zeile je Ticket und Commit mit neuem Schlüssel; das kostet eine Migration und ändert nichts, was ein Ticket sieht.
   Falls falsch: in `BaseCi::EVENTS` `schedule` streichen und im Test `counts the scheduled runs` die Erwartung auf `green` drehen; die Doku in `github.md` nennt den Zeitplan dann nicht mehr.

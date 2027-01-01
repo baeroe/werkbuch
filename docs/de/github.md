@@ -154,7 +154,7 @@ on:
     - cron: '17 5 * * *'
 ```
 
-GitHub startet geplante Workflows nur auf dem Standard-Branch des Repos. Das Ticket kommt einmal je Commit: solange sich der Branch nicht bewegt, fügt ein rotes Audit an den Folgetagen nichts hinzu.
+GitHub startet geplante Workflows nur auf dem Standard-Branch des Repos. Solange das Ticket eines Commits offen ist, fügt ein rotes Audit an den Folgetagen nichts hinzu. Ist es geschlossen, bekommt derselbe Commit nur für einen Check ein neues Ticket, der nach dem Schließen rot endete, etwa das Audit eine Woche später; was beim Schließen schon rot war, macht keins.
 
 Einschalten legt kein Ticket für ältere Commits an; es gilt ab dem nächsten Ergebnis der CI. werkbuch urteilt am Ende jeder Check-Suite: verliert GitHub die Zustellung der letzten Suite, die endet, entsteht für diesen Commit kein Ticket, und der nächste Push sieht wieder nach. Die CI von Pull Requests behandelt werkbuch wie bisher.
 

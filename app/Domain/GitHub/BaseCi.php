@@ -24,10 +24,11 @@ final class BaseCi
     /**
      * What failed at the commit, `[]` when nothing did, null while a counted check or workflow run still runs or waits.
      * A workflow run that failed without a red check run of its own (an invalid workflow file) is named itself.
+     * `ended` is when GitHub says it ended (`completed_at` of a check run, `updated_at` of a workflow run), if it says.
      *
      * @param  list<array<string, mixed>>  $workflows  the workflow runs of the commit as GitHub lists them
      * @param  list<array<string, mixed>>  $checks  the check runs of the commit as GitHub lists them
-     * @return list<array{name: string, conclusion: string, url: ?string}>|null
+     * @return list<array{name: string, conclusion: string, url: ?string, ended: ?string}>|null
      */
     public static function failed(string $branch, array $workflows, array $checks): ?array
     {
@@ -50,6 +51,7 @@ final class BaseCi
             'status' => is_string($run['status'] ?? null) ? $run['status'] : 'queued',
             'conclusion' => is_string($run['conclusion'] ?? null) ? $run['conclusion'] : null,
             'url' => is_string($run['html_url'] ?? null) ? $run['html_url'] : null,
+            'ended' => is_string($run['completed_at'] ?? null) ? $run['completed_at'] : null,
         ], $checks));
         $counted = array_filter($rows, fn (array $row) => $row['app'] !== self::ACTIONS || in_array($row['suite'], $suites, true));
 
@@ -63,9 +65,9 @@ final class BaseCi
         $runs = array_filter($started, fn (array $run) => in_array($run['conclusion'] ?? null, self::RED, true) && ! in_array($run['check_suite_id'] ?? null, $redSuites, true));
 
         return [
-            ...array_map(fn (array $row) => ['name' => $row['name'], 'conclusion' => (string) $row['conclusion'], 'url' => $row['url']], $red),
+            ...array_map(fn (array $row) => ['name' => $row['name'], 'conclusion' => (string) $row['conclusion'], 'url' => $row['url'], 'ended' => $row['ended']], $red),
             ...array_values(array_map(fn (array $run) => ['name' => is_string($run['name'] ?? null) ? $run['name'] : '', 'conclusion' => (string) $run['conclusion'],
-                'url' => is_string($run['html_url'] ?? null) ? $run['html_url'] : null], $runs)),
+                'url' => is_string($run['html_url'] ?? null) ? $run['html_url'] : null, 'ended' => is_string($run['updated_at'] ?? null) ? $run['updated_at'] : null], $runs)),
         ];
     }
 }

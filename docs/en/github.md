@@ -154,7 +154,7 @@ on:
     - cron: '17 5 * * *'
 ```
 
-GitHub runs scheduled workflows only on the default branch of the repo. The ticket comes once per commit: while the branch does not move, a red audit on the following days adds nothing.
+GitHub runs scheduled workflows only on the default branch of the repo. While the ticket of a commit is open, a red audit on the following days adds nothing. Once it is closed, the same commit gets a new ticket only for a check that ended red after the close, such as the audit a week later; what was red already when it closed makes none.
 
 Switching it on makes no ticket for older commits; it applies from the next CI result. werkbuch judges at the end of each check suite: if GitHub loses the delivery of the last suite that ends, no ticket is made for that commit, and the next push looks again. The CI of pull requests is handled as before.
 
