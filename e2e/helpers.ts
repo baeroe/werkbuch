@@ -21,20 +21,35 @@ export type DocsLocale = 'en' | 'de';
 /** The session of Mara in the demo of a language for the docs screenshots (git-ignored, like the other sessions). */
 export const docsAuthFile = (locale: DocsLocale): string => path.join(import.meta.dirname, `.auth/docs-${locale}.json`);
 
-/** The scheduler of DDEV (`schedule:work`, a daemon of .ddev/config.yaml) as supervisord names it in the web container. */
-const SCHEDULER_DAEMON = 'webextradaemons:scheduler';
+/** Stops or starts daemons of DDEV (.ddev/config.yaml, `webextradaemons:<name>` in supervisord) and reads their state back. */
+function daemons(action: 'stop' | 'start', names: string[]): void {
+  const programs = names.map((name) => `webextradaemons:${name}`);
+  execFileSync('ddev', ['exec', 'supervisorctl', action, ...programs], { cwd: ROOT, stdio: 'ignore' });
+  // `supervisorctl` answers 0 even when it refuses, and `status` exits with 3 for a stopped program: read its output
+  const status = spawnSync('ddev', ['exec', 'supervisorctl', 'status', ...programs], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
+  const wanted = action === 'stop' ? 'STOPPED' : 'RUNNING';
+  const lines = status.split('\n');
+  if (lines.length !== programs.length || !lines.every((line) => line.includes(wanted))) {
+    throw new Error(`Not every daemon is ${wanted} after supervisorctl ${action}: ${status}`);
+  }
+}
 
 /**
- * Stops or starts the scheduler daemon of DDEV, and waits until supervisord reports it so (throws otherwise): the run of
- * the docs screenshots holds it for its whole length, so neither a template, the night, a reminder nor a prune touches
- * the demo between seeding and shot. `supervisorctl` answers 0 even when it refuses, so the state is read back.
+ * Stops or starts the scheduler daemon of DDEV (throws when supervisord does not report it so): the run of the docs
+ * screenshots holds it for its whole length, so neither a template, the night, a reminder nor a prune touches the demo
+ * between seeding and shot.
  */
 export function schedulerDaemon(action: 'stop' | 'start'): void {
-  execFileSync('ddev', ['exec', 'supervisorctl', action, SCHEDULER_DAEMON], { cwd: ROOT, stdio: 'ignore' });
-  // `status` exits with 3 for a stopped program: read its output, not its code
-  const status = spawnSync('ddev', ['exec', 'supervisorctl', 'status', SCHEDULER_DAEMON], { cwd: ROOT, encoding: 'utf8' }).stdout;
-  const wanted = action === 'stop' ? 'STOPPED' : 'RUNNING';
-  if (!status.includes(wanted)) throw new Error(`The scheduler daemon is not ${wanted} after supervisorctl ${action}: ${status.trim()}`);
+  daemons(action, ['scheduler']);
+}
+
+/**
+ * Stops or starts the three queue workers of DDEV (throws when supervisord does not report it so), around a
+ * `migrate:fresh`: an event a worker consumes during an `alter table users` locks a row of `events` and then reads
+ * `users`, a cycle MariaDB never detects, and the ALTER fails after 50 s (WEBU-341).
+ */
+export function queueDaemons(action: 'stop' | 'start'): void {
+  daemons(action, ['queue', 'queue-index', 'queue-webhooks']);
 }
 
 /** The sessions of `signedInContext()`, one file per account (`<email>.json`, git-ignored). */

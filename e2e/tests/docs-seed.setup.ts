@@ -1,5 +1,5 @@
 import { expect, test as setup } from '@playwright/test';
-import { artisan, docsAuthFile, login, schedulerDaemon, syncMutagen, type DocsLocale } from '../helpers';
+import { artisan, docsAuthFile, login, queueDaemons, schedulerDaemon, syncMutagen, type DocsLocale } from '../helpers';
 
 /*
  * The data of the docs screenshots (pnpm --dir e2e docs:screenshots, playwright.config.ts with DOCS_SCREENSHOTS): the
@@ -13,6 +13,9 @@ import { artisan, docsAuthFile, login, schedulerDaemon, syncMutagen, type DocsLo
  * of read notifications (older than 30 and 90 days, the demo lives in October 2026), a template at its time. Stopped, the
  * seed times stay as they are: they fit the browser's clock of the shots (2026-10-28), and nothing prunes them.
  *
+ * The queue workers stop only for the schema of `migrate:fresh` (queueDaemons) and work again while the seeder runs, so
+ * they consume its events as they did before.
+ *
  * No helper that reads `variant()` or `PEOPLE` here or in docs-screenshots.spec.ts: they know only the two e2e projects.
  */
 
@@ -24,12 +27,22 @@ export const DOCS_PEOPLE: Record<DocsLocale, { email: string; password: string }
 
 const SEEDERS: Record<DocsLocale, string> = { de: 'DemoSeeder', en: 'DemoSeederEn' };
 
+function freshDatabase(seeder: string): void {
+  queueDaemons('stop');
+  try {
+    artisan('migrate:fresh', '--force', '--no-interaction');
+  } finally {
+    queueDaemons('start');
+  }
+  artisan('db:seed', '--force', `--class=${seeder}`, '--no-interaction');
+}
+
 for (const locale of ['de', 'en'] as const) {
   setup(`seed the ${locale} demo`, async ({ page }) => {
     setup.setTimeout(180_000);
     // before the demo exists, so no scheduled command ever sees it (idempotent: en runs after de)
     schedulerDaemon('stop');
-    artisan('migrate:fresh', '--force', '--seed', `--seeder=${SEEDERS[locale]}`, '--no-interaction');
+    freshDatabase(SEEDERS[locale]);
     // the sign-in limits of earlier runs, and the cached organization of the other demo
     artisan('cache:clear');
     syncMutagen();
@@ -44,7 +57,7 @@ for (const locale of ['de', 'en'] as const) {
 setup('reset the e2e data', () => {
   setup.setTimeout(180_000);
   try {
-    artisan('migrate:fresh', '--force', '--seed', '--seeder=E2eSeeder', '--no-interaction');
+    freshDatabase('E2eSeeder');
     artisan('cache:clear');
     syncMutagen();
   } finally {
