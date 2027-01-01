@@ -51,6 +51,18 @@ describe('render', function () use ($render, $german, $english) {
             ->and($render('KW {week}', '2027-01-04T10:00:00Z', $german))->toBe('KW 01');
     });
 
+    it('takes {year} from the ISO week in a title with {week}, so the two name a week that exists', function () use ($render, $german) {
+        // Friday 2027-01-01 lies in week 53 of 2026, Monday 2029-12-31 in week 1 of 2030
+        expect($render('KW {week} {year}', '2027-01-01T10:00:00Z', $german))->toBe('KW 53 2026')
+            ->and($render('KW {week} {year}', '2029-12-31T10:00:00Z', $german))->toBe('KW 01 2030')
+            ->and($render('{year}-W{week}', '2027-01-04T10:00:00Z', $german))->toBe('2027-W01');
+    });
+
+    it('keeps the calendar year for {year} in a title without {week}', function () use ($render, $german) {
+        expect($render('Jahresplan {year}', '2027-01-01T10:00:00Z', $german))->toBe('Jahresplan 2027')
+            ->and($render('{month_name} {year}', '2029-12-31T10:00:00Z', $german))->toBe('Dezember 2029');
+    });
+
     it('replaces every occurrence of a placeholder', function () use ($render, $german) {
         expect($render('{year}/{year}', '2026-11-02T08:00:00Z', $german))->toBe('2026/2026');
     });

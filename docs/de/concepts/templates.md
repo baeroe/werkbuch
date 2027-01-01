@@ -34,9 +34,9 @@ Der Titel darf Platzhalter enthalten. Jeder Lauf füllt sie mit seinem eigenen D
 | `{month}` | Der Monat als Zahl, zweistellig | `11` |
 | `{month_name}` | Der Name des Monats in der Sprache der Organisation | `November` |
 | `{quarter}` | Das Quartal, 1 bis 4 | `4` |
-| `{year}` | Das Jahr | `2026` |
+| `{year}` | Das Jahr; in einem Titel mit `{week}` das Jahr dieser Woche | `2026` |
 
-Aus `Wartung KW {week}` wird „Wartung KW 45“, aus `Monatsbericht {month_name} {year}` „Monatsbericht November 2026“. Ein Platzhalter, den werkbuch nicht kennt, etwa `{day}`, bleibt Text. Am 31. Dezember 2026 ist `{week}` `53`: Die ISO-Woche eines Tags am Jahreswechsel kann zum anderen Jahr gehören.
+Aus `Wartung KW {week}` wird „Wartung KW 45“, aus `Monatsbericht {month_name} {year}` „Monatsbericht November 2026“. Ein Platzhalter, den werkbuch nicht kennt, etwa `{day}`, bleibt Text. Die ISO-Woche eines Tags am Jahreswechsel kann zum anderen Jahr gehören: Am 1. Januar 2027 wird `KW {week} {year}` zu „KW 53 2026“, am 31. Dezember 2029 zu „KW 01 2030“. Ohne `{week}` im Titel ist `{year}` immer das Kalenderjahr, `Jahresplan {year}` heißt am 1. Januar 2027 „Jahresplan 2027“.
 
 ## Start- und Due-Date als Abstand
 

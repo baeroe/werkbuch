@@ -8,7 +8,8 @@ use DateTimeZone;
 /**
  * Placeholders in the titles of templates (spec 4.12, port of `placeholders.ts`): `{date}` 2026-11-02, `{week}` the
  * ISO calendar week, `{month}` 11, `{month_name}` the name of the month, `{quarter}` 4, `{year}` 2026, read on the
- * calendar of the zone. `{week}` and `{month}` have two digits. Text that is no known placeholder stays as it is.
+ * calendar of the zone. `{week}` and `{month}` have two digits. In a title with `{week}`, `{year}` is the year of that
+ * ISO week (WEBU-345): 2027-01-01 is week 53 of 2026. Text that is no known placeholder stays as it is.
  * Month names come from the caller (the language of the organisation, A353).
  */
 final class Placeholders
@@ -30,7 +31,7 @@ final class Placeholders
             'month' => $local->format('m'),
             'month_name' => $monthNames[$month],
             'quarter' => (string) (intdiv($month - 1, 3) + 1),
-            'year' => $local->format('Y'),
+            'year' => $local->format(str_contains($title, '{week}') ? 'o' : 'Y'),
         ];
 
         return self::fill($title, $values);
