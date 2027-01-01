@@ -207,8 +207,10 @@ services:
       - mariadb-data:/var/lib/mysql
     networks:
       - backend
+    # only --connect, which takes "Access denied" as an answer: the image can write the random password of its
+    # healthcheck user so that the client reads it wrong, and then every other test fails for good (WEBU-344)
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD", "healthcheck.sh", "--connect"]
       interval: 10s
       timeout: 5s
       retries: 10

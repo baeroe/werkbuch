@@ -137,7 +137,7 @@ docker compose exec werkbuch php artisan app:reset-two-factor admin@example.com
 | `queue-index` | worker for `search` and `media`: the search index and the previews of pictures | `default`, `backend` | the worker process runs |
 | `queue-webhooks` | worker for `webhooks`: the deliveries | `default`, `backend` | the worker process runs |
 | `scheduler` | starts the scheduled work: notification mails, reminders, templates, the nightly automations, clean-up | `default`, `backend` | the scheduler process runs |
-| `mariadb` | the database, started with `--max-allowed-packet=64M` | `backend` | MariaDB answers and InnoDB is ready |
+| `mariadb` | the database, started with `--max-allowed-packet=64M` | `backend` | MariaDB accepts connections over TCP |
 | `meilisearch` | the search | `backend` | `/health` |
 
 `backend` is an internal network: no published port and no way out to the internet. MariaDB, Meilisearch and Reverb are only in there. The web service is the only one with a published port; the workers and the scheduler are in `default` too, because they send mails and webhooks.

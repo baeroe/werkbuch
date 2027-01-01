@@ -126,7 +126,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="healthcheck.sh --connect"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -362,7 +362,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="healthcheck.sh --connect"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -527,7 +527,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="healthcheck.sh --connect"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20

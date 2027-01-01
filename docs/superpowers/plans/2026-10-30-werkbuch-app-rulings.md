@@ -1181,3 +1181,11 @@ Ein Satz je Zeile, höchstens 400 Zeichen; `tests/Unit/InternalDocsTest.php` hä
   Alternative: jeder rote Blick nach dem Schließen macht ein neues Ticket; dann bekäme ein Commit, dessen Ticket jemand bewusst rot geschlossen hat, mit jedem geplanten Lauf ein weiteres.
   Alternative: eine Zeile je Ticket und Commit mit neuem Schlüssel; das kostet eine Migration und ändert nichts, was ein Ticket sieht.
   Falls falsch: in `BaseCi::EVENTS` `schedule` streichen und im Test `counts the scheduled runs` die Erwartung auf `green` drehen; die Doku in `github.md` nennt den Zeitplan dann nicht mehr.
+
+- **WEBU-344 · MariaDB gilt als gesund, sobald sie über TCP antwortet; das Passwort des Healthcheck-Nutzers prüft niemand** (2027-01-01):
+  Das Image schreibt das Zufallspasswort des Nutzers `healthcheck` ohne Anführungszeichen nach `.my-healthcheck.cnf`; beginnt und endet es mit `"`, liest der Client es ohne die beiden, und jede Abfrage des Healthchecks endet mit „Access denied“ (etwa einmal in 11 000 ersten Starts, upstream MariaDB/mariadb-docker#735).
+  `healthcheck.sh --connect` zählt „Access denied“ als verbunden und scheitert nur am Server des Entrypoints ohne Netz; `--innodb_initialized` fällt weg, weil MariaDB TCP erst nach dem Start von InnoDB öffnet.
+  Alternative: die Datei im Healthcheck reparieren; ein Image, das das Passwort selbst in `"` setzt (der Fix upstream), sähe genauso aus und würde dann kaputt repariert.
+  Alternative: `MARIADB_MYSQL_LOCALHOST_USER` und `--su-mysql`; den Nutzer legt das Image nur beim ersten Start an, bestehende Volumes würden unhealthy.
+  Ein Volume mit falschem Passwort bleibt so, und MariaDB loggt bei jedem Healthcheck zweimal „Access denied“.
+  Falls falsch: in beiden Compose-Dateien und den drei Diensten der CI `--innodb_initialized` wieder anhängen, sobald ein Image mit dem Fix upstream gepinnt ist.
