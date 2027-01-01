@@ -29,23 +29,25 @@ web_extra_exposed_ports:
   - { name: vitepress, container_port: 5174, http_port: 5175, https_port: 5174 }
   - { name: clickdummy, container_port: 5176, http_port: 5177, https_port: 5176 }
   - { name: reverb, container_port: 6001, http_port: 6002, https_port: 6001 }
-# each daemon waits until composer install and .env exist, so a fresh clone starts cleanly
+# each daemon waits until composer install and .env exist, so a fresh clone starts cleanly; the workers and the scheduler
+# also wait until no migration is pending: an event they work during an `alter table users` locks a row of `events` and
+# then reads `users`, a cycle MariaDB never detects (the ALTER fails after 50 s, WEBU-341)
 # three queue workers: `queue:listen` boots PHP for every job and takes the queues strictly in their order, and every
 # event makes jobs for `default`, `live` and `notifications` (the sign-in mails have the queue `mail` ahead of them);
 # search and media in one worker after those starved (search results and previews came minutes late), so they have a
 # worker of their own; so do the webhooks, for a receiver that hangs holds its worker up to 17 s per attempt (T16-M5)
 web_extra_daemons:
   - name: queue
-    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ]; do sleep 5; done; exec php artisan queue:listen --queue=mail,default,live,notifications,bulk --sleep=1 --tries=3'
+    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ] && php artisan migrate:status --pending=1 >/dev/null 2>&1; do sleep 5; done; exec php artisan queue:listen --queue=mail,default,live,notifications,bulk --sleep=1 --tries=3'
     directory: /var/www/html
   - name: queue-index
-    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ]; do sleep 5; done; exec php artisan queue:listen --queue=search,media --sleep=1 --tries=3'
+    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ] && php artisan migrate:status --pending=1 >/dev/null 2>&1; do sleep 5; done; exec php artisan queue:listen --queue=search,media --sleep=1 --tries=3'
     directory: /var/www/html
   - name: queue-webhooks
-    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ]; do sleep 5; done; exec php artisan queue:listen --queue=webhooks --sleep=1 --tries=3'
+    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ] && php artisan migrate:status --pending=1 >/dev/null 2>&1; do sleep 5; done; exec php artisan queue:listen --queue=webhooks --sleep=1 --tries=3'
     directory: /var/www/html
   - name: scheduler
-    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ]; do sleep 5; done; exec php artisan schedule:work'
+    command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ] && php artisan migrate:status --pending=1 >/dev/null 2>&1; do sleep 5; done; exec php artisan schedule:work'
     directory: /var/www/html
   - name: reverb
     command: bash -c 'until [ -f vendor/autoload.php ] && [ -f .env ]; do sleep 5; done; exec php artisan reverb:start --host=0.0.0.0 --port=6001'
