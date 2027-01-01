@@ -11,6 +11,6 @@
         "@fontsource-variable/bricolage-grotesque": "^5.3.2",
         "@fontsource-variable/figtree": "^5.3.1",
         "vitepress": "^1.6.4",
-        "vitepress-plugin-llms": "^1.15.0"
+        "vitepress-plugin-llms": "^1.16.0"
     }
 }
